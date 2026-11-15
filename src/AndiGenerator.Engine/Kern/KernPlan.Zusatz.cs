@@ -54,6 +54,7 @@ internal sealed partial class KernPlan
         }
 
         (int laenge, int ueberlappung, bool letzteLaenge, bool letzteUeberlappung, List<string> spieltage, List<string> letzter, List<int> zuLang, List<int> ueberlappend) = Spieltage(meldungen);
+        Koppelstand[] koppeln = KoppelnZaehlen();
         return new Zusatzverstoesse(
             verteilung,
             laenge,
@@ -66,7 +67,29 @@ internal sealed partial class KernPlan
             pausen.Select(p => (IReadOnlyList<(double Start, double Ende)>)p).ToArray(),
             zuLang,
             ueberlappend,
-            zuschlag);
+            zuschlag,
+            koppeln);
+    }
+
+    /// <summary>Je Mannschaft die Heimkoppel getrennt nach „unbedingt“ und „wenn möglich“ (leer, wenn die Kostenart nicht zählt).</summary>
+    /// <returns>Die Stände in der Reihenfolge der Mannschaften.</returns>
+    public Koppelstand[] KoppelnZaehlen()
+    {
+        var koppeln = new Koppelstand[D.N];
+        bool zaehlt = D.Optionen.Fuer(Domain.Optionen.MannschaftsKostenart.Heimkoppel) != Domain.Optionen.Gewichtung.NichtBeruecksichtigen;
+        if (zaehlt && D.HatKoppeltermine)
+        {
+            Sortieren();
+        }
+
+        for (int t = 0; t < D.N; t++)
+        {
+            koppeln[t] = zaehlt && KoppelZaehlen(t) is { } z
+                ? new Koppelstand(Math.Max(0, z.SollHart - z.ErreichtHart), Math.Max(0, z.SollWeich - z.ErreichtWeich), z.SollHart, z.SollWeich)
+                : Koppelstand.Keiner;
+        }
+
+        return koppeln;
     }
 
     /// <summary>

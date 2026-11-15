@@ -35,6 +35,19 @@ public partial class QualitaetAnsicht : UserControl
         AddHandler(RequestBringIntoViewEvent, (_, e) => e.Handled |= ReferenceEquals(e.TargetObject, this));
         Ansichtszoom.Anmelden(this);
         Focusable = true;
+
+        // Enter im Feld einer Grenze übernimmt sie (die Bindung schreibt beim Verlassen des Felds).
+        AddHandler(
+            KeyDownEvent,
+            (_, e) =>
+            {
+                if (e.Key == Key.Enter && e.Source is TextBox { Classes: var klassen } && klassen.Contains("grenze"))
+                {
+                    Focus();
+                    e.Handled = true;
+                }
+            },
+            Avalonia.Interactivity.RoutingStrategies.Tunnel);
         KeyDown += (_, e) =>
         {
             if (ziehen && e.Key == Key.Escape)
@@ -54,6 +67,12 @@ public partial class QualitaetAnsicht : UserControl
     private void ListeGedrueckt(object? sender, PointerPressedEventArgs e)
     {
         if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        {
+            return;
+        }
+
+        // Ins Feld einer Grenze klicken: nur das Feld, nicht die Zeile wählen.
+        if ((e.Source as Visual)?.GetSelfAndVisualAncestors().OfType<TextBox>().Any() == true)
         {
             return;
         }

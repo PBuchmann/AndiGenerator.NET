@@ -20,6 +20,9 @@ public static class StaffelAbbildung
     /// <summary>Attribut am Knoten <c>plan</c> mit der Einteilung der Kriterien (nicht im Original, dort ohne Wirkung).</summary>
     public const string KriterienAttribut = "kriterienstufen";
 
+    /// <summary>Attribut am Knoten <c>plan</c> mit den Grenzen des Staffelleiters je Kriterium.</summary>
+    public const string GrenzenAttribut = "kriteriengrenzen";
+
     /// <summary>Attribut an <c>homegameday</c> und <c>sistergame</c> mit dem Hallennamen aus click-TT (nicht im Original).</summary>
     public const string HallenAttribut = "courthall";
 
@@ -48,6 +51,7 @@ public static class StaffelAbbildung
                 BestehenderSpielplan: SpieleLesen(plan.ErstesKind("existingschedule")))
             {
                 Kriterienstufen = plan.Lesen(KriterienAttribut),
+                Kriteriengrenzen = plan.Lesen(GrenzenAttribut),
             };
         }
         catch (FormatException ex)
@@ -72,6 +76,11 @@ public static class StaffelAbbildung
         if (staffel.Kriterienstufen.Length > 0)
         {
             plan.Setzen(KriterienAttribut, staffel.Kriterienstufen);
+        }
+
+        if (staffel.Kriteriengrenzen.Length > 0)
+        {
+            plan.Setzen(GrenzenAttribut, staffel.Kriteriengrenzen);
         }
 
         foreach (Mannschaft mannschaft in staffel.Mannschaften)

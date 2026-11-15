@@ -37,6 +37,11 @@ Entscheidungen mit Begründung stehen ausführlich im [MIGRATIONSPLAN](MIGRATION
   aus. Bewertung nach Gruppen statt A/B/C, Wünsche der Vereine nie opfern, Auffälligkeit zählt (mehrfach zu Hause > etwas
   schlechtere Verteilung). Oberfläche später anschaulich als „Wippe“ (Gruppe drücken → andere gehen hoch), Diagramme schnell
   einblendbar – keine Gruppen in Zeilen. MIGRATIONSPLAN Abschnitt 14.
+- **Normaler Modus = geführte Planung mit dem Automodus (Peter, 10.11.2026):** Der Klassenleiter plant ein- bis zweimal im
+  Jahr; er soll in 3–5 Minuten einen Plan haben und überzeugt sein, dass er seinen Wünschen entspricht. Keine Einrichtung nach
+  dem Öffnen (Vorschläge übernehmen, „Einstellungen durchgehen“ auf Wunsch), sofort der Automodus, die Oberfläche wie ein
+  Experte, der erklärt: Schritte, Rat in Sätzen, je Kriterium was bewiesen ist, Erklärung mit Diagramm, „Verbessern“ als
+  Grenze je Kriterium mit sichtbarem Preis. Der Automodus selbst bleibt unverändert (Peter: er funktioniert gut).
 - **Kriterien sind im Automodus nicht fest** (Peter, 27.10.2026 – wichtigste Erkenntnis für den Automodus): Ein Kriterium
   geht nach B, wenn es sich dort (nahezu) auf 0 bringen lässt, ohne andere Kriterien zu kannibalisieren; sonst bleibt bzw.
   geht es nach C. Beispiel war die (inzwischen entfernte) H/A-Bilanz: in Klassen mit sehr vielen Koppelwünschen
@@ -90,9 +95,11 @@ Entscheidungen mit Begründung stehen ausführlich im [MIGRATIONSPLAN](MIGRATION
 
 ## Offene Punkte (Stand 24.10.2026)
 
+- **HiGHS-Modellierung:** Was die Schranke nicht kennt oder nur gelockert zählt, steht in MIGRATIONSPLAN Abschnitt 11,
+  „Offene Punkte der HiGHS-Modellierung“ (Stand 08.11.2026), mit Vorschlag für die Reihenfolge.
 - **Vor 1.0 (Bestandsaufnahme 24.10.2026):** Abdeckung nach den neuen Tests 91,7 % der Zeilen des eigenen Codes (unter
   Linux gemessen, vorher 87,0 %; Domain 100 %, Rendering 97,6 %, Engine 92,9 %, Application 92,8 %, Persistence 92,6 %,
-  Presentation 92,4 %, Import 88,4 %, UI 87,0 %). Offen: B-Varianten über das Hauptfenster (HiGHS braucht dafür Minuten),
+  Presentation 92,4 %, Import 88,4 %, UI 87,0 %). Offen:
   Ausnahmepfade der Oberfläche (AvaloniaOberflaeche, Fehlerbehandlung, Aktualisierung). `bildschirmfotos.cmd` zeigt
   jetzt alle Ansichten, Diagramme, Dialoge und Seiten der Spielplandaten (Bilder 01–58). Forschungscode ist entfernt (24.10.2026:
   `highsvergleich`, `neuplanen`, `turnier`, Forschungsoptionen, `Ligaschranke.Vergleich`, `Highsverfahren`,

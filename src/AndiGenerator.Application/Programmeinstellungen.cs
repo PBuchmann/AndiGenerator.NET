@@ -12,7 +12,11 @@ namespace AndiGenerator.Application;
 /// <param name="Expertenmodus">
 /// Das Programm startet im Expertenmodus (Peter, 29.10.2026: einmal gewählt, bleibt es dabei); sonst im normalen Modus.
 /// </param>
-public sealed record Programmeinstellungen(bool UpdatesSuchen, bool Expertenmodus = false)
+/// <param name="VersuchSzenarien">
+/// Versuch (Peter, 07.11.2026): Die untere Schranke merkt sich ihre Rechnungen, solange die Staffel offen ist, und rechnet neben
+/// Stufe A die Szenarien „A + Kriterium“; <c>false</c> = wie bisher (Zeile <c>versuch-szenarien=nein</c>).
+/// </param>
+public sealed record Programmeinstellungen(bool UpdatesSuchen, bool Expertenmodus = false, bool VersuchSzenarien = true)
 {
     /// <summary>Name der Datei im eigenen Ordner.</summary>
     public const string Dateiname = "programm-einstellungen.txt";
@@ -20,6 +24,8 @@ public sealed record Programmeinstellungen(bool UpdatesSuchen, bool Expertenmodu
     private const string SchluesselUpdates = "updates-suchen";
 
     private const string SchluesselModus = "modus";
+
+    private const string SchluesselSzenarien = "versuch-szenarien";
 
     /// <summary>Holt die Standardeinstellungen (Update-Suche an).</summary>
     public static Programmeinstellungen Standard { get; } = new(UpdatesSuchen: true);
@@ -50,6 +56,11 @@ public sealed record Programmeinstellungen(bool UpdatesSuchen, bool Expertenmodu
             {
                 ergebnis = ergebnis with { Expertenmodus = teile[1] == "experte" };
             }
+
+            if (teile.Length == 2 && teile[0] == SchluesselSzenarien && teile[1] is "ja" or "nein")
+            {
+                ergebnis = ergebnis with { VersuchSzenarien = teile[1] == "ja" };
+            }
         }
 
         return ergebnis;
@@ -62,6 +73,8 @@ public sealed record Programmeinstellungen(bool UpdatesSuchen, bool Expertenmodu
     {
         ArgumentException.ThrowIfNullOrEmpty(basis);
         Directory.CreateDirectory(basis);
-        File.WriteAllLines(Path.Combine(basis, Dateiname), [SchluesselUpdates + "=" + (UpdatesSuchen ? "ja" : "nein"), SchluesselModus + "=" + (Expertenmodus ? "experte" : "normal")]);
+        File.WriteAllLines(
+            Path.Combine(basis, Dateiname),
+            [SchluesselUpdates + "=" + (UpdatesSuchen ? "ja" : "nein"), SchluesselModus + "=" + (Expertenmodus ? "experte" : "normal"), SchluesselSzenarien + "=" + (VersuchSzenarien ? "ja" : "nein")]);
     }
 }

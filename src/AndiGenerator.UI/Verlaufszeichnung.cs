@@ -61,10 +61,16 @@ internal sealed class Verlaufszeichnung
         meilensteine = verlauf.Meilensteine;
         this.flaeche = flaeche;
         ende = Math.Max(1, punkte[^1].Sekunden);
-        automodus = punkte.Any(p => p.A is not null);
+
+        // Im Automodus auch dann die Stufen, wenn noch keine Verstöße bekannt sind (Peter, 12.11.2026: sonst sprang die Ansicht zu
+        // den Kosten, solange der Plan Spiele ohne gültigen Termin hatte).
+        automodus = punkte.Any(p => p.A is not null || p.Phase.Length > 0);
         kopfBreite = flaeche.Width < 760 ? 112 : 150;
         zaehlerBreite = flaeche.Width < 900 ? 0 : 150;
     }
+
+    /// <summary>Holt einen Wert, der angibt, ob die Zeichnung die Stufen des Automodus zeigt (sonst die Kosten).</summary>
+    public bool ZeigtStufen => automodus;
 
     private double PlotLinks => flaeche.Left + kopfBreite + Skala;
 
@@ -83,6 +89,13 @@ internal sealed class Verlaufszeichnung
         Spur[] spuren = automodus
             ? [new Spur("A · muss", p => p.A, p => p.SchrankeA, v => v.A, Ganz), new Spur("B · soll", p => p.B, p => p.SchrankeB, v => v.B, Ganz), new Spur("C · wird geglättet", p => p.C, _ => null, v => v.C, Ganz)]
             : [new Spur("Kosten", p => p.Kosten is >= 0 and < 1e10 ? p.Kosten : null, _ => null, v => v.Kosten is >= 0 and < 1e10 ? v.Kosten : null, Kostenanzeige.Kurz)];
+
+        // Spiele ohne gültigen Termin als eigene Spur vorn, solange es sie im Lauf gab: Mit ihnen hat der Plan weniger Spiele mit
+        // Termin und deshalb oft weniger Verstöße – die Spur erklärt, warum A, B und C dann steigen.
+        if (automodus && punkte.Any(p => p.Harte > 0))
+        {
+            spuren = [new Spur("ohne gültigen Termin", p => p.A is null && p.Harte == 0 ? null : p.Harte, _ => null, _ => null, Ganz), .. spuren];
+        }
 
         List<List<Meilenstein>> fahnenzeilen = Fahnenzeilen();
         double oben = flaeche.Top + Legende + (fahnenzeilen.Count * Fahnenzeile) + 8;

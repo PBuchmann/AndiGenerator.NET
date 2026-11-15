@@ -114,11 +114,12 @@ public sealed class GenerierungsanzeigeTests
     }
 
     /// <summary>
-    /// Ein Plan mit Spielen ohne gültigen Termin (zu Beginn der Basisoptimierung) erscheint im Verlauf nicht: Er hat weniger
-    /// Verstöße, und die Treppe sähe aus, als wäre ein besserer Plan verloren gegangen.
+    /// Ein Plan mit Spielen ohne gültigen Termin erscheint im Verlauf mit seinen Verstößen, die Spiele ohne Termin zählen extra
+    /// (Peter, 12.11.2026): Vorher fiel er weg, und hatte der beste Plan den ganzen Lauf harte Fehler, zeigte der Verlauf die
+    /// Kosten statt der Stufen des Automodus.
     /// </summary>
     [Fact]
-    public void Plan_mit_Spielen_ohne_Termin_erscheint_im_Verlauf_ohne_Verstoesse()
+    public void Plan_mit_Spielen_ohne_Termin_zaehlt_sie_im_Verlauf_extra()
     {
         var verlauf = new Suchverlauf();
         Optimierungsstand Basis(int a, int harte)
@@ -131,7 +132,9 @@ public sealed class GenerierungsanzeigeTests
         verlauf.Hinzufuegen(Basis(12, 40), 1);
         verlauf.Hinzufuegen(Basis(40, 0), 2);
 
-        Assert.Equal([null, 40], verlauf.Punkte.Select(p => p.A));
+        Assert.Equal([12, 40], verlauf.Punkte.Select(p => p.A));
+        Assert.Equal([40, 0], verlauf.Punkte.Select(p => p.Harte));
+        Assert.All(verlauf.Punkte, p => Assert.Equal("Basisoptimierung", p.Phase));
     }
 
     private static Optimierungsstand Stand(double kosten) =>

@@ -99,9 +99,24 @@ internal sealed class Zaehlziel
             }
 
             int summe = 0;
-            for (int t = 0; t < plan.D.N; t++)
+            if (art == (int)MannschaftsKostenart.Heimkoppel)
             {
-                summe += Math.Max(0, plan.KostenAnzahl[(t * KernDefinition.AnzahlArten) + art]);
+                // „Unbedingt“ zählt in der Stufe von Heimkoppel, „wenn möglich“ in seiner eigenen (Peter, 12.11.2026).
+                int weich = 0;
+                for (int t = 0; t < plan.D.N; t++)
+                {
+                    summe += plan.KoppelHart[t];
+                    weich += plan.KoppelWeich[t];
+                }
+
+                Zuordnen(Kostenkriterium.HeimkoppelWennMoeglich, weich, ref a, ref b, ref c);
+            }
+            else
+            {
+                for (int t = 0; t < plan.D.N; t++)
+                {
+                    summe += Math.Max(0, plan.KostenAnzahl[(t * KernDefinition.AnzahlArten) + art]);
+                }
             }
 
             switch (stufen[art])

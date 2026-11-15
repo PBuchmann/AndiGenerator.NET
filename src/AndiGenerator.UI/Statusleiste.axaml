@@ -11,6 +11,7 @@
       <Border ClipToBounds="True" VerticalAlignment="Center">
       <StackPanel Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
         <!-- Die Statuszeile mit dem Stand des Laufs steht schon im Kopf und entfällt hier. Führung „Schritt für Schritt“: der nächste Schritt, der zur Lage passt; ein Klick öffnet die Begleitleiste -->
+        <Panel IsVisible="{Binding IstExperte}">
         <Button Classes="link" Command="{Binding FuehrungCommand}" IsVisible="{Binding HatFuehrungsHinweis}" Padding="4,0"
                 ToolTip.Tip="Schritt für Schritt öffnen (F1)">
           <StackPanel Orientation="Horizontal" Spacing="6">
@@ -18,6 +19,7 @@
             <TextBlock Text="{Binding FuehrungsHinweis}" FontSize="11" VerticalAlignment="Center" />
           </StackPanel>
         </Button>
+        </Panel>
       </StackPanel>
       </Border>
       <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">

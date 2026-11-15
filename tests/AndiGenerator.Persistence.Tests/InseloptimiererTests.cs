@@ -91,15 +91,18 @@ public class InseloptimiererTests
         Assert.Equal((lenkungA.Bester.A, lenkungA.Bester.B, lenkungA.Bester.CAnzahl), (gezaehlt.A, gezaehlt.B, gezaehlt.CAnzahl));
 
         // Ändert der Staffelleiter während des Laufs die Einteilung, gibt es keine neue Basisoptimierung: Der Automodus macht
-        // beim wichtigsten geänderten Kriterium weiter: Auswärtskoppel von B1 nach A2 wird zuerst und allein gedrängt.
+        // beim wichtigsten geänderten Kriterium weiter: Sperrtermine von B3 nach A2 wird zuerst und allein gedrängt.
         using var optimierer = new Inseloptimierer(staffel, Berechnungsoptionen.Standard, einstellungen);
         optimierer.Rechnen(80_000);
-        optimierer.EinteilungAendern(Stufeneinteilung.Standard.Platzieren(Kostenkriterium.Auswaertskoppel, Kostenkriterium.Hallenbelegung, davor: true));
+        optimierer.EinteilungAendern(Stufeneinteilung.Standard.Platzieren(Kostenkriterium.Sperrtermine, Kostenkriterium.Hallenbelegung, davor: true));
         Lenkungsstand geaendert = Assert.IsType<Lenkungsstand>(optimierer.Lenkung);
         Assert.NotNull(geaendert.Basis);
         Assert.Equal("Optimierung Stufe A", geaendert.Bezeichnung);
-        Assert.Equal([Kostenkriterium.Auswaertskoppel], geaendert.Kriterien);
-        Assert.EndsWith("ab Auswaertskoppel", geaendert.Aenderungen[^1], StringComparison.Ordinal);
+        Assert.Equal([Kostenkriterium.Sperrtermine], geaendert.Kriterien);
+
+        // Zählt die Suche schon die Verstöße, geht es ohne „ab …“ beim Zählen weiter (A zuerst); sonst beim Drängen ab dem Kriterium.
+        Assert.Contains(geaendert.Aenderungen, z => z.Contains("Einteilung geändert", StringComparison.Ordinal)
+            && (z.EndsWith("ab Sperrtermine", StringComparison.Ordinal) || z.EndsWith("weiter bei Zählen", StringComparison.Ordinal)));
 
         // Festlegung (gewählte Alternative): Jeder Verstoß über einer Obergrenze zählt wie ein harter Fehler; aufgehoben wieder nicht.
         using var fest = new Inseloptimierer(staffel, Berechnungsoptionen.Standard, einstellungen);
@@ -115,6 +118,20 @@ public class InseloptimiererTests
         Assert.Null(aufgehoben.Festgelegt);
         Assert.Equal(vorher.Harte, aufgehoben.Bester.Harte);
 
+        // Grenzen des Staffelleiters (Peter, 09.11.2026): Jeder Verstoß über einer Grenze zählt wie ein harter Fehler, Stufe A
+        // drängt ihn zuerst heraus; ohne Grenze wieder nicht. A und B bleiben dabei offen (keine Festlegung).
+        double[] anzahl = Stufeneinteilung.Anzahlen(Referenzbewertung.Bewerten(staffel with { BestehenderSpielplan = fest.BesterStand().Spiele }, Berechnungsoptionen.Standard)).Anzahl;
+        Kostenkriterium begrenzt = voll.B.Concat(voll.C).Where(Stufeneinteilung.HatAnzahl).First(k => anzahl[(int)k] >= 2);
+        int ueber = (int)Math.Ceiling(anzahl[(int)begrenzt]) - 1;
+        fest.GrenzenSetzen(new Dictionary<Kostenkriterium, int> { [begrenzt] = 1 });
+        Lenkungsstand mitGrenze = Assert.IsType<Lenkungsstand>(fest.Lenkung);
+        Assert.Null(mitGrenze.Festgelegt);
+        Assert.Equal(aufgehoben.Bester.Harte + ueber, mitGrenze.Bester.Harte);
+        Assert.Equal("Optimierung Stufe A", mitGrenze.Bezeichnung);
+        Assert.Contains(mitGrenze.Aenderungen, z => z.Contains($"Grenzen: {begrenzt} ≤ 1", StringComparison.Ordinal));
+        fest.GrenzenSetzen(null);
+        Assert.Equal(aufgehoben.Bester.Harte, Assert.IsType<Lenkungsstand>(fest.Lenkung).Bester.Harte);
+
         // Zählt die Suche beim Glätten schon und rückt ein Kriterium von C nach B, zählt sie gleich nach der neuen Einteilung
         // weiter – kein Drängen mit den Kosten des Originals, bei dem die Inseln Verstöße in A gegen B tauschten.
         fest.Festlegen(voll.A.Concat(voll.B).ToDictionary(k => k, _ => 9999), "Test");
@@ -129,12 +146,13 @@ public class InseloptimiererTests
         Assert.Equal("Optimierung Stufe C", fest.Lenkung?.Bezeichnung);
 
         // Feststeckende Inseln beginnen reihum mit einem anderen Startverfahren neu (ohne Teilneuplanung statt ihres Plans
-        // „Mannschaften“).
+        // „Mannschaften“). Zählt die Suche schon mit später Annahme, ist es die Reihe mit Stößen am besten Plan.
         fest.Rechnen(40_000);
         IReadOnlyList<Startstatistik> starts = fest.Maschinenraum.Starts ?? [];
         Assert.True(starts.Count >= 2, string.Join(", ", starts));
-        Assert.Contains(starts, x => x.Verfahren == Startverfahren.Spiele);
-        Assert.Contains(starts, x => x.Verfahren == Startverfahren.Zeitfenster);
+        bool reihe = starts.Any(x => x.Verfahren == Startverfahren.Spiele) && starts.Any(x => x.Verfahren == Startverfahren.Zeitfenster);
+        bool reiheSpaet = starts.Any(x => x.Verfahren == Startverfahren.Stoss);
+        Assert.True(reihe || reiheSpaet, string.Join(", ", starts));
         Assert.All(starts, x => Assert.True(x.Starts > 0));
         Assert.Contains(fest.Maschinenraum.Inseln, i => i.Start is not null);
 

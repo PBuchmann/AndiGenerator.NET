@@ -15,7 +15,7 @@ namespace AndiGenerator.Engine.Schranke;
 
 /// <summary>
 /// Teilneuplanung (MIGRATIONSPLAN O7 Schritt 3, „LNS“): Vom gegebenen Plan bleibt der größte Teil fest; ein Ausschnitt wird mit
-/// HiGHS neu geplant – alle Spiele einiger Mannschaften (zufällig gewählt oder gezielt die mit den meisten C-Verstößen) oder
+/// HiGHS neu geplant – alle Spiele einiger Mannschaften (zufällig gewählt oder gezielt die mit den meisten Verstößen in B und C) oder
 /// alle Spiele eines Zeitfensters von einigen Wochen. Art und Größe, die zuletzt die meisten Erfolge je Sekunde brachten, werden
 /// öfter gewählt.
 /// Bedingung: die Summen der Stufen A und B werden nicht schlechter; Ziel: weniger Verstöße in C – die Spieltage genau wie die
@@ -35,17 +35,29 @@ public sealed partial class Ligaschranke
     private const int GewichtB = 20;
 
     /// <summary>
-    /// Je Mannschaft die Verstöße in C eines Plans (nach der Kostenfunktion; je Plan einmal berechnet) – für gezielte Ausschnitte
-    /// (<see cref="Neuplanungseinstellungen.Verstoesse"/>).
+    /// Höchstens so lange darf das Ergänzen der Hilfsspalten zu einem Plan dauern (Ansetzungen fest). Es endet, sobald es eine
+    /// Lösung gibt und die Zeit je Schritt um ist – sonst passte der Plan unter Last schon nach 2 s „nicht ins Modell“ (Peter,
+    /// 08.11.2026: Tests der Teilneuplanung im vollen Lauf), und die Teilneuplanung begann gar nicht.
+    /// </summary>
+    private static readonly TimeSpan ErgaenzenHoechstens = TimeSpan.FromSeconds(60);
+
+    /// <summary>
+    /// Je Mannschaft die Verstöße in B (mal <see cref="GewichtB"/>, wie im Ziel der Teilneuplanung) und C eines Plans (nach der
+    /// Kostenfunktion; je Plan einmal berechnet) – für gezielte Ausschnitte (<see cref="Neuplanungseinstellungen.Verstoesse"/>).
+    /// Vorher zählte nur C: Die gezielten Ausschnitte trafen Mannschaften mit B-Verstößen (parallele Spiele, Sperrtermine) nur
+    /// zufällig, und B blieb weit über der Grenze (Peter, 08.11.2026).
     /// </summary>
     /// <param name="staffel">Die Staffel.</param>
     /// <param name="optionen">Die Optionen.</param>
-    /// <param name="einteilung">Die Einteilung (ihre Stufe C zählt).</param>
+    /// <param name="einteilung">Die Einteilung (ihre Stufen B und C zählen).</param>
     /// <returns>Die Funktion.</returns>
-    public static Func<IReadOnlyList<Spiel>, IReadOnlyDictionary<string, int>> VerstoesseInC(Staffel staffel, Berechnungsoptionen optionen, Stufeneinteilung einteilung)
+    public static Func<IReadOnlyList<Spiel>, IReadOnlyDictionary<string, int>> VerstoesseJeMannschaft(Staffel staffel, Berechnungsoptionen optionen, Stufeneinteilung einteilung)
     {
         ArgumentNullException.ThrowIfNull(einteilung);
-        int[] c = einteilung.Vervollstaendigt().C.Select(k => (int)k).Where(k => k < Berechnungsoptionen.AnzahlKostenarten).ToArray();
+        Stufeneinteilung voll = einteilung.Vervollstaendigt();
+        static bool JeMannschaft(Kostenkriterium k) => (int)k < Berechnungsoptionen.AnzahlKostenarten || k == Kostenkriterium.HeimkoppelWennMoeglich;
+        Kostenkriterium[] b = [.. voll.B.Where(JeMannschaft)];
+        Kostenkriterium[] c = [.. voll.C.Where(JeMannschaft)];
         var sperre = new Lock();
         (IReadOnlyList<Spiel>? Plan, IReadOnlyDictionary<string, int> Je) zuletzt = (null, new Dictionary<string, int>());
         return plan =>
@@ -59,7 +71,19 @@ public sealed partial class Ligaschranke
             }
 
             Planbewertung bewertung = Referenzbewertung.Bewerten(staffel with { BestehenderSpielplan = plan }, optionen);
-            Dictionary<string, int> je = bewertung.Mannschaften.ToDictionary(m => m.Name, m => c.Sum(k => Math.Max(0, m.JeKostenart[k].Anzahl)));
+
+            // Heimkoppel getrennt nach „unbedingt“ und „wenn möglich“ (wie der Automodus).
+            IReadOnlyList<Koppelstand>? koppeln = bewertung.Zusatz?.Koppeln;
+            int Anzahl(Mannschaftsbewertung m, int t, Kostenkriterium k) => (k, koppeln) switch
+            {
+                (Kostenkriterium.Heimkoppel, { } kp) when t < kp.Count => kp[t].Hart,
+                (Kostenkriterium.HeimkoppelWennMoeglich, { } kp) when t < kp.Count => kp[t].Weich,
+                (Kostenkriterium.HeimkoppelWennMoeglich, _) => 0,
+                _ => Math.Max(0, m.JeKostenart[(int)k].Anzahl),
+            };
+            Dictionary<string, int> je = bewertung.Mannschaften
+                .Select((m, t) => (m.Name, Wert: (GewichtB * b.Sum(k => Anzahl(m, t, k))) + c.Sum(k => Anzahl(m, t, k))))
+                .ToDictionary(x => x.Name, x => x.Wert);
             lock (sperre)
             {
                 zuletzt = (plan, je);
@@ -107,12 +131,41 @@ public sealed partial class Ligaschranke
             return "Für die Corona-Rückrunde gibt es die Schranke nicht.";
         }
 
-        if (d.Rundenplanung != Rundenplanung.Beide && d.Doppelrunde)
+        if (d.Vorgegeben.Length == 0)
         {
-            return "Für eine halbe Doppelrunde gibt es die Schranke noch nicht.";
+            return null;
         }
 
-        return d.Vorgegeben.Length > 0 ? "Vorgegebene Spiele werden von der Schranke noch nicht berücksichtigt." : null;
+        bool Passt(FesterTermin v) => Enumerable.Range(d.WunschStart[v.Heim], d.WunschStart[v.Heim + 1] - d.WunschStart[v.Heim])
+            .Any(w => d.WunschInPlanung[w] && !d.WunschSpielfrei[w] && Math.Abs(d.WunschDatum[w] - v.Datum) < 1e-4);
+        if (d.Vorgegeben.Any(v => !Passt(v)))
+        {
+            return "Ein Vorgabespiel liegt nicht auf einem Spieltermin der Planung.";
+        }
+
+        if (d.Rundenplanung == Rundenplanung.Beide)
+        {
+            return null;
+        }
+
+        // Halbrunde, nur Vor- oder Rückrunde: Je Paarung gibt es die Hälfte ihrer Spiele (eins, bei Doppelrunde zwei), je Richtung
+        // höchstens so viele, wie nach den festen Spielen offen sind. Mehr Vorgabespiele passen nicht zur Rundenplanung.
+        FesterTermin[] feste = d.Rundenplanung == Rundenplanung.NurRueckrunde
+            ? d.Bestehend.Where(f => f.Datum != 0.0 && !d.IstInZuPlanenderRunde(f.Datum)).ToArray()
+            : [];
+        foreach (IGrouping<(int, int), FesterTermin> paarung in d.Vorgegeben.GroupBy(v => (Math.Min(v.Heim, v.Gast), Math.Max(v.Heim, v.Gast))))
+        {
+            (int a, int b) = paarung.Key;
+            int halb = (d.Paarung[(a * d.N) + b].Length + d.Paarung[(b * d.N) + a].Length) / 2;
+            bool zuViel = paarung.Count() > halb || paarung.GroupBy(v => (v.Heim, v.Gast)).Any(r =>
+                r.Count() + feste.Count(f => f.Heim == r.Key.Heim && f.Gast == r.Key.Gast) > d.Paarung[(r.Key.Heim * d.N) + r.Key.Gast].Length);
+            if (zuViel)
+            {
+                return $"Vorgabespiele passen nicht zur Rundenplanung: {d.Name[a]} – {d.Name[b]} hat mehr Vorgabespiele, als die geplante Runde Spiele hat.";
+            }
+        }
+
+        return null;
     }
 
     /// <summary>Der Wert eines Ziels in einer Lösung (Spalten, die die Lösung noch nicht kennt, zählen 0).</summary>
@@ -211,7 +264,19 @@ public sealed partial class Ligaschranke
         }
 
         List<(int Spalte, double Faktor)> alles = Zusammenfassen(a.Concat(b).Concat(c).SelectMany(z => z));
-        (_, _, double[]? aktuell, _) = Minimieren(modell, alles, loeser, e.JeSchritt);
+
+        // Hilfsspalten zu festen Ansetzungen ergänzen: wie ein Schritt, aber ohne Lösung über die Zeit je Schritt hinaus (bis zur
+        // ersten Lösung, höchstens ErgaenzenHoechstens); die zuletzt gemeldete Lösung gilt, wenn HiGHS bei Abbruch keine liefert.
+        double[]? Ergaenzen()
+        {
+            var seit = Stopwatch.StartNew();
+            double[]? gemeldet = null;
+            TimeSpan zeitgrenze = e.JeSchritt > ErgaenzenHoechstens ? e.JeSchritt : ErgaenzenHoechstens;
+            (_, _, double[]? werte, _) = Minimieren(modell, alles, loeser, zeitgrenze, aufhoeren: () => Aufhoeren() || (Volatile.Read(ref gemeldet) is not null && seit.Elapsed >= e.JeSchritt), zwischen: w => Volatile.Write(ref gemeldet, w));
+            return werte ?? Volatile.Read(ref gemeldet);
+        }
+
+        double[]? aktuell = Ergaenzen();
         Stufenwert vorher = Bewerten(plan);
         if (aktuell is null)
         {
@@ -263,7 +328,7 @@ public sealed partial class Ligaschranke
                 modell.ZeileGrenzen(ersteBedingung + r, double.NegativeInfinity, double.PositiveInfinity);
             }
 
-            (_, _, double[]? werte, _) = Minimieren(modell, alles, loeser, e.JeSchritt, aufhoeren: Aufhoeren);
+            double[]? werte = Ergaenzen();
             double[] gilt = werte ?? aktuell;
             for (int r = 0; r < bedingt.Count; r++)
             {
@@ -281,7 +346,7 @@ public sealed partial class Ligaschranke
             return true;
         }
 
-        // Gezielt: je Art (zufällige Mannschaften, Zeitfenster, Mannschaften mit den meisten C-Verstößen) und Größe Versuche,
+        // Gezielt: je Art (zufällige Mannschaften, Zeitfenster, Mannschaften mit den meisten Verstößen in B und C) und Größe Versuche,
         // Erfolge und Sekunden (ältere zählen allmählich weniger); gewählt wird, was die meisten Erfolge je Sekunde bringt. Sonst
         // nur zufällige Mannschaften, und die Ausschnitte wachsen, wenn eine Größe eine Weile nichts mehr bringt.
         var statistik = new Dictionary<(int Art, int Groesse), (double Versuche, double Erfolge, double Sekunden)>();
@@ -390,7 +455,12 @@ public sealed partial class Ligaschranke
     private double[] Abbilden(IReadOnlyList<Spiel> plan, out int fremd)
     {
         double[] x = new double[modell.Spalten];
+
+        // Je Gruppe (Spiel bzw. Paarung) so viele Ansetzungen, wie sie Spalten „ohne Termin“ hat (bei halber Doppelrunde zwei).
+        Dictionary<int, int> platz = ohneTermin.GroupBy(u => Gruppe(u.Spiel)).ToDictionary(g => g.Key, g => g.Count());
+        var jeGruppe = new Dictionary<int, int>();
         var vergeben = new HashSet<int>();
+        bool Frei(int spiel) => !vergeben.Contains(spiel) && jeGruppe.GetValueOrDefault(Gruppe(spiel)) < platz.GetValueOrDefault(Gruppe(spiel), 1);
         fremd = 0;
         foreach (Spiel spiel in plan.Where(s => s.Zeitpunkt is not null))
         {
@@ -403,20 +473,25 @@ public sealed partial class Ligaschranke
             }
 
             int i = termine.FindIndex(t => d.SpielHeim[t.Spiel] == h && d.SpielGast[t.Spiel] == g
-                && Math.Abs(d.WunschDatum[t.Wunsch] - datum) < 1e-4 && !vergeben.Contains(Gruppe(t.Spiel)));
+                && Math.Abs(d.WunschDatum[t.Wunsch] - datum) < 1e-4 && Frei(t.Spiel));
             if (i < 0)
             {
                 fremd++;
                 continue;
             }
 
-            vergeben.Add(Gruppe(termine[i].Spiel));
+            vergeben.Add(termine[i].Spiel);
+            jeGruppe[Gruppe(termine[i].Spiel)] = jeGruppe.GetValueOrDefault(Gruppe(termine[i].Spiel)) + 1;
             x[termine[i].Spalte] = 1;
         }
 
-        foreach ((int spalte, _) in ohneTermin.Where(u => !vergeben.Contains(Gruppe(u.Spiel))))
+        // Fehlende Spiele einer Gruppe: so viele Spalten „ohne Termin“, wie Ansetzungen fehlen.
+        foreach (IGrouping<int, (int Spalte, int Spiel)> gruppe in ohneTermin.GroupBy(u => Gruppe(u.Spiel)))
         {
-            x[spalte] = 1;
+            foreach ((int spalte, _) in gruppe.Take(gruppe.Count() - jeGruppe.GetValueOrDefault(gruppe.Key)))
+            {
+                x[spalte] = 1;
+            }
         }
 
         return x;
@@ -439,7 +514,7 @@ public sealed partial class Ligaschranke
 
     /// <summary>
     /// Bildet den Ausschnitt der gewählten Art: 0 = zufällige Mannschaften, 1 = Zeitfenster, 2 = Mannschaften mit den meisten
-    /// C-Verstößen (gewichtet gezogen).
+    /// Verstößen in B und C (gewichtet gezogen).
     /// </summary>
     private (HashSet<int> Frei, string Text, int Art, int[] Wahl) AusschnittBilden(
         Random zufall,
@@ -479,7 +554,7 @@ public sealed partial class Ligaschranke
         return (frei, string.Create(CultureInfo.InvariantCulture, $"Zeitfenster {DelphiDatum.ZuDateTime(von):dd.MM.} – {DelphiDatum.ZuDateTime(bis):dd.MM.}"));
     }
 
-    /// <summary>Ausschnitt: Mannschaften gewichtet nach ihren C-Verstößen gezogen (mehr Verstöße, größere Chance).</summary>
+    /// <summary>Ausschnitt: Mannschaften gewichtet nach ihren Verstößen in B (mal 20) und C gezogen (mehr Verstöße, größere Chance).</summary>
     private (HashSet<int> Frei, string Text, int[] Wahl) MannschaftenMitVerstoessen(Random zufall, int anzahl, IReadOnlyDictionary<string, int> verstoesse, HashSet<int> belegt)
     {
         List<int> uebrig = Waehlbar(anzahl, belegt);

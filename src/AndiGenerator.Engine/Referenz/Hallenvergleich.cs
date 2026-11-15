@@ -9,7 +9,9 @@ internal static class Hallenvergleich
 {
     /// <summary>
     /// Mit <see cref="Domain.Optionen.Korrekturen.HallenNachNamen"/> nach dem Hallennamen, wenn beide bekannt sind, sonst
-    /// wie das Original nach der Spiellokal-Nummer.
+    /// wie das Original nach der Spiellokal-Nummer. Ein Heimspiel ohne Hallennamen hat schon beim Laden die Halle der übrigen
+    /// Heimspiele seiner Mannschaft bekommen (<see cref="RefMannschaft.Ersatzhalle"/>); nur wenn die Mannschaft gar keine
+    /// bekannte Halle hat, zählt noch die Nummer.
     /// </summary>
     /// <param name="nachNamen">Korrektur eingeschaltet.</param>
     /// <param name="lokalA">Spiellokal des ersten Spiels.</param>

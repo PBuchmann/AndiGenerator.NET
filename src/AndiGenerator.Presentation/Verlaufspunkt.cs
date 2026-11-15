@@ -18,6 +18,7 @@ namespace AndiGenerator.Presentation;
 /// <param name="Suche">Anteil des Prozessors für die Suche der Inseln (0 bis 1); 0, wenn nicht gemessen.</param>
 /// <param name="Highs">Anteil für HiGHS (untere Schranke, Teilneuplanung).</param>
 /// <param name="Rest">Anteil für den Rest des Programms und andere Programme.</param>
+/// <param name="Harte">Im Automodus die Spiele ohne gültigen Termin des besten Plans (0 bei der Kostenoptimierung).</param>
 public sealed record Verlaufspunkt(
     double Sekunden,
     double Kosten,
@@ -31,4 +32,5 @@ public sealed record Verlaufspunkt(
     int? SchrankeB = null,
     double Suche = 0,
     double Highs = 0,
-    double Rest = 0);
+    double Rest = 0,
+    int Harte = 0);

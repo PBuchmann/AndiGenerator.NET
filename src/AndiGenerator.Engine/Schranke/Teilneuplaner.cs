@@ -39,8 +39,22 @@ public sealed class Teilneuplaner : IDisposable
     /// <summary>So lange wartet <see cref="Dispose"/> höchstens auf das Ende.</summary>
     private static readonly TimeSpan Abschied = TimeSpan.FromSeconds(3);
 
-    /// <summary>So lange rechnet ein Lauf einer HiGHS-Linie, danach beginnt sie mit neuem Startwert an ihrem besten Plan.</summary>
-    private static readonly TimeSpan Linienlauf = TimeSpan.FromMinutes(20);
+    /// <summary>
+    /// So lange rechnet ein Lauf einer HiGHS-Linie; danach beginnt sie mit neuem Startwert am besseren Plan: ihrem eigenen oder dem
+    /// besten des Automodus. Vorher 20 Minuten nur an ihrem eigenen – die Fortschritte der Inseln kamen nie bei ihr an. Von B 34
+    /// der Inseln aus fand HiGHS in 10 Minuten B 32 (Verbandsoberliga, Peter, 08.11.2026), von seinem eigenen Plan aus nur 54.
+    /// </summary>
+    private static readonly TimeSpan Linienlauf = TimeSpan.FromMinutes(10);
+
+    /// <summary>
+    /// So lange rechnet der erste Lauf einer HiGHS-Linie (ab ihrem eigenen Plan) mindestens; danach endet er vorzeitig, sobald der
+    /// beste Plan des Automodus in A oder B besser ist als der beste der Linie – der nächste Lauf beginnt dann an ihm (Peter,
+    /// 08.11.2026: nicht erst nach <see cref="Linienlauf"/>).
+    /// </summary>
+    private static readonly TimeSpan LinienlaufMindestens = TimeSpan.FromMinutes(3);
+
+    /// <summary>So oft prüft eine Linie während eines Laufs, ob der Automodus in A oder B weiter ist.</summary>
+    private static readonly TimeSpan LinienPruefabstand = TimeSpan.FromSeconds(5);
 
     private readonly Inseloptimierer optimierer;
     private readonly Staffel staffel;
@@ -105,7 +119,7 @@ public sealed class Teilneuplaner : IDisposable
         this.arbeiter = Math.Max(1 + (2 * linienBester.Length), arbeiter ?? (Environment.ProcessorCount / 2));
         linienArbeiter = 2 * linienBester.Length;
         erlaubt = this.arbeiter;
-        verstoesse = Ligaschranke.VerstoesseInC(staffel, optionen, einteilung);
+        verstoesse = Ligaschranke.VerstoesseJeMannschaft(staffel, optionen, einteilung);
         this.warten = warten ?? (() => false);
         this.optimierer = optimierer;
         this.staffel = staffel;
@@ -163,6 +177,9 @@ public sealed class Teilneuplaner : IDisposable
             abbruch.Dispose();
         }
     }
+
+    /// <summary>Gibt an, ob <paramref name="neu"/> in den harten Fehlern, A oder B besser ist als <paramref name="alt"/> (C zählt nicht).</summary>
+    private static bool WeiterInAOderB(Stufenwert neu, Stufenwert alt) => (neu.Harte, neu.A, neu.B).CompareTo((alt.Harte, alt.A, alt.B)) < 0;
 
     private async Task Schleife(int nummer)
     {
@@ -312,8 +329,10 @@ public sealed class Teilneuplaner : IDisposable
     }
 
     /// <summary>
-    /// Eine HiGHS-Linie: lange Läufe für A und B (je <see cref="Linienlauf"/>, danach mit neuem Startwert an ihrem besten Plan),
-    /// jeder bessere Plan geht sofort an den Automodus. In der Pause ruht sie.
+    /// Eine HiGHS-Linie: lange Läufe für A und B (je höchstens <see cref="Linienlauf"/>; der erste ab ihrem eigenen Plan aus A1,
+    /// damit die Linien in verschiedenen Gegenden suchen, die weiteren ab dem besseren von ihrem und dem besten Plan des
+    /// Automodus; dann mit A höchstens wie dort und Ziel nur B). Ist der Automodus nach <see cref="LinienlaufMindestens"/> des
+    /// ersten Laufs in A oder B weiter als die Linie, endet dieser vorzeitig. Jeder bessere Plan geht sofort an den Automodus. In der Pause ruht sie.
     /// </summary>
     private async Task Linie(int linie)
     {
@@ -330,6 +349,8 @@ public sealed class Teilneuplaner : IDisposable
 
                 ISchrankenloeser l = linienloeser!(linie + (runde * linienBester.Length));
                 runde++;
+                var laufuhr = System.Diagnostics.Stopwatch.StartNew();
+                TimeSpan naechstePruefung = LinienlaufMindestens;
                 bool fertig = Ligaschranke.Linie(
                     staffel,
                     optionen,
@@ -337,10 +358,19 @@ public sealed class Teilneuplaner : IDisposable
                     einteilung,
                     () =>
                     {
+                        (IReadOnlyList<Spiel> Plan, Stufenwert? Wert)? eigener;
                         lock (sperre)
                         {
-                            return linienBester[linie]?.Plan;
+                            eigener = linienBester[linie];
                         }
+
+                        if (runde > 1 && optimierer.BesterGelenkt() is { } bester
+                            && (eigener is not { Wert: { } wert } || optimierer.IstBesser(bester.Wert, wert)))
+                        {
+                            return bester.Plan;
+                        }
+
+                        return eigener?.Plan;
                     },
                     plan =>
                     {
@@ -348,7 +378,29 @@ public sealed class Teilneuplaner : IDisposable
                         optimierer.PlanEinspielen(plan, $"HiGHS-Linie {linie + 1}");
                     },
                     Linienlauf,
-                    () => token.IsCancellationRequested || optimierer.Pausiert);
+                    () => token.IsCancellationRequested || optimierer.Pausiert || AutomodusWeiter());
+
+                // Nach der Mindestzeit (alle paar Sekunden): Ist der Automodus in A oder B weiter, endet der Lauf, und der nächste
+                // beginnt an seinem besten Plan.
+                bool AutomodusWeiter()
+                {
+                    // Nur der erste Lauf (ab dem eigenen Plan aus A1) endet vorzeitig; die weiteren beginnen am besten Plan und
+                    // brauchen ihre Zeit (von B 34 aus kamen B 33 nach 6 und B 32 nach 8½ Minuten).
+                    if (runde > 1 || laufuhr.Elapsed < naechstePruefung)
+                    {
+                        return false;
+                    }
+
+                    naechstePruefung = laufuhr.Elapsed + LinienPruefabstand;
+                    (IReadOnlyList<Spiel> Plan, Stufenwert? Wert)? eigener;
+                    lock (sperre)
+                    {
+                        eigener = linienBester[linie];
+                    }
+
+                    return optimierer.BesterGelenkt() is { } bester && (eigener is not { Wert: { } wert } || WeiterInAOderB(bester.Wert, wert));
+                }
+
                 if (fertig)
                 {
                     // Bewiesen bestmöglich (kleine Staffel): Die Linie ist fertig, ihre Teilneuplanungen verfeinern C weiter.

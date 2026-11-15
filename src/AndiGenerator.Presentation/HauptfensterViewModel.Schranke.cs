@@ -22,17 +22,26 @@ public sealed partial class HauptfensterViewModel
     /// <summary>Ohne geöffnete Staffel: keine Schranke, kein Grund.</summary>
     private static readonly Schrankenbericht KeineSchranke = new(0, 0, [], [], []);
 
+    /// <summary>
+    /// Versuch (Peter, 07.11.2026): Gedächtnis der Schranke, solange die Staffel offen ist – leer beim Öffnen einer Staffel; ändern
+    /// sich Daten oder Optionen, beginnt es von selbst leer. Abschaltbar in den Programmeinstellungen (<c>versuch-szenarien=nein</c>).
+    /// </summary>
+    private readonly Schrankenvorrat schrankenvorrat = new();
+
     /// <summary>Wofür die Schranke berechnet wurde bzw. wird (Staffel und Optionen als Objekte, Einteilung als Text).</summary>
     private (Staffel? Staffel, Berechnungsoptionen? Optionen, string Einteilung) schrankeFuer;
+
+    /// <summary>
+    /// Nach dem Speichern der Grenzen je Kriterium: die neue Staffel (Neu) gilt für die Schranke wie die bisherige (Alt) – die
+    /// Grenzen ändern das Modell von HiGHS nicht. Sonst begann die Schranke bei jeder Grenze von vorn (Peter, 09.11.2026).
+    /// </summary>
+    private (Staffel? Neu, Staffel? Alt) gleicheSchranke;
 
     /// <summary>Die Schranke; <c>null</c>, solange sie berechnet wird.</summary>
     private Schrankenbericht? schranke = KeineSchranke;
 
     /// <summary>Die Alternativen in B der Schranke mit ihrer Bewertung (im Hintergrund bewertet).</summary>
     private IReadOnlyList<(Planalternative Alternative, Planbewertung Bewertung)> alternativen = [];
-
-    /// <summary>Festlegung des Staffelleiters (gewählte Alternative): Name und je Kriterium die Obergrenze; <c>null</c> = keine.</summary>
-    private (string Name, IReadOnlyDictionary<Kostenkriterium, int> Grenzen)? festlegung;
 
     /// <summary>Woran HiGHS gerade rechnet (leer, wenn nicht gerechnet wird).</summary>
     private string schrankeFortschritt = string.Empty;
@@ -46,6 +55,9 @@ public sealed partial class HauptfensterViewModel
     /// <summary>Bricht die laufende Rechnung ab, wenn eine neue beginnt (andere Staffel, Optionen oder Einteilung).</summary>
     private CancellationTokenSource? schrankeAbbruch;
 
+    /// <summary>Bricht die Suche nach einem anderen Plan ab (Stopp oder neuer Start).</summary>
+    private CancellationTokenSource? andererPlanAbbruch;
+
     /// <summary>
     /// Die Kriterien, die das Modell von HiGHS für die Staffel und Optionen nicht kennt (für <see cref="ModellUnbekannt"/>);
     /// <c>null</c>, solange nicht bestimmt oder ohne Modell.
@@ -55,15 +67,12 @@ public sealed partial class HauptfensterViewModel
     /// <summary>Holt, woran HiGHS gerade rechnet, z. B. <c>A3 Parallele Spiele</c>; leer, wenn nicht gerechnet wird.</summary>
     internal string SchrankeFortschritt => schrankeFortschritt;
 
-    /// <summary>Holt die Festlegung des Staffelleiters (Name und Obergrenzen je Kriterium); <c>null</c> = keine.</summary>
-    internal (string Name, IReadOnlyDictionary<Kostenkriterium, int> Grenzen)? Festlegung => festlegung;
-
     /// <summary>
     /// Holt die Kriterien, die HiGHS für die geöffnete Staffel nicht kennt: Sie bleiben in C (keine Grenze, keine Varianten – in A
     /// oder B ergäben sie keinen Sinn); leer, wenn HiGHS alle kennt; <c>null</c>, wenn HiGHS fehlt oder es noch nicht bestimmt ist.
     /// </summary>
     internal IReadOnlyList<Kostenkriterium>? ModellUnbekannt =>
-        sitzung is Plansitzung s && ReferenceEquals(modellUnbekannt.Staffel, s.Staffel) && ReferenceEquals(modellUnbekannt.Optionen, s.Optionen) ? modellUnbekannt.Unbekannt : null;
+        sitzung is Plansitzung s && ReferenceEquals(modellUnbekannt.Staffel, SchrankenStaffel(s.Staffel)) && ReferenceEquals(modellUnbekannt.Optionen, s.Optionen) ? modellUnbekannt.Unbekannt : null;
 
     /// <summary>Name einer Alternative, z. B. <c>Vorrang Heimkoppel (bestmöglich)</c>, <c>Plan B optimal</c> oder <c>Plan B1–B7 optimal</c>.</summary>
     /// <param name="alternative">Die Alternative.</param>
@@ -100,8 +109,8 @@ public sealed partial class HauptfensterViewModel
         }
 
         Stufeneinteilung einteilung = Einteilung.Vervollstaendigt();
-        (Staffel, Berechnungsoptionen, string) schluessel = (s.Staffel, s.Optionen, einteilung.Text());
-        if (!ReferenceEquals(schrankeFuer.Staffel, s.Staffel) || !ReferenceEquals(schrankeFuer.Optionen, s.Optionen) || schrankeFuer.Einteilung != schluessel.Item3)
+        (Staffel, Berechnungsoptionen, string) schluessel = (SchrankenStaffel(s.Staffel), s.Optionen, einteilung.Text());
+        if (!ReferenceEquals(schrankeFuer.Staffel, schluessel.Item1) || !ReferenceEquals(schrankeFuer.Optionen, s.Optionen) || schrankeFuer.Einteilung != schluessel.Item3)
         {
             schrankeFuer = schluessel;
             schranke = null;
@@ -118,116 +127,14 @@ public sealed partial class HauptfensterViewModel
     /// <returns>Die Alternativen.</returns>
     internal IReadOnlyList<(Planalternative Alternative, Planbewertung Bewertung)> AlternativenHolen() => schranke is null ? [] : alternativen;
 
-    /// <summary>
-    /// Holt die B-Varianten, die gegenüber dem Plan etwas besser machen (siehe <see cref="Variantenauswahl"/>) – nur sie stehen
-    /// zur Wahl.
-    /// </summary>
-    /// <param name="angezeigt">Der Plan, mit dem verglichen wird; <c>null</c> = der laufende.</param>
-    /// <returns>Die Varianten mit einer Besonderheit.</returns>
-    internal IReadOnlyList<(Planalternative Alternative, Planbewertung Bewertung)> BesondereVarianten(Planstand? angezeigt) =>
-        Variantenauswahl.Besondere(AlternativenHolen(), (angezeigt ?? laufenderStand)?.Bewertung, Einteilung);
-
-    /// <summary>
-    /// Zeigt die Alternativen in B im bildschirmfüllenden Dialog, zuerst ausgewählt <paramref name="start"/>; übernimmt der
-    /// Staffelleiter eine, sind A und B damit festgelegt.
-    /// </summary>
-    /// <param name="start">Die Alternative, die zuerst ausgewählt ist.</param>
-    /// <param name="angezeigt">Der Plan, mit dem verglichen wird (der in der Qualitätsansicht angezeigte).</param>
-    /// <returns>Erledigt, wenn der Dialog geschlossen ist.</returns>
-    internal async Task AlternativenZeigenAsync(Planalternative? start, Planstand? angezeigt)
-    {
-        // Die Liste gilt für den Dialog, auch wenn währenddessen der Bericht nach der Stufe C kommt. Zur Wahl stehen nur Varianten,
-        // die gegenüber dem Plan etwas besser machen – die übrigen machten ihn nur schlechter.
-        if ((angezeigt ?? laufenderStand) is not Planstand aktuell)
-        {
-            return;
-        }
-
-        int alle = AlternativenHolen().Count;
-        IReadOnlyList<(Planalternative Alternative, Planbewertung Bewertung)> liste = BesondereVarianten(aktuell);
-        if (liste.Count == 0)
-        {
-            return;
-        }
-
-        string ausgeblendet = alle > liste.Count
-            ? string.Create(CultureInfo.GetCultureInfo("de-DE"), $"{alle - liste.Count} weitere Varianten sind ausgeblendet: Der aktuelle Plan ist in ihrem Kriterium schon so gut oder besser.")
-            : string.Empty;
-        string hinweis = string.Join(" ", new[] { UnbekanntHinweis(), ausgeblendet }.Where(t => t.Length > 0));
-
-        var dialog = new AlternativendialogViewModel(
-            aktuell,
-            liste,
-            start,
-            Einteilung,
-            (plan, k) => Kriteriumsdetails(false, k, plan),
-            Laeuft && dienst.Automodus,
-            hinweis);
-        if (await oberflaeche.AlternativenZeigenAsync(dialog) && dialog.Gewaehlt is { } gewaehlt
-            && liste.FirstOrDefault(a => ReferenceEquals(a.Alternative, gewaehlt)) is { Alternative: not null } paar)
-        {
-            AlternativeFestlegen(paar.Alternative, paar.Bewertung);
-        }
-    }
-
-    /// <summary>
-    /// Übernimmt eine Alternative (Qualitätsansicht): A und B sind damit entschieden – kein A- oder B-Kriterium darf mehr
-    /// Verstöße haben als in ihr, der Plan wird übernommen, und der Automodus glättet nur noch C. Die Einteilung bleibt.
-    /// </summary>
-    /// <param name="alternative">Die Alternative.</param>
-    /// <param name="bewertung">Ihre Bewertung.</param>
-    internal void AlternativeFestlegen(Planalternative alternative, Planbewertung bewertung)
-    {
-        ArgumentNullException.ThrowIfNull(alternative);
-        ArgumentNullException.ThrowIfNull(bewertung);
-        Stufeneinteilung einteilung = Einteilung.Vervollstaendigt();
-        Dictionary<Kostenkriterium, int> grenzen = Planqualitaet.Kriterien(bewertung, einteilung)
-            .Where(k => k.Stufe[0] is 'A' or 'B' && k.Kriterium is not null && k.Anzahl is not null)
-            .ToDictionary(k => k.Kriterium!.Value, k => k.Anzahl!.Value);
-        string name = Alternativname(alternative);
-        festlegung = (name, grenzen);
-        dienst.Festlegen(grenzen, name, alternative.Plan);
-        foreach (QualitaetAnsichtViewModel qualitaet in ansichten.OfType<QualitaetAnsichtViewModel>())
-        {
-            qualitaet.VerfahrenGeaendert();
-        }
-    }
-
-    /// <summary>Hebt die Festlegung auf: Der Automodus drängt wieder A und B nach der Einteilung.</summary>
-    internal void FestlegungAufheben()
-    {
-        festlegung = null;
-        dienst.Festlegen(null, string.Empty, null);
-        foreach (QualitaetAnsichtViewModel qualitaet in ansichten.OfType<QualitaetAnsichtViewModel>())
-        {
-            qualitaet.VerfahrenGeaendert();
-        }
-    }
-
     /// <summary>Bewertet die Varianten in B eines Berichts (im Rechen-Thread).</summary>
     private static List<(Planalternative Alternative, Planbewertung Bewertung)> Bewerten(Schrankenbericht bericht, (Staffel Staffel, Berechnungsoptionen Optionen, string Einteilung) schluessel) =>
         (bericht.Alternativen ?? [])
             .Select(x => (x, Referenzbewertung.Bewerten(schluessel.Staffel with { BestehenderSpielplan = x.Plan }, schluessel.Optionen)))
             .ToList();
 
-    /// <summary>
-    /// Hinweis, welche A- und B-Kriterien HiGHS nicht kennt (sie fehlen in Grenzen und Varianten), z. B. <c>HiGHS kennt B8
-    /// Abstand H/A nicht: …</c>; leer, wenn es alle kennt.
-    /// </summary>
-    private string UnbekanntHinweis()
-    {
-        if (schranke is not { Unbekannt: { Count: > 0 } unbekannt })
-        {
-            return string.Empty;
-        }
-
-        Stufeneinteilung einteilung = Einteilung.Vervollstaendigt();
-        IEnumerable<string> namen = new[] { ("A", einteilung.A, 2), ("B", einteilung.B, 1) }
-            .SelectMany(s => s.Item2.Select((k, i) => (Stufe: $"{s.Item1}{i + s.Item3}", Kriterium: k)))
-            .Where(e => unbekannt.Contains(e.Kriterium))
-            .Select(e => $"{e.Stufe} {Planqualitaet.Name(e.Kriterium)}");
-        return $"HiGHS kennt {string.Join(", ", namen)} für diese Staffel nicht: In den Varianten und in der Grenze der Stufe fehlt es – „optimal“ gilt nur für die übrigen Kriterien der Stufe.";
-    }
+    /// <summary>Die Staffel, für die die Schranke gilt: nach geänderten Grenzen die bisherige (siehe <see cref="gleicheSchranke"/>).</summary>
+    private Staffel SchrankenStaffel(Staffel staffel) => ReferenceEquals(staffel, gleicheSchranke.Neu) && gleicheSchranke.Alt is { } alt ? alt : staffel;
 
     /// <summary>
     /// Automodus: Schranke und Plan aus HiGHS in die laufende Generierung übernehmen. Ist die Schranke noch nicht berechnet,
@@ -246,6 +153,57 @@ public sealed partial class HauptfensterViewModel
         foreach (Planalternative alternative in bericht.Alternativen ?? [])
         {
             dienst.PlanAnbieten(alternative.Plan, $"Alternative aus HiGHS ({Alternativname(alternative)})");
+        }
+    }
+
+    /// <summary>
+    /// Start der Generierung im Automodus. Ist die Schranke schon fertig (Neustart ohne Änderung, oder aus dem Gedächtnis), bekommt
+    /// der neue Lauf nur ihre Grenzen, nicht ihren alten Plan: HiGHS sucht einen anderen Plan mit denselben Werten in A und B
+    /// (zufällig gewichtetes C, eigener Startwert; der alte Plan nur als Startlösung) – sonst landete jeder Neustart wieder auf derselben Insel (Peter, 08.11.2026).
+    /// Rechnet HiGHS noch, geht alles wie bisher.
+    /// </summary>
+    private void BeimStartEinspielen()
+    {
+        andererPlanAbbruch?.Cancel();
+        andererPlanAbbruch?.Dispose();
+        andererPlanAbbruch = null;
+        if (!Laeuft || !dienst.Automodus || sitzung is not Plansitzung s || schrankeFortschritt.Length > 0
+            || SchrankeHolen() is not { Stufen.Count: > 0, SummeA.Gefunden: int a, SummeB.Gefunden: int b } bericht)
+        {
+            HighsEinspielen();
+            return;
+        }
+
+        int ohneTermin = bericht.Stufen.FirstOrDefault(x => x.Stufe == "A1")?.Gefunden ?? 0;
+        dienst.HighsEinspielen([], bericht.SchrankeA, bericht.SchrankeB);
+        andererPlanAbbruch = new CancellationTokenSource();
+        _ = AndererPlanAsync(s, Einteilung.Vervollstaendigt(), (ohneTermin, a, b), bericht.Plan, schrankeFuer, andererPlanAbbruch.Token);
+    }
+
+    /// <summary>Sucht im Hintergrund einen anderen Plan mit denselben Werten in A und B und bietet ihn dem Automodus an.</summary>
+    private async Task AndererPlanAsync(Plansitzung s, Stufeneinteilung einteilung, (int OhneTermin, int A, int B) werte, IReadOnlyList<Spiel> start, (Staffel? Staffel, Berechnungsoptionen? Optionen, string Einteilung) schluessel, CancellationToken abbruch)
+    {
+        void Anbieten(IReadOnlyList<Spiel> plan, bool fertig) => oberflaeche.AufOberflaeche(() =>
+        {
+            if (!abbruch.IsCancellationRequested && Laeuft && dienst.Automodus && ReferenceEquals(schrankeFuer.Staffel, schluessel.Staffel)
+                && ReferenceEquals(schrankeFuer.Optionen, schluessel.Optionen) && schrankeFuer.Einteilung == schluessel.Einteilung)
+            {
+                dienst.PlanAnbieten(plan, fertig ? "Anderer Plan aus HiGHS (Neustart)" : "Anderer Plan aus HiGHS (Zwischenstand)", inselnNachziehen: fertig);
+            }
+        });
+
+        try
+        {
+            IReadOnlyList<Spiel>? plan = await Task.Run(() => Stufenschranke.AndererPlan(s.Staffel, s.Optionen, einteilung, werte, start, () => abbruch.IsCancellationRequested, p => Anbieten(p, false)), CancellationToken.None).ConfigureAwait(false);
+            if (plan is { Count: > 0 })
+            {
+                Anbieten(plan, true);
+            }
+        }
+        catch (Exception fehler) when (fehler is InvalidOperationException or ArgumentException or DllNotFoundException or EntryPointNotFoundException)
+        {
+            // Ohne anderen Plan rechnen Inseln und Teilneuplanung wie bisher.
+            Trace.TraceWarning("Anderer Plan aus HiGHS: " + fehler.Message);
         }
     }
 
@@ -331,7 +289,7 @@ public sealed partial class HauptfensterViewModel
         }
 
         TimeSpan seit = highsFortschritt is null ? TimeSpan.Zero : Stopwatch.GetElapsedTime(highsSeit);
-        Highsanzeige anzeige = Highsanzeige.Bilden(
+        return Highsanzeige.Bilden(
             Stufenschranke.Verfuegbar,
             stand.Pausiert,
             highsFortschritt,
@@ -339,20 +297,19 @@ public sealed partial class HauptfensterViewModel
             Stufenschranke.Laufzeit,
             schranke is not null && highsFortschritt is null,
             stand.Teilneuplanung);
-        return anzeige with { Varianten = festlegung is null ? BesondereVarianten(null).Count : 0 };
     }
 
-    /// <summary>Kachel „HiGHS“: die B-Varianten im Dialog, zuerst ausgewählt der Plan mit der niedrigsten Summe in B.</summary>
-    private Task BVariantenZeigenAsync()
+    /// <summary>Liest, ob der Versuch mit Gedächtnis und Szenarien an ist (Programmeinstellungen; ohne Datei: an).</summary>
+    private bool SzenarienVersuchen()
     {
-        IReadOnlyList<(Planalternative Alternative, Planbewertung Bewertung)> liste = BesondereVarianten(null);
-        if (liste.Count == 0)
+        try
         {
-            return Task.CompletedTask;
+            return Programmeinstellungen.Laden(eigeneBasis).VersuchSzenarien;
         }
-
-        Planalternative start = liste.FirstOrDefault(e => e.Alternative.Kriterium is null).Alternative ?? liste[0].Alternative;
-        return AlternativenZeigenAsync(start, null);
+        catch (Exception fehler) when (fehler is IOException or UnauthorizedAccessException)
+        {
+            return Programmeinstellungen.Standard.VersuchSzenarien;
+        }
     }
 
     /// <summary>Gibt an, ob ein Lauf für die aktuelle Staffel, Optionen und Einteilung rechnet.</summary>
@@ -387,7 +344,8 @@ public sealed partial class HauptfensterViewModel
 
             // Vorrang für HiGHS, bis A und B fertig sind (die Teilneuplanung wartet); Startlösung ist der beste Plan der Generierung.
             dienst.HighsVorrang = true;
-            ergebnis = await Task.Run(() => Stufenschranke.Berechnen(schluessel.Staffel, schluessel.Optionen, einteilung, f => FortschrittMelden(f, schluessel), () => abbruch.IsCancellationRequested, dienst.BesterPlan), CancellationToken.None).ConfigureAwait(false);
+            Schrankenvorrat? vorrat = SzenarienVersuchen() ? schrankenvorrat : null;
+            ergebnis = await Task.Run(() => Stufenschranke.Berechnen(schluessel.Staffel, schluessel.Optionen, einteilung, f => FortschrittMelden(f, schluessel), () => abbruch.IsCancellationRequested, dienst.BesterPlan, vorrat), CancellationToken.None).ConfigureAwait(false);
 
             // Die Varianten gleich hier bewerten (nicht im Bedienfaden).
             bewertet = Bewerten(ergebnis, schluessel);

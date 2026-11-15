@@ -106,7 +106,11 @@ public static class Diagrammauswertung
     private static List<IReadOnlyList<Abstandslinie>> Abstaende(RefPlan plan, RefMannschaft m)
     {
         List<RefSpiel> spiele = m.Spiele;
-        double ideal = (double)spiele.Count / Math.Max(1, plan.Runden.Count);
+
+        // Ideal sind die Spiele je Runde. Gezählt werden nur die nötigen Spiele: Bei Halbrunde (auch halber Doppelrunde) stehen in der
+        // Liste auch die Spiele der anderen Hälfte (nicht notwendig, ohne Termin) – mit ihnen wäre das Ideal doppelt so groß (Peter,
+        // 08.11.2026). Die Abstände selbst ändern sich nicht: Spiele ohne Termin stehen am Anfang der Liste.
+        double ideal = (double)spiele.Count(s => !s.NichtNotwendig) / Math.Max(1, plan.Runden.Count);
         var erledigt = new HashSet<string>(StringComparer.Ordinal);
         var zeilen = new List<IReadOnlyList<Abstandslinie>>();
         for (int index = 0; index < spiele.Count; index++)

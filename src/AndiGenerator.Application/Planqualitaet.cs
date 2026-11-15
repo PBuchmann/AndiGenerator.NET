@@ -49,6 +49,8 @@ public static class Planqualitaet
         Kostenkriterium.Spieltagueberlappung => "Überlappung Spieltage",
         Kostenkriterium.LetzterSpieltagLaenge => "Länge letzter Spieltag",
         Kostenkriterium.LetzterSpieltagUeberlappung => "Überlappung letzter Spieltag",
+        Kostenkriterium.Heimkoppel => "Heimkoppel unbedingt",
+        Kostenkriterium.HeimkoppelWennMoeglich => "Heimkoppel wenn möglich",
         _ => Gewichtungsanzeige.Name((MannschaftsKostenart)(int)k),
     };
 
@@ -59,6 +61,13 @@ public static class Planqualitaet
         {
             // Kostenarten, die in dieser Staffel keine Rolle spielen (z. B. Setzliste ohne Setzliste), zeigt die Ansicht in C nicht.
             if (stufe == "C" && (int)k < (int)Kostenkriterium.VereinsinterneSpieleAmAnfang && !bewertung.SichtbareKostenarten.Contains((MannschaftsKostenart)(int)k))
+            {
+                continue;
+            }
+
+            // Heimkoppel „wenn möglich“ nur, wenn es solche Wünsche gibt (in C wie die übrigen Kostenarten ohne Rolle).
+            if (stufe == "C" && k == Kostenkriterium.HeimkoppelWennMoeglich
+                && (!bewertung.SichtbareKostenarten.Contains(MannschaftsKostenart.Heimkoppel) || bewertung.Zusatz?.Koppeln?.Sum(x => x.SollWeich) is null or 0))
             {
                 continue;
             }
@@ -80,6 +89,7 @@ public static class Planqualitaet
             Anzahl = bewertung.Zusatz is { } z && Kostenart(bewertung, stufe, MannschaftsKostenart.Spielverteilung).Kosten > 0 ? z.Spielverteilung.Sum() : 0,
         },
         Kostenkriterium.WechselHeimAuswaerts => Wechsel(bewertung, stufe, k),
+        Kostenkriterium.Heimkoppel or Kostenkriterium.HeimkoppelWennMoeglich => Koppel(bewertung, stufe, k),
         _ => Kostenart(bewertung, stufe, (MannschaftsKostenart)(int)k) with { Kriterium = k },
     };
 
@@ -90,6 +100,24 @@ public static class Planqualitaet
         return q.Anzahl is int a && a > 0
             ? q with { Anzahl = Enumerable.Range(0, bewertung.Mannschaften.Count).Sum(bewertung.WechselAnzahl) }
             : q;
+    }
+
+    /// <summary>
+    /// Heimkoppel getrennt nach „unbedingt“ und „wenn möglich“ (Peter, 12.11.2026): Anzahl und Gesamtzahl aus der Zusatzzählung;
+    /// die Kosten des Originals stehen bei „unbedingt“ (es rechnet beide zusammen).
+    /// </summary>
+    private static Qualitaetskriterium Koppel(Planbewertung bewertung, string stufe, Kostenkriterium k)
+    {
+        Qualitaetskriterium q = Kostenart(bewertung, stufe, MannschaftsKostenart.Heimkoppel) with { Kriterium = k, Name = Name(k) };
+        bool hart = k == Kostenkriterium.Heimkoppel;
+        if (bewertung.Zusatz?.Koppeln is not { } koppeln)
+        {
+            return hart ? q : q with { Anzahl = 0, Gesamtzahl = 0, Kosten = 0 };
+        }
+
+        return hart
+            ? q with { Anzahl = koppeln.Sum(x => x.Hart), Gesamtzahl = koppeln.Sum(x => x.SollHart) }
+            : q with { Anzahl = koppeln.Sum(x => x.Weich), Gesamtzahl = koppeln.Sum(x => x.SollWeich), Kosten = 0 };
     }
 
     /// <summary>Kriterium der Spieltage: Anzahl aus der Zusatzzählung (nur, wenn es Kosten gibt).</summary>

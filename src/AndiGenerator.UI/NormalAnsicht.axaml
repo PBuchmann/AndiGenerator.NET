@@ -4,7 +4,7 @@
              xmlns:ui="using:AndiGenerator.UI"
              x:Class="AndiGenerator.UI.NormalAnsicht"
              x:DataType="p:HauptfensterViewModel">
-  <!-- Der normale Modus (Peter, 29.10.2026; Entwurf „Einfacher Modus“, Seiten 1, 2D und 3): Dateien → Planung → Ergebnis. -->
+  <!-- Der normale Modus (Peter, 10.11.2026): Dateien → geführte Planung mit dem Automodus → Ergebnis mit Belegen. -->
   <UserControl.Styles>
     <Style Selector="Border.normalkarte">
       <Setter Property="Background" Value="{StaticResource Flaeche}" />
@@ -35,20 +35,48 @@
       <Setter Property="Foreground" Value="{StaticResource AkzentDunkel}" />
       <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
-    <Style Selector="Button.wicht">
-      <Setter Property="Width" Value="26" />
-      <Setter Property="Height" Value="26" />
-      <Setter Property="Padding" Value="0" />
-      <Setter Property="CornerRadius" Value="6" />
+    <Style Selector="Button.kriterium">
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="Padding" Value="8,5" />
+      <Setter Property="CornerRadius" Value="8" />
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="BorderBrush" Value="Transparent" />
-      <Setter Property="HorizontalContentAlignment" Value="Center" />
-      <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
-    <Style Selector="Button.wicht.aktiv">
-      <Setter Property="Background" Value="{StaticResource AkzentHell}" />
+    <Style Selector="Button.kriterium:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource Schwebe}" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.kriterium.gewaehlt">
+      <Setter Property="Background" Value="#F3F7FC" />
+      <Setter Property="BorderBrush" Value="#C9DAF0" />
+    </Style>
+    <Style Selector="Button.kriterium.gewaehlt:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#F3F7FC" />
+      <Setter Property="BorderBrush" Value="#C9DAF0" />
+    </Style>
+    <Style Selector="Button.klein">
+      <Setter Property="Padding" Value="9,3" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.schrittpunkt">
+      <Setter Property="Width" Value="26" />
+      <Setter Property="Height" Value="26" />
+      <Setter Property="CornerRadius" Value="13" />
+      <Setter Property="BorderThickness" Value="2" />
+      <Setter Property="BorderBrush" Value="#C9C6BE" />
+      <Setter Property="Background" Value="{StaticResource Flaeche}" />
+    </Style>
+    <Style Selector="Border.schrittpunkt.aktiv">
       <Setter Property="BorderBrush" Value="{StaticResource Akzent}" />
+      <Setter Property="Background" Value="{StaticResource AkzentHell}" />
+    </Style>
+    <Style Selector="Border.schrittpunkt.erledigt">
+      <Setter Property="BorderBrush" Value="{StaticResource Gut}" />
+      <Setter Property="Background" Value="#E3F1E8" />
     </Style>
     <Style Selector="Border.ablage">
       <Setter Property="BorderBrush" Value="#9DB5D3" />
@@ -79,31 +107,25 @@
         </StackPanel>
         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
           <Button Classes="gross" Command="{Binding Normal.PauseCommand}" IsVisible="{Binding Normal.ZeigtPlanung}"
-                  ToolTip.Tip="Pause hält die Suche an. Weiter startet eine neue Suche; der beste Plan bleibt erhalten und zählt weiter.">
+                  ToolTip.Tip="Pause hält die Suche an, „Weiter“ setzt sie fort. Der beste Plan bleibt erhalten.">
             <StackPanel Orientation="Horizontal" Spacing="7">
               <ui:Symbol Daten="{StaticResource SymbolPause}" Groesse="14" IsVisible="{Binding Normal.Rechnet}" />
               <ui:Symbol Daten="{StaticResource SymbolStart}" Groesse="14" IsVisible="{Binding Normal.Pausiert}" />
               <TextBlock Text="{Binding Normal.PauseText}" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
-          <Button Classes="gross" Command="{Binding Normal.NeuStartenCommand}" IsVisible="{Binding Normal.ZeigtPlanung}"
-                  ToolTip.Tip="Die Planung beginnt von vorn. Der beste Plan bleibt erhalten und wird nur durch einen besseren ersetzt.">
-            <StackPanel Orientation="Horizontal" Spacing="7">
-              <ui:Symbol Daten="{StaticResource SymbolNeustart}" Groesse="14" />
-              <TextBlock Text="Neu starten" VerticalAlignment="Center" />
-            </StackPanel>
-          </Button>
           <Button Classes="gross primaer" Command="{Binding Normal.FertigCommand}" IsVisible="{Binding Normal.ZeigtPlanung}"
-                  ToolTip.Tip="Die Planung beenden und das Ergebnis ansehen. Der beste Plan bleibt erhalten; ein bisher besserer wird nicht ersetzt.">
+                  ToolTip.Tip="Die Planung beenden und den besten Plan übernehmen. Ein früher gespeicherter, besserer Plan wird nicht ersetzt.">
             <StackPanel Orientation="Horizontal" Spacing="7">
-              <ui:Symbol Daten="{StaticResource SymbolStopp}" Groesse="14" Farbe="White" />
-              <TextBlock Text="Beenden" VerticalAlignment="Center" />
+              <ui:Symbol Daten="{StaticResource SymbolHaken}" Groesse="14" Farbe="White" />
+              <TextBlock Text="Fertig – Plan übernehmen" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
           <Button Classes="gross" Width="40" Padding="0" HorizontalContentAlignment="Center" ToolTip.Tip="Weitere Funktionen">
             <ui:Symbol Daten="{StaticResource SymbolMenue}" />
             <Button.Flyout>
               <MenuFlyout Placement="BottomEdgeAlignedRight">
+                <MenuItem Header="Einstellungen durchgehen …" Command="{Binding Normal.EinstellungenCommand}" />
                 <MenuItem Header="Andere Staffel öffnen …" Command="{Binding Normal.OeffnenCommand}" />
                 <MenuItem Header="Wünsche der Vereine ändern (Spielplandaten) …" Command="{Binding Normal.DatenCommand}" />
                 <MenuItem Header="Staffel schließen" Command="{Binding SchliessenCommand}" />
@@ -189,7 +211,7 @@
           </Border>
 
           <Grid ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding IstGeoeffnet}">
-            <Button Classes="link" Command="{Binding Normal.EinrichtungPruefenCommand}" IsVisible="{Binding ZeigtEinrichtung}" Content="Einrichtung prüfen (für Fortgeschrittene)" VerticalAlignment="Center" />
+            <Button Classes="link" Command="{Binding Normal.EinstellungenCommand}" Content="Einstellungen durchgehen …" VerticalAlignment="Center" />
             <Button Grid.Column="2" Classes="gross primaer" Command="{Binding Normal.PlanErstellenCommand}" Padding="22,0" Height="40">
               <StackPanel Orientation="Horizontal" Spacing="8">
                 <ui:Symbol Daten="{StaticResource SymbolStart}" Gefuellt="True" Farbe="White" Groesse="14" />
@@ -222,164 +244,210 @@
         </StackPanel>
       </ScrollViewer>
 
-      <!-- Seite 2: die Planung läuft (Entwurf 2D: Balken mit bewiesenen Grenzen, Probleme, Vergleich) -->
-      <Grid IsVisible="{Binding Normal.ZeigtPlanung}" RowDefinitions="Auto,*" Margin="24,16,24,16">
-        <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,0,0,12">
-          <TextBlock Text="Der Plan wird besser" FontSize="20" FontWeight="Bold" VerticalAlignment="Bottom" />
-          <TextBlock Text="{Binding Normal.Laufzeit}" Foreground="{StaticResource Tinte2}" VerticalAlignment="Bottom" Margin="0,0,0,2" />
-        </StackPanel>
-        <Grid Grid.Row="1" RowDefinitions="Auto,*">
-        <Border Background="#ECEAE4" CornerRadius="8" Padding="3" HorizontalAlignment="Left" Margin="0,0,0,12">
+      <!-- Seite 2: die geführte Planung (Automodus): Schritte, Rat, Kriterien je Stufe, rechts das gewählte Kriterium erklärt -->
+      <Grid IsVisible="{Binding Normal.ZeigtPlanung}" RowDefinitions="Auto,Auto,Auto,Auto,*" Margin="24,14,24,14">
+        <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,10">
+          <TextBlock Text="Ihr Spielplan entsteht" FontSize="20" FontWeight="Bold" VerticalAlignment="Bottom" />
+          <TextBlock Grid.Column="1" Text="{Binding Normal.Laufzeit}" Foreground="{StaticResource Tinte2}" VerticalAlignment="Bottom" Margin="12,0,0,2" />
+          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Bottom">
+            <TextBlock Text="{Binding Normal.Info}" Classes="klein" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="560" />
+            <Button Classes="link" Command="{Binding Normal.EinstellungenCommand}" Content="Einstellungen durchgehen" Padding="0" VerticalAlignment="Center"
+                    ToolTip.Tip="Hält die Planung an, führt durch die Einstellungen der Klasse (Runde, Daten aus click-TT, Kriterien) und plant danach weiter. Der beste Plan bleibt erhalten." />
+          </StackPanel>
+        </Grid>
+
+        <!-- Schritte -->
+        <ItemsControl Grid.Row="1" ItemsSource="{Binding Normal.Schritte}" Margin="0,0,0,10">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Orientation="Horizontal" Spacing="28" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="p:Normalschritt">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Border Classes="schrittpunkt" Classes.aktiv="{Binding Aktiv}" Classes.erledigt="{Binding Erledigt}">
+                  <Panel>
+                    <ui:Symbol Daten="{StaticResource SymbolHaken}" Farbe="{StaticResource Gut}" Groesse="13" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding Erledigt}" />
+                    <TextBlock Text="{Binding NummerText}" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !Erledigt}" />
+                  </Panel>
+                </Border>
+                <TextBlock Text="{Binding Titel}" VerticalAlignment="Center" FontWeight="{Binding Aktiv, Converter={x:Static ui:Konverter.Fett}}" />
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <!-- Der Rat -->
+        <Border Grid.Row="2" Classes="normalkarte" Padding="14,12" Margin="0,0,0,10">
+          <Grid ColumnDefinitions="Auto,*,Auto">
+            <Border Width="40" Height="40" CornerRadius="20" Background="#E3F1E8" IsVisible="{Binding Normal.RatGut}" VerticalAlignment="Top">
+              <ui:Symbol Daten="{StaticResource SymbolHaken}" Farbe="{StaticResource Gut}" Groesse="22" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+            <Border Width="40" Height="40" CornerRadius="20" Background="{StaticResource AkzentHell}" IsVisible="{Binding !Normal.RatGut}" VerticalAlignment="Top">
+              <ui:Symbol Daten="{StaticResource SymbolSanduhr}" Farbe="{StaticResource Akzent}" Groesse="20" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+            <StackPanel Grid.Column="1" Spacing="3" Margin="14,0,14,0">
+              <TextBlock Text="{Binding Normal.RatTitel}" FontSize="16" FontWeight="Bold" TextWrapping="Wrap" />
+              <TextBlock Text="{Binding Normal.RatText}" Foreground="{StaticResource Tinte2}" TextWrapping="Wrap" />
+              <TextBlock IsVisible="{Binding Normal.HatAenderungen}" TextWrapping="Wrap" Margin="0,4,0,0">
+                <Run Text="Seit Ihrer letzten Entscheidung: " FontWeight="SemiBold" /><Run Text="{Binding Normal.Aenderungen}" />
+              </TextBlock>
+            </StackPanel>
+            <Button Grid.Column="2" Classes="gross primaer" Command="{Binding Normal.FertigCommand}" IsVisible="{Binding Normal.UebernehmenEmpfohlen}" VerticalAlignment="Center" Content="Plan übernehmen" />
+          </Grid>
+        </Border>
+
+        <Border Grid.Row="3" Background="#ECEAE4" CornerRadius="8" Padding="3" HorizontalAlignment="Left" Margin="0,0,0,10">
           <StackPanel Orientation="Horizontal" Spacing="4">
-            <RadioButton Classes="segment" GroupName="PlanungReiter" Content="Übersicht" IsChecked="{Binding Normal.ZeigtUebersicht, Mode=OneWay}" Command="{Binding Normal.ReiterCommand}" CommandParameter="0" />
+            <RadioButton Classes="segment" GroupName="PlanungReiter" Content="Kriterien" IsChecked="{Binding Normal.ZeigtUebersicht, Mode=OneWay}" Command="{Binding Normal.ReiterCommand}" CommandParameter="0" />
             <RadioButton Classes="segment" GroupName="PlanungReiter" Content="Terminplan" IsChecked="{Binding Normal.ZeigtTerminplan, Mode=OneWay}" Command="{Binding Normal.ReiterCommand}" CommandParameter="1" ToolTip.Tip="Der beste Plan bis jetzt; er aktualisiert sich bei jeder Verbesserung." />
             <RadioButton Classes="segment" GroupName="PlanungReiter" Content="Diagramme" IsChecked="{Binding Normal.ZeigtDiagramme, Mode=OneWay}" Command="{Binding Normal.ReiterCommand}" CommandParameter="2" ToolTip.Tip="Diagramme des besten Plans bis jetzt; sie aktualisieren sich bei jeder Verbesserung." />
           </StackPanel>
         </Border>
-        <Panel Grid.Row="1">
-        <ContentControl Content="{Binding Normal.Terminplan}" IsVisible="{Binding Normal.ZeigtTerminplan}" />
-        <ContentControl Content="{Binding Normal.Diagramme}" IsVisible="{Binding Normal.ZeigtDiagramme}" />
-        <TextBlock Text="Sobald es den ersten Plan gibt, erscheint er hier." Foreground="{StaticResource Tinte2}" IsVisible="{Binding Normal.PlanungOhneAnsicht}" />
-        <Grid IsVisible="{Binding Normal.ZeigtUebersicht}" ColumnDefinitions="1.7*,14,*">
-          <Border Classes="normalkarte">
-            <DockPanel>
-              <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,4">
-                <TextBlock Classes="ueberschrift" Text="Wo der Plan steht" Margin="0,0,24,0" />
-                <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,2,16,0">
-                  <ui:Grenzbalken Width="20" Height="16" Anzahl="1" Grenze="1" Maximum="1" />
-                  <TextBlock Text="unvermeidbar (bewiesen)" Classes="klein" VerticalAlignment="Center" />
-                </StackPanel>
-                <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,2,16,0">
-                  <Border Width="9" Height="10" CornerRadius="2,0,0,2" Background="{StaticResource Highs}" VerticalAlignment="Center" />
-                  <Border Width="9" Height="10" CornerRadius="0,2,2,0" Background="{StaticResource Akzent}" VerticalAlignment="Center" Margin="-6,0,0,0" />
-                  <TextBlock Text="noch zu holen" Classes="klein" VerticalAlignment="Center" />
-                </StackPanel>
-                <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,2,0,0">
-                  <Border Width="2" Height="14" Background="{StaticResource Tinte}" VerticalAlignment="Center" />
-                  <TextBlock Text="gespeicherter Plan" Classes="klein" VerticalAlignment="Center" />
-                </StackPanel>
-              </WrapPanel>
-              <TextBlock DockPanel.Dock="Bottom" Classes="klein" TextWrapping="Wrap" Margin="0,8,0,0"
-                         Text="Schraffiert: so viele Verstöße hat jeder mögliche Plan – das hat HiGHS bewiesen. Nur der farbige Teil lässt sich noch verbessern. Im Feinschliff sind Grenzen meist unbekannt." />
-              <ScrollViewer VerticalScrollBarVisibility="Auto">
-                <ItemsControl ItemsSource="{Binding Normal.Gruppen}">
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="p:Normalgruppe">
-                      <StackPanel Spacing="2" Margin="0,8,0,0">
-                        <Border BorderBrush="#ECEAE4" BorderThickness="0,0,0,1" Padding="0,0,0,4">
-                          <StackPanel Orientation="Horizontal" Spacing="10">
-                            <Border Classes="marke" Background="{Binding Stufe, Converter={x:Static ui:Konverter.StufeHell}}">
-                              <TextBlock Text="{Binding Marke}" Foreground="{Binding Stufe, Converter={x:Static ui:Konverter.StufeDunkel}}" />
-                            </Border>
-                            <TextBlock Text="{Binding Summe}" FontWeight="SemiBold" VerticalAlignment="Center" />
-                            <TextBlock Text="{Binding Grenze}" Classes="klein" VerticalAlignment="Center" TextWrapping="Wrap" />
-                          </StackPanel>
-                        </Border>
-                        <TextBlock Text="{Binding Leer}" Classes="klein" IsVisible="{Binding !HatZeilen}" Margin="0,4,0,0" />
-                        <ItemsControl ItemsSource="{Binding Zeilen}">
-                          <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="p:Normalbalken">
-                              <Grid ColumnDefinitions="88,160,*,190" Margin="0,3">
-                                <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center" IsVisible="{Binding Einstellbar}">
-                                  <Button Classes="wicht" Classes.aktiv="{Binding NiedrigAktiv}" Command="{Binding WichtigkeitCommand}" CommandParameter="{Binding NiedrigParameter}" ToolTip.Tip="{Binding NiedrigHinweis}">
-                                    <ui:Symbol Daten="{StaticResource SymbolRunter}" Farbe="{StaticResource Tinte2}" Groesse="16" />
-                                  </Button>
-                                  <Button Classes="wicht" Classes.aktiv="{Binding HochAktiv}" Command="{Binding WichtigkeitCommand}" CommandParameter="{Binding HochParameter}" ToolTip.Tip="{Binding HochHinweis}">
-                                    <ui:Symbol Daten="{StaticResource SymbolZiel}" Farbe="{StaticResource Tinte2}" Groesse="16" />
-                                  </Button>
-                                  <Button Classes="wicht" Classes.aktiv="{Binding NormalAktiv}" Command="{Binding WichtigkeitCommand}" CommandParameter="{Binding NormalParameter}" ToolTip.Tip="{Binding NormalHinweis}">
-                                    <ui:Symbol Daten="{StaticResource SymbolGleich}" Farbe="{StaticResource Tinte2}" Groesse="16" />
-                                  </Button>
-                                </StackPanel>
-                                <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                                <ui:Grenzbalken Grid.Column="2" Height="22" Margin="12,0" Anzahl="{Binding Anzahl}" Grenze="{Binding Grenze}" Vorher="{Binding Vorher}" Maximum="{Binding Maximum}" Stufe="{Binding Stufe}" />
-                                <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                  <TextBlock Text="{Binding AnzahlText}" Classes="ziffer" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center" />
-                                  <Border Classes="marke" Background="#E3F1E8" IsVisible="{Binding Bestmoeglich}">
-                                    <TextBlock Text="{Binding Urteil}" Foreground="#1D4D2F" FontWeight="SemiBold" />
-                                  </Border>
-                                  <TextBlock Text="{Binding Urteil}" Classes="klein" IsVisible="{Binding !Bestmoeglich}" VerticalAlignment="Center" />
-                                </StackPanel>
-                              </Grid>
-                            </DataTemplate>
-                          </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                      </StackPanel>
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
-              </ScrollViewer>
-            </DockPanel>
-          </Border>
 
-          <Grid Grid.Column="2" RowDefinitions="Auto,14,Auto,14,*">
-            <Border Classes="normalkarte">
-              <Grid ColumnDefinitions="Auto,*">
-                <Border Width="44" Height="44" CornerRadius="22" Background="#E3F1E8" IsVisible="{Binding Normal.UrteilGut}" VerticalAlignment="Top">
-                  <ui:Symbol Daten="{StaticResource SymbolHaken}" Farbe="{StaticResource Gut}" Groesse="24" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                </Border>
-                <Border Width="44" Height="44" CornerRadius="22" Background="#FBF1DC" IsVisible="{Binding !Normal.UrteilGut}" VerticalAlignment="Top">
-                  <ui:Symbol Daten="{StaticResource SymbolInfo}" Farbe="#6E4400" Groesse="24" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                </Border>
-                <StackPanel Grid.Column="1" Spacing="2" Margin="14,0,0,0">
-                  <TextBlock Text="{Binding Normal.Urteil}" FontSize="16" FontWeight="Bold" TextWrapping="Wrap" />
-                  <TextBlock Text="{Binding Normal.UrteilText}" Foreground="{StaticResource Tinte2}" TextWrapping="Wrap" />
-                </StackPanel>
-              </Grid>
-            </Border>
-            <Border Grid.Row="2" Classes="normalkarte" IsVisible="{Binding Normal.ZeigtVerlauf}">
-              <StackPanel Spacing="8">
-                <Grid ColumnDefinitions="1.1*,1.5*,1.2*,1.1*">
-                  <StackPanel>
-                    <TextBlock Text="Beste Lösung" Classes="klein" />
-                    <TextBlock Text="{Binding Normal.BesterWert}" Classes="ziffer" FontSize="30" FontWeight="SemiBold" Foreground="{StaticResource Gut}" />
-                  </StackPanel>
-                  <StackPanel Grid.Column="1" ToolTip.Tip="So wenig Schönheitsfehler hat jeder mögliche Plan mindestens – von HiGHS bewiesen. Im Feinschliff ist das oft noch unbekannt.">
-                    <TextBlock Text="Bewiesene Grenze" Classes="klein" />
-                    <TextBlock Text="{Binding Normal.GrenzeText}" FontSize="14" FontWeight="SemiBold" Margin="0,8,0,0" />
-                  </StackPanel>
-                  <StackPanel Grid.Column="2">
-                    <TextBlock Text="Noch zu holen" Classes="klein" />
-                    <TextBlock Text="{Binding Normal.NochText}" FontSize="14" FontWeight="SemiBold" Margin="0,8,0,0" />
-                  </StackPanel>
-                  <StackPanel Grid.Column="3">
-                    <TextBlock Text="Verbesserungen" Classes="klein" />
-                    <TextBlock Text="{Binding Normal.Verbesserungen}" Classes="ziffer" FontSize="14" FontWeight="SemiBold" Margin="0,8,0,0" />
-                  </StackPanel>
-                </Grid>
-                <ui:Suchraumbild Height="230" Verlauf="{Binding Normal.Verlauf}" Sekunden="{Binding Normal.VerlaufSekunden}" Laeuft="{Binding Normal.Rechnet}" />
-                <TextBlock Classes="klein" TextWrapping="Wrap"
-                           Text="Links der Suchraum: Er zieht sich mit jeder Verbesserung zusammen; der schraffierte Kern ist unvermeidbar (Sinnbild). Rechts echte Werte: blau der beste Plan, gestrichelt die bewiesene Grenze, der Streifen dazwischen ist noch zu holen." />
-              </StackPanel>
-            </Border>
-            <Border Grid.Row="4" Classes="normalkarte">
+        <Panel Grid.Row="4">
+          <ContentControl Content="{Binding Normal.Terminplan}" IsVisible="{Binding Normal.ZeigtTerminplan}" />
+          <ContentControl Content="{Binding Normal.Diagramme}" IsVisible="{Binding Normal.ZeigtDiagramme}" />
+          <TextBlock Text="Sobald es den ersten Plan gibt, erscheint er hier." Foreground="{StaticResource Tinte2}" IsVisible="{Binding Normal.PlanungOhneAnsicht}" />
+          <Grid IsVisible="{Binding Normal.ZeigtUebersicht}" ColumnDefinitions="1.35*,14,*">
+            <!-- Kriterien je Stufe -->
+            <Border Classes="normalkarte" Padding="12,10">
               <DockPanel>
-                <TextBlock DockPanel.Dock="Top" Classes="ueberschrift" Text="Größte Probleme jetzt" Margin="0,0,0,10" />
-                <Border DockPanel.Dock="Bottom" Classes="blauhinweis" Margin="0,10,0,0">
-                  <TextBlock Text="{Binding Normal.Hinweis}" FontSize="12" />
-                </Border>
+                <WrapPanel DockPanel.Dock="Bottom" Margin="4,8,0,0">
+                  <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,2,16,0">
+                    <ui:Grenzbalken Width="20" Height="14" Anzahl="1" Grenze="1" Maximum="1" />
+                    <TextBlock Text="unvermeidbar (bewiesen)" Classes="klein" VerticalAlignment="Center" />
+                  </StackPanel>
+                  <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,2,16,0">
+                    <Border Width="18" Height="10" CornerRadius="2" Background="{StaticResource Akzent}" VerticalAlignment="Center" />
+                    <TextBlock Text="lässt sich vielleicht noch verbessern" Classes="klein" VerticalAlignment="Center" />
+                  </StackPanel>
+                  <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,2,0,0">
+                    <Border Width="2" Height="14" Background="{StaticResource Tinte}" VerticalAlignment="Center" />
+                    <TextBlock Text="Stand vor Ihrer letzten Entscheidung" Classes="klein" VerticalAlignment="Center" />
+                  </StackPanel>
+                </WrapPanel>
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
-                  <ItemsControl ItemsSource="{Binding Normal.Probleme}">
+                  <ItemsControl ItemsSource="{Binding Normal.Stufen}">
                     <ItemsControl.ItemTemplate>
-                      <DataTemplate x:DataType="p:Normalproblem">
-                        <Grid ColumnDefinitions="54,*" Margin="0,0,0,10">
-                          <Border Classes="marke" VerticalAlignment="Top" HorizontalAlignment="Left" Background="{Binding Stufe, Converter={x:Static ui:Konverter.StufeHell}}">
-                            <TextBlock Text="{Binding Marke}" Foreground="{Binding Stufe, Converter={x:Static ui:Konverter.StufeDunkel}}" />
+                      <DataTemplate x:DataType="p:Normalstufe">
+                        <StackPanel Spacing="2" Margin="0,4,0,10">
+                          <Border BorderBrush="#ECEAE4" BorderThickness="0,0,0,1" Padding="4,0,0,5">
+                            <StackPanel Spacing="2">
+                              <StackPanel Orientation="Horizontal" Spacing="10">
+                                <Border Classes="marke" Background="{Binding Stufe, Converter={x:Static ui:Konverter.StufeHell}}">
+                                  <TextBlock Text="{Binding Marke}" Foreground="{Binding Stufe, Converter={x:Static ui:Konverter.StufeDunkel}}" />
+                                </Border>
+                                <TextBlock Text="{Binding Titel}" FontWeight="Bold" FontSize="14" VerticalAlignment="Center" />
+                                <ui:Symbol Daten="{StaticResource SymbolHaken}" Farbe="{StaticResource Gut}" Groesse="14" VerticalAlignment="Center" IsVisible="{Binding Bestmoeglich}" />
+                                <TextBlock Text="{Binding Zusammenfassung}" VerticalAlignment="Center" Foreground="{StaticResource Tinte2}" TextWrapping="Wrap" />
+                              </StackPanel>
+                              <TextBlock Text="{Binding Erklaerung}" Classes="klein" TextWrapping="Wrap" />
+                            </StackPanel>
                           </Border>
-                          <TextBlock Grid.Column="1" TextWrapping="Wrap">
-                            <Run Text="{Binding WerVorneweg}" FontWeight="SemiBold" /><Run Text="{Binding Was}" />
-                          </TextBlock>
-                        </Grid>
+                          <TextBlock Text="{Binding Leer}" Classes="klein" IsVisible="{Binding !HatZeilen}" Margin="4,4,0,0" />
+                          <ItemsControl ItemsSource="{Binding Zeilen}">
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate x:DataType="p:Normalkriterium">
+                                <Grid ColumnDefinitions="*,196" Margin="0,1">
+                                  <Button Classes="kriterium" Classes.gewaehlt="{Binding IstGewaehlt}" Command="{Binding WaehlenCommand}"
+                                          ToolTip.Tip="Klicken: Erklärung, betroffene Spiele und Diagramm rechts">
+                                    <Grid ColumnDefinitions="185,*,34,175">
+                                      <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                      <ui:Grenzbalken Grid.Column="1" Height="18" Margin="10,0" Anzahl="{Binding Anzahl}" Grenze="{Binding Untergrenze}" Vorher="{Binding Vorher}" Maximum="{Binding Maximum}" Stufe="{Binding Stufe}" />
+                                      <TextBlock Grid.Column="2" Text="{Binding AnzahlText}" Classes="ziffer" FontWeight="SemiBold" FontSize="14" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                      <StackPanel Grid.Column="3" Margin="10,0,0,0" VerticalAlignment="Center">
+                                        <Border Classes="marke" Background="#E3F1E8" IsVisible="{Binding Bestmoeglich}" HorizontalAlignment="Left">
+                                          <TextBlock Text="{Binding Urteil}" Foreground="#1D4D2F" FontWeight="SemiBold" />
+                                        </Border>
+                                        <TextBlock Text="{Binding Urteil}" Classes="klein" IsVisible="{Binding !Bestmoeglich}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding ZielText}" IsVisible="{Binding HatZiel}" FontSize="11" FontWeight="SemiBold"
+                                                   Foreground="{Binding ZielErreicht, Converter={x:Static ui:Konverter.PflichtFarbe}}" TextTrimming="CharacterEllipsis" />
+                                      </StackPanel>
+                                    </Grid>
+                                  </Button>
+                                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" Margin="6,0,0,0" VerticalAlignment="Center" HorizontalAlignment="Right">
+                                    <Button Classes="klein" Command="{Binding VerbessernCommand}" IsVisible="{Binding KannVerbessern}" Content="Verbessern"
+                                            ToolTip.Tip="Setzt ein Ziel: höchstens etwa ein Viertel weniger Verstöße (nie unter das, was bewiesen unvermeidbar ist). Das Programm versucht es sofort; der Strich im Balken zeigt, was es an anderer Stelle kostet." />
+                                    <Button Classes="klein" Command="{Binding ZielAufhebenCommand}" IsVisible="{Binding HatZiel}" Content="Ziel aufheben" />
+                                  </StackPanel>
+                                </Grid>
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                        </StackPanel>
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
                 </ScrollViewer>
               </DockPanel>
             </Border>
+
+            <!-- Das gewählte Kriterium erklärt -->
+            <Border Grid.Column="2" Classes="normalkarte" Padding="14,12">
+              <Panel>
+                <StackPanel Spacing="10" IsVisible="{Binding !Normal.HatGewaehlt}" VerticalAlignment="Center" Margin="10">
+                  <ui:Symbol Daten="{StaticResource SymbolLupe}" Farbe="{StaticResource Grau}" Groesse="30" HorizontalAlignment="Center" />
+                  <TextBlock Text="Klicken Sie links auf ein Kriterium." FontWeight="SemiBold" HorizontalAlignment="Center" />
+                  <TextBlock Classes="klein" TextWrapping="Wrap" TextAlignment="Center"
+                             Text="Hier steht dann in einfachen Worten, was es bedeutet, welche Spiele betroffen sind, was sich noch verbessern lässt – und das passende Diagramm." />
+                </StackPanel>
+                <ScrollViewer IsVisible="{Binding Normal.HatGewaehlt}" VerticalScrollBarVisibility="Auto">
+                  <StackPanel Spacing="10" Margin="0,0,6,0">
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                      <Border Classes="marke" Background="{Binding Normal.Gewaehlt.Stufe, Converter={x:Static ui:Konverter.StufeHell}, FallbackValue={x:Null}}">
+                        <TextBlock Text="{Binding Normal.Gewaehlt.AnzahlText, FallbackValue=''}" Foreground="{Binding Normal.Gewaehlt.Stufe, Converter={x:Static ui:Konverter.StufeDunkel}, FallbackValue={x:Null}}" />
+                      </Border>
+                      <TextBlock Text="{Binding Normal.Gewaehlt.Name, FallbackValue=''}" FontSize="16" FontWeight="Bold" VerticalAlignment="Center" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding Normal.DetailErklaerung}" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding Normal.DetailStand}" Foreground="{StaticResource Tinte2}" TextWrapping="Wrap" />
+                    <Border Background="#FBF1DC" CornerRadius="8" Padding="10,8" IsVisible="{Binding Normal.HatDetailAbwaegung}">
+                      <TextBlock Text="{Binding Normal.DetailAbwaegung}" Foreground="#6E4400" TextWrapping="Wrap" />
+                    </Border>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <Button Classes="gross" Command="{Binding Normal.Gewaehlt.VerbessernCommand, FallbackValue={x:Null}}" IsVisible="{Binding Normal.Gewaehlt.KannVerbessern, FallbackValue=False}" Content="Verbessern" />
+                      <Button Classes="gross" Command="{Binding Normal.Gewaehlt.ZielAufhebenCommand, FallbackValue={x:Null}}" IsVisible="{Binding Normal.Gewaehlt.HatZiel, FallbackValue=False}" Content="Ziel aufheben" />
+                    </StackPanel>
+                    <StackPanel Spacing="6" IsVisible="{Binding Normal.HatDetailDiagramm}">
+                      <TextBlock Text="So sieht es im besten Plan aus" FontWeight="SemiBold" />
+                      <TextBlock Text="{Binding Normal.DetailLesehilfe}" Classes="klein" TextWrapping="Wrap" />
+                      <Border BorderBrush="{StaticResource Linie}" BorderThickness="1" CornerRadius="6" ClipToBounds="True">
+                        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" MaxHeight="420">
+                          <LayoutTransformControl LayoutTransform="scale(0.8)" HorizontalAlignment="Left" VerticalAlignment="Top">
+                            <ui:Diagrammzeichnung Daten="{Binding Normal.DetailDiagramm}" Teile="{Binding Normal.DetailTeile}" Margin="10" />
+                          </LayoutTransformControl>
+                        </ScrollViewer>
+                      </Border>
+                    </StackPanel>
+                    <StackPanel Spacing="6" IsVisible="{Binding Normal.HatDetailMeldungen}">
+                      <TextBlock Text="Betroffene Spiele" FontWeight="SemiBold" />
+                      <ItemsControl ItemsSource="{Binding Normal.DetailMeldungen}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="p:Meldungsgruppe">
+                            <StackPanel Spacing="1" Margin="0,0,0,8">
+                              <TextBlock>
+                                <Run Text="{Binding Name}" FontWeight="SemiBold" /><Run Text=" · " Foreground="{StaticResource Grau}" /><Run Text="{Binding Anzahl}" Foreground="{StaticResource Grau}" />
+                              </TextBlock>
+                              <ItemsControl ItemsSource="{Binding Meldungen}">
+                                <ItemsControl.ItemTemplate>
+                                  <DataTemplate x:DataType="x:String">
+                                    <TextBlock Text="{Binding}" Classes="klein" TextWrapping="Wrap" Margin="10,0,0,0" />
+                                  </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                              </ItemsControl>
+                            </StackPanel>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
+                  </StackPanel>
+                </ScrollViewer>
+              </Panel>
+            </Border>
           </Grid>
-        </Grid>
         </Panel>
-        </Grid>
       </Grid>
 
       <!-- Seite 3: das Ergebnis -->
@@ -409,6 +477,22 @@
                       <TextBlock Text="{Binding Normal.FazitVergleich}" IsVisible="{Binding Normal.HatFazitVergleich}" Foreground="#6E4400" TextWrapping="Wrap" />
                     </StackPanel>
                   </Grid>
+                </Border>
+                <Border Classes="normalkarte">
+                  <StackPanel Spacing="8">
+                    <TextBlock Classes="ueberschrift" Text="Warum Sie diesem Plan vertrauen können" />
+                    <ItemsControl ItemsSource="{Binding Normal.Belege}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="x:String">
+                          <Grid ColumnDefinitions="22,*" Margin="0,0,0,6">
+                            <ui:Symbol Daten="{StaticResource SymbolHaken}" Farbe="{StaticResource Gut}" Groesse="14" VerticalAlignment="Top" Margin="0,2,0,0" />
+                            <TextBlock Grid.Column="1" Text="{Binding}" TextWrapping="Wrap" />
+                          </Grid>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Classes="klein" TextWrapping="Wrap" Text="HiGHS ist ein mathematisches Verfahren: Es rechnet nach, wie viele Verstöße jeder mögliche Plan mindestens hat. Erreicht der Plan diese Zahl, gibt es keinen besseren." />
+                  </StackPanel>
                 </Border>
                 <Border Classes="normalkarte">
                   <StackPanel Spacing="10">
@@ -458,13 +542,13 @@
           <Button Classes="gross" Height="40" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding Normal.ReiterCommand}" CommandParameter="1" Content="Terminplan ansehen" />
           <Button Classes="gross" Height="40" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding Normal.ReiterCommand}" CommandParameter="2" Content="Diagramme ansehen" />
           <Border Height="1" Background="{StaticResource Linie}" Margin="0,6" />
-          <Button Classes="gross" Height="40" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding Normal.PlanErstellenCommand}" Content="Nochmal planen" />
-          <TextBlock Classes="klein" TextWrapping="Wrap" Text="Der beste Plan bleibt immer erhalten: Ein neuer Lauf ersetzt ihn nur, wenn er besser ist." />
+          <Button Classes="gross" Height="40" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding Normal.PlanErstellenCommand}" Content="Weiter planen" />
+          <TextBlock Classes="klein" TextWrapping="Wrap" Text="Der beste Plan bleibt immer erhalten: Ein neuer Lauf ersetzt ihn nur, wenn er besser ist. Ihre Ziele je Kriterium gelten weiter." />
           <Button Classes="link" Command="{Binding Normal.DatenCommand}" Content="Wünsche der Vereine ändern (Spielplandaten) …" HorizontalAlignment="Left" />
           <Border Classes="normalkarte" Margin="0,16,0,0" Padding="14,12">
             <StackPanel Spacing="6">
               <TextBlock Text="Mehr Einfluss nehmen?" FontWeight="SemiBold" />
-              <TextBlock Classes="klein" TextWrapping="Wrap" Text="Im Expertenmodus sehen Sie alle Kriterien, Kosten, B-Varianten und den Leitstand – mit demselben Plan (gemerkt als „Bester Plan (normaler Modus)“)." />
+              <TextBlock Classes="klein" TextWrapping="Wrap" Text="Im Expertenmodus sehen Sie alle Kriterien, Kosten, Grenzen und den Leitstand – mit demselben Plan (gemerkt als „Bester Plan (normaler Modus)“)." />
               <Button Classes="link" Command="{Binding ExperteCommand}" Content="Zum Expertenmodus wechseln" HorizontalAlignment="Left" />
             </StackPanel>
           </Border>

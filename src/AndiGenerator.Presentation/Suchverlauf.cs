@@ -96,18 +96,12 @@ public sealed class Suchverlauf : ObservableObject
 
     /// <summary>
     /// Verstöße je Stufe des besten Plans: im Automodus nach der Basisoptimierung die Bewertung nach Stufen, in der
-    /// Basisoptimierung die Verstöße des besten Plans nach Kosten; bei der Kostenoptimierung und für einen Plan mit Spielen ohne
-    /// gültigen Termin keine.
+    /// Basisoptimierung die Verstöße des besten Plans nach Kosten; bei der Kostenoptimierung keine. Hat der Plan Spiele ohne
+    /// gültigen Termin, zählen sie extra (<see cref="Verlaufspunkt.Harte"/>): Früher fiel er dann ganz weg, und blieben harte
+    /// Fehler den ganzen Lauf (Peter, 12.11.2026), zeigte der Verlauf die Kosten statt der Stufen.
     /// </summary>
     private static (int? A, int? B, int? C) Stufen(Optimierungsstand stand)
     {
-        // Ein Plan mit Spielen ohne gültigen Termin (zu Beginn der Basisoptimierung) hat weniger Verstöße, weil weniger Spiele
-        // einen Termin haben – im Verlauf sähe es aus, als wäre ein besserer Plan verloren gegangen. Er erscheint nicht.
-        if (stand.Maschinenraum is { BesterHarte: > 0 })
-        {
-            return (null, null, null);
-        }
-
         if (stand.Lenkung is { Basis: not null } lenkung)
         {
             return (lenkung.Bester.A, lenkung.Bester.B, lenkung.Bester.CAnzahl);
@@ -154,7 +148,8 @@ public sealed class Suchverlauf : ObservableObject
             l?.SchrankeB,
             last?.Suche ?? 0,
             last?.Highs ?? 0,
-            last?.Sonstiges ?? 0);
+            last?.Sonstiges ?? 0,
+            stand.Maschinenraum?.BesterHarte ?? 0);
         punkte.Add(punkt);
         if (punkte.Count > HoechstePunkte)
         {

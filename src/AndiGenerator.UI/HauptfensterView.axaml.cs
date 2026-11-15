@@ -29,10 +29,9 @@ public partial class HauptfensterView : Window
     /// <summary>Platz, den Reiter, Leiste und Ränder einer Ansicht über ihrem Inhalt brauchen.</summary>
     private const double Ansichtskopf = 110;
 
-    /// <summary>Ersatz, wenn ein Ziel gerade nicht zu sehen ist (z. B. „B-Varianten“ ohne Varianten: die Kachel von HiGHS).</summary>
+    /// <summary>Ersatz, wenn ein Ziel gerade nicht zu sehen ist (z. B. „Stopp“ vor dem Start: der Startknopf).</summary>
     private static readonly Dictionary<string, string> Ersatzziele = new(StringComparer.Ordinal)
     {
-        [Fuehrungsziel.BVarianten] = Fuehrungsziel.KachelLeitstand,
         [Fuehrungsziel.Stopp] = Fuehrungsziel.Start,
     };
 

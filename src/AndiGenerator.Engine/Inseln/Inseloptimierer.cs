@@ -387,6 +387,19 @@ public sealed partial class Inseloptimierer : IDisposable
         }
     }
 
+    /// <summary>
+    /// Automodus: die Grenzen des Staffelleiters je Kriterium, wenn möglich einzuhalten (siehe <see cref="Automodus.GrenzenSetzen"/>);
+    /// <c>null</c> oder leer hebt sie auf.
+    /// </summary>
+    /// <param name="grenzen">Je Kriterium die Grenze, oder <c>null</c>.</param>
+    public void GrenzenSetzen(IReadOnlyDictionary<Kostenkriterium, int>? grenzen)
+    {
+        lock (sperre)
+        {
+            auto?.GrenzenSetzen(grenzen, AutoSekunden());
+        }
+    }
+
     /// <summary>Automodus: vergleicht zwei Bewertungen wie bei der Wahl des besten Plans (nach Stufen).</summary>
     /// <param name="neu">Der neue Wert.</param>
     /// <param name="alt">Der bisherige.</param>

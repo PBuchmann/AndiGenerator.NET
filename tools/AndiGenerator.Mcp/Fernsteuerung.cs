@@ -251,7 +251,7 @@ internal sealed partial class Fernsteuerung : IDisposable
             q.Quelle?.Name ?? string.Empty,
             q.Zusammenfassung,
             q.Zeilen.Where(z => z.Kopf is not null).Select(z => $"{z.Kopf!.Titel}: {z.Kopf.Plan} · {z.Kopf.Grenze} · {z.Kopf.Spielraum}").ToList(),
-            q.Zeilen.Select(z => new Qualitaetseintrag(z.Stufe, z.Name, z.Verstoesse, z.Bestmoeglich, z.BestmoeglichErreicht, z.Festgelegt, z.NurCGrund)).ToList(),
+            q.Zeilen.Select(z => new Qualitaetseintrag(z.Stufe, z.Name, z.Verstoesse, z.Bestmoeglich, z.BestmoeglichErreicht, z.NurCGrund)).ToList(),
             q.Hinweis);
     });
 
@@ -311,74 +311,6 @@ internal sealed partial class Fernsteuerung : IDisposable
         }
 
         return Ergebnis(true, $"„{zeile.Name}“ steht jetzt in Stufe {ziel}.");
-    });
-
-    /// <summary>Holt die B-Varianten aus HiGHS im Vergleich zum aktuellen Plan.</summary>
-    /// <returns>Die Tabelle oder <c>null</c>, wenn es keine gibt.</returns>
-    public Task<Variantentabelle?> VariantenAsync() => faden.Ausfuehren(async () =>
-    {
-        oberflaeche.Varianten = null;
-        if (await VariantendialogAsync() is not { } d)
-        {
-            return null;
-        }
-
-        return new Variantentabelle(
-            d.Hinweis,
-            d.KannUebernehmen,
-            d.Spalten.Select(s => $"{s.Titel} ({s.Summen})").ToList(),
-            d.Zeilen.Select(z => $"{z.Stufe} {z.Name}: " + string.Join(" | ", z.Zellen.Select(c => c.Text))).ToList());
-    });
-
-    /// <summary>Übernimmt eine B-Variante: A und B sind damit festgelegt, der Automodus glättet nur noch C.</summary>
-    /// <param name="titel">Titel der Spalte aus „b_varianten“ (ohne Summen).</param>
-    /// <returns>Das Ergebnis.</returns>
-    public Task<Aktionsergebnis> VarianteFestlegenAsync(string titel) => faden.Ausfuehren(async () =>
-    {
-        string? fehler = null;
-        oberflaeche.Varianten = d =>
-        {
-            if (d.Spalten.FirstOrDefault(s => !s.IstAktuell && Gleich(s.Titel, titel)) is not { } spalte)
-            {
-                fehler = $"Keine Variante „{titel}“. Möglich: {string.Join(", ", d.Spalten.Where(s => !s.IstAktuell).Select(s => s.Titel))}.";
-                return false;
-            }
-
-            spalte.AuswaehlenCommand.Execute(null);
-            if (!d.UebernehmenMoeglich)
-            {
-                fehler = "Festlegen geht nur während der Generierung im Automodus.";
-                return false;
-            }
-
-            return true;
-        };
-        try
-        {
-            if (await VariantendialogAsync() is null)
-            {
-                return Ergebnis(false, "Es gibt keine B-Varianten, die den Plan verbessern.");
-            }
-        }
-        finally
-        {
-            oberflaeche.Varianten = null;
-        }
-
-        return fehler is null ? Ergebnis(true, $"„{titel}“ übernommen: A und B sind festgelegt, der Automodus glättet nur noch C.") : Ergebnis(false, fehler);
-    });
-
-    /// <summary>Hebt die Festlegung von A und B auf.</summary>
-    /// <returns>Das Ergebnis.</returns>
-    public Task<Aktionsergebnis> FestlegungAufhebenAsync() => faden.Ausfuehren(() =>
-    {
-        if (QualitaetsansichtHolen() is not { } q || !q.ZeigtFestlegung)
-        {
-            return Ergebnis(false, "Es ist nichts festgelegt.");
-        }
-
-        q.AufhebenCommand.Execute(null);
-        return Ergebnis(true, "Festlegung aufgehoben.");
     });
 
     /// <summary>Merkt den besten Plan unter einem Namen.</summary>
@@ -574,16 +506,9 @@ internal sealed partial class Fernsteuerung : IDisposable
         return Ansicht<KompaktspieltageAnsichtViewModel>();
     }
 
-    private async Task<AlternativendialogViewModel?> VariantendialogAsync()
-    {
-        AlternativendialogViewModel? vorher = oberflaeche.LetzteVarianten;
-        await hf.BVariantenCommand.ExecuteAsync(null);
-        return ReferenceEquals(oberflaeche.LetzteVarianten, vorher) ? null : oberflaeche.LetzteVarianten;
-    }
-
     /// <summary>Was sich ändern muss, damit „warten“ zurückkehrt: Verbesserungen, Phase, Laufen, Berechnung der Kompaktspieltage.</summary>
     private string Merkmal() =>
-        $"{hf.Anzeige.Verbesserungen}|{hf.Anzeige.Titel}|{hf.Laeuft}|{hf.Pausiert}|{hf.KompaktRechnet}|{hf.Anzeige.Highs?.Varianten}";
+        $"{hf.Anzeige.Verbesserungen}|{hf.Anzeige.Titel}|{hf.Laeuft}|{hf.Pausiert}|{hf.KompaktRechnet}";
 
     private Aktionsergebnis Ergebnis(bool erfolg, string text) => new(erfolg, text, StandBilden());
 
@@ -608,8 +533,7 @@ internal sealed partial class Fernsteuerung : IDisposable
                 a.Verbesserungen,
                 a.LetzteVerbesserung,
                 a.Plaene,
-                highs,
-                a.Highs?.Varianten ?? 0)
+                highs)
             : null;
         List<string> meldungen = [.. oberflaeche.MeldungenAbholen()];
         if (faden.LetzterFehler is { } fehler)

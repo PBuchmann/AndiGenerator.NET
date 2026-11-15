@@ -30,6 +30,9 @@ internal static class SchrankeBefehl
           --rundenplanung R  beide | halbrunde | vorrunde | rueckrunde (überschreibt die Optionsdatei)
           --plan DATEI       besten Plan des vereinfachten Modells als gemerkten Plan speichern (zum Prüfen mit "bewerten")
           --start DATEI      Startlösung (CSV oder gemerkter Plan), wie im Automodus der beste Plan der Generierung
+          --szenarien        Versuch: mit Gedächtnis und den Szenarien „A + Kriterium“ neben Stufe A
+          --nochmal [TEXT]   danach ein weiterer Lauf mit demselben Gedächtnis, wahlweise mit einer anderen Einteilung
+                             (z. B. ein B-Kriterium nach A geschoben) – zeigt, was das Gedächtnis spart; mehrfach möglich
         Eine .modifications-Datei neben der XML-Datei wird automatisch berücksichtigt.
         """;
 
@@ -48,6 +51,8 @@ internal static class SchrankeBefehl
         Stufeneinteilung? stufen = null;
         int sekunden = 60;
         bool fortschritt = false;
+        bool szenarien = false;
+        var danach = new List<Stufeneinteilung?>();
         var werte = new Queue<string>(args);
         while (werte.Count > 0)
         {
@@ -77,6 +82,20 @@ internal static class SchrankeBefehl
             else if (arg == "--fortschritt")
             {
                 fortschritt = true;
+            }
+            else if (arg == "--szenarien")
+            {
+                szenarien = true;
+            }
+            else if (arg == "--nochmal")
+            {
+                Stufeneinteilung? n = werte.Count > 0 && !werte.Peek().StartsWith("--", StringComparison.Ordinal) ? Stufeneinteilung.Lesen(werte.Peek()) : null;
+                if (n is not null)
+                {
+                    werte.Dequeue();
+                }
+
+                danach.Add(n);
             }
             else if (arg == "--sekunden" && werte.Count > 0 && int.TryParse(werte.Peek(), CultureInfo.InvariantCulture, out int s) && s > 0)
             {
@@ -124,7 +143,25 @@ internal static class SchrankeBefehl
             return 1;
         }
 
-        Schrankenbericht bericht = Ligaschranke.Berechnen(staffel, optionen, new Highsschranke(), TimeSpan.FromSeconds(sekunden), stufen, startplan: start is null ? null : () => start, laufzeit: fortschritt ? Laufzeit : null);
+        Schrankenvorrat? vorrat = szenarien ? new Schrankenvorrat() : null;
+        Rechnen(staffel, optionen, stufen, start, sekunden, fortschritt, vorrat, planDatei);
+        foreach (Stufeneinteilung? weitere in danach)
+        {
+            Console.WriteLine();
+            Console.WriteLine($"===== Weiterer Lauf mit demselben Gedächtnis{(weitere is null ? string.Empty : ": " + weitere.Text())}");
+            Rechnen(staffel, optionen, weitere ?? stufen, start, sekunden, fortschritt, vorrat, planDatei: null);
+        }
+
+        return 0;
+    }
+
+    /// <summary>Ein Lauf der Schranke mit Ausgabe.</summary>
+    private static void Rechnen(Staffel staffel, Berechnungsoptionen optionen, Stufeneinteilung? stufen, List<Spiel>? start, int sekunden, bool fortschritt, Schrankenvorrat? vorrat, string? planDatei)
+    {
+        var uhr = System.Diagnostics.Stopwatch.StartNew();
+        int vorher = vorrat?.Treffer ?? 0;
+        Schrankenbericht bericht = Ligaschranke.Berechnen(staffel, optionen, new Highsschranke(), TimeSpan.FromSeconds(sekunden), stufen, startplan: start is null ? null : () => start, laufzeit: fortschritt ? Laufzeit : null, vorrat: vorrat);
+        uhr.Stop();
         Console.WriteLine(string.Create(Deutsch, $"Modell:       {bericht.Spalten:N0} Spalten, {bericht.Zeilen:N0} Zeilen"));
         Console.WriteLine();
         Console.WriteLine("Stufe  Kriterium                                            Schranke  allein  Modell  bewiesen     Zeit");
@@ -150,13 +187,25 @@ internal static class SchrankeBefehl
             Console.WriteLine(string.Create(Deutsch, $"Variante: {(alternative.Kriterium is null ? alternative.Name : "Vorrang " + alternative.Name)}{(alternative.Bewiesen ? " (bewiesen)" : string.Empty)} – A {wert.A}, B {wert.B} ({b})"));
         }
 
+        foreach (Szenario sz in bericht.Szenarien ?? [])
+        {
+            string urteil = sz.Ergebnis switch
+            {
+                Szenarioergebnis.OhneNachteil => "ohne Nachteil nach A",
+                Szenarioergebnis.BSchlechter => $"A bleibt, B zusammen {sz.BDanach} statt {sz.BBestmoeglich}",
+                Szenarioergebnis.Tausch => "Tausch (die neue Stufe A hätte weniger)",
+                _ => "offen",
+            };
+            Console.WriteLine(string.Create(Deutsch, $"Szenario A + {sz.Name}: Schranke {sz.Schranke}, Plan {sz.Gefunden?.ToString(Deutsch) ?? "-"}, A + Kriterium bei bestem A {sz.Vergleich?.ToString(Deutsch) ?? "-"}, B danach {sz.BDanach?.ToString(Deutsch) ?? "-"} – {urteil} ({sz.Sekunden:F1} s)"));
+        }
+
+        Console.WriteLine(string.Create(Deutsch, $"Dauer: {uhr.Elapsed.TotalSeconds:F1} s{(vorrat is null ? string.Empty : $", aus dem Gedächtnis: {vorrat.Treffer - vorher} Rechnungen")}"));
+
         if (planDatei is not null && bericht.Plan.Count > 0)
         {
             GespeicherterPlanDatei.Speichern(planDatei, bericht.Plan.Select(s => new GespeichertesSpiel(s.Zeitpunkt, s.Heim, s.Gast)));
             Console.WriteLine($"Plan gespeichert: {planDatei}");
         }
-
-        return 0;
     }
 
     /// <summary>Reicht HiGHS als <see cref="ISchrankenloeser"/> herein.</summary>

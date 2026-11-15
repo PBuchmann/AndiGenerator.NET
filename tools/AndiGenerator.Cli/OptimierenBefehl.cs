@@ -79,9 +79,13 @@ internal static class OptimierenBefehl
             return (Berechnungsoptionen.Standard, "Standard");
         }
 
-        string pfad = angabe == "auto"
-            ? Path.Combine(Staffelordner.Pfad(Staffelordner.StandardBasis(), staffel.Name, staffel.Beginn), OptionenDatei.Dateiname)
-            : angabe;
+        // "auto": Staffelordner des Originals; "programm": Staffelordner von AndiGenerator.NET (wie Plansitzung.EigeneBasis).
+        string pfad = angabe switch
+        {
+            "auto" => Path.Combine(Staffelordner.Pfad(Staffelordner.StandardBasis(), staffel.Name, staffel.Beginn), OptionenDatei.Dateiname),
+            "programm" => Path.Combine(Staffelordner.Pfad(Path.Combine(Staffelordner.StandardBasis(), "AndiGenerator.NET"), staffel.Name, staffel.Beginn), OptionenDatei.Dateiname),
+            _ => angabe,
+        };
         return File.Exists(pfad) ? (OptionenDatei.Laden(pfad), pfad) : (Berechnungsoptionen.Standard, $"Standard ({pfad} nicht gefunden)");
     }
 
@@ -126,7 +130,7 @@ internal static class OptimierenBefehl
         Schrankenbericht? highs = null;
         if (a.Highs && !a.Nebenher)
         {
-            highs = Ligaschranke.Berechnen(staffel, optionen, new SchrankeBefehl.Highsschranke(), Ligaschranke.StandardZeitJeStufe, einteilung, startplan: () => start, laufzeit: SchrankeBefehl.Laufzeit);
+            highs = Ligaschranke.Berechnen(staffel, optionen, new SchrankeBefehl.Highsschranke(), Ligaschranke.StandardZeitJeStufe, einteilung, startplan: () => start, laufzeit: SchrankeBefehl.Laufzeit, mitVarianten: !a.OhneVarianten, mitStufeC: !a.OhneC);
             string b = (highs.SchrankeB, highs.SummeB) switch
             {
                 ({ } sb, _) => sb.ToString(CultureInfo.InvariantCulture),
@@ -202,9 +206,15 @@ internal static class OptimierenBefehl
                         NebenherMelden(optimierer, f, nebenUhr);
                     },
                     startplan: () => optimierer.BesterStand().Spiele,
-                    laufzeit: SchrankeBefehl.Laufzeit);
-                Console.WriteLine($"  [{nebenUhr.Elapsed.TotalSeconds:0} s] HiGHS: B-Varianten nachbessern");
-                bericht = Ligaschranke.VariantenNachbessern(staffel, optionen, new SchrankeBefehl.Highsschranke(), einteilung, bericht, TimeSpan.FromSeconds(30));
+                    laufzeit: SchrankeBefehl.Laufzeit,
+                    mitVarianten: !a.OhneVarianten,
+                    mitStufeC: !a.OhneC);
+                if (!a.OhneVarianten)
+                {
+                    Console.WriteLine($"  [{nebenUhr.Elapsed.TotalSeconds:0} s] HiGHS: B-Varianten nachbessern");
+                    bericht = Ligaschranke.VariantenNachbessern(staffel, optionen, new SchrankeBefehl.Highsschranke(), einteilung, bericht, TimeSpan.FromSeconds(30));
+                }
+
                 Console.WriteLine($"  [{nebenUhr.Elapsed.TotalSeconds:0} s] HiGHS fertig: A ≥ {bericht.SchrankeA?.ToString(CultureInfo.InvariantCulture) ?? "?"}, B ≥ {bericht.SchrankeB?.ToString(CultureInfo.InvariantCulture) ?? "?"}");
                 foreach (string hinweis in bericht.Hinweise)
                 {
@@ -295,11 +305,13 @@ internal static class OptimierenBefehl
         if (f.Zwischenbericht is { } bericht)
         {
             BerichtEinspielen(optimierer, bericht);
+            Console.WriteLine($"  [{uhr.Elapsed.TotalSeconds:0} s] HiGHS-Grenzen: A ≥ {bericht.SchrankeA?.ToString(CultureInfo.InvariantCulture) ?? "?"}, B ≥ {bericht.SchrankeB?.ToString(CultureInfo.InvariantCulture) ?? "?"}");
         }
 
         if (f.SchrankeA is int a)
         {
             optimierer.HighsEinspielen([], a, null);
+            Console.WriteLine($"  [{uhr.Elapsed.TotalSeconds:0} s] HiGHS-Grenzen: A ≥ {a.ToString(CultureInfo.InvariantCulture)}");
         }
 
         if (f.Plan is { Count: > 0 } plan)
@@ -349,7 +361,8 @@ internal static class OptimierenBefehl
                 {
                     if (optimierer.Lenkung is { } l)
                     {
-                        verlauf.Add(string.Create(CultureInfo.InvariantCulture, $"{Verlaufspunkte[naechsterPunkt] / 60}:{Verlaufspunkte[naechsterPunkt] % 60:00} {l.Bester.A}·{l.Bester.B}·{l.Bester.CAnzahl}"));
+                        string harte = l.Bester.Harte > 0 ? $"H{l.Bester.Harte}·" : string.Empty;
+                        verlauf.Add(string.Create(CultureInfo.InvariantCulture, $"{Verlaufspunkte[naechsterPunkt] / 60}:{Verlaufspunkte[naechsterPunkt] % 60:00} {harte}{l.Bester.A}·{l.Bester.B}·{l.Bester.CAnzahl}"));
                     }
 
                     naechsterPunkt++;

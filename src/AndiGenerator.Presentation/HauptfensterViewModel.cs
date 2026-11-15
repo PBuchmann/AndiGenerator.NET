@@ -199,7 +199,6 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
         TerminwunschansichtCommand = new RelayCommand(TerminwuenscheOeffnen, () => ZeigtArbeitsbereich);
         NachbarterminansichtCommand = new RelayCommand(NachbartermineOeffnen, () => ZeigtArbeitsbereich);
         LeitstandCommand = new RelayCommand(LeitstandOeffnen, () => ZeigtArbeitsbereich);
-        BVariantenCommand = new AsyncRelayCommand(BVariantenZeigenAsync);
         VerlaufCommand = new RelayCommand(VerlaufOeffnen, () => ZeigtArbeitsbereich);
         FuehrungCommand = new RelayCommand(FuehrungUmschalten, () => ZeigtArbeitsbereich);
         PropertyChanged += (_, e) => FuehrungAktualisieren(e.PropertyName);
@@ -502,9 +501,6 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
     /// <summary>Holt den Befehl „Leitstand“ (Rechenkerne und Inseln der laufenden Generierung, als andockbares Dokument).</summary>
     public IRelayCommand LeitstandCommand { get; }
 
-    /// <summary>Holt den Befehl „B-Varianten wählen“ der Kachel HiGHS (Dialog der B-Varianten).</summary>
-    public IAsyncRelayCommand BVariantenCommand { get; }
-
     /// <summary>Holt den Befehl „Verlauf“ (Verlauf der Suche seit dem Start, als andockbares Dokument).</summary>
     public IRelayCommand VerlaufCommand { get; }
 
@@ -593,6 +589,9 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
     /// <summary>Holt die Einteilung der Kriterien in die Stufen A, B und C der geöffneten Staffel (sonst den Standard).</summary>
     internal Stufeneinteilung Einteilung => Stufeneinteilung.AusText(sitzung?.Staffel.Kriterienstufen);
 
+    /// <summary>Holt die Grenzen des Staffelleiters je Kriterium (leer: keine).</summary>
+    internal IReadOnlyDictionary<Kostenkriterium, int> Grenzen => Kriteriengrenzen.Lesen(sitzung?.Staffel.Kriteriengrenzen);
+
     /// <summary>Holt die Optionen der geöffneten Staffel (<c>null</c>, solange keine geöffnet ist).</summary>
     internal Berechnungsoptionen? Optionen => sitzung?.Optionen;
 
@@ -606,6 +605,8 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
     public void Dispose()
     {
         statusTakt.Dispose();
+        andererPlanAbbruch?.Cancel();
+        andererPlanAbbruch?.Dispose();
         dienst.Verbessert -= BeiVerbesserung;
         dienst.Dispose();
         normal?.Dispose();
@@ -687,6 +688,46 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
             default:
                 return GemerktenStandLaden(s, quelle.Eintrag!);
         }
+    }
+
+    /// <summary>
+    /// Setzt die Grenze des Staffelleiters für ein Kriterium (Qualitätsansicht, Automodus; Peter, 09.11.2026): höchstens so viele
+    /// Verstöße, wenn möglich. Gespeichert mit der Staffel; der laufende Automodus übernimmt sie sofort – jeder Verstoß darüber
+    /// zählt wie ein harter Fehler.
+    /// </summary>
+    /// <param name="kriterium">Das Kriterium.</param>
+    /// <param name="wert">Die Grenze, oder <c>null</c> zum Löschen.</param>
+    /// <returns>Erledigt nach dem Speichern.</returns>
+    internal async Task GrenzeSetzenAsync(Kostenkriterium kriterium, int? wert)
+    {
+        if (sitzung is not Plansitzung s)
+        {
+            return;
+        }
+
+        IReadOnlyDictionary<Kostenkriterium, int> bisher = Grenzen;
+        IReadOnlyDictionary<Kostenkriterium, int> neu = Kriteriengrenzen.Mit(bisher, kriterium, wert);
+        string text = Kriteriengrenzen.Text(neu);
+        if (text == Kriteriengrenzen.Text(bisher))
+        {
+            return;
+        }
+
+        Staffel bisherige = s.Staffel;
+        try
+        {
+            await Task.Run(() => s.KriteriengrenzenSpeichern(text), CancellationToken.None);
+        }
+        catch (Exception fehler) when (fehler is IOException or UnauthorizedAccessException)
+        {
+            await oberflaeche.MeldenAsync("Qualität", "Die Grenze konnte nicht gespeichert werden:" + Environment.NewLine + fehler.Message);
+            return;
+        }
+
+        // Die Grenzen ändern das Modell von HiGHS nicht: Die Schranke gilt für die neue Staffel weiter (sie beginnt nicht von vorn).
+        gleicheSchranke = (s.Staffel, SchrankenStaffel(bisherige));
+        dienst.GrenzenSetzen(neu);
+        AlleAnsichtenAktualisieren();
     }
 
     /// <summary>
@@ -846,6 +887,25 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
                 .Where(m => laenge ? m.Contains(" dauert ", StringComparison.Ordinal) : m.Contains(" beginnt ", StringComparison.Ordinal))
                 .ToList();
             return spieltagtexte.Count == 0 ? [] : [new Meldungsgruppe("Ganzer Plan", Anzahltext(spieltagtexte.Count, spieltagtexte.Count), spieltagtexte)];
+        }
+
+        // Heimkoppel getrennt nach „unbedingt“ und „wenn möglich“ (Peter, 12.11.2026): je Mannschaft die Meldung der Art.
+        if (kriterium is Kostenkriterium.Heimkoppel or Kostenkriterium.HeimkoppelWennMoeglich && angezeigt.Bewertung.Zusatz?.Koppeln is { } koppeln)
+        {
+            bool hart = kriterium == Kostenkriterium.Heimkoppel;
+            Dictionary<string, IReadOnlyList<string>> koppeltexte = s.MeldungenJeMannschaft(angezeigt.Spiele, MannschaftsKostenart.Heimkoppel)
+                .GroupBy(m => m.Mannschaft, StringComparer.Ordinal)
+                .ToDictionary(
+                    g => g.Key,
+                    g => (IReadOnlyList<string>)[.. g.First().Meldungen.Where(t => t.StartsWith(hart ? "Unbedingte" : "\"Wenn möglich\"", StringComparison.Ordinal))],
+                    StringComparer.Ordinal);
+            return angezeigt.Bewertung.Mannschaften
+                .Select((m, t) => (m.Name, Stand: t < koppeln.Count ? koppeln[t] : Koppelstand.Keiner, Texte: koppeltexte.GetValueOrDefault(m.Name) ?? []))
+                .Select(x => (x.Name, Anzahl: hart ? x.Stand.Hart : x.Stand.Weich, x.Texte))
+                .Where(x => x.Anzahl > 0)
+                .OrderByDescending(x => x.Anzahl)
+                .Select(x => new Meldungsgruppe(x.Name, Anzahltext(x.Anzahl, x.Texte.Count), x.Texte))
+                .ToList();
         }
 
         if (kriterium is not Kostenkriterium k || k > Kostenkriterium.VereinsinterneSpieleAmAnfang)
@@ -1333,10 +1393,13 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
 
         Stoppen();
         Volatile.Write(ref sitzung, null);
+        schrankenvorrat.Leeren();
         laufenderStand = null;
         KompaktZuruecksetzen();
         clickTtStand = null;
         gemerkteStaende.Clear();
+        gewaehlterPlan = null;
+        QuellenNeuAufbauen();
         Einrichtung = null;
         var offen = new List<IDockable>(ansichten);
         offen.AddRange(new IDockable?[] { optionenAnsicht, terminwunschAnsicht, nachbarterminAnsicht, kompaktAnsicht, leitstandAnsicht, verlaufAnsicht }.OfType<IDockable>());
@@ -1406,10 +1469,16 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
         // (sonst stünde dort weiter „Fortsetzen“, obwohl es für die neue Staffel nichts fortzusetzen gibt).
         Stoppen();
         Volatile.Write(ref sitzung, neu);
+        schrankenvorrat.Leeren();
         laufenderStand = null;
         KompaktZuruecksetzen();
         clickTtStand = null;
         gemerkteStaende.Clear();
+
+        // Sofort die Planquellen der neuen Staffel (Peter, 08.11.2026): Mit denen der bisherigen (gemerkte Pläne aus deren Ordner)
+        // brach das Öffnen ab („Der Plan gehört nicht zu dieser Staffel“), und es blieb bei den alten Quellen.
+        gewaehlterPlan = null;
+        QuellenNeuAufbauen();
         KopfAktualisieren(neu);
         AktiveAnsicht = Ansichtsart((Layout.ActiveDockable as IDock)?.ActiveDockable) ?? string.Empty;
         Anzeige.Zuruecksetzen("Generierung noch nicht gestartet");
@@ -1429,7 +1498,6 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
         DruckenCommand.NotifyCanExecuteChanged();
         SchliessenCommand.NotifyCanExecuteChanged();
         BefehleAktualisieren();
-        QuellenNeuAufbauen();
         optionenAnsicht?.Laden();
         terminwunschAnsicht?.Laden();
         nachbarterminAnsicht?.Laden();
@@ -1734,11 +1802,14 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
         dienst.Automodus = Automodus;
         Anzeige.Zuruecksetzen("erster Plan wird gesucht …");
         Verlauf.Zuruecksetzen();
-        festlegung = null;
         gewaehlterPlan = null;
         dienst.Starten(s.Staffel, s.Optionen, ausgangsplan);
-        HighsEinspielen();
         Laeuft = true;
+
+        // Erst mit Laeuft: Ist die Schranke schon da (Neustart ohne Änderung, oder aus dem Gedächtnis), bekommt der neue Lauf ihre
+        // Grenzen sofort und HiGHS sucht einen anderen Plan mit denselben Werten. Vorher sah HighsEinspielen keinen laufenden
+        // Automodus, und der Neustart lief ohne HiGHS (Peter, 08.11.2026).
+        BeimStartEinspielen();
         PlanAnzeigeAktualisieren();
         Pausiert = false;
         BefehleAktualisieren();
@@ -1937,6 +2008,12 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
     /// <returns><c>false</c>, wenn der Anwender abbricht (der Neustart bzw. das Schließen unterbleibt).</returns>
     private async Task<bool> PlanSichernAsync(string anlass)
     {
+        // Im normalen Modus behält der normale Modus den besten Plan selbst – ohne Rückfrage, die ein Klassenleiter nicht kennt.
+        if (IstNormal && normal is not null && await normal.LaufSichernAsync())
+        {
+            return true;
+        }
+
         if (sitzung is not Plansitzung s || laufenderStand is not Planstand aktuell || ReferenceEquals(aktuell.Spiele, sicherungEntschieden))
         {
             return true;
@@ -2019,6 +2096,7 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
             return;
         }
 
+        andererPlanAbbruch?.Cancel();
         dienst.Stoppen();
         Anzeige.Anhalten();
         leitstandAnsicht?.Uebernehmen(Optimierungsstand.Leer);
@@ -2290,6 +2368,11 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
         catch (Exception fehler) when (fehler is IOException or UnauthorizedAccessException or XmlException or FormatException or PlanDatenFormatException)
         {
             stand = null;
+        }
+        catch (ArgumentException)
+        {
+            // Ein gemerkter Plan einer anderen Staffel (veraltete Planquelle): nichts zeigen, nicht abbrechen.
+            return null;
         }
 
         gemerkteStaende[eintrag.Pfad] = stand;

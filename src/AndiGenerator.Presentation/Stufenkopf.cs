@@ -16,21 +16,14 @@ namespace AndiGenerator.Presentation;
 /// <param name="Unvermeidbar">
 /// Anteil der Verstöße des Plans, die jeder Plan hat (Grenze ÷ Plan, 0 bis 100) für die Leiste; <c>null</c> = keine Leiste.
 /// </param>
-/// <param name="Knopf">Stufe B: Knopftext, z. B. <c>B-Varianten wählen (4) …</c> oder <c>Festlegung aufheben</c>.</param>
-/// <param name="KnopfBefehl">Der Befehl dazu; <c>null</c> = kein Knopf.</param>
 public sealed record Stufenkopf(
     string Titel,
     string Plan,
     string Grenze,
     string Spielraum,
     Spielraumzustand Zustand,
-    double? Unvermeidbar = null,
-    string Knopf = "",
-    CommunityToolkit.Mvvm.Input.IRelayCommand? KnopfBefehl = null)
+    double? Unvermeidbar = null)
 {
-    /// <summary>Holt einen Wert, der angibt, ob der Knopf gezeigt wird.</summary>
-    public bool HatKnopf => KnopfBefehl is not null;
-
     /// <summary>Holt einen Wert, der angibt, ob die Leiste (unvermeidbar / noch möglich) gezeigt wird.</summary>
     public bool HatLeiste => Unvermeidbar is not null;
 

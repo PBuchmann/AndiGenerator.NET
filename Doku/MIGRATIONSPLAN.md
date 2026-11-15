@@ -903,7 +903,7 @@ schon an der Schranke, lohnen O9/O10 dafür nicht. Parallel dazu der Datencheck 
 nach Abstand O9 (CPU-Prototyp), dann O7 Schritt 3 bzw. O10.
 
 **Automodus – Lenkung über die Gewichte** (Vorschlag Peter, Rest von E14; `Optimierungseinstellungen.Automodus`, `Automodus`): Der Automodus macht, was ein Staffelleiter von Hand tut – er ändert während der Rechnung Gewichte, bis die wichtigen Kriterien eingehalten sind. Ziel ist nicht der billigste Plan für eine feste Kostenfunktion, sondern möglichst wenige Verstöße in der Rangfolge, die der Staffelleiter festlegt.
-- **Einteilung:** Der Staffelleiter teilt die Kriterien (16 Mannschafts-Kostenarten, vereinsinterne Spiele am Anfang, Länge und Überlappung der Spieltage) in die Stufen A, B und C ein und ordnet sie (`Stufeneinteilung`, in der Qualitätsansicht; gespeichert als Attribut `kriterienstufen` am Knoten `plan`, das der alte AndiGenerator übernimmt, ohne es zu beachten). Kriterien ohne Anzahl gehören immer zu C. Standard: A = Hallenbelegung, parallele Spiele, Pflichtspieltage, vereinsinterne Spiele; B = Auswärts-/Heimkoppel, Sperr-, Ausweichtermine; C = die übrigen.
+- **Einteilung:** Der Staffelleiter teilt die Kriterien (16 Mannschafts-Kostenarten, vereinsinterne Spiele am Anfang, Länge und Überlappung der Spieltage) in die Stufen A, B und C ein und ordnet sie (`Stufeneinteilung`, in der Qualitätsansicht; gespeichert als Attribut `kriterienstufen` am Knoten `plan`, das der alte AndiGenerator übernimmt, ohne es zu beachten). Kriterien ohne Anzahl gehören immer zu C. Standard: A = vereinsinterne Spiele, Hallenbelegung, Pflichtspieltage, Auswärtskoppel; B = parallele Spiele, Heimkoppel, Sperr-, Ausweichtermine; C = die übrigen (bis 07.11.2026 parallele Spiele in A und Auswärtskoppel in B – getauscht nach Vorgabe Peter).
 - **Bewertung nach Stufen** (`Stufenwert`, immer mit den Gewichtungen des Anwenders): harte Fehler, A-, B-Verstöße, C-Ausreißer (Mannschaften mit mehr als zwei Verstößen mehr als in der Basis je C-Kriterium), C-Verstöße, C-Kosten.
 - **Basisoptimierung:** wie das Original, bis die Suche steht: mindestens 10 s, dann 10 s und 500.000 berechnete Pläne ohne Verbesserung um mindestens 1 %; höchstens 180 s. Ihr bester Plan ist der Maßstab. Entfällt beim Wechsel von der Kostenoptimierung in den Automodus.
 - **Optimierung Stufe A, dann B:** die Gewichte der Mannschaften und Kriterien mit Verstößen der Stufe eine Stufe höher, bis nichts mehr anzuheben ist oder dreimal kein Fortschritt kommt; die A-Gewichte bleiben stehen.
@@ -922,6 +922,51 @@ R3 Damen-BOL A·B·C 2·13·76 → 2·0·86 (Bilanz 13 → 0, Wechsel H/A 22 →
 R21 Verbandsoberliga 1·127·261 → 1·63·321 (Bilanz ≈ 122 → ≈ 37, aber Sperrtermine 1 → 18, Ausweichtermine 4 → 8,
 3-Tage-Abstand 11 → 35) – dort gehört sie wegen der vielen Koppelwünsche nach C. Offen: Maß für „kannibalisiert“, wann
 geprüft wird (nach der Schranke von B?), Anzeige für den Anwender (einfacher Modus: „Offene Punkte im Verlauf“ neu denken).
+
+### Offene Punkte der HiGHS-Modellierung (Stand 08.11.2026)
+
+Die untere Schranke (`Ligaschranke`) ist eine Lockerung des echten Problems: Was das Modell nicht kennt oder nur gelockert zählt,
+macht die Grenze schwächer, aber nicht falsch. Ein Kriterium, das es für eine Staffel gar nicht kennt, bleibt in C – ohne Grenze und
+ohne B-Varianten (`Ligaschranke.Unbekannt`, Qualitätsansicht „HiGHS kennt es nicht“). Zuletzt geschlossen (08.11.2026): halbe
+Doppelrunde, Vorgabespiele bei Halbrunde, Vor- und Rückrunde, vereinsinterne Spiele am Anfang bei der Doppelrunde.
+
+**Kein Modell** (`Grund`, die Schranke nennt den Grund):
+
+- Corona-Rückrunde.
+- Vorgabespiele, die nicht auf einem Spieltermin der Planung liegen oder nicht zur Rundenplanung passen (mehr Vorgabespiele je
+  Paarung oder Richtung, als die geplante Runde Spiele hat). Das ist ein Widerspruch in den Daten, kein Mangel des Modells.
+
+**Kriterien, die das Modell nicht kennt:**
+
+| Kriterium | fehlt bei | Ursache |
+|---|---|---|
+| Abstand Heim/Auswärts | Doppelrunde (auch halbe) | genaue Form nur für Hin- und Rückrunde bzw. nur Rückrunde ohne Doppelrunde; bei Halbrunde und Vorrunde ohne Doppelrunde zählt sie wie das Original 0 |
+| Setzliste | Doppelrunde | genaue Form nur ohne Doppelrunde |
+| Abstand H/A, Setzliste, Spieltage (Länge, Überlappung, letzter Spieltag) | Vorgabespiele; unvermeidbare Spiele ohne Termin (A1 > 0) | die genauen Formen zählen nur Spiele mit Termin (`genauMoeglich`); der Spielzähler fehlt bei Vorgabespielen |
+| Abstand H/A, Setzliste, Spieltage | halbe Doppelrunde; ungleich viele Spiele je Mannschaft; feste Spiele ab dem ersten Spieltag | `Spielzaehler.Anlegen` liefert nichts (bei der halben Doppelrunde steht eine Paarung für zwei Spiele, die frühesten und spätesten Tage je Spiel bildet der Zähler nicht ab) |
+
+**Nur gelockert gezählt** (Grenze gültig, aber schwächer; der Plan des Modells kann dort von der Bewertung abweichen):
+
+- Wechsel H/A: Das Modell zählt die einfache Anzahl, nicht den steigenden Zuschlag des Automodus (seit 29.10.2026). In Stufe C rechnet
+  HiGHS den Wechsel gar nicht (zu schwer).
+- Parallele Spiele: nur die direkten Fälle, nicht die weitergereichten.
+- Heimkoppel: jedes Paar belegter Koppeltermine höchstens einen Tag auseinander, ohne Reihenfolge und Ausschlüsse.
+- Vereinsinterne Spiele am Anfang: gleichzeitige Spiele zählen nicht; fehlt einer Mannschaft in einer Runde ein Vereinsspiel ganz,
+  zählt das Modell nur die fremden Spiele davor (das Original alle).
+- Zweitzeiten von Koppelterminen sind auch ohne Partner erlaubt.
+- Nur Rückrunde: Feste gekoppelte Fahrten der Vorrunde senken die Zähler schon vorab.
+- Teilneuplanung: Abstand H/A, Setzliste und bei Koppelterminen die Pausen genähert (genau wären die Ausschnitte für HiGHS zu schwer).
+
+**Rechenaufwand** (das Modell stimmt, aber die Grenze bleibt offen):
+
+- Abstand H/A und Setzliste genau: HiGHS beweist selten mehr als 0.
+- Schwere Klassen ohne feste Vorgaben: Die Summe B bleibt oft unbewiesen (Regionalliga aus `Downloads`, ohne Vorgabespiele: Grenze
+  11, Plan von HiGHS 18 bis 23, die Suche 13). Die B-Pläne von HiGHS sind dort deutlich schlechter als die der Inseln.
+- Stufe C: feste Zeit, meist unbewiesen.
+
+**Vorschlag für die Reihenfolge:** 1. Spieltage, Abstand H/A und Setzliste mit Vorgabespielen (betrifft die Regionalliga); 2. Spielzähler
+für die halbe Doppelrunde, dann auch dort die Spieltage; 3. Abstand H/A und Setzliste bei der Doppelrunde; 4. Wechsel H/A steigend im
+Modell; 5. Corona-Rückrunde nur auf Nachfrage.
 
 ## 12. Kompaktspieltage (Turnierrunden der Jugend, Stand 12.10.2026)
 
@@ -948,7 +993,7 @@ geprüft wird (nach der Schranke von B?), Anzeige für den Anwender (einfacher M
   - *Vergleich Bericht „Terminwünsche“ (PDF) mit der click-TT-XML* (Verbandsoberliga, 12.10.2026): Heimtermine mit Uhrzeit, Halle, max. Heimspiele (`maxParallelGames`), Heimkoppel (unbedingt/möglich = `coupleGame` hard/soft), Sperrtermine, Auswärtskoppeln mit Übernachtung (`onSameDay`), 60-km-Liste (`noWeekGame`) und Doppelspieltage (`noDoubleDays`) stehen auch in der XML. **Nur im PDF:** Adressen der Spiellokale 1–3, Bemerkung des Vereins (Freitext-Wünsche, bei 4 von 12 Mannschaften), Ball. Eine Abweichung: Bei SV Windhagen stehen Sperrtermine der Rückrunde nur in der (älteren) XML.
   - *Region und Name* (Peter, 12.10.2026): Das Programm wird deutschlandweit eingesetzt – Karte und Entfernungen ohne Annahmen über eine Region, nur aus den Planungsdateien (Adressen der Spiellokale); Einschränkung höchstens auf Deutschland. Entfernungen sind für die Planung nur im Turniermodus nötig (der noch einen besseren Namen braucht); für normale Staffeln dienen sie der **Prüfung der 60-km-Regel** (nächster Schritt).
   - *Zusätzliche Importe als erster Schritt der Einrichtung einer Staffel* (Peter, 12.10.2026): Nach der click-TT-XML fragt die Einrichtung nach weiteren Dateien – Bericht „Terminwünsche“ (PDF: Hallenadressen, Bemerkungen), „Mannschaftsaufstellungen“ (CSV: QTTR → Vorschlag für die Setzliste; Schnitt der besten 4 bzw. 6 Stammspieler ohne Reservespieler) und bei Turnierrunden die Umfrage (CSV). Gilt auch für die Jugend-Verbandsoberliga („Turniersystem“).
-  - *Hallen der Nachbarmannschaften* (umgesetzt 12.10.2026, Korrektur `HallenNachNamen`): Der Hallenname aus click-TT (`courtHall`) wird an Heimterminen und Nachbarspielen übernommen (Attribut `courthall`, nie in der Änderungsdatei); die Hallenbelegung zählt bei bekannten Hallen nur dieselbe Halle. Verbandsoberliga: bei Mülheim-Urmitz 10 von 19, bei Simmern 9 von 17 Heimspielen der Nachbarmannschaften in einer anderen Halle.
+  - *Hallen der Nachbarmannschaften* (umgesetzt 12.10.2026, Korrektur `HallenNachNamen`): Der Hallenname aus click-TT (`courtHall`) wird an Heimterminen und Nachbarspielen übernommen (Attribut `courthall`, nie in der Änderungsdatei); die Hallenbelegung zählt bei bekannten Hallen nur dieselbe Halle. Verbandsoberliga: bei Mülheim-Urmitz 10 von 19, bei Simmern 9 von 17 Heimspielen der Nachbarmannschaften in einer anderen Halle. Nachweis im Original (13.11.2026): `TMannschaft.GetHallenBelegung` vergleicht nur `Location` (Spiellokal-Nummer), `courtHall` wird nie gelesen; ohne Nummern ist „leer = leer“, jedes Heimspiel einer Vereinsmannschaft ±1:29 h belegt die Halle. Testdaten, Original → nach Namen: R09 6 → 0, R12 14 → 1, R19 4 → 1; R11 0 → 5 (Spiellokal 1/2 von Hand bei den Nachbarn, die eigenen Termine ohne Nummer – laut click-TT dieselbe Halle, höchstens ein Spiel). Ergänzt (13.11.2026): Heimspiele ohne Hallennamen (R21: 30 von 136 Heimspielen der Nachbarn, Jugend) bekommen beim Laden die häufigste Halle der übrigen Heimspiele ihrer Mannschaft (`RefMannschaft.Ersatzhalle`); vorher hing das Ergebnis dort an der PDF (ohne Nummern zählte jedes Spiel, mit Nummern keins). Zeitfenster ±1:29 h unverändert.
   - *Änderungsprotokoll von click-TT* (geprüft 12.10.2026, **verworfen**): nur per Kopieren/Bildschirmfoto; Verlegungen auf Sperrterminen sind ohnehin klar, die übrigen haben kurzfristige Gründe (Hallenbelegung, Spieler verhindert, Nominierungen) – keine Information für die nächste Saison (Peter).
   - *Hallenadressen:* aus dem click-TT-Bericht „Terminwünsche“ (PDF, nu.Dokument 019; Zuordnung über die Vereinsnummer, Halle aus der Umfrage). Nebennutzen für normale Staffeln: Entfernungen könnten die 60-km-Regel vorschlagen.
   - *Prüfung der 60-km-Regel* (umgesetzt 12.10.2026): Die Wettspielordnung des RTTVR kennt **kein** Maß; die Liste „gesperrte Auswärtsspiele unter der Woche“ (`noWeekGame`) ist ein Vereinswunsch (§ 5.2: Sa/So verbindlich, je nach Ebene auch Freitag bzw. Mo–Fr 19:30–20:30). In der Verbandsoberliga sperren 5 von 12 Mannschaften pauschal alle Gegner. Deshalb nur **Hinweise**: Luftlinie zwischen den Hallen (Postleitzahl und Ort → Koordinaten aus GeoNames, CC BY 4.0, eingebettet als `plz-de.csv.gz`, erzeugt mit `tools/geonames/plz_tabelle.py`; deutschlandweit, ohne Netz), Grenze einstellbar (Vorgabe 60 km), geprüft nur bei Gastgebern mit Heimterminen unter der Woche **und** am Wochenende (Peter, 12.10.2026: nur dann entscheidet die Sperre; unter der Woche = Mo–Do, Freitag nur, wenn er laut Einstellung `friday-is-part-of-weekend` nicht zum Wochenende zählt; `Datenbearbeitung.FreitagZaehltZumWochenende` aus den Optionen der Sitzung). Ohne solche Gastgeber (z. B. Verbandsoberliga: nur Sa/So) sagt die Seite ausdrücklich, dass es nichts zu prüfen gibt. **Fehlende Sperren setzen…** (Peter, 12.10.2026): eine Rückfrage für alle Treffer, setzt nur fehlende (`WochenspielSperrenSetzen`), Protokoll auf der Seite (Zeitpunkt, Grenze, je Sperre Gast/Gastgeber/km); „Standard“ nimmt sie zurück (`WochenspielSperrenEntfernen`). Unnötige Sperren werden nicht automatisch entfernt. Adresszeilen mit Anhang nach „PLZ Ort“ (SV Windhagen: „…, 53578 Windhagen, Fax: GPS:50.63599°N 7.35227 °E“) wurden zunächst nicht erkannt; jetzt zählt der letzte Teil „PLZ Ort“, eine GPS-Angabe wird als genauere Lage übernommen (`Spiellokaladresse.Lage`). „Sperre fehlt vermutlich“ (weiter, keine Sperre) und „Sperre vermutlich unnötig“ (Sperre, höchstens so weit); wer alle Gegner sperrt, wird nicht bewertet. Anzeige auf der Einrichtungsseite „Daten aus click-TT“ und je Gegner auf der Seite „Wochenende (60-km-Regel)“ (Entfernung und Marke „weit“/„nah“). Spiellokal der Mannschaft: Nummer an der Mannschaft, sonst die häufigste der Heimtermine, sonst 1.
@@ -1226,6 +1271,36 @@ Verstöße) zeigte keinen eindeutigen Effekt – die kurze Rechenzeit und die Zu
 mehr Rechenzeit prüfen, ggf. die Faktoren stärker wählen. Reiter Übersicht | Terminplan | Diagramme auch auf der Planungsseite
 (speichert den besten Plan bei Verbesserung und lädt die Ansichten neu).
 
+**Umgesetzt (10.11.2026) – normaler Modus neu, geführt mit dem Automodus (Peter):** Der normale Modus nutzt nicht mehr
+`Normalplanung`/`Schnellplaner`, sondern den Automodus des Hauptfensters (`HauptfensterViewModel.NormalStarten`/`NormalBeenden`,
+ohne Rückfrage „Plan sichern“; `LaufenderStand`). Nach dem Öffnen übernimmt `EinrichtungViewModel.VorschlaegeUebernehmenAsync`
+alle offenen Entscheidungen mit ihrem Vorschlag, und die Planung startet sofort (nur im normalen Modus, nicht bei
+Kompaktspieltagen oder unter zwei Mannschaften); `EinrichtungNeuAnzeigen` zeigt die Einrichtung für „Einstellungen
+durchgehen“ erneut (sonst die Spielplandaten). `NormalmodusViewModel` liest jede Sekunde den besten Plan und den
+`Schrankenbericht`: Stufen (`Normalstufe`) mit Zeilen (`Normalkriterium`, bleiben dieselben, damit die Auswahl hält), Schritte
+(`Normalschritt`), Rat in Sätzen. Bestmöglich wie in der Qualitätsansicht (Summe der Stufe ≤ bewiesene Schranke); Untergrenze je
+Kriterium aus `Schrankenstufe.Schranke` (C nur bei bestmöglichem A und B). „Verbessern“ setzt eine Grenze je Kriterium
+(`GrenzeSetzenAsync`): ⌈¼⌉ weniger als min(Anzahl, Ziel), nicht unter die Untergrenze, bei B nicht unter den Wert der Variante
+mit Vorrang (`AlternativenHolen`). Der Stand vor der Entscheidung bleibt als Strich (`Vorher`). `Kriteriumserklaerung` erklärt
+jedes Kriterium und ordnet ihm ein Diagramm zu. „Fertig“ behält den Plan als „Bester Plan (normaler Modus)“, wenn er in der
+Rangfolge (harte + Überschreitungen der Ziele, A, B, Zahl C) besser ist; `PlanSichernAsync` fragt im normalen Modus nicht,
+sondern ruft `LaufSichernAsync`. Entfernt: `Normalbalken`, `Normalgruppe`, `Kriterienwichtigkeit(en)`, `Gueteschritt`,
+`Suchraumbild`, Verlauf und Wichtigkeit des alten normalen Modus. `Normalplanung`/`Schnellplaner` bleiben für `andigen einfach`.
+UI-Tests, die den Expertenmodus prüfen, wechseln vor dem Öffnen dorthin (der normale Modus plante sonst sofort). Offen: ob
+3–5 Minuten bei großen Klassen reichen (HiGHS-Linien brauchen dort länger), Messung mit Klassenleitern.
+
+**Umgesetzt (12.11.2026) – Heimkoppel „unbedingt“ und „wenn möglich“ getrennt (Peter):** click-TT `coupleGame="hard"`/`"soft"`
+wird beim Import `coupleprio` 2/1 (hohe/normale Priorität). Die Kostenart Heimkoppel des Originals bleibt unverändert (hart 1,
+weich ¼ im Wert, Anzahl = Soll − Erreicht über beide; Kostentabelle bitgleich). Neu `Kostenkriterium.HeimkoppelWennMoeglich`
+(am Ende der Aufzählung, `HatAnzahl`, Standard C nach den gleichen Heimterminen); `Kostenkriterium.Heimkoppel` zählt im
+Automodus nur „unbedingt“. `KernPlan.KoppelZaehlen` rechnet je Mannschaft Soll und Erreicht je Art (gleiche Deckelung je
+Runde wie das Original); `KoppelHart`/`KoppelWeich` je Mannschaft = max(0, Soll − Erreicht) der Art. `Zusatzverstoesse.Koppeln`
+(`Koppelstand`) trägt das in die Bewertung (Qualitätsansicht, `Stufeneinteilung.Anzahlen`, Planprobleme, Teilneuplanung).
+`StufenAnzahl` bei Heimkoppel nur hart; der Automodus führt „wenn möglich“ je Mannschaft hinter `StufenAnzahl` und steuert
+es über das Gewicht von Heimkoppel (`Automodus.Art`, `Schluessel`, `Stelle`). HiGHS: `Heimkoppel(hart)` – Soll je Art, ein Paar
+zählt für „unbedingt“, wenn einer der beiden Wunschtermine hart ist, für „wenn möglich“, wenn nicht beide (Lockerung je Art).
+Einfacher Modus: eigene Gruppe „Heimkoppel wenn möglich“ im Feinschliff.
+
 **Offen:** Obergrenzen der Stufe auch im Modell der Teilneuplanung (heute nur im Automodus; das Modell zählt manche
 Kriterien genähert, eine zu enge Zeile machte es unlösbar); Messung auf einem Rechner mit vielen Kernen; Feinabstimmung der Gewichte; steigende Zählung auch für lange Pausen
 und lange Spieltage.
@@ -1475,3 +1550,8 @@ Reihenfolge nach Abhängigkeit; Punkt 5 ändert die Richtung des normalen Modus 
 | 28.10.2026 | Versuche im einfachen Modus: Bilanz in B, Bilanz-Fenster mit 2 Spielen, CP-SAT als zweiter Löser (auch mit ganzem Plan je Schritt) – keiner besser; CP-SAT wieder entfernt, die Bilanz-Versuche bleiben als Schalter der Kommandozeile. Reihenmessung `andigen einfachreihe`. |
 | 28.10.2026 | Einfacher Modus mitbestimmen: Beweisstand je Kriterium, Vorschläge mit Schwelle und Unterschieden, Stufen mit Wahl und Hebel (Toleranz je Stufe halbiert), Rennen mit gemeinsamer Grenze und Zeit nach Erfolg statt Successive Halving; Grenze als Fläche verworfen. |
 | 28.10.2026 | Einfacher Modus steuerbar: `Massstab` (Gruppen mit Gewichten nach Auffälligkeit, Fokus, Bezug Grundplan), `Schnellsteuerung`, `Paretofront` (Grenze des Machbaren, Wippe `Senken`), Kandidaten je Gruppe (Fokus), gewichtetes C-Ziel der Teilneuplanung (`CGewicht`); H/A-Bilanz zählt steigend. Oberfläche als Wippe vorgemerkt. |
+| 07.11.2026 | Versuch Automodus (Peter): `Schrankenvorrat` – Gedächtnis der Schranke, solange die Staffel offen ist (leer beim Öffnen einer Staffel und wenn sich Daten oder Optionen ändern; Programmeinstellung `versuch-szenarien`, Standard an). Schlüssel nach dem Sinn statt nach Spalten: festgehaltene Stufen als Mengen von Kriterien mit Obergrenze, Ziel als Menge von Kriterien – so gilt eine Rechnung auch für eine andere Einteilung. Bewiesenes wird übernommen (Kette, Kriterien einzeln); mit bewiesenem A und B der ganze Bericht samt nachgebesserten Varianten (Neustart sofort). Neben Stufe A je B-Kriterium das Szenario „A + Kriterium“ (Summe von A und ihm, auf einem Viertel der Kerne): A bleibt, wenn seine Grenze A + Kriterium bei bestem A erreicht – dann ist der Vorrang-Plan der beste der neuen Stufe A und kommt ins Gedächtnis (rückt das Kriterium nach A, ist Stufe A sofort bewiesen); ohne Nachteil nur, wenn auch B zusammen (Variante mit Vorrang) nicht über der Summe B liegt, sonst „B schlechter“; weniger heißt Tausch. Messung (anonymisierte Verbandsoberliga): erster Lauf 270 s, Neustart 0 s, Heimkoppel nach A: Stufe A 0,1 s, ganzer Lauf 229 s (B, Varianten, C rechnen neu). Erkenntnis: Für A ist fast jedes Kriterium einzeln ohne Nachteil; entscheidend ist B zusammen, und mehrere zugleich nach A sind ein neues Szenario. `andigen schranke --szenarien --nochmal [Einteilung]`. Noch ohne Oberfläche. |
+| 08.11.2026 | Lücken der Schranke (Peter: „Jugend 19 Doppelrunde“ ohne Grenze): halbe Doppelrunde – je Paarung die Hälfte ihrer Spiele (`SpieleOderOhneTermin`, je fehlendem Spiel eine Spalte „ohne Termin“), je Richtung höchstens die nach den festen Spielen offenen; „dieselbe Richtung nicht in derselben Hälfte“ (`Paarungen`) ergibt je Richtung eins. `Abbilden` zählt je Gruppe statt nach dem ersten Spiel. Spieltage bei halber Doppelrunde vorerst unbekannt (der Spielzähler bildet zwei Spiele je Paarung nicht ab). Vorgabespiele auch bei Halbrunde, Vor- und Rückrunde; passen sie nicht zur Rundenplanung, nennt `Grund` die Paarung. Vereinsinterne Spiele am Anfang auch bei der Doppelrunde (je Runde trifft jede Mannschaft jede Vereinsmannschaft einmal; Modell = Bewertung, Test). Offen: Corona-Rückrunde (kein Modell), Abstand H/A bei Doppelrunde und bei Halb-/Vorrunde, Setzliste bei Doppelrunde, Abstand/Setzliste/Spieltage mit Vorgabespielen oder unvermeidbaren Spielen ohne Termin. |
+| 08.11.2026 | B-Auswahl entfernt (Peter: der Automodus funktioniert gut, die Auswahl braucht es nicht): Dialog „B-Varianten“, Knöpfe in Kachel HiGHS und Kopfzeile der Stufe B, Festlegung (Spalte „Festgelegt“, Aufheben), `Variantenauswahl`, MCP-Werkzeuge `b_varianten`, `b_variante_festlegen`, `festlegung_aufheben`, Führungsschritt „B-Varianten prüfen“. Die Rechnung bleibt ganz: B-Varianten, A+B und Nachbessern gehen als Pläne an den Automodus (Messung 08.11.: R21 Arm „varianten“ C 188 statt 196 bei „grenzen“, in „komplett“ zwei Verbesserungen 182 → 177 beim Nachbessern). Bleibt auch: „Wenn das Kriterium Vorrang hat“ in der Qualitätsansicht und die Festlegung in der Engine (einfacher Modus). |
+| 10.11.2026 | Normaler Modus neu: geführte Planung mit dem Automodus (sofort nach dem Öffnen, Einrichtung mit Vorschlägen), Schritte, Rat, Kriterien mit bewiesener Untergrenze, Erklärung mit Diagramm und betroffenen Spielen, „Verbessern“ als Grenze je Kriterium, Ergebnis mit Belegen; Schnellplaner-Oberfläche, Suchraum und Wichtigkeit entfernt. |
+| 12.11.2026 | Heimkoppel „unbedingt“ (B) und „wenn möglich“ (neues Kriterium, C) im Automodus getrennt gezählt; Kostenoptimierung wie im Original. |

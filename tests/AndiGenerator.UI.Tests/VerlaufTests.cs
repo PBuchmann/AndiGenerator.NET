@@ -40,10 +40,28 @@ public sealed class VerlaufTests
         return Task.CompletedTask;
     });
 
-    private static Optimierungsstand Stand(string phase)
+    [Fact]
+    public Task Verlauf_mit_harten_Fehlern_zeigt_im_Automodus_die_Stufen() => oberflaeche.Ausfuehren(() =>
     {
-        var lenkung = new Lenkungsstand(null, new Stufenwert(0, 12, 30, 0, 300, 0), null, string.Empty, phase, 0, 0, Berechnungsoptionen.Standard, []);
-        var raum = new Maschinenraum([], [], 0, null, 0, [new(Kostenkriterium.ParalleleSpiele, 12, Stufe.A)], 1);
+        // Peter, 12.11.2026: Hatte der beste Plan den ganzen Lauf Spiele ohne gültigen Termin, zeigte der Verlauf die Kosten.
+        var verlauf = new Suchverlauf();
+        verlauf.Hinzufuegen(Stand("Optimierung Stufe A", harte: 3), 3);
+        verlauf.Hinzufuegen(Stand("Optimierung Stufe A", harte: 3), 5);
+
+        using var bild = new RenderTargetBitmap(new PixelSize(900, 500));
+        using var context = bild.CreateDrawingContext();
+        var zeichnung = new Verlaufszeichnung(context, verlauf, new Rect(0, 0, 900, 500));
+        zeichnung.Zeichnen(450);
+
+        Assert.True(zeichnung.ZeigtStufen);
+        Assert.All(verlauf.Punkte, p => Assert.Equal(3, p.Harte));
+        return Task.CompletedTask;
+    });
+
+    private static Optimierungsstand Stand(string phase, int harte = 0)
+    {
+        var lenkung = new Lenkungsstand(null, new Stufenwert(harte, 12, 30, 0, 300, 0), null, string.Empty, phase, 0, 0, Berechnungsoptionen.Standard, []);
+        var raum = new Maschinenraum([], [], 0, null, 0, [new(Kostenkriterium.ParalleleSpiele, 12, Stufe.A)], 1, BesterHarte: harte);
         return new Optimierungsstand(true, false, 100, 10, 1000, 1, TimeSpan.Zero, null, [], lenkung, raum);
     }
 }

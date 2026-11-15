@@ -27,6 +27,8 @@ internal sealed class OptimierenArgumente
           --nebenher        mit --highs: HiGHS rechnet wie in der Oberfläche nebenher (Zwischenpläne sofort angeboten,
                             Teilneuplanung erst danach) statt vor dem Start
           --neuplanen       Automodus mit Teilneuplanung (HiGHS) nebenher (schaltet --auto ein)
+          --ohne-varianten  mit --highs oder --nebenher: HiGHS ohne B-Varianten, ohne „A und B zusammen“ und ohne Nachbessern (zum Messen)
+          --ohne-c          mit --highs oder --nebenher: HiGHS ohne Stufe C und Feinschliff (zum Messen)
           --plan DATEI      besten Plan als gemerkten Plan (Format des Originals) speichern
           --ausgabe DATEI   Bildschirmausgabe zusätzlich in diese Datei schreiben
         Eine .modifications-Datei neben der XML-Datei wird automatisch berücksichtigt. Abbrechen mit Strg+C.
@@ -57,6 +59,11 @@ internal sealed class OptimierenArgumente
     public string? Start { get; private set; }
 
     public bool Auto { get; private set; }
+
+    public bool OhneVarianten { get; private set; }
+
+    /// <summary>Holt einen Wert, der angibt, ob HiGHS ohne Stufe C und Feinschliff rechnet (zum Messen).</summary>
+    public bool OhneC { get; private set; }
 
     public bool Highs { get; private set; }
 
@@ -140,6 +147,12 @@ internal sealed class OptimierenArgumente
                 Nebenher = true;
                 Highs = true;
                 Auto = true;
+                return true;
+            case "--ohne-varianten":
+                OhneVarianten = true;
+                return true;
+            case "--ohne-c":
+                OhneC = true;
                 return true;
             case "--neuplanen":
                 Neuplanen = true;

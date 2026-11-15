@@ -49,14 +49,20 @@ public sealed partial class HauptfensterViewModel
     /// </summary>
     public bool ZeigtNormalAnsicht => IstNormal && !(ZeigtEinrichtung && Normal.EinrichtungAnzeigen);
 
-    /// <summary>Holt den Befehl „Normal“ (in den normalen Modus wechseln).</summary>
-    public IRelayCommand NormalCommand => normalCommand ??= new RelayCommand(() => ModusWechseln(normal: true), () => !IstNormal && !Laeuft && !KompaktRechnet);
+    /// <summary>
+    /// Holt den Befehl „Normal“ (in den normalen Modus wechseln). Auch während einer Generierung: Der normale Modus übernimmt sie
+    /// (im Automodus).
+    /// </summary>
+    public IRelayCommand NormalCommand => normalCommand ??= new RelayCommand(() => ModusWechseln(normal: true), () => !IstNormal && !KompaktRechnet);
 
-    /// <summary>Holt den Befehl „Experte“ (in den Expertenmodus wechseln).</summary>
-    public IRelayCommand ExperteCommand => experteCommand ??= new RelayCommand(() => ModusWechseln(normal: false), () => IstNormal && !(normal?.Laeuft ?? false));
+    /// <summary>Holt den Befehl „Experte“ (in den Expertenmodus wechseln); eine laufende Planung läuft dort weiter.</summary>
+    public IRelayCommand ExperteCommand => experteCommand ??= new RelayCommand(() => ModusWechseln(normal: false), () => IstNormal);
 
     /// <summary>Holt die geöffnete Sitzung (für den normalen Modus).</summary>
     internal Plansitzung? Sitzung => sitzung;
+
+    /// <summary>Holt den Plan der laufenden Generierung (den besten bis jetzt), oder <c>null</c>.</summary>
+    internal Planstand? LaufenderStand => laufenderStand;
 
     /// <summary>Öffnet eine Staffel aus abgelegten Dateien (eine XML-Datei, dazu höchstens eine CSV- und eine PDF-Datei).</summary>
     /// <param name="pfade">Die Dateien.</param>
@@ -77,9 +83,65 @@ public sealed partial class HauptfensterViewModel
     /// <returns>Die Kennung.</returns>
     internal string AnsichtsId() => NaechsteId();
 
-    /// <summary>Die Einrichtung mit ihren Vorgaben übernehmen (normaler Modus: „Plan erstellen“ ohne Rückfragen).</summary>
+    /// <summary>
+    /// Die offenen Punkte der Einrichtung mit ihren Vorschlägen übernehmen (normaler Modus: keine Einrichtung nach dem Öffnen;
+    /// Datenpunkte, die eine Eingabe brauchen, bleiben offen).
+    /// </summary>
     /// <returns>Erledigt.</returns>
-    internal Task EinrichtungUebernehmenAsync() => Einrichtung is null ? Task.CompletedTask : EinrichtungAbschliessen();
+    internal Task EinrichtungUebernehmenAsync() => Einrichtung is null ? Task.CompletedTask : Einrichtung.VorschlaegeUebernehmenAsync();
+
+    /// <summary>Zeigt die Einrichtung der geöffneten Staffel noch einmal (normaler Modus: „Einstellungen durchgehen“).</summary>
+    /// <returns><c>true</c>, wenn es etwas durchzugehen gibt; sonst bleibt sie geschlossen.</returns>
+    internal bool EinrichtungNeuAnzeigen()
+    {
+        if (sitzung is not Plansitzung s || Laeuft)
+        {
+            return false;
+        }
+
+        Einrichtung = EinrichtungErstellen(s);
+        return Einrichtung is not null;
+    }
+
+    /// <summary>
+    /// Startet den Automodus für den normalen Modus – ohne Rückfrage zum Sichern: Den besten Plan behält der normale Modus
+    /// selbst („Bester Plan (normaler Modus)“).
+    /// </summary>
+    internal void NormalStarten()
+    {
+        if (Laeuft || sitzung is null || KompaktAktiv)
+        {
+            return;
+        }
+
+        if (!Automodus)
+        {
+            VerfahrenWaehlen(true);
+        }
+
+        SicherungErledigt();
+        Starten();
+    }
+
+    /// <summary>Beendet die Generierung für den normalen Modus; der Plan gilt als gesichert (der normale Modus behält den besten).</summary>
+    internal void NormalBeenden()
+    {
+        if (Laeuft)
+        {
+            Stoppen();
+        }
+
+        SicherungErledigt();
+    }
+
+    /// <summary>Der laufende Plan gilt als gesichert: keine Rückfrage beim Schließen, Öffnen oder Beenden.</summary>
+    internal void SicherungErledigt()
+    {
+        if (laufenderStand is Planstand l)
+        {
+            sicherungEntschieden = l.Spiele;
+        }
+    }
 
     /// <summary>Nach dem Speichern eines gemerkten Plans im normalen Modus: Planquellen neu, der Plan wird neu gelesen.</summary>
     /// <param name="eintrag">Der gemerkte Plan.</param>

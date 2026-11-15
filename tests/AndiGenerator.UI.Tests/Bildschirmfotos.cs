@@ -5,7 +5,7 @@
 using AndiGenerator.Application;
 using AndiGenerator.Domain.Optionen;
 using AndiGenerator.Domain.Stammdaten;
-using AndiGenerator.Engine.Einfach;
+using AndiGenerator.Engine.Inseln;
 using AndiGenerator.Engine.Turniere;
 using AndiGenerator.Persistence.Terminwuensche;
 using AndiGenerator.Presentation;
@@ -86,50 +86,48 @@ public sealed class Bildschirmfotos : IDisposable
     });
 
     /// <summary>
-    /// Der normale Modus: leere Startseite, Dateien geladen, Planung mit Balken und Grenzen, Ergebnis mit Kurz-Fazit und
-    /// Terminplan. Die Planung rechnet kurz (wenige Sekunden je Schritt), damit die Bilder schnell entstehen.
+    /// Der normale Modus: leere Startseite; nach dem Öffnen plant er sofort (Automodus). Bilder der Planung mit gewähltem
+    /// Kriterium (Erklärung und Diagramm), nach „Verbessern“ (Ziel), mit Terminplan, dann das Ergebnis.
     /// </summary>
     private static async Task NormalAsync(string ziel, string datei)
     {
         string basis = Path.Combine(Path.GetDirectoryName(datei)!, "..", "basis-normal");
         var o = new TestOberflaeche { DateiZumOeffnen = datei, Sammeln = true };
         using var modell = new HauptfensterViewModel(o, () => new HostWindow(), basis, null);
-        modell.Normal.Planeinstellungen = Schnellplanereinstellungen.Standard with
-        {
-            Kerne = 2,
-            PhaseEinsHoechstens = TimeSpan.FromSeconds(15),
-            Vorglaetten = TimeSpan.FromSeconds(3),
-            ErsteRunde = TimeSpan.FromSeconds(3),
-            LaengsteRunde = TimeSpan.FromSeconds(6),
-            Laufzeit = new Laufzeitregel(TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(2)),
-        };
-        var fenster = new HauptfensterView { DataContext = modell, Width = 1400, Height = 860 };
+        var fenster = new HauptfensterView { DataContext = modell, Width = 1400, Height = 900 };
         fenster.Show();
         try
         {
+            NormalmodusViewModel n = modell.Normal;
             Foto(ziel, "60-normal-start", fenster, o);
-            await modell.Normal.OeffnenCommand.ExecuteAsync(null);
-            o.Abarbeiten();
-            Foto(ziel, "61-normal-dateien", fenster, o);
-            await modell.Normal.PlanErstellenCommand.ExecuteAsync(null);
+            await n.OeffnenCommand.ExecuteAsync(null);
             await WartenAsync(o, TimeSpan.FromSeconds(25), () => false);
-            Normalbalken[] fein = [.. modell.Normal.Gruppen.SelectMany(g => g.Zeilen).Where(z => z.Einstellbar)];
-            if (fein.Length >= 2)
+            Normalkriterium? zeile = n.Stufen.SelectMany(s => s.Zeilen).FirstOrDefault(z => z.Kriterium == Kostenkriterium.WechselHeimAuswaerts)
+                ?? n.Stufen.SelectMany(s => s.Zeilen).FirstOrDefault(z => z.Kriterium is not null);
+            zeile?.WaehlenCommand.Execute(null);
+            await WartenAsync(o, TimeSpan.FromSeconds(2), () => false);
+            Foto(ziel, "62-normal-planung", fenster, o);
+            if (n.Stufen.SelectMany(s => s.Zeilen).FirstOrDefault(z => z.KannVerbessern) is { } verbessern)
             {
-                modell.Normal.WichtigkeitCommand.Execute(fein[0].HochParameter);
-                modell.Normal.WichtigkeitCommand.Execute(fein[^1].NiedrigParameter);
-                await WartenAsync(o, TimeSpan.FromSeconds(3), () => false);
+                if (!verbessern.IstGewaehlt)
+                {
+                    verbessern.WaehlenCommand.Execute(null);
+                }
+
+                verbessern.VerbessernCommand.Execute(null);
+                await WartenAsync(o, TimeSpan.FromSeconds(10), () => false);
+                Foto(ziel, "66-normal-ziel", fenster, o);
+                verbessern.ZielAufhebenCommand.Execute(null);
             }
 
-            Foto(ziel, "62-normal-planung", fenster, o);
-            modell.Normal.ReiterCommand.Execute("1");
-            await WartenAsync(o, TimeSpan.FromSeconds(4), () => false);
+            n.ReiterCommand.Execute("1");
+            await WartenAsync(o, TimeSpan.FromSeconds(2), () => false);
             Foto(ziel, "65-normal-planung-terminplan", fenster, o);
-            modell.Normal.ReiterCommand.Execute("0");
-            await modell.Normal.FertigCommand.ExecuteAsync(null);
+            n.ReiterCommand.Execute("0");
+            await n.FertigCommand.ExecuteAsync(null);
             o.Abarbeiten();
             Foto(ziel, "63-normal-ergebnis", fenster, o);
-            modell.Normal.ReiterCommand.Execute("1");
+            n.ReiterCommand.Execute("1");
             Foto(ziel, "64-normal-terminplan", fenster, o);
         }
         finally
@@ -371,24 +369,6 @@ public sealed class Bildschirmfotos : IDisposable
             modell.FuehrungStarten(Fuehrungsart.Automodus);
             Foto(ziel, "59-schritt-fuer-schritt", fenster, o);
             modell.FuehrungCommand.Execute(null);
-
-            // B-Varianten aus HiGHS im bildschirmfüllenden Dialog, verglichen mit dem Plan aus click-TT (der laufende Plan ist
-            // in B meist schon so gut, dass keine Variante ihn verbessert): Knopf in der Kopfzeile der Stufe B.
-            qualitaet.Quelle = PlanQuelle.ClickTt;
-            await WartenAsync(o, TimeSpan.FromSeconds(60), () => KnopfB(qualitaet) is not null);
-            if (KnopfB(qualitaet) is IAsyncRelayCommand knopf)
-            {
-                await knopf.ExecuteAsync(null);
-                o.Abarbeiten();
-            }
-
-            if (o.Alternativendialoge.LastOrDefault() is { } varianten)
-            {
-                var alternativen = new Alternativendialog(varianten) { Width = 1400, Height = 860 };
-                alternativen.Show();
-                Foto(ziel, "39-b-varianten", alternativen, o);
-                alternativen.Close();
-            }
 
             var ueber = new Ueberdialog(new UeberViewModel(o, UeberViewModel.VersionVon(typeof(HauptfensterViewModel).Assembly)));
             ueber.Show();
@@ -821,10 +801,6 @@ public sealed class Bildschirmfotos : IDisposable
     /// <summary>Die Kacheln mit dem Stand der Generierung.</summary>
     private static Control Kacheln(Window fenster) =>
         fenster.GetVisualDescendants().OfType<Grid>().First(g => g.Classes.Contains("kacheln"));
-
-    /// <summary>Der Knopf „B-Varianten wählen“ in der Kopfzeile der Stufe B, falls es Varianten gibt.</summary>
-    private static IAsyncRelayCommand? KnopfB(QualitaetAnsichtViewModel qualitaet) =>
-        qualitaet.Zeilen.Select(z => z.Kopf).OfType<Stufenkopf>().FirstOrDefault(k => k.Knopf.StartsWith("B-Varianten", StringComparison.Ordinal))?.KnopfBefehl as IAsyncRelayCommand;
 
     /// <summary>Schaltet die Setzliste ein (Reihenfolge wie in den Daten), damit es auch ihr Diagramm gibt.</summary>
     private void SetzlisteEinschalten(string datei)

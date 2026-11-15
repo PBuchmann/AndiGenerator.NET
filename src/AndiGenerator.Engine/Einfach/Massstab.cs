@@ -36,6 +36,7 @@ public sealed record Massstab(IReadOnlyList<double> Gewichte, int? Fokus = null,
         ("60-km-Regel", [Kostenkriterium.SechzigKilometerRegel], 1, "60-km-Regel besser einhalten"),
         ("Setzliste", [Kostenkriterium.Setzliste], 1, "Setzliste besser einhalten"),
         ("Gleiche Heimtermine", [Kostenkriterium.GleicheHeimtermine], 1, "Gleiche Heimtermine besser einhalten"),
+        ("Heimkoppel wenn möglich", [Kostenkriterium.HeimkoppelWennMoeglich], 1, "Mehr Heimkoppel „wenn möglich“ erfüllen"),
     ];
 
     /// <summary>Gets den Standard: Gewichte nach Auffälligkeit, ohne Fokus, Bezug die Zahl der Mannschaften.</summary>
@@ -76,6 +77,8 @@ public sealed record Massstab(IReadOnlyList<double> Gewichte, int? Fokus = null,
         Kostenkriterium.VereinsinterneSpieleAmAnfang => "Vereinsinterne Spiele am Anfang",
         Kostenkriterium.ParalleleSpiele => "Parallele Spiele",
         Kostenkriterium.Auswaertskoppel => "Auswärtskoppel",
+        Kostenkriterium.Heimkoppel => "Heimkoppel unbedingt",
+        Kostenkriterium.HeimkoppelWennMoeglich => "Heimkoppel wenn möglich",
         _ => k.ToString(),
     };
 

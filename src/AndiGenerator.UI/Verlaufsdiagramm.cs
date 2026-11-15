@@ -162,7 +162,18 @@ public sealed class Verlaufsdiagramm : Control
         Verlaufspunkt? letzter = punkte.LastOrDefault(p => p.A is not null);
         if (letzter is null)
         {
+            // Im Automodus die Stufe A, auch wenn noch keine Verstöße bekannt sind – nicht die Kosten.
+            if (punkte.Any(p => p.Phase.Length > 0))
+            {
+                return p => p.A;
+            }
+
             return p => p.Kosten is >= 0 and < 1e10 ? p.Kosten : null;
+        }
+
+        if (letzter.Harte > 0)
+        {
+            return p => p.Harte;
         }
 
         if (letzter.A > 0)

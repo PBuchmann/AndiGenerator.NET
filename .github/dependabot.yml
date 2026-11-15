@@ -1,19 +1,20 @@
 # Dependabot: neue Versionen der NuGet-Pakete und GitHub Actions als Pull Request, einmal im Monat und gebündelt.
 # Jeder Pull Request durchläuft Build, Tests und CodeQL wie jede andere Änderung.
+# Alle NuGet-Updates kommen in einem einzigen Pull Request (ein Branch) – auch Major-Sprünge: Getrennte Pull Requests
+# hängen oft voneinander ab (z. B. Avalonia und Dock), und jeder gemergte ließ alle übrigen neu bauen.
 version: 2
 updates:
   - package-ecosystem: nuget
     directory: /
     schedule:
       interval: monthly
-    open-pull-requests-limit: 5
     groups:
-      avalonia-und-dock:
-        patterns: [ "Avalonia*", "Dock.*" ]
-      tests:
-        patterns: [ "xunit*", "Microsoft.NET.Test.Sdk" ]
-      analyzer:
-        patterns: [ "StyleCop.Analyzers", "SonarAnalyzer.CSharp" ]
+      nuget:
+        applies-to: version-updates
+        patterns: [ "*" ]
+      nuget-sicherheit:
+        applies-to: security-updates
+        patterns: [ "*" ]
     ignore:
       # Velopack hängt mit dem Werkzeug vpk im Release-Workflow (VPK_VERSION) zusammen und wird mit ihm gemeinsam von Hand
       # aktualisiert, sonst passen Programm und Update-Pakete nicht zusammen.

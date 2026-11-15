@@ -323,6 +323,51 @@ public sealed class HauptfensterTests : IDisposable
         }
     }
 
+    /// <summary>
+    /// Grenze des Staffelleiters je Kriterium (Peter, 09.11.2026): im Automodus in der Qualitätsansicht einstellbar, mit der Staffel
+    /// gespeichert, rot, wenn der Plan darüber liegt; leer löscht sie.
+    /// </summary>
+    /// <returns>Der Testlauf.</returns>
+    [Fact]
+    public async Task Grenze_je_Kriterium_wird_in_der_Qualitaetsansicht_gesetzt_und_gespeichert()
+    {
+        await OeffnenAsync();
+        hf.AutomodusCommand.Execute(null);
+        hf.QualitaetsansichtCommand.Execute(null);
+        QualitaetAnsichtViewModel qualitaet = Assert.Single(Ansichten<QualitaetAnsichtViewModel>());
+        Assert.True(qualitaet.Bearbeitbar);
+        Assert.DoesNotContain(qualitaet.Zeilen, z => z.Kriterium is null && z.HatGrenze);
+        Qualitaetszeile zeile = qualitaet.Zeilen.First(z => z.HatGrenze && int.TryParse(z.Verstoesse.Split(' ')[0], out int n) && n > 0);
+        Kostenkriterium kriterium = zeile.Kriterium!.Value;
+
+        string aenderungen = Path.ChangeExtension(datei, ".modifications");
+        string gespeichert = "kriteriengrenzen=\"" + kriterium + "=0\"";
+        async Task<bool> Gespeichert() => File.Exists(aenderungen) && (await File.ReadAllTextAsync(aenderungen)).Contains(gespeichert, StringComparison.Ordinal);
+
+        // Gespeichert wird im Hintergrund, danach erst übernimmt der Automodus die Grenze und die Ansicht zeigt sie: auf beides warten.
+        bool Ueber() => qualitaet.Zeilen.First(z => z.Kriterium == kriterium).UeberGrenze;
+        zeile.Grenze = "0";
+        for (int i = 0; i < 400 && !(await Gespeichert() && Ueber()); i++)
+        {
+            await Task.Delay(50);
+        }
+
+        Assert.True(await Gespeichert());
+        Qualitaetszeile neu = qualitaet.Zeilen.First(z => z.Kriterium == kriterium);
+        Assert.Equal("0", neu.Grenze);
+        Assert.True(neu.UeberGrenze);
+
+        neu.Grenze = "keine Zahl";
+        for (int i = 0; i < 400 && (await Gespeichert() || Ueber()); i++)
+        {
+            await Task.Delay(50);
+        }
+
+        Assert.False(await Gespeichert());
+        Assert.Equal(string.Empty, qualitaet.Zeilen.First(z => z.Kriterium == kriterium).Grenze);
+        Assert.False(qualitaet.Zeilen.First(z => z.Kriterium == kriterium).UeberGrenze);
+    }
+
     [Fact]
     public async Task Einrichtung_abschliessen_zeigt_den_Arbeitsbereich_ohne_zu_generieren()
     {
@@ -737,6 +782,43 @@ public sealed class HauptfensterTests : IDisposable
         hf.StoppenCommand.Execute(null);
         Assert.Equal(HauptfensterViewModel.NotfallsicherungName, hf.NotfallSichern());
         Assert.Single(Directory.EnumerateFiles(Path.Combine(ordner, "basis"), "*" + HauptfensterViewModel.NotfallsicherungName + "*", SearchOption.AllDirectories));
+    }
+
+    /// <summary>
+    /// Wechsel zu einer anderen Staffel mit einem gemerkten Plan der bisherigen (Peter, 08.11.2026): Das Öffnen bricht nicht mit
+    /// „Der Plan gehört nicht zu dieser Staffel“ ab, die Planquellen sind die der neuen Staffel, und Schließen geht auch.
+    /// </summary>
+    /// <returns>Der Testlauf.</returns>
+    [Fact]
+    public async Task Wechsel_der_Staffel_mit_gemerktem_Plan_der_bisherigen()
+    {
+        await OeffnenAsync();
+        o.Sammeln = true;
+        await hf.GenerierungCommand.ExecuteAsync(null);
+        for (int i = 0; i < 300 && !hf.PlanMerkenCommand.CanExecute(null); i++)
+        {
+            await Task.Delay(100);
+            o.Abarbeiten();
+        }
+
+        o.Texteingabe = "Testplan";
+        await hf.PlanMerkenCommand.ExecuteAsync(null);
+        hf.StoppenCommand.Execute(null);
+
+        // Neu geöffnet zeigen die Ansichten einen gespeicherten Plan aus dem Staffelordner (ohne laufende Generierung).
+        o.Antwort = true;
+        await OeffnenAsync();
+        Assert.NotNull(hf.AktuellerPlanQuelle.Eintrag);
+
+        string andere = Path.Combine(ordner, "daten", "andere.xml");
+        File.Copy(Path.Combine(Testdaten.Referenz, "eingabe", "R04_1__Kreisklasse_Gruppe_A (1).xml"), andere);
+        o.DateiZumOeffnen = andere;
+        await OeffnenAsync();
+
+        Assert.DoesNotContain(hf.Planquellen, q => q.Art == PlanQuellenArt.GemerkterPlan);
+        Assert.NotNull(hf.CsvHinweis);
+        await hf.SchliessenCommand.ExecuteAsync(null);
+        Assert.False(hf.IstGeoeffnet);
     }
 
     [Fact]

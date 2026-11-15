@@ -67,6 +67,9 @@ internal sealed class Automodus
     /// <summary>Mindestspielraum bei den Kosten für Kriterien ohne Anzahl (Spieltage), als Anteil der gesamten C-Kosten des Maßstabs.</summary>
     private const double SpielraumKosten = 0.02;
 
+    /// <summary>Das Kriterium Heimkoppel „wenn möglich“ (zählt je Mannschaft, gesteuert über das Gewicht von Heimkoppel).</summary>
+    private static readonly int Weich = (int)Kostenkriterium.HeimkoppelWennMoeglich;
+
     private readonly KernPlan bewerter;
     private readonly string[] ids;
     private readonly string[] namen;
@@ -129,6 +132,12 @@ internal sealed class Automodus
 
     /// <summary>Was festgelegt wurde (für die Anzeige), z. B. „Heimkoppel bestmöglich“.</summary>
     private string? festgelegt;
+
+    /// <summary>
+    /// Grenzen des Staffelleiters (Qualitätsansicht): je Kriterium höchstens so viele Verstöße, wenn möglich (−1 = keine);
+    /// <c>null</c> = keine. Jeder Verstoß darüber zählt wie ein harter Fehler, sonst bleibt alles wie ohne Grenzen.
+    /// </summary>
+    private int[]? grenzen;
     private Kostenkriterium[] draengKriterien = [];
     private Kostenkriterium? fokus;
     private Kostenkriterium? verschoben;
@@ -165,7 +174,7 @@ internal sealed class Automodus
         maxGrundlauf = einstellungen.AutoMaxGrundlauf;
         original = referenz.Optionen;
         Optionen = referenz.Optionen;
-        basisMannschaft = new int[ids.Length * KernDefinition.AnzahlArten];
+        basisMannschaft = new int[(ids.Length * KernDefinition.AnzahlArten) + ids.Length];
         Beste = new Loesung(bewerter.AnzahlErlaubt);
         basisLoesung = new Loesung(bewerter.AnzahlErlaubt);
     }
@@ -539,17 +548,44 @@ internal sealed class Automodus
         }
 
         // Neu bewerten und von vorn: Mit Festlegung erreicht der beste Plan sie, und es geht sofort ans Glätten.
-        Basis = Bewerten(basisLoesung, out _);
-        BesterWert = Bewerten(Beste, out double gesamt);
-        BesteKosten = gesamt;
-        sucheVerstoesse = null;
-        sofort = true;
-        phase = Phase.Draengen;
-        draengStufe = Stufe.A;
-        draengBester = null;
-        ohneDraengfortschritt = 0;
-        draengKriterien = [];
-        fokus = null;
+        NeuBewertenUndDraengen();
+    }
+
+    /// <summary>
+    /// Übernimmt die Grenzen des Staffelleiters (Peter, 09.11.2026): je Kriterium höchstens so viele Verstöße, wenn möglich – jeder
+    /// Verstoß darüber zählt wie ein harter Fehler, und Stufe A drängt die Kriterien über ihrer Grenze zuerst heraus. Anders als
+    /// <see cref="Festlegen"/> bleiben A und B dabei offen. <c>null</c> oder leer hebt die Grenzen auf.
+    /// </summary>
+    /// <param name="neu">Je Kriterium die Grenze, oder <c>null</c>.</param>
+    /// <param name="jetzt">Sekunden reiner Rechenzeit.</param>
+    public void GrenzenSetzen(IReadOnlyDictionary<Kostenkriterium, int>? neu, double jetzt)
+    {
+        int[]? vorher = grenzen;
+        if (neu is not { Count: > 0 })
+        {
+            grenzen = null;
+        }
+        else
+        {
+            grenzen = Enumerable.Repeat(-1, Stufeneinteilung.AnzahlKriterien).ToArray();
+            foreach ((Kostenkriterium k, int wert) in neu)
+            {
+                grenzen[(int)k] = Math.Max(0, wert);
+            }
+        }
+
+        if ((vorher ?? []).SequenceEqual(grenzen ?? []))
+        {
+            return;
+        }
+
+        Notieren(grenzen is null
+            ? $"{jetzt:0} s Grenzen aufgehoben"
+            : $"{jetzt:0} s Grenzen: " + string.Join(", ", Enumerable.Range(0, grenzen.Length).Where(k => grenzen[k] >= 0).Select(k => $"{(Kostenkriterium)k} ≤ {grenzen[k]}")));
+        if (!Grundlauf)
+        {
+            NeuBewertenUndDraengen();
+        }
     }
 
     /// <summary>
@@ -699,8 +735,20 @@ internal sealed class Automodus
     /// <summary>Eine Stufe höher, mindestens „normal“, höchstens „extrem hoch“.</summary>
     private static Gewichtung Hoeher(Gewichtung g) => g < Gewichtung.Normal ? Gewichtung.Normal : (Gewichtung)Math.Min((int)g + 1, (int)Gewichtung.ExtremHoch);
 
-    /// <summary>Schlüssel eines Gewichts für das ganze Kriterium (alle Mannschaften bzw. Plan-Gewichtung).</summary>
-    private static int Gesamtschluessel(int kriterium) => -kriterium - 1;
+    /// <summary>
+    /// Schlüssel eines Gewichts für das ganze Kriterium (alle Mannschaften bzw. Plan-Gewichtung); Heimkoppel „wenn möglich“ hat
+    /// das Gewicht der Kostenart Heimkoppel.
+    /// </summary>
+    private static int Gesamtschluessel(int kriterium) => -Art(kriterium) - 1;
+
+    /// <summary>Gibt an, ob ein Kriterium je Mannschaft zählt und gewichtet wird (die Kostenarten und Heimkoppel „wenn möglich“).</summary>
+    private static bool JeMannschaft(int kriterium) => kriterium < KernDefinition.AnzahlArten || kriterium == Weich;
+
+    /// <summary>Die Kostenart, deren Gewicht ein Kriterium steuert (Heimkoppel „wenn möglich“: Heimkoppel).</summary>
+    private static int Art(int kriterium) => kriterium == Weich ? (int)Kostenkriterium.Heimkoppel : kriterium;
+
+    /// <summary>Schlüssel des Gewichts einer Mannschaft für ein Kriterium (Mannschaft × Kostenart).</summary>
+    private static int Schluessel(int kriterium, int mannschaft) => (mannschaft * KernDefinition.AnzahlArten) + Art(kriterium);
 
     /// <summary>Setzt das Gewicht einer Kostenart für alle Mannschaften.</summary>
     private static Berechnungsoptionen GesamtSetzen(Berechnungsoptionen optionen, int art, Gewichtung wert)
@@ -743,7 +791,7 @@ internal sealed class Automodus
     private Gewichtsanhebung[] Anhebungsliste()
     {
         var liste = new List<Gewichtsanhebung>();
-        foreach (Kostenkriterium k in Enum.GetValues<Kostenkriterium>())
+        foreach (Kostenkriterium k in Enum.GetValues<Kostenkriterium>().Where(k => (int)k != Weich))
         {
             Vergleichen(liste, k, null, Gesamtschluessel((int)k));
             if (Stufeneinteilung.HatAnzahl(k) && (int)k < KernDefinition.AnzahlArten)
@@ -1060,9 +1108,9 @@ internal sealed class Automodus
         Berechnungsoptionen neu = optionen;
         foreach (int k in (stufe == Stufe.A ? einteilung.A : einteilung.B).Select(k => (int)k))
         {
-            IEnumerable<int> schluessel = k >= KernDefinition.AnzahlArten
+            IEnumerable<int> schluessel = !JeMannschaft(k)
                 ? [Gesamtschluessel(k)]
-                : Enumerable.Range(0, ids.Length).Select(t => (t * KernDefinition.AnzahlArten) + k);
+                : Enumerable.Range(0, ids.Length).Select(t => Schluessel(k, t));
             foreach (int z in schluessel.Where(z => Gewicht(neu, z) != Gewichtung.NichtBeruecksichtigen))
             {
                 neu = Setzen(neu, z, Gewichtung.ExtremHoch);
@@ -1093,23 +1141,23 @@ internal sealed class Automodus
             return spitzen;
         }
 
-        if (k >= KernDefinition.AnzahlArten)
+        if (!JeMannschaft(k))
         {
             int gesamt = Gesamtschluessel(k);
             return (plan.Anzahl[k] > 0 || (!Stufeneinteilung.HatAnzahl((Kostenkriterium)k) && plan.Kosten[k] > 0)) && Anhebbar(Gewicht(optionen, gesamt)) ? [gesamt] : [];
         }
 
-        int[] mitVerstoss = Enumerable.Range(0, ids.Length)
-            .Select(t => (t * KernDefinition.AnzahlArten) + k)
-            .Where(s => plan.Mannschaft[s] > 0 && Anhebbar(Gewicht(optionen, s)))
+        (int Schluessel, int Anzahl)[] mitVerstoss = Enumerable.Range(0, ids.Length)
+            .Select(t => (Schluessel: Schluessel(k, t), Anzahl: plan.Mannschaft[Stelle(k, t)]))
+            .Where(x => x.Anzahl > 0 && Anhebbar(Gewicht(optionen, x.Schluessel)))
             .ToArray();
         if (mitVerstoss.Length == 0)
         {
             return [];
         }
 
-        int meiste = mitVerstoss.Max(s => plan.Mannschaft[s]);
-        return mitVerstoss.Where(s => plan.Mannschaft[s] == meiste).ToArray();
+        int meiste = mitVerstoss.Max(x => x.Anzahl);
+        return mitVerstoss.Where(x => x.Anzahl == meiste).Select(x => x.Schluessel).ToArray();
     }
 
     /// <summary>
@@ -1118,7 +1166,7 @@ internal sealed class Automodus
     /// </summary>
     private IEnumerable<int> AusreisserSchluessel(int k, Auswertung plan)
     {
-        if (k >= KernDefinition.AnzahlArten)
+        if (!JeMannschaft(k))
         {
             if (!Stufeneinteilung.HatAnzahl((Kostenkriterium)k) && plan.Kosten[k] > grenzeKosten[k])
             {
@@ -1135,10 +1183,10 @@ internal sealed class Automodus
 
         for (int t = 0; t < ids.Length; t++)
         {
-            int s = (t * KernDefinition.AnzahlArten) + k;
+            int s = Stelle(k, t);
             if (plan.Mannschaft[s] > basisMannschaft[s] + spielraum)
             {
-                yield return s;
+                yield return Schluessel(k, t);
             }
         }
     }
@@ -1149,12 +1197,14 @@ internal sealed class Automodus
         var ziele = new List<int>();
         for (int k = 0; k < stufen.Length; k++)
         {
-            if (stufen[k] != stufe || plan.Anzahl[k] <= 0 || (fokus is Kostenkriterium f && (int)f != k))
+            // Stufe A drängt auch jedes Kriterium über der Grenze des Staffelleiters heraus, gleich in welcher Stufe es steht.
+            bool ueber = stufe == Stufe.A && UeberGrenze(k, plan);
+            if ((!ueber && (stufen[k] != stufe || plan.Anzahl[k] <= 0)) || (fokus is Kostenkriterium f && (int)f != k))
             {
                 continue;
             }
 
-            if (k >= KernDefinition.AnzahlArten)
+            if (!JeMannschaft(k))
             {
                 ziele.Add(Gesamtschluessel(k));
                 continue;
@@ -1162,15 +1212,14 @@ internal sealed class Automodus
 
             for (int t = 0; t < ids.Length; t++)
             {
-                int s = (t * KernDefinition.AnzahlArten) + k;
-                if (plan.Mannschaft[s] > 0)
+                if (plan.Mannschaft[Stelle(k, t)] > 0)
                 {
-                    ziele.Add(s);
+                    ziele.Add(Schluessel(k, t));
                 }
             }
         }
 
-        return ziele.Where(z => Anhebbar(Gewicht(Optionen, z))).ToArray();
+        return ziele.Distinct().Where(z => Anhebbar(Gewicht(Optionen, z))).ToArray();
     }
 
     private void Protokoll(string was, Berechnungsoptionen optionen, int[] schluessel) =>
@@ -1237,6 +1286,22 @@ internal sealed class Automodus
         : $"{(MannschaftsKostenart)(schluessel % KernDefinition.AnzahlArten)} {namen[schluessel / KernDefinition.AnzahlArten]}";
 
     /// <summary>Bewertet eine Lösung mit den Gewichtungen des Anwenders je Kriterium und nach Stufen, mit den C-Ausreißern.</summary>
+    /// <summary>Bewertet Basis und besten Plan neu (geänderte Grenzen) und beginnt wieder mit dem Drängen der Stufe A.</summary>
+    private void NeuBewertenUndDraengen()
+    {
+        Basis = Bewerten(basisLoesung, out _);
+        BesterWert = Bewerten(Beste, out double gesamt);
+        BesteKosten = gesamt;
+        sucheVerstoesse = null;
+        sofort = true;
+        phase = Phase.Draengen;
+        draengStufe = Stufe.A;
+        draengBester = null;
+        ohneDraengfortschritt = 0;
+        draengKriterien = [];
+        fokus = null;
+    }
+
     /// <summary>Ein Schritt ins Protokoll; es behält nur die letzten <see cref="ProtokollHoechstens"/>.</summary>
     private void Notieren(string text)
     {
@@ -1257,7 +1322,7 @@ internal sealed class Automodus
         double[] anzahl = new double[Stufeneinteilung.AnzahlKriterien];
         double[] kosten = new double[Stufeneinteilung.AnzahlKriterien];
         Stufenwert wert = bewerter.StufenBewerten(stufen, anzahl, kosten);
-        var plan = new Auswertung(wert, gesamt, anzahl, kosten, [.. bewerter.StufenAnzahl]);
+        var plan = new Auswertung(wert, gesamt, anzahl, kosten, [.. bewerter.StufenAnzahl, .. bewerter.KoppelWeich]);
         if (Grundlauf)
         {
             return plan with { Wert = wert with { Harte = wert.Harte + Ueberschreitung(anzahl) } };
@@ -1267,25 +1332,31 @@ internal sealed class Automodus
         return plan with { Wert = wert with { Ausreisser = ausreisser, Harte = wert.Harte + Ueberschreitung(anzahl) } };
     }
 
-    /// <summary>Verstöße über den festgelegten Obergrenzen (0 ohne Festlegung).</summary>
+    /// <summary>Verstöße über den festgelegten Obergrenzen und über den Grenzen des Staffelleiters (0 ohne beide).</summary>
     private int Ueberschreitung(double[] anzahl)
     {
-        if (obergrenze is null)
-        {
-            return 0;
-        }
-
         int ueber = 0;
-        for (int k = 0; k < obergrenze.Length; k++)
+        foreach (int[] liste in new[] { obergrenze, grenzen }.OfType<int[]>())
         {
-            if (obergrenze[k] >= 0 && anzahl[k] > obergrenze[k])
+            for (int k = 0; k < liste.Length; k++)
             {
-                ueber += (int)Math.Ceiling(anzahl[k] - obergrenze[k]);
+                if (liste[k] >= 0 && anzahl[k] > liste[k])
+                {
+                    ueber += (int)Math.Ceiling(anzahl[k] - liste[k]);
+                }
             }
         }
 
         return ueber;
     }
+
+    /// <summary>Stelle der Verstöße einer Mannschaft für ein Kriterium in <see cref="Auswertung.Mannschaft"/>.</summary>
+    private int Stelle(int kriterium, int mannschaft) => kriterium == Weich
+        ? (ids.Length * KernDefinition.AnzahlArten) + mannschaft
+        : (mannschaft * KernDefinition.AnzahlArten) + kriterium;
+
+    /// <summary>Gibt an, ob ein Kriterium im Plan über der Grenze des Staffelleiters liegt.</summary>
+    private bool UeberGrenze(int k, Auswertung plan) => grenzen is not null && grenzen[k] >= 0 && plan.Anzahl[k] > grenzen[k];
 
     /// <summary>Bewertet einen Plan nach Stufen (siehe <see cref="Auswerten"/>).</summary>
     private Stufenwert Bewerten(Loesung loesung, out double gesamt)
@@ -1295,6 +1366,9 @@ internal sealed class Automodus
         return plan.Wert;
     }
 
-    /// <summary>Bewertung eines Plans: nach Stufen, Gesamtkosten, je Kriterium Anzahl und Kosten, je Mannschaft × Kostenart die Verstöße.</summary>
+    /// <summary>
+    /// Bewertung eines Plans: nach Stufen, Gesamtkosten, je Kriterium Anzahl und Kosten, je Mannschaft × Kostenart die Verstöße
+    /// (siehe <see cref="Stelle"/>; dahinter je Mannschaft Heimkoppel „wenn möglich“).
+    /// </summary>
     private sealed record Auswertung(Stufenwert Wert, double Gesamt, double[] Anzahl, double[] Kosten, int[] Mannschaft);
 }

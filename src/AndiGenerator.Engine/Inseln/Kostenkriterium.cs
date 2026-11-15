@@ -6,7 +6,9 @@ namespace AndiGenerator.Engine.Inseln;
 
 /// <summary>
 /// Kriterium des Automodus (MIGRATIONSPLAN Abschnitt 11): die 16 Mannschafts-Kostenarten in derselben Reihenfolge
-/// wie <see cref="Domain.Optionen.MannschaftsKostenart"/>, dazu die Kostenarten des ganzen Plans.
+/// wie <see cref="Domain.Optionen.MannschaftsKostenart"/>, dazu die Kostenarten des ganzen Plans. Zuletzt
+/// <see cref="HeimkoppelWennMoeglich"/>: Die Kostenart Heimkoppel teilt sich im Automodus in „unbedingt“
+/// (<see cref="Heimkoppel"/>) und „wenn möglich“ (Peter, 12.11.2026).
 /// </summary>
 public enum Kostenkriterium
 {
@@ -37,7 +39,10 @@ public enum Kostenkriterium
     /// <summary>Spielverteilung.</summary>
     Spielverteilung,
 
-    /// <summary>Heim-Koppeltermine.</summary>
+    /// <summary>
+    /// Heim-Koppeltermine und Doppelspieltage, die click-TT als „unbedingt“ meldet (<c>coupleGame="hard"</c>); im Original (Kosten)
+    /// alle Heimkoppel.
+    /// </summary>
     Heimkoppel,
 
     /// <summary>Auswärtskoppel.</summary>
@@ -72,4 +77,10 @@ public enum Kostenkriterium
 
     /// <summary>Überlappung des letzten Spieltags (ganzer Plan, nur Kosten).</summary>
     LetzterSpieltagUeberlappung,
+
+    /// <summary>
+    /// Heim-Koppeltermine und Doppelspieltage „wenn möglich“ (<c>coupleGame="soft"</c>; nur Automodus, Peter, 12.11.2026): wie
+    /// <see cref="Heimkoppel"/> je Mannschaft gezählt, gesteuert über dasselbe Gewicht der Kostenart Heimkoppel.
+    /// </summary>
+    HeimkoppelWennMoeglich,
 }

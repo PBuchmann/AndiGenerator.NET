@@ -50,6 +50,9 @@ public sealed class FuehrungsTests : IDisposable
         File.Copy(Path.Combine(Testdaten.Referenz, "datendialoge", "D01_Allgemein.xml"), datei);
         var o = new TestOberflaeche { DateiZumOeffnen = datei, Sammeln = true };
         using var modell = new HauptfensterViewModel(o, () => new HostWindow(), Path.Combine(ordner, "basis"), null);
+
+        // Der normale Modus plante nach dem Öffnen sofort; geprüft wird hier der Expertenmodus.
+        modell.ExperteCommand.Execute(null);
         var fenster = new HauptfensterView { DataContext = modell, Width = 1400, Height = 900 };
         fenster.Show();
         try
@@ -84,14 +87,13 @@ public sealed class FuehrungsTests : IDisposable
             Oberflaeche.Zeichnen(fenster);
             ((AnsichtViewModel)fenster.GetVisualDescendants().OfType<QualitaetAnsicht>().Single().DataContext!).Quelle = PlanQuelle.ClickTt;
             Pruefen(fenster, o, Fuehrungsziel.QualitaetTabelle);
-            foreach (string ziel in Fuehrungsziel.Alle.Where(z => !z.Contains("Kompakt", StringComparison.Ordinal) && z is not Fuehrungsziel.BVarianten
-                and not Fuehrungsziel.KostenMatrix and not Fuehrungsziel.QualitaetTabelle and not Fuehrungsziel.Stopp))
+            foreach (string ziel in Fuehrungsziel.Alle.Where(z => !z.Contains("Kompakt", StringComparison.Ordinal) && z is not Fuehrungsziel.KostenMatrix
+                and not Fuehrungsziel.QualitaetTabelle and not Fuehrungsziel.Stopp))
             {
                 Pruefen(fenster, o, ziel);
             }
 
-            // Fehlt ein Ziel, zeigt der Scheinwerfer seinen Ersatz: ohne B-Varianten die Kachel von HiGHS, ohne Generierung den Startknopf.
-            Pruefen(fenster, o, Fuehrungsziel.BVarianten);
+            // Fehlt ein Ziel, zeigt der Scheinwerfer seinen Ersatz: ohne Generierung den Startknopf.
             Pruefen(fenster, o, Fuehrungsziel.Stopp);
             Assert.False(fenster.ScheinwerferRichten("Gibt es nicht"));
 

@@ -37,7 +37,6 @@ public sealed class Optimierungsdienst : IDisposable
     private bool automodus;
     private bool laufenderAutomodus;
     private volatile bool highsVorrang;
-    private (IReadOnlyDictionary<Kostenkriterium, int> Grenzen, string Name)? festlegung;
     private Teilneuplaner? teilneuplaner;
     private (Staffel Staffel, Berechnungsoptionen Optionen)? laufend;
 
@@ -148,7 +147,6 @@ public sealed class Optimierungsdienst : IDisposable
         {
             fruehereDurchlaeufe = 0;
             fruehereVerbesserungen = 0;
-            festlegung = null;
 
             // Bei „nur Rückrunde“ bleibt die Vorrunde aus click-TT fest, auch mit leerem oder gemerktem Startplan.
             NeuStarten(staffel with { BestehenderSpielplan = Vorrunde.Festhalten(staffel, optionen, ausgangsplan) }, optionen, ausgangsplan is { Count: > 0 });
@@ -227,6 +225,23 @@ public sealed class Optimierungsdienst : IDisposable
     }
 
     /// <summary>
+    /// Übernimmt geänderte Grenzen des Staffelleiters je Kriterium in den laufenden Automodus (ohne Neustart): Jeder Verstoß
+    /// darüber zählt wie ein harter Fehler. Bei der Kostenoptimierung ändert sich nichts.
+    /// </summary>
+    /// <param name="grenzen">Je Kriterium die Grenze (leer: keine).</param>
+    public void GrenzenSetzen(IReadOnlyDictionary<Kostenkriterium, int> grenzen)
+    {
+        ArgumentNullException.ThrowIfNull(grenzen);
+        lock (sperre)
+        {
+            if (laufenderAutomodus)
+            {
+                optimierer?.GrenzenSetzen(grenzen);
+            }
+        }
+    }
+
+    /// <summary>
     /// Übernimmt eine geänderte Einteilung der Kriterien in den laufenden Automodus: keine neue Basisoptimierung, er macht
     /// beim wichtigsten geänderten Kriterium weiter. Bei der Kostenoptimierung ändert sich nichts.
     /// </summary>
@@ -238,38 +253,6 @@ public sealed class Optimierungsdienst : IDisposable
         {
             optimierer?.EinteilungAendern(neu);
             TeilneuplanungStarten(neu);
-        }
-    }
-
-    /// <summary>
-    /// Automodus: Der Staffelleiter legt A und B fest (gewählte Alternative aus HiGHS) – kein Kriterium der Stufen A und B darf
-    /// mehr Verstöße haben als angegeben, danach wird nur noch C geglättet. Der Plan wird angeboten (er hält die Grenzen ein und
-    /// wird so bester Plan), die Teilneuplanung beginnt mit den Grenzen neu. <c>null</c> hebt die Festlegung auf. Gilt auch
-    /// nach einer Datenänderung, bis zum nächsten Start.
-    /// </summary>
-    /// <param name="grenzen">Je Kriterium die Obergrenze, oder <c>null</c>.</param>
-    /// <param name="name">Was festgelegt wurde.</param>
-    /// <param name="plan">Der gewählte Plan, oder <c>null</c>.</param>
-    public void Festlegen(IReadOnlyDictionary<Kostenkriterium, int>? grenzen, string name, IReadOnlyList<Spiel>? plan)
-    {
-        lock (sperre)
-        {
-            festlegung = grenzen is null ? null : (grenzen, name);
-            if (optimierer is null || !laufenderAutomodus)
-            {
-                return;
-            }
-
-            optimierer.Festlegen(grenzen, grenzen is null ? null : name);
-            if (plan is { Count: > 0 })
-            {
-                optimierer.PlanEinspielen(plan, $"Festgelegt: {name}", inselnNachziehen: true);
-            }
-
-            if (laufend is { } l)
-            {
-                TeilneuplanungStarten(Stufeneinteilung.AusText(l.Staffel.Kriterienstufen));
-            }
         }
     }
 
@@ -362,9 +345,9 @@ public sealed class Optimierungsdienst : IDisposable
         optimierer = new Inseloptimierer(staffel, optionen, e);
         laufenderAutomodus = automodus;
         optimierer.Pausiert = pausiert;
-        if (automodus && festlegung is { } f)
+        if (automodus)
         {
-            optimierer.Festlegen(f.Grenzen, f.Name);
+            optimierer.GrenzenSetzen(Kriteriengrenzen.Lesen(staffel.Kriteriengrenzen));
         }
 
         optimierer.Starten();
@@ -398,7 +381,7 @@ public sealed class Optimierungsdienst : IDisposable
             return;
         }
 
-        teilneuplaner = new Teilneuplaner(optimierer, l.Staffel, l.Optionen, new Highsbruecke(), einteilung.Vervollstaendigt(), festlegung?.Grenzen, () => highsVorrang, linienloeser: Stufenschranke.Linienloeser, linien: Stufenschranke.Linien);
+        teilneuplaner = new Teilneuplaner(optimierer, l.Staffel, l.Optionen, new Highsbruecke(), einteilung.Vervollstaendigt(), null, () => highsVorrang, linienloeser: Stufenschranke.Linienloeser, linien: Stufenschranke.Linien);
         teilneuplaner.Starten();
     }
 

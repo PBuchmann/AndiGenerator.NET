@@ -149,7 +149,7 @@ public sealed class SchnellplanerTests
     public void Der_Beweisstand_trennt_optimal_bewiesen_allein_bewiesen_und_offen()
     {
         int[] je = new int[Stufeneinteilung.AnzahlKriterien];
-        je[(int)Kostenkriterium.ParalleleSpiele] = 2;
+        je[(int)Kostenkriterium.Auswaertskoppel] = 2;
         je[(int)Kostenkriterium.Sperrtermine] = 3;
         je[(int)Kostenkriterium.Spielverteilung] = 5;
         je[(int)Kostenkriterium.WechselHeimAuswaerts] = 9;
@@ -159,7 +159,7 @@ public sealed class SchnellplanerTests
             0,
             [
                 new Schrankenstufe("A1", "Spiele ohne Termin", 0, 0, true, 0),
-                new Schrankenstufe("A3", "Parallele Spiele", 2, 2, true, 0, Kostenkriterium.ParalleleSpiele, 2),
+                new Schrankenstufe("A5", "Auswärtskoppel", 2, 2, true, 0, Kostenkriterium.Auswaertskoppel, 2),
                 new Schrankenstufe("B3", "Sperrtermine", 1, 3, false, 0, Kostenkriterium.Sperrtermine, 1),
             ],
             [],
@@ -172,7 +172,7 @@ public sealed class SchnellplanerTests
         Beweisstand Stand(Kostenkriterium k) => status.Single(s => s.Kriterium == k).Stand;
 
         Assert.Equal(Beweisstand.Optimal, Stand(Kostenkriterium.Hallenbelegung));
-        Assert.Equal(Beweisstand.Bewiesen, Stand(Kostenkriterium.ParalleleSpiele));
+        Assert.Equal(Beweisstand.Bewiesen, Stand(Kostenkriterium.Auswaertskoppel));
         Assert.Equal(Beweisstand.Offen, Stand(Kostenkriterium.Sperrtermine));
         Assert.Equal(1, status.Single(s => s.Kriterium == Kostenkriterium.Sperrtermine).Untergrenze);
         Assert.Equal(Beweisstand.AlleinBewiesen, Stand(Kostenkriterium.Spielverteilung));

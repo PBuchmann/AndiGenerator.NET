@@ -32,7 +32,7 @@ namespace AndiGenerator.Engine.Schranke;
 /// wird, oder <c>null</c> (weiter mit dem eigenen).
 /// </param>
 /// <param name="Verstoesse">
-/// Je Mannschaft (Name) die Verstöße in C eines Plans – für gezielte Ausschnitte mit den Mannschaften, die die meisten
+/// Je Mannschaft (Name) die Verstöße in B (gewichtet) und C eines Plans – für gezielte Ausschnitte mit den Mannschaften, die die meisten
 /// haben; oder <c>null</c> (dann nur zufällige Ausschnitte und Zeitfenster).
 /// </param>
 /// <param name="Belegung">

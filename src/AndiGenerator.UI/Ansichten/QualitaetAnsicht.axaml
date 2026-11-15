@@ -37,7 +37,15 @@
       <Setter Property="BorderBrush" Value="{StaticResource Akzent}" />
       <Setter Property="Foreground" Value="White" />
     </Style>
-    <!-- Kleiner Knopf für eine Alternative aus HiGHS -->
+    <!-- Feld für die Grenze: rot, wenn der Plan darüber liegt -->
+    <Style Selector="TextBox.grenze">
+      <Setter Property="MinHeight" Value="26" />
+      <Setter Property="Padding" Value="6,2" />
+    </Style>
+    <Style Selector="TextBox.grenze.ueber">
+      <Setter Property="Foreground" Value="{StaticResource Schlecht}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
     <Style Selector="TextBlock.folge">
       <Setter Property="Foreground" Value="{StaticResource Tinte2}" />
     </Style>
@@ -46,17 +54,6 @@
     </Style>
     <Style Selector="TextBlock.folge.entfaellt">
       <Setter Property="Foreground" Value="{StaticResource Gut}" />
-    </Style>
-        <Style Selector="Button.alternative">
-      <Setter Property="Padding" Value="12,4" />
-      <Setter Property="MinHeight" Value="28" />
-      <Setter Property="FontSize" Value="12" />
-      <Setter Property="FontWeight" Value="SemiBold" />
-      <Setter Property="CornerRadius" Value="6" />
-      <Setter Property="Background" Value="{StaticResource AkzentHell}" />
-      <Setter Property="Foreground" Value="{StaticResource AkzentDunkel}" />
-      <Setter Property="BorderBrush" Value="{StaticResource Rand}" />
-      <Setter Property="BorderThickness" Value="1" />
     </Style>
     <!-- Spalte Einstufung: links durch eine dünne Linie abgesetzt, mit Luft für Schaltergruppe und Pfeile -->
     <Style Selector="Border.einstufung">
@@ -133,8 +130,6 @@
             <TextBlock Text="{Binding Kopf.Spielraum}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap"
                        Foreground="{Binding Kopf.Zustand, Converter={x:Static ui:Konverter.SpielraumFarbe}}" />
           </StackPanel>
-          <Button Classes="alternative" Content="{Binding Kopf.Knopf}" Command="{Binding Kopf.KnopfBefehl}" IsVisible="{Binding Kopf.HatKnopf}" Grid.Column="4" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="12,0,0,0"
-                  ToolTip.Tip="B-Varianten aus HiGHS (A bestmöglich): je B-Kriterium ein Plan mit Vorrang für dieses Kriterium, und der beste Plan für die Summe in B („Plan B optimal“, wenn HiGHS das bewiesen hat). Ein Klick öffnet den Vergleich mit dem aktuellen Plan; dort wählen Sie eine Variante. Ist eine Variante übernommen: Festlegung aufheben." />
         </Grid>
       </Border>
       <Border Classes="zeile" Classes.gezogen="{Binding IstGezogen}" Classes.gewaehlt="{Binding IstGewaehlt}" BorderBrush="{StaticResource Linie}" BorderThickness="0,0,0,1" MinHeight="30">
@@ -171,10 +166,13 @@
               <TextBlock Text="{Binding Bestmoeglich}" FontSize="11" VerticalAlignment="Center" Foreground="{StaticResource Grau}" />
             </StackPanel>
           </Border>
-          <!-- Festgelegt (Automodus): Obergrenze aus der übernommenen B-Variante -->
-          <TextBlock Grid.Column="6" Width="100" Margin="12,0,0,0" Text="{Binding Festgelegt}" Classes="ziffer" FontSize="11" Foreground="{StaticResource Grau}" VerticalAlignment="Center"
-                     IsVisible="{Binding $parent[UserControl].((p:QualitaetAnsichtViewModel)DataContext).ZeigtFestlegung}"
-                     ToolTip.Tip="Obergrenze aus der übernommenen B-Variante: Mehr Verstöße darf das Kriterium nicht haben. Weniger sind möglich – der Automodus kann beim Glätten von C noch besser werden." />
+          <!-- Grenze des Staffelleiters (Automodus): höchstens so viele Verstöße, wenn möglich -->
+          <Border Grid.Column="6" Width="86" Margin="12,0,0,0" VerticalAlignment="Center"
+                  IsVisible="{Binding $parent[UserControl].((p:QualitaetAnsichtViewModel)DataContext).Bearbeitbar}">
+            <TextBox Classes="grenze" Classes.ueber="{Binding UeberGrenze}" IsVisible="{Binding HatGrenze}" Width="64" HorizontalAlignment="Left"
+                     Text="{Binding Grenze, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" FontSize="12"
+                     ToolTip.Tip="Grenze: höchstens so viele Verstöße, wenn möglich. Jeder Verstoß darüber zählt im Automodus wie ein harter Fehler – die Suche drängt ihn zuerst heraus, auch die Inseln. Eine Zahl eingeben und Enter drücken (oder das Feld verlassen); leer löscht die Grenze. Rot: Der Plan liegt darüber." />
+          </Border>
           <TextBlock Grid.Column="7" Text="{Binding Kosten}" Width="90" Classes="ziffer" FontSize="12" TextAlignment="Right" VerticalAlignment="Center"
                      IsVisible="{Binding $parent[UserControl].((p:QualitaetAnsichtViewModel)DataContext).ZeigtKosten}" />
           <!-- Einstufen (nach unten an den Anfang, nach oben ans Ende der neuen Stufe) und Reihenfolge; am Stufenrand führen die Pfeile in die Nachbarstufe -->
@@ -228,7 +226,8 @@
               <TextBlock Grid.Column="3" Text="KRITERIUM" Classes="klein" FontSize="11" FontWeight="SemiBold" />
               <TextBlock Grid.Column="4" Text="VERSTÖSSE" Classes="klein" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Right" />
               <TextBlock Grid.Column="5" Text="UNTERGRENZE" Width="170" Margin="16,0,0,0" Classes="klein" FontSize="11" FontWeight="SemiBold" TextAlignment="Right" IsVisible="{Binding ZeigtSchranke}" />
-              <TextBlock Grid.Column="6" Text="FESTGELEGT" Width="100" Margin="12,0,0,0" Classes="klein" FontSize="11" FontWeight="SemiBold" IsVisible="{Binding ZeigtFestlegung}" />
+              <TextBlock Grid.Column="6" Text="HÖCHSTENS" Width="86" Margin="12,0,0,0" Classes="klein" FontSize="11" FontWeight="SemiBold" IsVisible="{Binding Bearbeitbar}"
+                         ToolTip.Tip="Grenze je Kriterium: höchstens so viele Verstöße, wenn möglich (Automodus)" />
               <TextBlock Grid.Column="7" Text="KOSTEN" Width="90" Classes="klein" FontSize="11" FontWeight="SemiBold" TextAlignment="Right" IsVisible="{Binding ZeigtKosten}" />
               <Border Grid.Column="8" Classes="einstufung" IsVisible="{Binding Bearbeitbar}">
                 <TextBlock Text="EINSTUFUNG" Classes="klein" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" />
@@ -299,7 +298,6 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
-            <TextBlock Text="Vergleichen und wählen: „B-Varianten wählen“ in der Kopfzeile der Stufe B." Classes="klein" TextWrapping="Wrap" Margin="0,4,0,0" />
           </StackPanel>
         </StackPanel>
       </Border>

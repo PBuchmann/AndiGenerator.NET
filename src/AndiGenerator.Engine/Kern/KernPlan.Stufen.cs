@@ -14,7 +14,7 @@ internal sealed partial class KernPlan
     /// <summary>
     /// Bewertet den aktuellen Stand je Kriterium (Anzahl der Verstöße und Kosten) und fasst nach Stufen zusammen; danach
     /// stehen in <see cref="StufenAnzahl"/> die Verstöße je Mannschaft (wie <see cref="KostenAnzahl"/>, dazu die Pausen der
-    /// Spielverteilung).
+    /// Spielverteilung; bei Heimkoppel nur „unbedingt“, „wenn möglich“ steht in <see cref="KoppelWeich"/>).
     /// </summary>
     /// <param name="stufen">Stufe je Kriterium (Index = <see cref="Kostenkriterium"/>).</param>
     /// <param name="anzahl">Wird gefüllt: Verstöße je Kriterium.</param>
@@ -34,6 +34,9 @@ internal sealed partial class KernPlan
         for (int t = 0; t < D.N; t++)
         {
             StufenAnzahl[(t * KernDefinition.AnzahlArten) + (int)MannschaftsKostenart.Spielverteilung] = zusatz.Spielverteilung[t];
+
+            // Heimkoppel zählt nur „unbedingt“; „wenn möglich“ ist ein eigenes Kriterium (Peter, 12.11.2026).
+            StufenAnzahl[(t * KernDefinition.AnzahlArten) + (int)MannschaftsKostenart.Heimkoppel] = KoppelHart[t];
         }
 
         foreach (MannschaftsKostenart art in Enum.GetValues<MannschaftsKostenart>())
@@ -69,6 +72,11 @@ internal sealed partial class KernPlan
             anzahl[(int)Kostenkriterium.Spieltagueberlappung] = s.Ueberlappung > 0 ? zusatz.SpieltageUeberlappung : 0;
             anzahl[(int)Kostenkriterium.LetzterSpieltagLaenge] = s.LetzteBreite > 0 ? zusatz.LetzterLaenge : 0;
             anzahl[(int)Kostenkriterium.LetzterSpieltagUeberlappung] = s.LetzteUeberlappung > 0 ? zusatz.LetzterUeberlappung : 0;
+        }
+
+        if (optionen.Fuer(MannschaftsKostenart.Heimkoppel) != Gewichtung.NichtBeruecksichtigen)
+        {
+            anzahl[(int)Kostenkriterium.HeimkoppelWennMoeglich] = KoppelWeich.Sum();
         }
 
         // Der Wechsel H/A zählt steigend (Zuschlag nur zur Anzahl, die Kosten bleiben wie im Original).

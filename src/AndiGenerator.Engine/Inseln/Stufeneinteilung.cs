@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Peter Buchmann
 // SPDX-License-Identifier: GPL-3.0-only
 
+using AndiGenerator.Domain.Optionen;
 using AndiGenerator.Engine.Referenz;
 
 namespace AndiGenerator.Engine.Inseln;
@@ -27,18 +28,19 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
     private static readonly string[] Entfernt = ["HeimAuswaertsBilanz"];
 
     /// <summary>
-    /// Gets die Einteilung nach E14 (vereinsinterne Spiele am Anfang zuerst – die Wettspielordnung setzt sie voraus): A
-    /// vereinsinterne Spiele am Anfang, Hallenbelegung, parallele Spiele, Pflichtspieltage;
-    /// B Auswärts- und Heimkoppel, Sperr- und Ausweichtermine; C nach Wichtigkeit: Heim/Auswärts ausgeglichen, Wechsel,
-    /// Abstände, Spielverteilung, übrige, zuletzt die Spieltage.
+    /// Gets die Standard-Einteilung (vereinsinterne Spiele am Anfang zuerst – die Wettspielordnung setzt sie voraus): A
+    /// vereinsinterne Spiele am Anfang, Hallenbelegung, Pflichtspieltage, Auswärtskoppel;
+    /// B parallele Spiele, Heimkoppel (unbedingt), Sperr- und Ausweichtermine; C nach Wichtigkeit: Heim/Auswärts ausgeglichen,
+    /// Wechsel, Abstände, Spielverteilung, übrige (Heimkoppel „wenn möglich“ nach den gleichen Heimterminen), zuletzt die
+    /// Spieltage. Vorgabe Peter: Auswärtskoppel nach A, parallele Spiele nach B, Heimkoppel „wenn möglich“ nach C.
     /// </summary>
     public static Stufeneinteilung Standard { get; } = new(
-        [Kostenkriterium.VereinsinterneSpieleAmAnfang, Kostenkriterium.Hallenbelegung, Kostenkriterium.ParalleleSpiele, Kostenkriterium.Pflichtspieltage],
-        [Kostenkriterium.Auswaertskoppel, Kostenkriterium.Heimkoppel, Kostenkriterium.Sperrtermine, Kostenkriterium.Ausweichtermine],
+        [Kostenkriterium.VereinsinterneSpieleAmAnfang, Kostenkriterium.Hallenbelegung, Kostenkriterium.Pflichtspieltage, Kostenkriterium.Auswaertskoppel],
+        [Kostenkriterium.ParalleleSpiele, Kostenkriterium.Heimkoppel, Kostenkriterium.Sperrtermine, Kostenkriterium.Ausweichtermine],
         [
             Kostenkriterium.UngleichHeimAuswaerts, Kostenkriterium.WechselHeimAuswaerts, Kostenkriterium.DreiTageAbstand,
             Kostenkriterium.ZweiSpieleProWoche, Kostenkriterium.Spielverteilung, Kostenkriterium.AbstandHeimAuswaerts,
-            Kostenkriterium.GleicheHeimtermine,
+            Kostenkriterium.GleicheHeimtermine, Kostenkriterium.HeimkoppelWennMoeglich,
             Kostenkriterium.SechzigKilometerRegel, Kostenkriterium.Setzliste, Kostenkriterium.Spieltaglaenge,
             Kostenkriterium.Spieltagueberlappung, Kostenkriterium.LetzterSpieltagLaenge, Kostenkriterium.LetzterSpieltagUeberlappung,
         ]);
@@ -88,7 +90,7 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
     /// <summary>Kriterien mit einer Anzahl von Verstößen (alle außer Spieltagslänge und -überlappung).</summary>
     /// <param name="k">Das Kriterium.</param>
     /// <returns><c>true</c>, wenn es eine Anzahl hat.</returns>
-    public static bool HatAnzahl(Kostenkriterium k) => k <= Kostenkriterium.VereinsinterneSpieleAmAnfang;
+    public static bool HatAnzahl(Kostenkriterium k) => k <= Kostenkriterium.VereinsinterneSpieleAmAnfang || k == Kostenkriterium.HeimkoppelWennMoeglich;
 
     /// <summary>
     /// Die Verstöße und Kosten je Kriterium einer Bewertung (wie der Automodus): Anzahlen je Mannschafts-Kostenart über alle
@@ -124,6 +126,13 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
             anzahl[(int)Kostenkriterium.LetzterSpieltagUeberlappung] = bewertung.UeberlappungLetzterSpieltag > 0 ? z.LetzterUeberlappung : 0;
             int wechsel = (int)Kostenkriterium.WechselHeimAuswaerts;
             anzahl[wechsel] += anzahl[wechsel] > 0 ? z.Wechselzuschlag?.Sum() ?? 0 : 0;
+
+            // Heimkoppel nur „unbedingt“, „wenn möglich“ für sich (Peter, 12.11.2026).
+            if (z.Koppeln is { } koppeln && bewertung.SichtbareKostenarten.Contains(MannschaftsKostenart.Heimkoppel))
+            {
+                anzahl[(int)Kostenkriterium.Heimkoppel] = koppeln.Sum(x => x.Hart);
+                anzahl[(int)Kostenkriterium.HeimkoppelWennMoeglich] = koppeln.Sum(x => x.Weich);
+            }
         }
 
         return (anzahl, kosten);

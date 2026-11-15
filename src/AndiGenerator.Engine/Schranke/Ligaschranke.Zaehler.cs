@@ -135,7 +135,9 @@ public sealed partial class Ligaschranke
         public static Spielzaehler? Anlegen(Ligaschranke s)
         {
             KernDefinition d = s.d;
-            if (s.termine.Count == 0)
+
+            // Halbe Doppelrunde: Eine Paarung steht für zwei Spiele, die frühesten und spätesten Tage je Spiel bildet der Zähler nicht ab.
+            if (s.termine.Count == 0 || s.d.Vorgegeben.Length > 0 || (d.Doppelrunde && d.Rundenplanung != Rundenplanung.Beide))
             {
                 return null;
             }

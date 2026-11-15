@@ -33,6 +33,16 @@ try
         return await EinfachreiheBefehl.Ausfuehren(args[1..]);
     }
 
+    if (args.Length >= 1 && args[0] == "varianten")
+    {
+        return VariantenBefehl.Ausfuehren(args[1..]);
+    }
+
+    if (args.Length >= 1 && args[0] == "szenarien")
+    {
+        return SzenarienBefehl.Ausfuehren(args[1..]);
+    }
+
     if (args.Length >= 1 && args[0] == "schranke")
     {
         return SchrankeBefehl.Ausfuehren(args[1..]);
@@ -58,6 +68,8 @@ Console.WriteLine("Aufruf: andigen info <click-TT-Exportdatei.xml>");
 Console.WriteLine("        andigen optimieren <click-TT-Exportdatei.xml> [Optionen]   (Hilfe: andigen optimieren --hilfe)");
 Console.WriteLine("        andigen bewerten <click-TT-Exportdatei.xml> <Plan> [<Plan> ...] [Optionen]   (Hilfe: andigen bewerten --hilfe)");
 Console.WriteLine("        andigen schranke <click-TT-Exportdatei.xml> [Optionen]   (untere Schranke der Stufe A mit HiGHS)");
+Console.WriteLine("        andigen szenarien <click-TT-Exportdatei.xml> [Optionen]  (Versuch: Szenarien A + je ein B-Kriterium, dann übriges B)");
 Console.WriteLine("        andigen einfach <click-TT-Exportdatei.xml> [Optionen]   (einfacher Modus; Hilfe: andigen einfach)");
 Console.WriteLine("        andigen einfachreihe <Ordner oder Dateien> [Optionen]   (einfacher Modus über mehrere Klassen; Hilfe: andigen einfachreihe)");
+Console.WriteLine("        andigen varianten <Ordner oder Dateien> [Optionen]   (misst die B-Varianten im Automodus; Hilfe: andigen varianten)");
 return 1;

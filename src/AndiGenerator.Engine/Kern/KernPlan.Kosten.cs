@@ -471,9 +471,31 @@ internal sealed partial class KernPlan
 
     private void Koppeltermine(int t, int k, double faktor)
     {
-        if (!D.HatKoppeltermine)
+        KoppelHart[t] = 0;
+        KoppelWeich[t] = 0;
+        if (KoppelZaehlen(t) is not { } z)
         {
             return;
+        }
+
+        KostenAnzahl[k] = z.SollHart + z.SollWeich - z.ErreichtHart - z.ErreichtWeich;
+        KostenAlle[k] = z.SollHart + z.SollWeich;
+        double wert = z.Wert * 10.0;
+        KostenWert[k] = Math.Pow(wert, 2) * faktor;
+        KoppelHart[t] = Math.Max(0, z.SollHart - z.ErreichtHart);
+        KoppelWeich[t] = Math.Max(0, z.SollWeich - z.ErreichtWeich);
+    }
+
+    /// <summary>
+    /// Zählt die Heimkoppel einer Mannschaft wie das Original (<c>KoppelTermine</c>): je Runde die gewünschten Koppeln
+    /// „unbedingt“ und „wenn möglich“ (höchstens (N − 1) / 4, „unbedingt“ zuerst) und die erfüllten; dazu der Wert der Kosten
+    /// (Summe der Fehlbeträge, „wenn möglich“ zählt ein Viertel). <c>null</c>, wenn es keine Koppelwünsche gibt.
+    /// </summary>
+    private (int SollHart, int SollWeich, int ErreichtHart, int ErreichtWeich, double Wert)? KoppelZaehlen(int t)
+    {
+        if (!D.HatKoppeltermine)
+        {
+            return null;
         }
 
         const double niedrig = 0.25;
@@ -515,7 +537,7 @@ internal sealed partial class KernPlan
 
         if (alle <= 0)
         {
-            return;
+            return null;
         }
 
         int maxJeRunde = (D.N - 1) / 4;
@@ -569,8 +591,7 @@ internal sealed partial class KernPlan
         }
 
         double wert = 0;
-        int anzahl = 0;
-        int gesamt = 0;
+        (int sollHart, int sollWeich, int erfuelltHart, int erfuelltWeich) = (0, 0, 0, 0);
         for (int i = 0; i < D.Runden.Length; i++)
         {
             if (optimum[i] > erreicht[i])
@@ -578,14 +599,13 @@ internal sealed partial class KernPlan
                 wert += optimum[i] - erreicht[i];
             }
 
-            anzahl += erreichtHoch[i] + erreichtWeich[i];
-            gesamt += hoch[i] + weich[i];
+            sollHart += hoch[i];
+            sollWeich += weich[i];
+            erfuelltHart += erreichtHoch[i];
+            erfuelltWeich += erreichtWeich[i];
         }
 
-        KostenAnzahl[k] = gesamt - anzahl;
-        KostenAlle[k] = gesamt;
-        wert *= 10.0;
-        KostenWert[k] = Math.Pow(wert, 2) * faktor;
+        return (sollHart, sollWeich, erfuelltHart, erfuelltWeich, wert);
     }
 
     private void AuswaertsKoppeltermine(int t, int k, double faktor)

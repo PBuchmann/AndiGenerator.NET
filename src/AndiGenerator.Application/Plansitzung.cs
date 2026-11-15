@@ -250,6 +250,20 @@ public sealed class Plansitzung
     }
 
     /// <summary>
+    /// Speichert die Grenzen des Staffelleiters je Kriterium (Qualitätsansicht, Automodus) mit den Spielplandaten – wie die
+    /// Einteilung der Kriterien.
+    /// </summary>
+    /// <param name="text">Die Grenzen als Text (<c>Kriteriengrenzen.Text</c>), leer für keine.</param>
+    /// <exception cref="IOException">Die Datei konnte nicht geschrieben werden.</exception>
+    public void KriteriengrenzenSpeichern(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        Datenbearbeitung bearbeitung = DatenBearbeiten();
+        bearbeitung.Arbeitsstand.Setzen(StaffelAbbildung.GrenzenAttribut, text);
+        DatenUebernehmen(bearbeitung);
+    }
+
+    /// <summary>
     /// Rechnet in dieser Sitzung mit der Standard-Einteilung der Kriterien, ohne die gespeicherte zu überschreiben (wie
     /// <see cref="StandardoptionenFuerDieseSitzung"/>). Ändert der Staffelleiter die Einteilung, gilt und speichert er seine.
     /// </summary>

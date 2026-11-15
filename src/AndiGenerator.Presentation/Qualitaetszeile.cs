@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Peter Buchmann
 // SPDX-License-Identifier: GPL-3.0-only
 
+using System.Globalization;
 using AndiGenerator.Engine.Inseln;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -25,8 +26,9 @@ public sealed class Qualitaetszeile : ObservableObject
     private bool bestmoeglichErreicht;
     private bool bestmoeglichRechnet;
     private Stufenkopf? kopf;
-    private string festgelegt = string.Empty;
     private string ablehnung = string.Empty;
+    private string grenze = string.Empty;
+    private bool ueberGrenze;
 
     /// <summary>Initialisiert die Zeile; Verstöße, Kosten und Zustand werden danach gesetzt.</summary>
     /// <param name="stufe">Stufe mit Nummer, z. B. <c>A2</c>.</param>
@@ -145,6 +147,53 @@ public sealed class Qualitaetszeile : ObservableObject
         internal set => SetProperty(ref bestmoeglich, value);
     }
 
+    /// <summary>
+    /// Holt einen Wert, der angibt, ob sich eine Grenze einstellen lässt (Automodus, Kriterium mit Anzahl; nicht bei den harten
+    /// Fehlern).
+    /// </summary>
+    public bool HatGrenze => Kriterium is Kostenkriterium k && bearbeitung?.GrenzeSetzen is not null && Stufeneinteilung.HatAnzahl(k);
+
+    /// <summary>
+    /// Holt oder setzt die Grenze des Staffelleiters: höchstens so viele Verstöße, wenn möglich (leer = keine). Eine Eingabe gilt
+    /// sofort, auch für die laufende Generierung; was keine Zahl ≥ 0 ist, hebt die Grenze auf.
+    /// </summary>
+    public string Grenze
+    {
+        get => grenze;
+        set
+        {
+            string neu = (value ?? string.Empty).Trim();
+            int? wert = int.TryParse(neu, NumberStyles.Integer, CultureInfo.InvariantCulture, out int w) && w >= 0 ? w : null;
+            string eingabe = neu;
+            neu = wert?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+            if (neu == grenze)
+            {
+                // Nur wenn die Eingabe anders aussah (z. B. Buchstaben): das Feld zurücksetzen. Sonst nicht – jedes unnötige
+                // Neusetzen des Texts stellte den Cursor um.
+                if (eingabe != neu)
+                {
+                    OnPropertyChanged();
+                }
+
+                return;
+            }
+
+            grenze = neu;
+            OnPropertyChanged();
+            if (Kriterium is Kostenkriterium k)
+            {
+                bearbeitung?.GrenzeSetzen?.Invoke(k, wert);
+            }
+        }
+    }
+
+    /// <summary>Holt einen Wert, der angibt, ob der Plan über der Grenze liegt (rot).</summary>
+    public bool UeberGrenze
+    {
+        get => ueberGrenze;
+        internal set => SetProperty(ref ueberGrenze, value);
+    }
+
     /// <summary>Holt einen Wert, der angibt, ob die Schranke gerade berechnet wird (Sanduhr).</summary>
     public bool BestmoeglichRechnet
     {
@@ -175,13 +224,6 @@ public sealed class Qualitaetszeile : ObservableObject
     /// <summary>Holt einen Wert, der angibt, ob über der Zeile die Kopfzeile ihrer Stufe steht.</summary>
     public bool HatKopf => Kopf is not null;
 
-    /// <summary>Holt die Obergrenze aus der übernommenen B-Variante, z. B. <c>höchstens 4</c>; sonst leer.</summary>
-    public string Festgelegt
-    {
-        get => festgelegt;
-        internal set => SetProperty(ref festgelegt, value);
-    }
-
     /// <summary>Holt den Zustand für die Farbe.</summary>
     public Qualitaetszustand Zustand
     {
@@ -203,6 +245,21 @@ public sealed class Qualitaetszeile : ObservableObject
 
     /// <summary>Holt den Befehl „nach unten“ (weniger wichtig innerhalb der Stufe).</summary>
     public IRelayCommand RunterCommand { get; }
+
+    /// <summary>Zeigt die gespeicherte Grenze und ob der Plan darüber liegt (ohne sie neu zu setzen).</summary>
+    /// <param name="wert">Die Grenze, oder <c>null</c>.</param>
+    /// <param name="anzahl">Die Verstöße des Plans, oder <c>null</c>.</param>
+    internal void GrenzeAnzeigen(int? wert, int? anzahl)
+    {
+        string text = wert?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+        if (text != grenze)
+        {
+            grenze = text;
+            OnPropertyChanged(nameof(Grenze));
+        }
+
+        UeberGrenze = wert is int g && anzahl is int a && a > g;
+    }
 
     private void Einstufen(Klassenstufe neu)
     {
