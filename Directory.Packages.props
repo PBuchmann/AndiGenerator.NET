@@ -23,7 +23,7 @@
   </ItemGroup>
   <!-- Löser HiGHS für die Kompaktspieltage (ganzzahlige Optimierung), MIT. -->
   <ItemGroup>
-    <PackageVersion Include="Highs.Native" Version="1.15.1" />
+    <PackageVersion Include="Highs.Native" Version="1.16.0" />
   </ItemGroup>
   <!-- Installation und Updates über GitHub Releases (MIGRATIONSPLAN E12), MIT. Version wie das Werkzeug vpk im Release-Workflow. -->
   <ItemGroup>
