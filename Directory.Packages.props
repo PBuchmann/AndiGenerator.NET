@@ -1,17 +1,17 @@
 <Project>
   <!-- Zentrale Paketversionen. Ausgelieferte und als Bibliothek verwendete Pakete: nur MIT/Apache/BSD/LGPL (MIGRATIONSPLAN E11). -->
   <ItemGroup>
-    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <PackageVersion Include="xunit" Version="2.9.3" />
-    <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.1" />
+    <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.2" />
   </ItemGroup>
   <!-- Oberfläche (MIGRATIONSPLAN E2/E3/E15), alle MIT. -->
   <ItemGroup>
-    <PackageVersion Include="Avalonia" Version="12.2.0" />
-    <PackageVersion Include="Avalonia.Desktop" Version="12.2.0" />
-    <PackageVersion Include="Avalonia.Headless" Version="12.2.0" />
-    <PackageVersion Include="Avalonia.Skia" Version="12.2.0" />
-    <PackageVersion Include="Avalonia.Themes.Fluent" Version="12.2.0" />
+    <PackageVersion Include="Avalonia" Version="12.2.1" />
+    <PackageVersion Include="Avalonia.Desktop" Version="12.2.1" />
+    <PackageVersion Include="Avalonia.Headless" Version="12.2.1" />
+    <PackageVersion Include="Avalonia.Skia" Version="12.2.1" />
+    <PackageVersion Include="Avalonia.Themes.Fluent" Version="12.2.1" />
     <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageVersion Include="Dock.Avalonia" Version="12.2.0" />
     <PackageVersion Include="Dock.Avalonia.Themes.Fluent" Version="12.2.0" />
@@ -31,16 +31,16 @@
   </ItemGroup>
   <!-- Steuerung durch eine KI über das Model Context Protocol (nur tools/AndiGenerator.Mcp): ModelContextProtocol Apache-2.0, Microsoft.Extensions.Hosting MIT. -->
   <ItemGroup>
-    <PackageVersion Include="ModelContextProtocol" Version="2.3.0" />
+    <PackageVersion Include="ModelContextProtocol" Version="2.4.1" />
     <PackageVersion Include="Microsoft.Extensions.Hosting" Version="11.0.1" />
     <!-- PDF-Ausdruck des MCP-Servers ohne Avalonia: dieselbe SkiaSharp-Version, die Avalonia.Skia mitbringt (MIT). -->
-    <PackageVersion Include="SkiaSharp" Version="4.154.0" />
-    <PackageVersion Include="SkiaSharp.NativeAssets.Linux" Version="4.154.0" />
+    <PackageVersion Include="SkiaSharp" Version="4.159.0" />
+    <PackageVersion Include="SkiaSharp.NativeAssets.Linux" Version="4.159.0" />
   </ItemGroup>
   <!-- Analyzer nur zur Entwicklungszeit: nicht Teil der ausgelieferten Programme und daher von der Lizenzregel ausgenommen (E11, präzisiert 01.10.2026); Lizenzen siehe THIRD-PARTY-NOTICES.md. -->
   <ItemGroup>
     <GlobalPackageReference Include="StyleCop.Analyzers" Version="1.2.0-beta.556" />
-    <GlobalPackageReference Include="SonarAnalyzer.CSharp" Version="10.37.0.15768" />
-    <GlobalPackageReference Include="Microsoft.VisualStudio.Threading.Analyzers" Version="18.12.1" />
+    <GlobalPackageReference Include="SonarAnalyzer.CSharp" Version="10.38.0.16364" />
+    <GlobalPackageReference Include="Microsoft.VisualStudio.Threading.Analyzers" Version="18.13.4" />
   </ItemGroup>
 </Project>
