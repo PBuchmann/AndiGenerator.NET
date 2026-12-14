@@ -68,7 +68,12 @@ public sealed class FernsteuerungTests : IDisposable
             Command = dotnet,
             Arguments = [dll, "--basis", Path.Combine(ordner, "basis-stdio")],
         });
-        await using McpClient client = await McpClient.CreateAsync(transport);
+
+        // Der Server spricht das neue Protokoll (2026-07-28, ohne initialize). Startet er langsamer als die Probe server/discover
+        // (5 s, auf dem GitHub-Runner unter Last), fiel der Client auf initialize zurück, und der Server lehnte ab. Darum wartet
+        // die Probe so lange wie die ganze Anmeldung (60 s).
+        var optionen = new McpClientOptions { DiscoverProbeTimeout = Timeout.InfiniteTimeSpan };
+        await using McpClient client = await McpClient.CreateAsync(transport, optionen);
 
         Assert.Equal("andigen-mcp", client.ServerInfo!.Name);
         Assert.Contains("click-TT", client.ServerInstructions, StringComparison.Ordinal);
