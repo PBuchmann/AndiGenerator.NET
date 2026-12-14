@@ -92,6 +92,12 @@ internal sealed class Verlaufszeichnung
 
         // Spiele ohne gültigen Termin als eigene Spur vorn, solange es sie im Lauf gab: Mit ihnen hat der Plan weniger Spiele mit
         // Termin und deshalb oft weniger Verstöße – die Spur erklärt, warum A, B und C dann steigen.
+        // Verstöße über harten Grenzen zählen wie harte Fehler, sind aber keine Spiele ohne Termin: eigene Spur (Peter, 17.11.2026).
+        if (automodus && punkte.Any(p => p.Ueber > 0))
+        {
+            spuren = [new Spur("über harter Grenze", p => p.A is null && p.Ueber == 0 ? null : p.Ueber, _ => null, _ => null, Ganz), .. spuren];
+        }
+
         if (automodus && punkte.Any(p => p.Harte > 0))
         {
             spuren = [new Spur("ohne gültigen Termin", p => p.A is null && p.Harte == 0 ? null : p.Harte, _ => null, _ => null, Ganz), .. spuren];

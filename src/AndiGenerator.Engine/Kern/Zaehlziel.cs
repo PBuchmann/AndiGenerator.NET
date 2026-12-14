@@ -92,8 +92,10 @@ internal sealed class Zaehlziel
         int c = 0;
         for (int art = 0; art < KernDefinition.AnzahlArten; art++)
         {
-            // Die Spielverteilung zählt unten mit ihren Pausen (die Kostenrechnung hat für sie keine Anzahl).
-            if (optionen.Fuer((MannschaftsKostenart)art) == Gewichtung.NichtBeruecksichtigen || art >= stufen.Count || art == (int)MannschaftsKostenart.Spielverteilung)
+            // Die Spielverteilung zählt unten mit ihren Pausen (die Kostenrechnung hat für sie keine Anzahl); der Wechsel H/A
+            // ist durch den Wechsel im Fenster ersetzt (Peter, 30.11. und 01.12.2026).
+            if (optionen.Fuer((MannschaftsKostenart)art) == Gewichtung.NichtBeruecksichtigen || art >= stufen.Count
+                || art is (int)MannschaftsKostenart.Spielverteilung or (int)MannschaftsKostenart.WechselHeimAuswaerts)
             {
                 continue;
             }
@@ -110,6 +112,14 @@ internal sealed class Zaehlziel
                 }
 
                 Zuordnen(Kostenkriterium.HeimkoppelWennMoeglich, weich, ref a, ref b, ref c);
+            }
+            else if (art == (int)MannschaftsKostenart.AbstandHeimAuswaerts)
+            {
+                // Gegner außerhalb des Solls statt der größten Abweichung (Peter, 28.11.2026).
+                for (int t = 0; t < plan.D.N; t++)
+                {
+                    summe += plan.HinRueckAusserhalb(t);
+                }
             }
             else
             {
@@ -139,13 +149,13 @@ internal sealed class Zaehlziel
         }
 
         // Wie der Automodus (KernPlan.StufenBewerten): Pausen der Spielverteilung und die Spieltage zählen mit.
-        (int pausen, int laenge, int ueberlappung, bool letzteLaenge, bool letzteUeberlappung, int zuschlag) = plan.ZusatzAnzahlen();
+        (int pausen, int laenge, int ueberlappung, bool letzteLaenge, bool letzteUeberlappung, _) = plan.ZusatzAnzahlen();
         Zuordnen(Kostenkriterium.Spielverteilung, optionen.Fuer(MannschaftsKostenart.Spielverteilung) != Gewichtung.NichtBeruecksichtigen ? pausen : 0, ref a, ref b, ref c);
         Zuordnen(Kostenkriterium.Spieltaglaenge, optionen.Spieltag != Gewichtung.NichtBeruecksichtigen ? laenge : 0, ref a, ref b, ref c);
         Zuordnen(Kostenkriterium.Spieltagueberlappung, optionen.SpieltagUeberlappung != Gewichtung.NichtBeruecksichtigen ? ueberlappung : 0, ref a, ref b, ref c);
         Zuordnen(Kostenkriterium.LetzterSpieltagLaenge, optionen.LetzterSpieltag != Gewichtung.NichtBeruecksichtigen && letzteLaenge ? 1 : 0, ref a, ref b, ref c);
         Zuordnen(Kostenkriterium.LetzterSpieltagUeberlappung, optionen.LetzterSpieltagUeberlappung != Gewichtung.NichtBeruecksichtigen && letzteUeberlappung ? 1 : 0, ref a, ref b, ref c);
-        Zuordnen(Kostenkriterium.WechselHeimAuswaerts, optionen.Fuer(MannschaftsKostenart.WechselHeimAuswaerts) != Gewichtung.NichtBeruecksichtigen ? zuschlag : 0, ref a, ref b, ref c);
+        Zuordnen(Kostenkriterium.WechselFenster, optionen.Fuer(MannschaftsKostenart.WechselHeimAuswaerts) != Gewichtung.NichtBeruecksichtigen ? plan.WechselFenster() : 0, ref a, ref b, ref c);
 
         double wert = (Hart * harte) + (JeA * a) + (JeB * b) + c + Math.Min(0.49, kosten * Gleichstand);
         return Grenze is { } g && (harte, a, b).CompareTo(g) > 0 ? Strafe + wert : wert;

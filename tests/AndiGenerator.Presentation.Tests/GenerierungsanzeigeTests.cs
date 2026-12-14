@@ -137,6 +137,27 @@ public sealed class GenerierungsanzeigeTests
         Assert.All(verlauf.Punkte, p => Assert.Equal("Basisoptimierung", p.Phase));
     }
 
+    /// <summary>
+    /// Verstöße über harten Grenzen zählen im Automodus wie harte Fehler, erscheinen im Verlauf aber getrennt von den Spielen
+    /// ohne gültigen Termin (Peter, 17.11.2026: Der Verlauf zeigte 4 „ohne gültigen Termin“, die Qualitätsansicht keine – es
+    /// waren 4 Sperrtermine über der Grenze 0).
+    /// </summary>
+    [Fact]
+    public void Verstoesse_ueber_harten_Grenzen_sind_keine_Spiele_ohne_Termin()
+    {
+        var wert = new Stufenwert(4, 14, 200, 0, 214, 0, Ueber: 4);
+        Assert.Equal(0, wert.OhneTermin);
+        Assert.Contains("davon über harten Grenzen 4", wert.ToString(), StringComparison.Ordinal);
+
+        var verlauf = new Suchverlauf();
+        var lenkung = new Lenkungsstand(null, wert, null, string.Empty, "Optimierung Stufe A", 0, 0, Berechnungsoptionen.Standard, []);
+        var raum = new Maschinenraum([], [], 0, null, 0, [new(Kostenkriterium.Sperrtermine, 4, Stufe.A)], 1, BesterHarte: wert.OhneTermin, BesterUeber: wert.Ueber);
+        verlauf.Hinzufuegen(new Optimierungsstand(true, false, 100, 10, 1000, 1, TimeSpan.Zero, null, [], lenkung, raum), 1);
+
+        Assert.Equal(0, verlauf.Punkte[0].Harte);
+        Assert.Equal(4, verlauf.Punkte[0].Ueber);
+    }
+
     private static Optimierungsstand Stand(double kosten) =>
         new(true, false, 100, 10, kosten, 1, TimeSpan.Zero, null, []);
 }

@@ -8,7 +8,7 @@ namespace AndiGenerator.Engine.Inseln;
 /// Kriterium des Automodus (MIGRATIONSPLAN Abschnitt 11): die 16 Mannschafts-Kostenarten in derselben Reihenfolge
 /// wie <see cref="Domain.Optionen.MannschaftsKostenart"/>, dazu die Kostenarten des ganzen Plans. Zuletzt
 /// <see cref="HeimkoppelWennMoeglich"/>: Die Kostenart Heimkoppel teilt sich im Automodus in „unbedingt“
-/// (<see cref="Heimkoppel"/>) und „wenn möglich“ (Peter, 12.11.2026).
+/// (<see cref="Heimkoppel"/>) und „wenn möglich“ (Peter, 12.11.2026); dann <see cref="WechselFenster"/> (Peter, 01.12.2026).
 /// </summary>
 public enum Kostenkriterium
 {
@@ -83,4 +83,12 @@ public enum Kostenkriterium
     /// <see cref="Heimkoppel"/> je Mannschaft gezählt, gesteuert über dasselbe Gewicht der Kostenart Heimkoppel.
     /// </summary>
     HeimkoppelWennMoeglich,
+
+    /// <summary>
+    /// Heim/Auswärts-Wechsel im Fenster (nur Automodus, Peter, 01.12.2026; ersetzt in den Stufen den Wechsel H/A und die
+    /// „Serie über 3“ vom 30.11.2026, gespeichert noch als <c>LangeSerie</c> lesbar): Heimtermine +1, Auswärtstermine −1, je Woche
+    /// der Überschuss über 1 im schlechtesten Fenster von höchstens fünf Kalenderwochen, das mit ihr endet (<c>KernPlan.WechselFenster</c>);
+    /// gesteuert über das Gewicht von Wechsel H/A.
+    /// </summary>
+    WechselFenster,
 }

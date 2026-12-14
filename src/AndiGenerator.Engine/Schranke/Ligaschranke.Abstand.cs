@@ -15,12 +15,11 @@ namespace AndiGenerator.Engine.Schranke;
 public sealed partial class Ligaschranke
 {
     /// <summary>
-    /// Wie <c>KernPlan.AbstandHeimAuswaerts</c>, genähert: Das Original zählt je Mannschaft, wie weit der unregelmäßigste
-    /// Abstand zwischen Hin- und Rückspiel (in eigenen Spielen) vom mittleren abweicht. Das Modell misst stattdessen den
-    /// Abstand zum gespiegelten Plan: Die Lage jedes Spiels in seiner Halbrunde (0 = erster, 1 = letzter Tag) mal der Zahl der
-    /// Spiele je Halbrunde; je Paarung die Abweichung zwischen Hin- und Rückspiel, je Mannschaft die größte. Im gespiegelten
-    /// Plan ist alles 0 – das Original zählt dort ebenfalls 0. Nur für Hin- und Rückrunde (auch nur Rückrunde) ohne
-    /// Doppelrunde; sonst leer.
+    /// Wie <c>KernPlan.HinRueckAusserhalb</c>, genähert: Gezählt werden die Gegner, bei denen Hin- und Rückspiel mehr als zwei
+    /// Spiele vom Ideal entfernt liegen (Peter, 28.11.2026). Das Modell misst den Abstand zum gespiegelten Plan: Die Lage jedes
+    /// Spiels in seiner Halbrunde (0 = erster, 1 = letzter Tag) mal der Zahl der Spiele je Halbrunde; liegt die Lage des
+    /// Rückspiels mehr als zwei Spiele neben der des Hinspiels, zählt die Paarung bei beiden Mannschaften. Im gespiegelten Plan
+    /// ist alles 0. Nur für Hin- und Rückrunde (auch nur Rückrunde) ohne Doppelrunde; sonst leer.
     /// </summary>
     private List<(int Spalte, double Faktor)> AbstandHeimAuswaerts()
     {
@@ -32,7 +31,7 @@ public sealed partial class Ligaschranke
         int spiele = d.N - 1 + (d.N % 2);
         double Lage(double datum, int runde) => Anteil(datum, runde) * spiele;
 
-        var hoechste = Enumerable.Range(0, d.N).Select(_ => modell.Zahl(0, spiele)).ToArray();
+        var ziel = new List<(int Spalte, double Faktor)>();
         var jeSpiel = termine.ToLookup(t => t.Spiel);
         for (int h = 0; h < d.N; h++)
         {
@@ -64,17 +63,17 @@ public sealed partial class Ligaschranke
                     continue;
                 }
 
-                // z ≥ |Lage Rückrunde − Lage Hinrunde| − 0,5 (gerundet wie im Original); je Mannschaft das größte z.
-                int z = modell.Zahl(0, spiele);
+                // |Lage Rückrunde − Lage Hinrunde| ≤ 2 + spiele · y; y zählt bei beiden Mannschaften.
+                int y = modell.Zahl(0, 1);
                 double konstant = fest[1] - fest[0];
-                modell.Zeile([(z, 1.0), .. lage[1].Select(e => (e.Spalte, -e.Faktor)), .. lage[0].Select(e => (e.Spalte, e.Faktor))], konstant - 0.5, double.PositiveInfinity);
-                modell.Zeile([(z, 1.0), .. lage[1].Select(e => (e.Spalte, e.Faktor)), .. lage[0].Select(e => (e.Spalte, -e.Faktor))], -konstant - 0.5, double.PositiveInfinity);
-                modell.Zeile([(hoechste[h], 1.0), (z, -1.0)], 0, double.PositiveInfinity);
-                modell.Zeile([(hoechste[g], 1.0), (z, -1.0)], 0, double.PositiveInfinity);
+                double spanne = KernPlan.SollspanneHinRueck;
+                modell.Zeile([(y, spiele), .. lage[1].Select(e => (e.Spalte, -e.Faktor)), .. lage[0].Select(e => (e.Spalte, e.Faktor))], konstant - spanne, double.PositiveInfinity);
+                modell.Zeile([(y, spiele), .. lage[1].Select(e => (e.Spalte, e.Faktor)), .. lage[0].Select(e => (e.Spalte, -e.Faktor))], -konstant - spanne, double.PositiveInfinity);
+                ziel.Add((y, 2.0));
             }
         }
 
-        return hoechste.Select(c => (c, 1.0)).ToList();
+        return ziel;
     }
 
     /// <summary>

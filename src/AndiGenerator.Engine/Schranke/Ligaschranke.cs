@@ -65,6 +65,9 @@ public sealed partial class Ligaschranke
     /// <summary>Gekoppelte Paare je Mannschaft (siehe <see cref="KoppelPaare"/>).</summary>
     private readonly Dictionary<int, List<(int Spalte, int Tag1, int Tag2)>> koppelPaare = [];
 
+    /// <summary>Die Spalten der gekoppelten Paare aus zwei Heimspielen (die übrigen sind Auswärtskoppel).</summary>
+    private readonly HashSet<int> heimPaare = [];
+
     /// <summary>Feste Spiele außerhalb der geplanten Runde (nur Rückrunde: die Vorrunde aus dem bestehenden Plan).</summary>
     private readonly FesterTermin[] feste;
 
@@ -268,6 +271,9 @@ public sealed partial class Ligaschranke
 
     /// <summary>Kriterien, deren genaue Form das Modell für HiGHS schwer macht (Stufe B rechnet erst ohne sie).</summary>
     private static bool Schwer(Kostenkriterium k) => k is Kostenkriterium.AbstandHeimAuswaerts or Kostenkriterium.Setzliste;
+
+    /// <summary>Die Kalenderwoche eines Tages (Montag bis Sonntag; Delphi-Tag 0 ist ein Samstag).</summary>
+    private static int Woche(int tag) => (tag + 5) / 7;
 
     /// <summary>Ob ein Kriterium dieser Stufe erst nach Stufe A ins Modell kommt (siehe <see cref="SpaeteKriterien"/>).</summary>
     private static bool Spaet(string stufe, Kostenkriterium k) => stufe[0] == 'B' && SpaeteKriterien.Contains(k);
@@ -972,7 +978,7 @@ public sealed partial class Ligaschranke
 
     /// <summary>
     /// Die Proben der schnellen Schranke: je Kriterium der Stufe C, das das Modell kennt und im Plan Verstöße hat, so wenige wie
-    /// möglich bei festgehaltenem A und B (gleichzeitig auf Kopien, Start ist der beste Plan). Wechsel H/A fehlt (zu schwer).
+    /// möglich bei festgehaltenem A und B (gleichzeitig auf Kopien, Start ist der beste Plan).
     /// </summary>
     private List<Kriteriumsprobe> Proben(Stufeneinteilung einteilung, double[] beste, ISchrankenloeser loeser, TimeSpan zeit)
     {
@@ -982,7 +988,7 @@ public sealed partial class Ligaschranke
         }
 
         var ziele = einteilung.C
-            .Where(k => k != Kostenkriterium.WechselHeimAuswaerts && Stufeneinteilung.HatAnzahl(k))
+            .Where(Stufeneinteilung.HatAnzahl)
             .Select(k => (Kriterium: k, Ziel: Ziel(k)))
             .Where(e => e.Ziel is { Count: > 0 })
             .Select(e => (e.Kriterium, Ziel: Zusammenfassen(e.Ziel!)))
@@ -1028,10 +1034,11 @@ public sealed partial class Ligaschranke
     /// </summary>
     private (List<Schrankenstufe> Stufen, double[] Plan) StufeC(Stufeneinteilung einteilung, double[] beste, ISchrankenloeser loeser, TimeSpan zeit)
     {
-        // Wechsel H/A macht das Modell zu schwer (in 20 s keine Verbesserung) – das glättet der Automodus. Abstand H/A und
-        // Setzliste (genau) ebenso: Ihre Grenzen werden berechnet, der Feinschliff lässt sie aus.
+        // Der Heim/Auswärts-Wechsel im Fenster ist ohne Zustände je Spieltag leicht genug (Peter, 01.12.2026; der frühere Wechsel H/A
+        // brachte in 20 s keine Verbesserung). Abstand H/A und Setzliste (genau): Ihre Grenzen werden berechnet, der Feinschliff
+        // lässt sie aus.
         var c = einteilung.C
-            .Select((k, i) => (Kriterium: k, Stufe: "C" + (i + 1).ToString(CultureInfo.InvariantCulture), Ziel: k == Kostenkriterium.WechselHeimAuswaerts ? null : Ziel(k)))
+            .Select((k, i) => (Kriterium: k, Stufe: "C" + (i + 1).ToString(CultureInfo.InvariantCulture), Ziel: Ziel(k)))
             .Where(e => e.Ziel is { Count: > 0 })
             .Select(e => (e.Kriterium, e.Stufe, Ziel: Zusammenfassen(e.Ziel!)))
             .ToList();
@@ -1338,7 +1345,9 @@ public sealed partial class Ligaschranke
         Kostenkriterium.ZweiSpieleProWoche => ZweiSpieleProWoche(),
         Kostenkriterium.DreiTageAbstand => DreiTageAbstand(),
         Kostenkriterium.UngleichHeimAuswaerts => UngleichHeimAuswaerts(),
-        Kostenkriterium.WechselHeimAuswaerts => WechselHeimAuswaerts(),
+        Kostenkriterium.WechselHeimAuswaerts => [],
+        Kostenkriterium.WechselFenster when d.Optionen.Fuer(MannschaftsKostenart.WechselHeimAuswaerts) == Gewichtung.NichtBeruecksichtigen => [],
+        Kostenkriterium.WechselFenster => WechselFenster(),
         _ => null,
     };
 
@@ -1415,6 +1424,7 @@ public sealed partial class Ligaschranke
                 if (Math.Abs(d.WunschTag[w1] - d.WunschTag[w2]) <= 1 && Math.Abs(d.WunschDatum[w1] - d.WunschDatum[w2]) >= DelphiDatum.MinGameDistance)
                 {
                     paare.Add(Paar(heim[a].Select(i => termine[i].Spalte), heim[b].Select(i => termine[i].Spalte), d.WunschTag[w1], d.WunschTag[w2]));
+                    heimPaare.Add(paare[^1].Spalte);
                 }
             }
         }
@@ -1510,53 +1520,99 @@ public sealed partial class Ligaschranke
     }
 
     /// <summary>
-    /// Wie <c>KernPlan.WechselHeimAuswaerts</c> (Anzahl): aufeinanderfolgende Spiele derselben Art (heim–heim, auswärts–auswärts),
-    /// die nicht gekoppelt sind. Je Spieltag der Mannschaft: heim h, auswärts a, „schon gespielt“ G und „letztes Spiel heim“ L.
+    /// Heim/Auswärts-Wechsel im Fenster wie <c>KernPlan.WechselFenster</c> (Peter, 01.12.2026,
+    /// <see cref="Kostenkriterium.WechselFenster"/>): je Kalenderwoche der Mannschaft ihre Heimtermine H und Auswärtstermine A
+    /// (spielt an einem Tag zu Hause bzw. auswärts, ohne das zweite Spiel eines gekoppelten Paars über zwei Tage), die Zwischensumme
+    /// Q = Σ (H − A) und je Fenster aus bis zu <c>KernPlan.FensterWochen</c> Wochen, das mit einer Woche mit Heimtermin endet:
+    /// e ≥ Q(Ende) − Q(davor) − 1 − M·(1 − „Heimtermin in der Woche“), ebenso für Auswärtstermine. Wochen statt Tage halten das
+    /// Modell klein (Kreisklassen spielen auch unter der Woche).
     /// </summary>
-    private List<(int Spalte, double Faktor)> WechselHeimAuswaerts()
+    private List<(int Spalte, double Faktor)> WechselFenster()
     {
         var ziel = new List<(int Spalte, double Faktor)>();
         for (int t = 0; t < d.N; t++)
         {
             List<(int Spalte, int Tag1, int Tag2)> paare = KoppelPaare(t);
-            int vorG = -1;
-            int vorL = -1;
-            foreach (IGrouping<int, int> tag in jeMannschaft[t].GroupBy(i => d.WunschTag[termine[i].Wunsch]).OrderBy(g => g.Key))
+            var wochen = jeMannschaft[t]
+                .GroupBy(i => d.WunschTag[termine[i].Wunsch])
+                .GroupBy(g => Woche(g.Key))
+                .OrderBy(w => w.Key)
+                .ToList();
+            int versatz = jeMannschaft[t].Select(i => d.WunschTag[termine[i].Wunsch]).Distinct().Count();
+            int[] woche = new int[wochen.Count];
+            int[] tageDerWoche = new int[wochen.Count];
+            int[] q = new int[wochen.Count];
+            int[] heimWoche = new int[wochen.Count];
+            int[] auswaertsWoche = new int[wochen.Count];
+            for (int w = 0; w < wochen.Count; w++)
             {
-                int h = Tagesart(tag.Where(i => d.SpielHeim[termine[i].Spiel] == t));
-                int a = Tagesart(tag.Where(i => d.SpielGast[termine[i].Spiel] == t));
-                int g = modell.Spalte(0);
-                int l = modell.Spalte(0);
-
-                // G: schon gespielt; L: letztes Spiel war ein Heimspiel (bis einschließlich heute).
-                modell.Zeile([(g, 1.0), (h, -1.0)], 0, double.PositiveInfinity);
-                modell.Zeile([(g, 1.0), (a, -1.0)], 0, double.PositiveInfinity);
-                modell.Zeile([(l, 1.0), (h, -1.0)], 0, double.PositiveInfinity);
-                modell.Zeile([(l, 1.0), (a, 1.0)], double.NegativeInfinity, 1);
-                if (vorG < 0)
+                woche[w] = wochen[w].Key;
+                tageDerWoche[w] = wochen[w].Count();
+                q[w] = modell.Zahl(0, 2 * versatz);
+                heimWoche[w] = modell.Spalte(0);
+                auswaertsWoche[w] = modell.Spalte(0);
+                List<(int Spalte, double Faktor)> schritt = [(q[w], 1.0)];
+                if (w > 0)
                 {
-                    modell.Zeile([(g, 1.0), (h, -1.0), (a, -1.0)], double.NegativeInfinity, 0);
-                    modell.Zeile([(l, 1.0), (h, -1.0)], double.NegativeInfinity, 0);
-                }
-                else
-                {
-                    modell.Zeile([(g, 1.0), (vorG, -1.0)], 0, double.PositiveInfinity);
-                    modell.Zeile([(g, 1.0), (vorG, -1.0), (h, -1.0), (a, -1.0)], double.NegativeInfinity, 0);
-                    modell.Zeile([(l, 1.0), (vorL, -1.0), (a, 1.0)], 0, double.PositiveInfinity);
-                    modell.Zeile([(l, 1.0), (vorL, -1.0), (h, -1.0)], double.NegativeInfinity, 0);
-
-                    // Gleiche Art wie das letzte Spiel, abzüglich gekoppelter Paare, die heute enden.
-                    List<(int Spalte, double Faktor)> gekoppelt = paare.Where(p => p.Tag2 == tag.Key && p.Tag1 < p.Tag2).Select(p => (p.Spalte, 1.0)).ToList();
-                    int sh = modell.Spalte(0);
-                    modell.Zeile([(sh, 1.0), (h, -1.0), (vorL, -1.0), .. gekoppelt], -1, double.PositiveInfinity);
-                    int sa = modell.Spalte(0);
-                    modell.Zeile([(sa, 1.0), (a, -1.0), (vorG, -1.0), (vorL, 1.0), .. gekoppelt], -1, double.PositiveInfinity);
-                    ziel.Add((sh, 1));
-                    ziel.Add((sa, 1));
+                    schritt.Add((q[w - 1], -1.0));
                 }
 
-                vorG = g;
-                vorL = l;
+                foreach (IGrouping<int, int> tag in wochen[w])
+                {
+                    int h = Tagesart(tag.Where(i => d.SpielHeim[termine[i].Spiel] == t));
+                    int a = Tagesart(tag.Where(i => d.SpielGast[termine[i].Spiel] == t));
+
+                    // Das zweite Spiel eines gekoppelten Paars über zwei Tage ist kein eigener Termin.
+                    int dieserTag = tag.Key;
+                    int[] endet = [.. paare.Where(p => p.Tag2 == dieserTag && p.Tag1 < p.Tag2).Select(p => p.Spalte)];
+                    List<(int Spalte, double Faktor)> heim = [(h, 1.0), .. endet.Where(heimPaare.Contains).Select(p => (p, -1.0))];
+                    List<(int Spalte, double Faktor)> auswaerts = [(a, 1.0), .. endet.Where(p => !heimPaare.Contains(p)).Select(p => (p, -1.0))];
+                    schritt.AddRange(heim.Select(e => (e.Spalte, -e.Faktor)));
+                    schritt.AddRange(auswaerts);
+
+                    // „Heimtermin in der Woche“ ≥ jeder Heimtermin der Woche (ebenso auswärts).
+                    modell.Zeile([(heimWoche[w], 1.0), .. heim.Select(e => (e.Spalte, -e.Faktor))], 0, double.PositiveInfinity);
+                    modell.Zeile([(auswaertsWoche[w], 1.0), .. auswaerts.Select(e => (e.Spalte, -e.Faktor))], 0, double.PositiveInfinity);
+                }
+
+                // Q(w) = Q(w − 1) + Σ (H − A) der Woche; vor der ersten Woche ist Q = K (damit Q nicht negativ wird).
+                double rest = w > 0 ? 0 : versatz;
+                modell.Zeile(Zusammenfassen(schritt), rest, rest);
+            }
+
+            for (int w = 0; w < wochen.Count; w++)
+            {
+                int erste = w;
+                while (erste > 0 && woche[w] - woche[erste - 1] < KernPlan.FensterWochen)
+                {
+                    erste--;
+                }
+
+                int tage = Enumerable.Range(erste, w - erste + 1).Sum(i => tageDerWoche[i]);
+                int eh = modell.Zahl(0, tage);
+                int ea = modell.Zahl(0, tage);
+                ziel.Add((eh, 1));
+                ziel.Add((ea, 1));
+                for (int w1 = w; w1 >= erste; w1--)
+                {
+                    // Höchstens so viel Überschuss, wie das Fenster Tage hat.
+                    int m = Enumerable.Range(w1, w - w1 + 1).Sum(i => tageDerWoche[i]);
+
+                    // Σ = Q(w) − Q(w1 − 1); vor der ersten Woche ist Q = K (feste Zahl, wandert in die Grenze).
+                    List<(int Spalte, double Faktor)> summe = [(q[w], 1.0)];
+                    double vorher = versatz;
+                    if (w1 > 0)
+                    {
+                        summe.Add((q[w1 - 1], -1.0));
+                        vorher = 0;
+                    }
+
+                    // Heimüberschuss: e ≥ Σ − 1 − m·(1 − H) ⇔ e − Σ − m·H ≥ −1 − m (− K, wenn das Fenster mit der ersten Woche beginnt).
+                    modell.Zeile([(eh, 1.0), .. summe.Select(e => (e.Spalte, -e.Faktor)), (heimWoche[w], -m)], -1 - m - vorher, double.PositiveInfinity);
+
+                    // Auswärtsüberschuss: e ≥ −Σ − 1 − m·(1 − A).
+                    modell.Zeile([(ea, 1.0), .. summe, (auswaertsWoche[w], -m)], -1 - m + vorher, double.PositiveInfinity);
+                }
             }
         }
 

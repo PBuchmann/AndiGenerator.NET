@@ -48,4 +48,26 @@ public sealed record Planbewertung(
         int anzahl = Math.Max(0, Mannschaften[t].JeKostenart[(int)MannschaftsKostenart.WechselHeimAuswaerts].Anzahl);
         return anzahl + (anzahl > 0 && Zusatz?.Wechselzuschlag is { } z && t < z.Count ? z[t] : 0);
     }
+
+    /// <summary>
+    /// Verstöße Abstand Hin-/Rückspiel einer Mannschaft, wie Automodus und Qualitätsansicht zählen (Peter, 28.11.2026): die Gegner,
+    /// bei denen Hin- und Rückspiel mehr als zwei Spiele vom Ideal entfernt liegen (<see cref="Zusatzverstoesse.HinRueckAusserhalb"/>);
+    /// ohne Zusatzzählung wie das Original.
+    /// </summary>
+    /// <param name="t">Index der Mannschaft in <see cref="Mannschaften"/>.</param>
+    /// <returns>Anzahl.</returns>
+    public int AbstandAnzahl(int t) => Zusatz?.HinRueckAusserhalb is { } h && t < h.Count
+        ? h[t]
+        : Math.Max(0, Mannschaften[t].JeKostenart[(int)MannschaftsKostenart.AbstandHeimAuswaerts].Anzahl);
+
+    /// <summary>Verstöße einer Kostenart einer Mannschaft, wie Automodus und Qualitätsansicht zählen (Wechsel und Abstand H/A anders als das Original).</summary>
+    /// <param name="t">Index der Mannschaft.</param>
+    /// <param name="art">Die Kostenart.</param>
+    /// <returns>Anzahl (mindestens 0).</returns>
+    public int Anzahl(int t, MannschaftsKostenart art) => art switch
+    {
+        MannschaftsKostenart.WechselHeimAuswaerts => WechselAnzahl(t),
+        MannschaftsKostenart.AbstandHeimAuswaerts => AbstandAnzahl(t),
+        _ => Math.Max(0, Mannschaften[t].JeKostenart[(int)art].Anzahl),
+    };
 }

@@ -13,8 +13,9 @@ namespace AndiGenerator.Persistence.Tests;
 
 /// <summary>
 /// Der Wechsel H/A zählt steigend (Peter, 29.10.2026): Heim–Heim 1, drei in Folge 3, vier 6 – als Zuschlag zur Anzahl des
-/// Originals (Automodus, einfacher Modus, Qualitätsansicht); die Kostentabelle bleibt wie im Original. Die Heim/Auswärts-Bilanz
-/// ist entfernt; gespeicherte Einteilungen, die sie nennen, bleiben lesbar.
+/// Originals (Kostentabelle und Diagramm). In den Stufen ist er durch den Wechsel im Fenster ersetzt (Peter, 30.11. und
+/// 01.12.2026). Die Heim/Auswärts-Bilanz ist entfernt; gespeicherte Einteilungen, die sie
+/// oder den Wechsel H/A nennen, bleiben lesbar.
 /// </summary>
 public sealed class WechselSteigendTests
 {
@@ -33,12 +34,14 @@ public sealed class WechselSteigendTests
         int einfach = b.Mannschaften.Sum(m => m.JeKostenart[(int)MannschaftsKostenart.WechselHeimAuswaerts].Anzahl);
         int steigend = 0;
         int ohneZuschlag = 0;
+        int fenster = 0;
         foreach (Mannschaft m in staffel.Mannschaften)
         {
-            List<bool> folge = [.. staffel.BestehenderSpielplan
+            List<Spiel> spiele = [.. staffel.BestehenderSpielplan
                 .Where(s => s.Zeitpunkt is not null && (s.Heim == m.Name || s.Gast == m.Name))
-                .OrderBy(s => s.Zeitpunkt)
-                .Select(s => s.Heim == m.Name)];
+                .OrderBy(s => s.Zeitpunkt)];
+            List<bool> folge = [.. spiele.Select(s => s.Heim == m.Name)];
+            fenster += Fenster(spiele.Select(s => (DateOnly.FromDateTime(s.Zeitpunkt!.Value), s.Heim == m.Name ? 1 : -1)).ToList());
             int laenge = 1;
             for (int i = 1; i < folge.Count; i++)
             {
@@ -52,18 +55,68 @@ public sealed class WechselSteigendTests
         Assert.Equal(mitFolgenAbDrei, steigend > einfach);
         Assert.Equal(steigend - einfach, b.Zusatz!.Wechselzuschlag!.Sum());
         (double[] anzahl, _) = Stufeneinteilung.Anzahlen(b);
-        Assert.Equal(steigend, anzahl[(int)Kostenkriterium.WechselHeimAuswaerts]);
+        Assert.Equal(0, anzahl[(int)Kostenkriterium.WechselHeimAuswaerts]);
+        Assert.Equal(fenster, anzahl[(int)Kostenkriterium.WechselFenster]);
+    }
+
+    /// <summary>Die Fensterzählung nachgerechnet (ohne Koppeln): je Kalenderwoche der Überschuss über 1 in ihrer Richtung, Fenster fünf Wochen.</summary>
+    [Fact]
+    public void Die_Fensterzaehlung_zaehlt_Doppel_auch_ueber_Pausen()
+    {
+        static List<(DateOnly, int)> Folge(string art, int abstand = 7) =>
+            [.. art.Select((c, i) => (new DateOnly(2026, 9, 5).AddDays(i * abstand), c == 'H' ? 1 : -1))];
+
+        Assert.Equal(0, Fenster(Folge("HAHAHA")));
+        Assert.Equal(1, Fenster(Folge("HAAH")));
+        Assert.Equal(3, Fenster(Folge("HHH")));
+        Assert.Equal(2, Fenster(Folge("HHAA")));
+        Assert.Equal(2, Fenster(Folge("HHAHAHA"))); // H H A H: in vier Wochen 3 zu 1
+        Assert.Equal(1, Fenster(Folge("HHAHAHA", 14))); // alle zwei Wochen: H H A H sind mehr als fünf Wochen
+        Assert.Equal(1, Fenster(Folge("HH", 3))); // zwei Heimspiele in einer Woche
+        Assert.Equal(0, Fenster(Folge("HA", 3)));
+        Assert.Equal(1, Fenster(Folge("HH", 28))); // drei Wochen spielfrei dazwischen
+        Assert.Equal(0, Fenster(Folge("HH", 35)));
     }
 
     [Fact]
-    public void Gespeicherte_Einteilungen_mit_der_Bilanz_bleiben_lesbar()
+    public void Gespeicherte_Einteilungen_mit_der_Bilanz_und_dem_Wechsel_bleiben_lesbar()
     {
         Stufeneinteilung gelesen = Stufeneinteilung.AusText("A:Hallenbelegung;B:Sperrtermine,HeimAuswaertsBilanz;C:WechselHeimAuswaerts");
 
         Assert.Equal([Kostenkriterium.Hallenbelegung], gelesen.A);
         Assert.Equal([Kostenkriterium.Sperrtermine], gelesen.B);
-        Assert.Equal(Kostenkriterium.WechselHeimAuswaerts, gelesen.C[0]);
+        Assert.Equal(Kostenkriterium.WechselFenster, gelesen.C[0]);
+        Assert.Equal([Kostenkriterium.WechselFenster], Stufeneinteilung.AusText("A:Hallenbelegung;B:LangeSerie").B); // „Serie über 3“ vom 30.11.2026
+        Assert.Equal(0, Kriteriengrenzen.Lesen("LangeSerie=0")[Kostenkriterium.WechselFenster]);
+        Assert.DoesNotContain(Kostenkriterium.WechselHeimAuswaerts, gelesen.C);
+        Assert.Same(gelesen, gelesen.Einstufen(Kostenkriterium.WechselHeimAuswaerts, Stufe.A));
+        Assert.DoesNotContain("WechselHeimAuswaerts", Stufeneinteilung.Standard.Vervollstaendigt().Text(), StringComparison.Ordinal);
         Assert.DoesNotContain("Bilanz", Stufeneinteilung.Standard.Text(), StringComparison.Ordinal);
+    }
+
+    private static int Fenster(List<(DateOnly Tag, int Richtung)> termine)
+    {
+        // Je Kalenderwoche (Montag bis Sonntag) Heim- und Auswärtstermine.
+        var wochen = termine.GroupBy(t => t.Tag.DayNumber / 7)
+            .Select(g => (Woche: g.Key, Heim: g.Count(t => t.Richtung > 0), Auswaerts: g.Count(t => t.Richtung < 0)))
+            .ToList();
+        int verstoesse = 0;
+        for (int w = 0; w < wochen.Count; w++)
+        {
+            int summe = 0;
+            int heimUeber = 0;
+            int auswaertsUeber = 0;
+            for (int w1 = w; w1 >= 0 && wochen[w].Woche - wochen[w1].Woche < 5; w1--)
+            {
+                summe += wochen[w1].Heim - wochen[w1].Auswaerts;
+                heimUeber = Math.Max(heimUeber, summe - 1);
+                auswaertsUeber = Math.Max(auswaertsUeber, -summe - 1);
+            }
+
+            verstoesse += (wochen[w].Heim > 0 ? heimUeber : 0) + (wochen[w].Auswaerts > 0 ? auswaertsUeber : 0);
+        }
+
+        return verstoesse;
     }
 
     private static Staffel Laden(string datei)

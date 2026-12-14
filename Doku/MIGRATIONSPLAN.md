@@ -1301,6 +1301,21 @@ es über das Gewicht von Heimkoppel (`Automodus.Art`, `Schluessel`, `Stelle`). H
 zählt für „unbedingt“, wenn einer der beiden Wunschtermine hart ist, für „wenn möglich“, wenn nicht beide (Lockerung je Art).
 Einfacher Modus: eigene Gruppe „Heimkoppel wenn möglich“ im Feinschliff.
 
+**Umgesetzt (15.11.2026) – normaler Modus mit Varianten zur Wahl (Peter):** Der Ablauf Pflicht → Wünsche → Feinschliff
+entfällt („Es geht mehr darum festzustellen, wie gut eine Lösung ist“). Messungen mit `andigen szenarien` (R21, Regionalliga,
+R16, R09, R12; Referenz/eingabe/szenarien) ergaben: HiGHS ist für Basis und „A + Kriterium“ in 5–70 s fertig; B nach A bringt
+kaum etwas (nur Tausch zwischen parallelen Spielen und Sperrterminen); eine harte Grenze drückt B nach oben; eine **weiche
+Grenze** (`Stufenwert.Weich`, nach B und vor C; `Automodus.WeicheGrenzenSetzen`) in Schritten von 5 % (`Herausforderung`,
+Engine) senkt Wünsche aus C ohne Nachteil für A und B; einzelne Läufe streuen stark, parallele Läufe helfen schon für sich.
+Umsetzung: `Variantensuche` (Application) – Phase 1 HiGHS parallel (Basis, je B-Kriterium „A + k“; „frei“ nach A, sonst Tausch),
+Phase 2 bis zu 6 Läufe des Automodus mit Teilneuplanung und den Grenzen aus HiGHS (Basis, 1 Tausch, je Wunschkandidat
+Wechsel/Ungleich/3-Tage/2-Woche ein Lauf „weniger“; 2-Woche entfällt, wenn gleich 3-Tage); `Weiterrechnen` für einen Lauf vom
+gewählten Plan aus (weniger, Grenze weich/hart, verschieben, länger). Oberfläche nach der Klickattrappe (Peter: Tabelle statt
+Karten; Knopftexte „Weniger Wechselverletzungen“ statt „herausfordern“, `Kriteriumserklaerung.Weniger`): Rechnen, Varianten,
+Weiterarbeiten mit Ständen. Offen: Messung der Zeiten auf Peters Rechner im Programm; ob Grenzen und Einteilung eines
+gewählten Stands mit der Staffel gespeichert werden sollen; Diagramme größer und zoombar (Peter: erst entscheiden, was links
+steht).
+
 **Offen:** Obergrenzen der Stufe auch im Modell der Teilneuplanung (heute nur im Automodus; das Modell zählt manche
 Kriterien genähert, eine zu enge Zeile machte es unlösbar); Messung auf einem Rechner mit vielen Kernen; Feinabstimmung der Gewichte; steigende Zählung auch für lange Pausen
 und lange Spieltage.

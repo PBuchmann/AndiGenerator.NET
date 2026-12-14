@@ -35,6 +35,12 @@ public sealed partial class Datenbearbeitung
     /// </summary>
     public bool FreitagZaehltZumWochenende { get; init; } = true;
 
+    /// <summary>
+    /// Holt oder setzt die zuletzt gewählte Mannschaft der Seiten mit Mannschaftsliste in diesem Dialog (sie gilt für alle
+    /// solchen Seiten; über Dialoge hinweg merkt sich die Seite sie zusätzlich selbst).
+    /// </summary>
+    public string? LetzteMannschaft { get; set; }
+
     /// <summary>Holt einen Wert, der angibt, ob es einen Standard (click-TT-Import) gibt („Standard wiederherstellen“).</summary>
     public bool HatStandard { get; }
 

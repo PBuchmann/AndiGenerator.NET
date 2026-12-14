@@ -55,7 +55,7 @@ public sealed partial class HauptfensterViewModel
     /// </summary>
     public IRelayCommand NormalCommand => normalCommand ??= new RelayCommand(() => ModusWechseln(normal: true), () => !IstNormal && !KompaktRechnet);
 
-    /// <summary>Holt den Befehl „Experte“ (in den Expertenmodus wechseln); eine laufende Planung läuft dort weiter.</summary>
+    /// <summary>Holt den Befehl „Experte“ (in den Expertenmodus wechseln); eine laufende Planung endet, ihr bester Plan bleibt.</summary>
     public IRelayCommand ExperteCommand => experteCommand ??= new RelayCommand(() => ModusWechseln(normal: false), () => IstNormal);
 
     /// <summary>Holt die geöffnete Sitzung (für den normalen Modus).</summary>
@@ -63,6 +63,18 @@ public sealed partial class HauptfensterViewModel
 
     /// <summary>Holt den Plan der laufenden Generierung (den besten bis jetzt), oder <c>null</c>.</summary>
     internal Planstand? LaufenderStand => laufenderStand;
+
+    /// <summary>
+    /// Arbeitet in dieser Sitzung im Expertenmodus, ohne die gespeicherte Wahl zu ändern (Fernsteuerung und Tests: Sie
+    /// brauchen die Staffel mit ihren Änderungen, nicht nur den Import des normalen Modus).
+    /// </summary>
+    public void ExpertenmodusFuerDieseSitzung()
+    {
+        if (IstNormal)
+        {
+            ModusWechseln(normal: false, speichern: false);
+        }
+    }
 
     /// <summary>Öffnet eine Staffel aus abgelegten Dateien (eine XML-Datei, dazu höchstens eine CSV- und eine PDF-Datei).</summary>
     /// <param name="pfade">Die Dateien.</param>
@@ -176,12 +188,21 @@ public sealed partial class HauptfensterViewModel
         }
     }
 
-    private void ModusWechseln(bool normal)
+    private void ModusWechseln(bool normal, bool speichern = true)
     {
+        bool neuOeffnen = sitzung is Plansitzung offen && offen.NurImSpeicher != normal;
+        if (!normal && !neuOeffnen && this.normal is { } n)
+        {
+            _ = n.VerlassenAsync();
+        }
+
         IstNormal = normal;
         try
         {
-            (Programmeinstellungen.Laden(eigeneBasis) with { Expertenmodus = !normal }).Speichern(eigeneBasis);
+            if (speichern)
+            {
+                (Programmeinstellungen.Laden(eigeneBasis) with { Expertenmodus = !normal }).Speichern(eigeneBasis);
+            }
         }
         catch (Exception fehler) when (fehler is IOException or UnauthorizedAccessException)
         {
@@ -192,5 +213,23 @@ public sealed partial class HauptfensterViewModel
         {
             Normal.Aktualisieren();
         }
+
+        // Normaler Modus und Expertenmodus lesen die Staffel verschieden (nur der Import bzw. mit .modifications und Optionen):
+        // Die geöffnete Staffel wird für den neuen Modus neu geöffnet.
+        if (neuOeffnen && sitzung is Plansitzung s)
+        {
+            _ = NeuOeffnenAsync(!normal, s.Pfad);
+        }
+    }
+
+    /// <summary>Öffnet die Staffel nach dem Wechsel des Modus neu; beim Wechsel in den Expertenmodus endet vorher die Planung des normalen Modus.</summary>
+    private async Task NeuOeffnenAsync(bool normalVerlassen, string pfad)
+    {
+        if (normalVerlassen && normal is { } n)
+        {
+            await n.VerlassenAsync().ConfigureAwait(true);
+        }
+
+        await StaffelOeffnenAsync(pfad).ConfigureAwait(true);
     }
 }

@@ -41,7 +41,6 @@ public sealed partial class NormalmodusViewModel : ObservableObject, IDisposable
     private string pruefung = string.Empty;
     private string info = string.Empty;
     private string hinderung = string.Empty;
-    private string vorhanden = string.Empty;
     private bool einrichtungAnzeigen;
     private bool einstellungenOffen;
     private bool angemeldet;
@@ -52,7 +51,6 @@ public sealed partial class NormalmodusViewModel : ObservableObject, IDisposable
     private string fazitTitel = string.Empty;
     private string fazitText = string.Empty;
     private bool fazitGut;
-    private string fazitVergleich = string.Empty;
     private IReadOnlyList<string> belege = [];
     private IReadOnlyList<Normalproblem> vereinshinweise = [];
     private IReadOnlyList<Normalproblem> feinschliffhinweise = [];
@@ -66,16 +64,12 @@ public sealed partial class NormalmodusViewModel : ObservableObject, IDisposable
     internal NormalmodusViewModel(HauptfensterViewModel hauptfenster)
     {
         this.hauptfenster = hauptfenster;
-        Pflicht = new Normalstufe(Stufe.A, "Pflicht", "Regeln, die ein Plan einhalten muss: Hallen, Pflichtspieltage, Auswärtskoppel, vereinsinterne Spiele.", "Alle Pflichtregeln sind eingehalten.");
-        Wuensche = new Normalstufe(Stufe.B, "Wünsche der Vereine", "Was die Vereine gemeldet haben: Sperr- und Ausweichtermine, Heimkoppel, Nachbarmannschaften.", "Alle Wünsche der Vereine sind erfüllt.");
-        Feinschliff = new Normalstufe(Stufe.C, "Feinschliff", "Was einen Plan angenehm macht: Wechsel Heim/Auswärts, Abstände, Pausen, Spieltage.", "Keine Schönheitsfehler.");
-        Stufen = [Pflicht, Wuensche, Feinschliff];
         OeffnenCommand = new AsyncRelayCommand(() => hauptfenster.OeffnenCommand.ExecuteAsync(null));
         PlanErstellenCommand = new AsyncRelayCommand(PlanungStartenAsync, () => hauptfenster.IstGeoeffnet && !Laeuft && hinderung.Length == 0);
         EinstellungenCommand = new AsyncRelayCommand(EinstellungenAsync, () => hauptfenster.IstGeoeffnet);
-        FertigCommand = new AsyncRelayCommand(FertigAsync, () => Laeuft);
-        PauseCommand = new RelayCommand(PauseUmschalten, () => Laeuft);
-        ErgebnisZeigenCommand = new RelayCommand(VorhandenenPlanZeigen, () => vorhanden.Length > 0 && !Laeuft);
+        FertigCommand = new AsyncRelayCommand(FertigAsync, () => Laeuft && GewaehlterPlan() is not null);
+        PauseCommand = new RelayCommand(PauseUmschalten, () => suche is not null);
+        PlanungsbefehleAnlegen();
         ExportierenCommand = new AsyncRelayCommand(() => ergebnisQuelle is PlanQuelle q ? hauptfenster.PlanExportierenAsync(q) : Task.CompletedTask, () => ergebnisQuelle is not null);
         DruckenCommand = new AsyncRelayCommand(() => hauptfenster.PlanDruckenAsync(ergebnisQuelle), () => ergebnisQuelle is not null);
         DatenCommand = new AsyncRelayCommand(DatenAendernAsync, () => hauptfenster.IstGeoeffnet);
@@ -161,23 +155,6 @@ public sealed partial class NormalmodusViewModel : ObservableObject, IDisposable
     /// <summary>Holt einen Wert, der angibt, ob es eine <see cref="Hinderung"/> gibt.</summary>
     public bool HatHinderung => Hinderung.Length > 0;
 
-    /// <summary>Holt den Hinweis auf einen schon vorhandenen besten Plan (leer, wenn es keinen gibt).</summary>
-    public string Vorhanden
-    {
-        get => vorhanden;
-        private set
-        {
-            if (SetProperty(ref vorhanden, value))
-            {
-                OnPropertyChanged(nameof(HatVorhanden));
-                ErgebnisZeigenCommand.NotifyCanExecuteChanged();
-            }
-        }
-    }
-
-    /// <summary>Holt einen Wert, der angibt, ob es einen <see cref="Vorhanden"/>en Plan gibt.</summary>
-    public bool HatVorhanden => Vorhanden.Length > 0;
-
     /// <summary>Holt einen Wert, der angibt, ob die Einrichtung gerade durchgegangen wird (dann liegt sie über den Seiten).</summary>
     public bool EinrichtungAnzeigen
     {
@@ -195,10 +172,10 @@ public sealed partial class NormalmodusViewModel : ObservableObject, IDisposable
     public bool Laeuft => angemeldet;
 
     /// <summary>Holt einen Wert, der angibt, ob gerade gerechnet wird.</summary>
-    public bool Rechnet => angemeldet && !hauptfenster.Pausiert;
+    public bool Rechnet => suche is { Pausiert: false };
 
     /// <summary>Holt einen Wert, der angibt, ob die Planung angehalten ist.</summary>
-    public bool Pausiert => angemeldet && hauptfenster.Pausiert;
+    public bool Pausiert => suche is { Pausiert: true };
 
     /// <summary>Holt die Beschriftung des Knopfs „Pause“ bzw. „Weiter“.</summary>
     public string PauseText => Pausiert ? "Weiter" : "Pause";
@@ -223,22 +200,6 @@ public sealed partial class NormalmodusViewModel : ObservableObject, IDisposable
         get => fazitGut;
         private set => SetProperty(ref fazitGut, value);
     }
-
-    /// <summary>Holt den Vergleich mit dem bisher besten Plan (leer, wenn es keinen gab).</summary>
-    public string FazitVergleich
-    {
-        get => fazitVergleich;
-        private set
-        {
-            if (SetProperty(ref fazitVergleich, value))
-            {
-                OnPropertyChanged(nameof(HatFazitVergleich));
-            }
-        }
-    }
-
-    /// <summary>Holt einen Wert, der angibt, ob es einen <see cref="FazitVergleich"/> gibt.</summary>
-    public bool HatFazitVergleich => FazitVergleich.Length > 0;
 
     /// <summary>Holt, warum der Plan gut ist (Seite „Ergebnis“): je Stufe, was bewiesen ist, und die Ziele des Klassenleiters.</summary>
     public IReadOnlyList<string> Belege
@@ -302,7 +263,6 @@ public sealed partial class NormalmodusViewModel : ObservableObject, IDisposable
                 OnPropertyChanged(nameof(ZeigtTerminplan));
                 OnPropertyChanged(nameof(ZeigtDiagramme));
                 OnPropertyChanged(nameof(PlanungOhneAnsicht));
-                PlanungsansichtNachziehen(erzwingen: true);
             }
         }
     }
@@ -334,9 +294,6 @@ public sealed partial class NormalmodusViewModel : ObservableObject, IDisposable
     /// <summary>Holt den Befehl „Pause“ bzw. „Weiter“.</summary>
     public IRelayCommand PauseCommand { get; }
 
-    /// <summary>Holt den Befehl „Vorhandenen Plan ansehen“.</summary>
-    public IRelayCommand ErgebnisZeigenCommand { get; }
-
     /// <summary>Holt den Befehl „Für click-TT exportieren“.</summary>
     public IAsyncRelayCommand ExportierenCommand { get; }
 
@@ -363,20 +320,9 @@ public sealed partial class NormalmodusViewModel : ObservableObject, IDisposable
     /// </summary>
     public void Aktualisieren()
     {
-        if (hauptfenster.Laeuft && hauptfenster.IstGeoeffnet && !hauptfenster.KompaktAktiv)
-        {
-            if (!hauptfenster.Automodus)
-            {
-                hauptfenster.AutomodusCommand.Execute(null);
-            }
-
-            Anmelden(neu: !angemeldet);
-            return;
-        }
-
         if (angemeldet)
         {
-            Abmelden();
+            return;
         }
 
         StartAufbauen();
@@ -396,16 +342,24 @@ public sealed partial class NormalmodusViewModel : ObservableObject, IDisposable
         }
 
         beendet = true;
-        Planstand? stand = hauptfenster.LaufenderStand;
+        IReadOnlyList<Spiel>? plan = GewaehlterPlan();
+
+        // Was die Kette beim Rechnen versucht hat, zählt für die Begründung der Kriterien.
+        ErgebniswissenUebernehmen();
+
+        Plansitzung? s = laufSitzung;
         Abmelden();
-        hauptfenster.NormalBeenden();
-        if (hauptfenster.Sitzung is not Plansitzung s)
+        if (s is null || !ReferenceEquals(s, hauptfenster.Sitzung))
         {
             Seite = Normalseite.Start;
             return;
         }
 
-        bool neu = stand is { Spiele.Count: > 0 } && await SichernAsync(s, stand).ConfigureAwait(true);
+        if (plan is { Count: > 0 })
+        {
+            await SichernAsync(s, plan).ConfigureAwait(true);
+        }
+
         if (Normalplanung.BesterPlan(s) is not { } bester)
         {
             StartAufbauen();
@@ -413,7 +367,8 @@ public sealed partial class NormalmodusViewModel : ObservableObject, IDisposable
             return;
         }
 
-        ErgebnisAufbauen(s, bester.Plan, stand is not null && !neu);
+        VerlaufLeeren();
+        ErgebnisAufbauen(s, bester.Plan);
         Seite = Normalseite.Ergebnis;
     }
 
@@ -422,6 +377,8 @@ public sealed partial class NormalmodusViewModel : ObservableObject, IDisposable
     {
         takt?.Dispose();
         takt = null;
+        suche?.Dispose();
+        suche = null;
     }
 
     /// <summary>Nach dem Öffnen einer Staffel: im normalen Modus sofort planen (ohne Einrichtung), sonst die erste Seite.</summary>
@@ -431,6 +388,10 @@ public sealed partial class NormalmodusViewModel : ObservableObject, IDisposable
     internal void StaffelGeoeffnet(string? mannschaftsmeldung, string? terminwuensche, IReadOnlyList<string> hinweise)
     {
         Abmelden();
+        SternBeenden();
+        SaisonLeeren();
+        EinteilungVergessen();
+        VerlaufLeeren();
         geoeffnet = (mannschaftsmeldung, terminwuensche, hinweise);
         StartAufbauen();
         Seite = Normalseite.Start;
@@ -444,6 +405,10 @@ public sealed partial class NormalmodusViewModel : ObservableObject, IDisposable
     internal void StaffelGeschlossen()
     {
         Abmelden();
+        SternBeenden();
+        SaisonLeeren();
+        EinteilungVergessen();
+        VerlaufLeeren();
         geoeffnet = (null, null, []);
         StartAufbauen();
         Seite = Normalseite.Start;
@@ -463,21 +428,21 @@ public sealed partial class NormalmodusViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// Vor dem Öffnen einer anderen Staffel, dem Schließen oder dem Beenden des Programms: Der beste Plan des laufenden Laufs
-    /// wird behalten (wenn er besser ist), statt nach dem Sichern zu fragen.
+    /// Vor dem Öffnen einer anderen Staffel, dem Schließen oder dem Beenden des Programms: Die Planung endet ohne Rückfrage;
+    /// gespeichert ist nur, was mit „Fertig“ übernommen wurde.
     /// </summary>
     /// <returns><c>true</c>, wenn der normale Modus eine Planung führte (dann ist nichts weiter zu sichern).</returns>
-    internal async Task<bool> LaufSichernAsync()
+    internal Task<bool> LaufSichernAsync()
     {
-        if (!angemeldet || hauptfenster.Sitzung is not Plansitzung s || hauptfenster.LaufenderStand is not Planstand stand)
-        {
-            return false;
-        }
-
-        await SichernAsync(s, stand).ConfigureAwait(true);
-        hauptfenster.SicherungErledigt();
-        return true;
+        // Keine Vorgeschichte (Peter, 17.11.2026): Ohne „Fertig“ bleibt nichts gespeichert.
+        bool lief = angemeldet;
+        Abmelden();
+        return Task.FromResult(lief);
     }
+
+    /// <summary>Beim Wechsel in den Expertenmodus: Die Planung endet, der beste Plan bleibt (wenn er besser ist).</summary>
+    /// <returns>Erledigt.</returns>
+    internal Task VerlassenAsync() => UnterbrechenAsync();
 
     private static string Zahl(int n, string einzahl, string mehrzahl) => string.Create(Deutsch, $"{n} {(n == 1 ? einzahl : mehrzahl)}");
 
@@ -485,21 +450,14 @@ public sealed partial class NormalmodusViewModel : ObservableObject, IDisposable
         ? string.Create(Deutsch, $"{zeit.TotalSeconds:0} s")
         : string.Create(Deutsch, $"{(int)zeit.TotalMinutes}:{zeit.Seconds:00} min");
 
-    private static string Kurz(Planguete g) => string.Join(", ", new[]
-    {
-        g.Harte > 0 ? Zahl(g.Harte, "Spiel ohne Termin", "Spiele ohne Termin") : null,
-        g.A > 0 ? Zahl(g.A, "Pflichtverstoß", "Pflichtverstöße") : "Pflicht erfüllt",
-        g.Wuensche > 0 ? Zahl(g.Wuensche, "Wunsch offen", "Wünsche offen") : "alle Wünsche erfüllt",
-    }.OfType<string>());
-
     private static string Marke(Stufe stufe) => stufe switch
     {
         Stufe.A => "MUSS",
         Stufe.B => "SOLL",
-        _ => "GÜTE",
+        _ => "KANN",
     };
 
-    /// <summary>Die Probleme als Zeilen (Muss, Soll, Feinschliff).</summary>
+    /// <summary>Die Probleme als Zeilen (Muss, Soll, Kann).</summary>
     private static List<Normalproblem> Zeilen(IEnumerable<Planproblem> liste) =>
         [.. liste.Select(p => new Normalproblem(Marke(p.Stufe), p.Stufe, p.Wer, p.Was))];
 
@@ -516,7 +474,7 @@ public sealed partial class NormalmodusViewModel : ObservableObject, IDisposable
     {
         if (summe == 0)
         {
-            return name + ": alles erfüllt.";
+            return name + ": alle erfüllt.";
         }
 
         if (best)
@@ -542,7 +500,6 @@ public sealed partial class NormalmodusViewModel : ObservableObject, IDisposable
             Pruefung = string.Empty;
             Info = string.Empty;
             Hinderung = string.Empty;
-            Vorhanden = string.Empty;
             return;
         }
 
@@ -559,22 +516,28 @@ public sealed partial class NormalmodusViewModel : ObservableObject, IDisposable
         ];
         var pruef = new List<string> { "Geprüft: " + runde };
         pruef.AddRange(geoeffnet.Hinweise);
+        if (s.Korrekturhinweis.Length > 0)
+        {
+            pruef.Add(s.Korrekturhinweis);
+        }
+
         Pruefung = string.Join(" · ", pruef) + ".";
         Info = string.Join(
             " · ",
-            runde,
-            Zahl(staffel.Mannschaften.Count, "Mannschaft", "Mannschaften"),
-            wuensche ? "Terminmeldungen geladen" : "ohne Terminmeldungen (PDF)",
-            setzliste ? "mit Setzliste" : "ohne Setzliste");
+            new[]
+            {
+                runde,
+                Zahl(staffel.Mannschaften.Count, "Mannschaft", "Mannschaften"),
+                wuensche ? "Terminmeldungen geladen" : "ohne Terminmeldungen (PDF)",
+                setzliste ? "mit Setzliste" : "ohne Setzliste",
+                s.KorrekturenUebernommen ? "mit Korrekturen aus dem Expertenmodus" : string.Empty,
+            }.Where(t => t.Length > 0));
         Hinderung = (hauptfenster.KompaktAktiv, staffel.Mannschaften.Count < 2) switch
         {
             (true, _) => "Diese Klasse spielt in Kompaktspieltagen – sie wird im Expertenmodus geplant.",
             (_, true) => "Die Staffel hat weniger als zwei Mannschaften. Bitte unter „Wünsche der Vereine ändern“ die Mannschaften eintragen.",
             _ => string.Empty,
         };
-        Vorhanden = Normalplanung.BesterPlan(s) is { } bester
-            ? string.Create(Deutsch, $"Es gibt schon einen Plan vom {bester.Zeit:ddd dd.MM., HH:mm} Uhr: {Kurz(bester.Guete)}.")
-            : string.Empty;
     }
 
     /// <summary>
@@ -583,7 +546,7 @@ public sealed partial class NormalmodusViewModel : ObservableObject, IDisposable
     /// </summary>
     private async Task PlanungStartenAsync()
     {
-        if (hauptfenster.Laeuft || startet)
+        if (angemeldet || startet)
         {
             return;
         }
@@ -599,14 +562,15 @@ public sealed partial class NormalmodusViewModel : ObservableObject, IDisposable
                 return;
             }
 
-            hauptfenster.NormalStarten();
-            if (!hauptfenster.Laeuft)
+            // Eine Generierung des Expertenmodus endet; der normale Modus sucht mit eigenen Läufen.
+            hauptfenster.NormalBeenden();
+            if (hauptfenster.Sitzung is not Plansitzung s || hauptfenster.KompaktAktiv)
             {
                 Seite = Normalseite.Start;
                 return;
             }
 
-            Anmelden(neu: true);
+            Anmelden(s);
         }
         finally
         {
@@ -615,20 +579,14 @@ public sealed partial class NormalmodusViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>Hält an und sichert den besten Plan, ohne das Ergebnis zu zeigen (vor Einstellungen und Datenänderungen).</summary>
-    private async Task UnterbrechenAsync()
+    private Task UnterbrechenAsync()
     {
-        if (!angemeldet)
+        if (angemeldet)
         {
-            return;
+            Abmelden();
         }
 
-        Planstand? stand = hauptfenster.LaufenderStand;
-        Abmelden();
-        hauptfenster.NormalBeenden();
-        if (hauptfenster.Sitzung is Plansitzung s && stand is { Spiele.Count: > 0 })
-        {
-            await SichernAsync(s, stand).ConfigureAwait(true);
-        }
+        return Task.CompletedTask;
     }
 
     /// <summary>„Einstellungen durchgehen“: die Einrichtung (oder, wenn es nichts zu klären gibt, die Spielplandaten), danach weiter planen.</summary>
@@ -658,38 +616,30 @@ public sealed partial class NormalmodusViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// Behält den Plan als „Bester Plan (normaler Modus)“, wenn es noch keinen gibt oder er besser ist – in der Rangfolge des
-    /// Automodus: Spiele ohne Termin und Überschreitungen der Ziele, dann Pflicht, Wünsche und die Zahl der Schönheitsfehler.
+    /// Speichert den gewählten Plan als „Bester Plan (normaler Modus)“ für Ergebnis, Export und Druck. Jede Planung beginnt
+    /// ohne Vorgeschichte (Peter, 17.11.2026): Ein früherer Plan wird einfach ersetzt.
     /// </summary>
-    /// <returns><c>true</c>, wenn der Plan gespeichert wurde.</returns>
-    private async Task<bool> SichernAsync(Plansitzung s, Planstand stand)
+    private async Task SichernAsync(Plansitzung s, IReadOnlyList<Spiel> plan)
     {
         try
         {
-            if (Normalplanung.BesterPlan(s) is { } bisher && !Besser(Rang(stand.Bewertung), Rang(s.Bewerten(bisher.Plan))))
-            {
-                return false;
-            }
-
-            s.PlanMerken(Normalplanung.BesterPlanName, stand.Spiele);
-            return true;
+            s.PlanMerken(Normalplanung.BesterPlanName, plan);
         }
         catch (Exception fehler) when (fehler is IOException or UnauthorizedAccessException)
         {
             await hauptfenster.Oberflaeche.MeldenAsync("Plan speichern", "Der Plan ließ sich nicht speichern: " + fehler.Message).ConfigureAwait(true);
-            return false;
         }
     }
 
     private void PauseUmschalten()
     {
-        if (!angemeldet)
+        if (suche is not { } laufend)
         {
             return;
         }
 
-        hauptfenster.PauseCommand.Execute(null);
-        if (hauptfenster.Pausiert)
+        laufend.Pausiert = !laufend.Pausiert;
+        if (laufend.Pausiert)
         {
             laufuhr.Stop();
         }
@@ -701,15 +651,6 @@ public sealed partial class NormalmodusViewModel : ObservableObject, IDisposable
         LaufGeaendert();
     }
 
-    private void VorhandenenPlanZeigen()
-    {
-        if (hauptfenster.Sitzung is Plansitzung s && Normalplanung.BesterPlan(s) is { } bester)
-        {
-            ErgebnisAufbauen(s, bester.Plan, false);
-            Seite = Normalseite.Ergebnis;
-        }
-    }
-
     private void LaufGeaendert()
     {
         OnPropertyChanged(nameof(Laeuft));
@@ -719,25 +660,26 @@ public sealed partial class NormalmodusViewModel : ObservableObject, IDisposable
         PlanErstellenCommand.NotifyCanExecuteChanged();
         FertigCommand.NotifyCanExecuteChanged();
         PauseCommand.NotifyCanExecuteChanged();
-        ErgebnisZeigenCommand.NotifyCanExecuteChanged();
         ZurueckCommand.NotifyCanExecuteChanged();
+        JetztBeendenCommand?.NotifyCanExecuteChanged();
+
         hauptfenster.NormalAnsichtGeaendert();
     }
 
     /// <summary>Das Ergebnis: Fazit, Belege (was bewiesen ist), was den Vereinen zu sagen ist, Terminplan und Diagramme.</summary>
-    private void ErgebnisAufbauen(Plansitzung s, IReadOnlyList<Spiel> plan, bool neuNichtBesser)
+    private void ErgebnisAufbauen(Plansitzung s, IReadOnlyList<Spiel> plan)
     {
         Planbewertung bewertung = s.Bewerten(plan);
         List<Planproblem> alle = [.. Planprobleme.Erstellen(bewertung)];
         Vereinshinweise = Zeilen(alle.Where(p => p.Stufe != Stufe.C));
         Feinschliffhinweise = Zeilen(alle.Where(p => p.Stufe == Stufe.C).Take(5));
-        Stand st = Auswertung(bewertung, hauptfenster.SchrankeHolen());
+        Stand st = Auswertung(bewertung);
         (FazitTitel, FazitGut) = (st.Harte, st.ABest, st.BBest) switch
         {
             (> 0, _, _) => ("Der Plan hat noch Fehler", false),
-            (_, true, true) => ("Der Plan ist fertig – Pflicht und Wünsche bestmöglich", true),
-            (_, true, false) => ("Der Plan ist fertig", true),
-            _ => ("Der Plan ist fertig – mit Pflichtverstößen", st.SummeA == 0),
+            (_, true, true) => ("Der Plan ist fertig – besser geht es bei Muss- und Soll-Kriterien nicht", true),
+            (_, true, false) => ("Der Plan ist fertig – weniger Muss-Verstöße sind nicht möglich", true),
+            _ => (st.SummeA == 0 ? "Der Plan ist fertig" : "Der Plan ist fertig – mit Muss-Verstößen", st.SummeA == 0),
         };
         var teile = new List<string>();
         if (st.Harte > 0)
@@ -745,16 +687,16 @@ public sealed partial class NormalmodusViewModel : ObservableObject, IDisposable
             teile.Add(Zahl(st.Harte, "Spiel ohne gültigen Termin", "Spiele ohne gültigen Termin"));
         }
 
-        teile.Add(st.SummeA == 0 ? "alle Pflichtregeln eingehalten" : Zahl(st.SummeA, "Pflichtverstoß", "Pflichtverstöße"));
-        teile.Add(st.SummeB == 0 ? "alle Wünsche der Vereine erfüllt" : Zahl(st.SummeB, "Wunsch", "Wünsche") + " nicht erfüllt");
-        teile.Add(Zahl(st.SummeC, "Schönheitsfehler", "Schönheitsfehler") + " im Feinschliff");
+        teile.Add(st.SummeA == 0 ? "alle Muss-Kriterien erfüllt" : Zahl(st.SummeA, "Muss-Verstoß", "Muss-Verstöße"));
+        teile.Add(st.SummeB == 0 ? "alle Soll-Kriterien erfüllt" : Zahl(st.SummeB, "Soll-Verstoß", "Soll-Verstöße"));
+        teile.Add(Zahl(st.SummeC, "Kann-Verstoß", "Kann-Verstöße"));
         FazitText = string.Join(" · ", teile);
         Belege = BelegeBilden(st);
-        FazitVergleich = neuNichtBesser && Normalplanung.BesterPlan(s) is { } bisher
-            ? string.Create(Deutsch, $"Der neue Lauf war nicht besser – der bisher beste Plan vom {bisher.Zeit:ddd dd.MM., HH:mm} Uhr bleibt.")
-            : string.Empty;
         GemerkterPlanEintragSuchen(s);
         Reiter = 0;
+        SaisonBilden(s, plan, bewertung, vergleichen: false);
+        ErgebnistachosBilden(bewertung, plan.Count, st);
+        SternStarten(s, plan, bewertung);
     }
 
     /// <summary>Die Belege des Ergebnisses: je Stufe, was bewiesen ist, dazu die Ziele des Klassenleiters.</summary>
@@ -766,10 +708,10 @@ public sealed partial class NormalmodusViewModel : ObservableObject, IDisposable
             liste.Add(Zahl(st.Harte, "Spiel hat", "Spiele haben") + " keinen gültigen Termin – bitte im Terminplan prüfen.");
         }
 
-        liste.Add(StufenBeleg("Pflicht", st.SummeA, st.ABest, st.Harte == 0 ? st.UntenA : null, "Verstoß", "Verstöße"));
-        liste.Add(StufenBeleg("Wünsche der Vereine", st.SummeB, st.BBest, st.ABest ? st.UntenB : null, "Wunsch offen", "Wünsche offen"));
-        liste.Add($"Feinschliff: {Zahl(st.SummeC, "Schönheitsfehler", "Schönheitsfehler")} – Einzelheiten zeigen die Diagramme.");
-        foreach ((Kostenkriterium k, int g) in hauptfenster.Grenzen.OrderBy(e => e.Key))
+        liste.Add(StufenBeleg("Muss-Kriterien", st.SummeA, st.ABest, st.Harte == 0 ? st.UntenA : null, "Verstoß", "Verstöße"));
+        liste.Add(StufenBeleg("Soll-Kriterien", st.SummeB, st.BBest, st.ABest ? st.UntenB : null, "Verstoß", "Verstöße"));
+        liste.Add($"Kann-Kriterien: {Zahl(st.SummeC, "Verstoß", "Verstöße")} – Einzelheiten zeigen die Diagramme.");
+        foreach ((Kostenkriterium k, int g) in eigeneGrenzen.OrderBy(e => e.Key))
         {
             int n = st.Kriterien.FirstOrDefault(q => q.Kriterium == k)?.Anzahl ?? 0;
             liste.Add(n <= g

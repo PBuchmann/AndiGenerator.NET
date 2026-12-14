@@ -714,18 +714,22 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
         }
 
         Staffel bisherige = s.Staffel;
+        Volatile.Write(ref grenzeVon, bisherige);
         try
         {
             await Task.Run(() => s.KriteriengrenzenSpeichern(text), CancellationToken.None);
         }
         catch (Exception fehler) when (fehler is IOException or UnauthorizedAccessException)
         {
+            Volatile.Write(ref grenzeVon, null);
             await oberflaeche.MeldenAsync("Qualität", "Die Grenze konnte nicht gespeichert werden:" + Environment.NewLine + fehler.Message);
             return;
         }
 
         // Die Grenzen ändern das Modell von HiGHS nicht: Die Schranke gilt für die neue Staffel weiter (sie beginnt nicht von vorn).
+        // Erst die Zuordnung, dann die Staffel davor vergessen – dazwischen gilt sie über grenzeVon.
         gleicheSchranke = (s.Staffel, SchrankenStaffel(bisherige));
+        Volatile.Write(ref grenzeVon, null);
         dienst.GrenzenSetzen(neu);
         AlleAnsichtenAktualisieren();
     }
@@ -1456,7 +1460,10 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
         Plansitzung neu;
         try
         {
-            neu = Plansitzung.Oeffnen(pfad, eigeneBasis, uebernahmeAus);
+            // Der normale Modus arbeitet nur mit den Dateien vom Start (Peter, 17.11.2026): ohne gespeicherte Optionen,
+            // immer die ganze Runde; er schreibt nichts in die Daten des Expertenmodus. Die .modifications gelten nur,
+            // wenn sie zu diesem Import gehören (Peter, 23.11.2026).
+            neu = IstNormal ? Plansitzung.OeffnenNurImport(pfad, eigeneBasis) : Plansitzung.Oeffnen(pfad, eigeneBasis, uebernahmeAus);
         }
         catch (Exception fehler) when (fehler is IOException or UnauthorizedAccessException or XmlException or FormatException
             or ClickTtFormatException or PlanDatenFormatException)

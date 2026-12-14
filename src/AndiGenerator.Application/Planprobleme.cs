@@ -108,6 +108,11 @@ public static class Planprobleme
             return k == Kostenkriterium.Heimkoppel ? koppeln[t].Hart : koppeln[t].Weich;
         }
 
+        if (k == Kostenkriterium.WechselFenster)
+        {
+            return bewertung.Zusatz?.WechselFenster is { } serien && t < serien.Count ? serien[t] : 0;
+        }
+
         if (k >= Kostenkriterium.VereinsinterneSpieleAmAnfang)
         {
             return 0;
@@ -118,6 +123,7 @@ public static class Planprobleme
         {
             Kostenkriterium.Spielverteilung => bewertung.Zusatz?.Spielverteilung is { } v && t < v.Count ? v[t] : anzahl,
             Kostenkriterium.WechselHeimAuswaerts => bewertung.WechselAnzahl(t),
+            Kostenkriterium.AbstandHeimAuswaerts => bewertung.AbstandAnzahl(t),
             _ => anzahl,
         };
     }
@@ -140,7 +146,8 @@ public static class Planprobleme
         Kostenkriterium.SechzigKilometerRegel => $"{n}× gegen die 60-km-Regel",
         Kostenkriterium.UngleichHeimAuswaerts => "ungleich viele Heim- und Auswärtsspiele",
         Kostenkriterium.WechselHeimAuswaerts => "spielen zu oft mehrmals hintereinander zu Hause oder auswärts",
-        Kostenkriterium.AbstandHeimAuswaerts => $"{n}× Hin- und Rückspiel liegen zu dicht beieinander",
+        Kostenkriterium.WechselFenster => $"{Zahl(n, "Mal", "Mal")} kein Wechsel von Heim und Auswärts",
+        Kostenkriterium.AbstandHeimAuswaerts => $"{n}× Hin- und Rückspiel ungleich weit auseinander",
         Kostenkriterium.DreiTageAbstand => $"{n}× zwei Spiele innerhalb von drei Tagen",
         Kostenkriterium.ZweiSpieleProWoche => $"{n}× zwei Spiele in einer Woche",
         Kostenkriterium.Spielverteilung => $"{Zahl(n, "zu lange Pause", "zu lange Pausen")} zwischen zwei Spielen",
@@ -166,7 +173,8 @@ public static class Planprobleme
         Kostenkriterium.SechzigKilometerRegel => $"Bei vielen Mannschaften verstößt ein Spiel gegen die 60-km-Regel ({n}×)",
         Kostenkriterium.UngleichHeimAuswaerts => "Viele Mannschaften haben ungleich viele Heim- und Auswärtsspiele",
         Kostenkriterium.WechselHeimAuswaerts => "Bei vielen Mannschaften wechseln Heim- und Auswärtsspiele unregelmäßig (mehrmals hintereinander zu Hause oder auswärts)",
-        Kostenkriterium.AbstandHeimAuswaerts => $"Bei vielen Mannschaften liegen Hin- und Rückspiel zu dicht beieinander ({n}×)",
+        Kostenkriterium.WechselFenster => $"Bei vielen Mannschaften wechseln Heim und Auswärts unregelmäßig ({n} Verstöße in fünf Wochen)",
+        Kostenkriterium.AbstandHeimAuswaerts => $"Bei vielen Mannschaften liegen Hin- und Rückspiel ungleich weit auseinander ({n}×)",
         Kostenkriterium.DreiTageAbstand => $"Viele Mannschaften spielen zweimal innerhalb von drei Tagen ({n}×)",
         Kostenkriterium.ZweiSpieleProWoche => $"Viele Mannschaften spielen zweimal in einer Woche ({n}×)",
         Kostenkriterium.Spielverteilung => $"Bei vielen Mannschaften sind die Pausen zwischen zwei Spielen zu lang ({n}×)",

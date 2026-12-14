@@ -40,6 +40,13 @@ internal sealed partial class Fernsteuerung : IDisposable
         hf = faden.Ausfuehren(() => eigeneBasis is null
             ? new HauptfensterViewModel(oberflaeche, KeinFenster)
             : new HauptfensterViewModel(oberflaeche, KeinFenster, eigeneBasis, uebernahmeAus)).GetAwaiter().GetResult();
+
+        // Die Werkzeuge arbeiten mit der Staffel samt Änderungen (Expertenmodus), ohne die Wahl des Programms zu ändern.
+        faden.Ausfuehren(() =>
+        {
+            hf.ExpertenmodusFuerDieseSitzung();
+            return true;
+        }).GetAwaiter().GetResult();
 #pragma warning restore VSTHRD002
     }
 

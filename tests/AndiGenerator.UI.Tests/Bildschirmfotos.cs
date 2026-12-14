@@ -86,8 +86,8 @@ public sealed class Bildschirmfotos : IDisposable
     });
 
     /// <summary>
-    /// Der normale Modus: leere Startseite; nach dem Öffnen plant er sofort (Automodus). Bilder der Planung mit gewähltem
-    /// Kriterium (Erklärung und Diagramm), nach „Verbessern“ (Ziel), mit Terminplan, dann das Ergebnis.
+    /// Der normale Modus: leere Startseite; nach dem Öffnen rechnet sofort der Automodus (HiGHS daneben). Bilder von
+    /// „Rechnen“, dann die Bewertung mit dem Stern zum Abwägen (fertig gerechnet und mit einem gewählten Punkt).
     /// </summary>
     private static async Task NormalAsync(string ziel, string datei)
     {
@@ -99,36 +99,40 @@ public sealed class Bildschirmfotos : IDisposable
         try
         {
             NormalmodusViewModel n = modell.Normal;
+            n.Zeiten = Variantenzeiten.Standard with { Gesamt = TimeSpan.FromSeconds(50), Mindestens = TimeSpan.FromSeconds(30), Vorlauf = TimeSpan.FromSeconds(15), Schrittzeit = TimeSpan.FromSeconds(8), Nachlauf = TimeSpan.Zero };
+            n.SternRegel = new Laufzeitregel(TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(15), TimeSpan.FromSeconds(5));
             Foto(ziel, "60-normal-start", fenster, o);
             await n.OeffnenCommand.ExecuteAsync(null);
-            await WartenAsync(o, TimeSpan.FromSeconds(25), () => false);
-            Normalkriterium? zeile = n.Stufen.SelectMany(s => s.Zeilen).FirstOrDefault(z => z.Kriterium == Kostenkriterium.WechselHeimAuswaerts)
-                ?? n.Stufen.SelectMany(s => s.Zeilen).FirstOrDefault(z => z.Kriterium is not null);
-            zeile?.WaehlenCommand.Execute(null);
-            await WartenAsync(o, TimeSpan.FromSeconds(2), () => false);
+            await WartenAsync(o, TimeSpan.FromSeconds(40), () => n.Laeufe.Count > 0 && n.HatVarianten);
+            await WartenAsync(o, TimeSpan.FromSeconds(8), () => false);
             Foto(ziel, "62-normal-planung", fenster, o);
-            if (n.Stufen.SelectMany(s => s.Zeilen).FirstOrDefault(z => z.KannVerbessern) is { } verbessern)
+            await n.JetztBeendenCommand!.ExecuteAsync(null);
+            await WartenAsync(o, TimeSpan.FromSeconds(2), () => false);
+            Foto(ziel, "63-normal-ergebnis", fenster, o);
+            await WartenAsync(o, TimeSpan.FromSeconds(600), () => !n.SternRechnet);
+            Foto(ziel, "65-normal-stern", fenster, o);
+            if (n.Saisongruppen.SelectMany(g => g.Arten).OrderByDescending(x => x.Anzahl).FirstOrDefault() is { } art)
             {
-                if (!verbessern.IstGewaehlt)
-                {
-                    verbessern.WaehlenCommand.Execute(null);
-                }
+                n.SaisonartCommand.Execute(art);
+                await WartenAsync(o, TimeSpan.FromSeconds(1), () => false);
+                Foto(ziel, "68-normal-art", fenster, o);
+                n.SaisonartCommand.Execute(n.Saisongruppen.SelectMany(g => g.Arten).First(x => x.Kriterium == art.Kriterium));
+            }
 
-                verbessern.VerbessernCommand.Execute(null);
-                await WartenAsync(o, TimeSpan.FromSeconds(10), () => false);
-                Foto(ziel, "66-normal-ziel", fenster, o);
-                verbessern.ZielAufhebenCommand.Execute(null);
+            if (n.Sternbild?.Achsen.SelectMany(a => a.Punkte).OrderBy(p => p.Stufe).FirstOrDefault() is { } punkt)
+            {
+                n.SternWaehlenCommand.Execute(punkt);
+                await WartenAsync(o, TimeSpan.FromSeconds(1), () => false);
+                Foto(ziel, "66-normal-stern-gewaehlt", fenster, o);
+                await n.SternNehmenCommand.ExecuteAsync(null);
+                await WartenAsync(o, TimeSpan.FromSeconds(1), () => false);
+                Foto(ziel, "67-normal-aenderungen", fenster, o);
             }
 
             n.ReiterCommand.Execute("1");
-            await WartenAsync(o, TimeSpan.FromSeconds(2), () => false);
-            Foto(ziel, "65-normal-planung-terminplan", fenster, o);
-            n.ReiterCommand.Execute("0");
-            await n.FertigCommand.ExecuteAsync(null);
-            o.Abarbeiten();
-            Foto(ziel, "63-normal-ergebnis", fenster, o);
-            n.ReiterCommand.Execute("1");
             Foto(ziel, "64-normal-terminplan", fenster, o);
+            n.ReiterCommand.Execute("2");
+            Foto(ziel, "69-normal-diagramme", fenster, o);
         }
         finally
         {

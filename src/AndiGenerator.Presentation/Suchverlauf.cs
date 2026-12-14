@@ -149,7 +149,8 @@ public sealed class Suchverlauf : ObservableObject
             last?.Suche ?? 0,
             last?.Highs ?? 0,
             last?.Sonstiges ?? 0,
-            stand.Maschinenraum?.BesterHarte ?? 0);
+            stand.Maschinenraum?.BesterHarte ?? 0,
+            stand.Maschinenraum?.BesterUeber ?? 0);
         punkte.Add(punkt);
         if (punkte.Count > HoechstePunkte)
         {

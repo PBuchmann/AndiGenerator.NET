@@ -22,10 +22,10 @@ namespace AndiGenerator.Cli;
 /// </summary>
 internal static class OptimierenBefehl
 {
-    private static readonly CultureInfo Deutsch = CultureInfo.GetCultureInfo("de-DE");
-
     /// <summary>Zu diesen Zeiten (Sekunden) merkt sich der Automodus den besten Plan für den Verlauf am Ende.</summary>
-    private static readonly int[] Verlaufspunkte = [30, 60, 90, 120, 180, 240, 300, 420, 600, 900, 1200, 1800];
+    internal static readonly int[] Verlaufspunkte = [30, 60, 90, 120, 180, 240, 300, 420, 600, 900, 1200, 1800];
+
+    private static readonly CultureInfo Deutsch = CultureInfo.GetCultureInfo("de-DE");
 
     public static async Task<int> Ausfuehren(IReadOnlyList<string> args)
     {
@@ -89,6 +89,13 @@ internal static class OptimierenBefehl
         return File.Exists(pfad) ? (OptionenDatei.Laden(pfad), pfad) : (Berechnungsoptionen.Standard, $"Standard ({pfad} nicht gefunden)");
     }
 
+    /// <summary>Pfad des Zwischenplans nach so vielen Sekunden: „<c>&lt;Plan&gt; 60 s.xml</c>“ neben dem Plan.</summary>
+    /// <param name="plan">Pfad des Plans.</param>
+    /// <param name="sekunden">Sekunden seit dem Start.</param>
+    /// <returns>Der Pfad.</returns>
+    internal static string Zwischenplanpfad(string plan, int sekunden) =>
+        Path.Combine(Path.GetDirectoryName(Path.GetFullPath(plan)) ?? ".", string.Create(CultureInfo.InvariantCulture, $"{Path.GetFileNameWithoutExtension(plan)} {sekunden} s.xml"));
+
     private static async Task<int> Optimieren(OptimierenArgumente a)
     {
         Staffel staffel = StaffelLaden(a.Datei, leer: false);
@@ -106,7 +113,7 @@ internal static class OptimierenBefehl
         }
 
         // Wie die Oberfläche: Einteilung der Kriterien aus der Staffel (Qualitätsansicht), sonst die Standard-Einteilung.
-        Stufeneinteilung einteilung = Stufeneinteilung.AusText(staffel.Kriterienstufen);
+        Stufeneinteilung einteilung = a.Stufen is not null && Stufeneinteilung.Lesen(a.Stufen) is { } eigene ? eigene : Stufeneinteilung.AusText(staffel.Kriterienstufen);
         Optimierungseinstellungen einstellungen = Optimierungseinstellungen.Standard with
         {
             AutoStufen = einteilung,
@@ -168,6 +175,26 @@ internal static class OptimierenBefehl
         if (highs is not null)
         {
             optimierer.HighsEinspielen(highs.Plan, highs.SchrankeA, highs.SchrankeB);
+        }
+
+        // Bekannte Untergrenzen (z. B. aus "szenarien"): wie ein fertiger Bericht von HiGHS, der Startplan als Plan aus HiGHS.
+        if (a.SchrankeA is not null || a.SchrankeB is not null)
+        {
+            optimierer.HighsEinspielen(start ?? [], a.SchrankeA, a.SchrankeB);
+            Console.WriteLine($"Schranke:     A ≥ {a.SchrankeA?.ToString(CultureInfo.InvariantCulture) ?? "?"}, B ≥ {a.SchrankeB?.ToString(CultureInfo.InvariantCulture) ?? "?"} (vorgegeben)");
+        }
+
+        // Grenzen je Kriterium wie in der Oberfläche (die der Staffel), dazu die angegebenen.
+        IReadOnlyDictionary<Kostenkriterium, int> grenzen = Kriteriengrenzen.Lesen(staffel.Kriteriengrenzen);
+        foreach ((Kostenkriterium k, int wert) in Kriteriengrenzen.Lesen(a.Grenzen))
+        {
+            grenzen = Kriteriengrenzen.Mit(grenzen, k, wert);
+        }
+
+        if (grenzen.Count > 0)
+        {
+            optimierer.GrenzenSetzen(grenzen);
+            Console.WriteLine($"Grenzen:      {Kriteriengrenzen.Text(grenzen)}");
         }
 
         // Automodus mit Teilneuplanung (HiGHS) nebenher, fortlaufend; mit --nebenher wartet sie wie in der Oberfläche, bis die
@@ -248,7 +275,10 @@ internal static class OptimierenBefehl
         }
         else
         {
-            await ImHintergrundRechnen(optimierer, a, uhr, protokoll, teilneuplaner, verlauf);
+            Herausforderung? herausforderung = a.Herausfordern is { } k && Enum.TryParse(k, out Kostenkriterium kriterium)
+                ? new Herausforderung(staffel, optionen, kriterium, a.Schritt, TimeSpan.FromSeconds(a.Schrittsekunden), TimeSpan.FromSeconds(a.Vorlauf))
+                : null;
+            await ImHintergrundRechnen(optimierer, a, uhr, protokoll, teilneuplaner, verlauf, herausforderung);
         }
 
         if (nebenher is not null)
@@ -339,7 +369,7 @@ internal static class OptimierenBefehl
         _ => 0,
     };
 
-    private static async Task ImHintergrundRechnen(Inseloptimierer optimierer, OptimierenArgumente a, Stopwatch uhr, StreamWriter? protokoll, Teilneuplaner? teilneuplaner, List<string> verlauf)
+    private static async Task ImHintergrundRechnen(Inseloptimierer optimierer, OptimierenArgumente a, Stopwatch uhr, StreamWriter? protokoll, Teilneuplaner? teilneuplaner, List<string> verlauf, Herausforderung? herausforderung)
     {
         using var abbruch = new CancellationTokenSource();
         ConsoleCancelEventHandler strgC = (_, e) =>
@@ -357,12 +387,22 @@ internal static class OptimierenBefehl
             while (!Fertig(optimierer, a, uhr))
             {
                 await Task.Delay(200, abbruch.Token);
+                if (herausforderung?.Pruefen(optimierer, uhr.Elapsed) is { } meldung)
+                {
+                    Console.WriteLine(meldung);
+                }
+
                 if (naechsterPunkt < Verlaufspunkte.Length && uhr.Elapsed.TotalSeconds >= Verlaufspunkte[naechsterPunkt])
                 {
                     if (optimierer.Lenkung is { } l)
                     {
                         string harte = l.Bester.Harte > 0 ? $"H{l.Bester.Harte}·" : string.Empty;
                         verlauf.Add(string.Create(CultureInfo.InvariantCulture, $"{Verlaufspunkte[naechsterPunkt] / 60}:{Verlaufspunkte[naechsterPunkt] % 60:00} {harte}{l.Bester.A}·{l.Bester.B}·{l.Bester.CAnzahl}"));
+                    }
+
+                    if (a.Zwischenplaene && a.Plan is not null)
+                    {
+                        GespeicherterPlanDatei.Speichern(Zwischenplanpfad(a.Plan, Verlaufspunkte[naechsterPunkt]), optimierer.BesterStand().Spiele.Select(s => new GespeichertesSpiel(s.Zeitpunkt, s.Heim, s.Gast)));
                     }
 
                     naechsterPunkt++;

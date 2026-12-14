@@ -13,4 +13,8 @@
     <ProjectReference Include="..\AndiGenerator.Domain\AndiGenerator.Domain.csproj" />
     <ProjectReference Include="..\AndiGenerator.Rendering\AndiGenerator.Rendering.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Tests erreichen auch interne Teile (z. B. Zeilen der Qualitätsansicht und das Speichern der Grenzen ohne Oberfläche). -->
+    <InternalsVisibleTo Include="AndiGenerator.Presentation.Tests" />
+  </ItemGroup>
 </Project>

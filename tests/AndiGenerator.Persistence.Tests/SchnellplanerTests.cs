@@ -25,7 +25,7 @@ public sealed class SchnellplanerTests
         Assert.Equal(Planguete.Pflicht, grund.A);
         Assert.Equal(Planguete.Wunschkriterien, grund.B);
         Assert.Equal(Stufeneinteilung.Standard.C, grund.C);
-        Assert.Equal(Stufeneinteilung.AnzahlKriterien, grund.A.Count + grund.B.Count + grund.C.Count);
+        Assert.Equal(Stufeneinteilung.AnzahlKriterien - 1, grund.A.Count + grund.B.Count + grund.C.Count); // ohne den ersetzten Wechsel H/A
     }
 
     [Fact]
@@ -35,7 +35,7 @@ public sealed class SchnellplanerTests
         int[] mehrAbstand = [.. wenig];
         mehrAbstand[(int)Kostenkriterium.DreiTageAbstand] = 20;
         int[] mehrWechsel = [.. wenig];
-        mehrWechsel[(int)Kostenkriterium.WechselHeimAuswaerts] = 15;
+        mehrWechsel[(int)Kostenkriterium.WechselFenster] = 15;
         var gut = new Planguete(0, 0, 1, 0, wenig, 10);
         Massstab m = Massstab.Standard;
 
@@ -50,13 +50,13 @@ public sealed class SchnellplanerTests
         // Mit Fokus auf die Abstände gewinnt der Plan mit weniger Abständen, auch wenn er sonst schlechter ist.
         Massstab fokus = m with { Fokus = 1 };
         int[] beides = [.. mehrWechsel];
-        beides[(int)Kostenkriterium.WechselHeimAuswaerts] = 80;
+        beides[(int)Kostenkriterium.WechselFenster] = 80;
         Assert.True(fokus.IstBesser(gut with { Anzahl = beides }, gut with { Anzahl = mehrAbstand }));
         Assert.False(m.IstBesser(gut with { Anzahl = beides }, gut with { Anzahl = mehrAbstand }));
 
         // Bezug: Jedes Kriterium zählt relativ zu seinem Wert im Grundplan (mindestens die Zahl der Mannschaften).
         int[] bezug = [.. wenig];
-        bezug[(int)Kostenkriterium.WechselHeimAuswaerts] = 40;
+        bezug[(int)Kostenkriterium.WechselFenster] = 40;
         Assert.Equal(15 / 40.0 / 3, (m with { Bezug = bezug }).Gruppe(gut with { Anzahl = mehrWechsel }, 0), 9);
     }
 
@@ -68,7 +68,7 @@ public sealed class SchnellplanerTests
         static Planguete Plan(int wechsel, int abstand, int wuensche = 0)
         {
             int[] je = new int[Stufeneinteilung.AnzahlKriterien];
-            je[(int)Kostenkriterium.WechselHeimAuswaerts] = wechsel;
+            je[(int)Kostenkriterium.WechselFenster] = wechsel;
             je[(int)Kostenkriterium.DreiTageAbstand] = abstand;
             return new Planguete(0, 0, wuensche, 0, je, 10);
         }
@@ -85,7 +85,7 @@ public sealed class SchnellplanerTests
         // Wippe: Heim/Auswärts senken (vom Plan 15/10 aus) kostet Abstände; Abstände senken geht nicht – an der Grenze.
         double[] aktuell = [.. Enumerable.Range(0, Massstab.Gruppen.Count).Select(g => m.Gruppe(Plan(15, 10), g))];
         (Grenzplan senkung, IReadOnlyList<double> aenderung) = Assert.IsType<(Grenzplan, IReadOnlyList<double>)>(front.Senken(aktuell, 0, m));
-        Assert.Equal(10, senkung.Guete.Anzahl[(int)Kostenkriterium.WechselHeimAuswaerts]);
+        Assert.Equal(10, senkung.Guete.Anzahl[(int)Kostenkriterium.WechselFenster]);
         Assert.True(aenderung[0] < 0 && aenderung[1] > 0);
         Assert.Null(front.Senken(aktuell, 1, m));
     }
@@ -111,7 +111,7 @@ public sealed class SchnellplanerTests
         static Grenzplan Plan(int wechsel, int abstand, Massstab m)
         {
             int[] je = new int[Stufeneinteilung.AnzahlKriterien];
-            je[(int)Kostenkriterium.WechselHeimAuswaerts] = wechsel;
+            je[(int)Kostenkriterium.WechselFenster] = wechsel;
             je[(int)Kostenkriterium.DreiTageAbstand] = abstand;
             var guete = new Planguete(0, 0, 0, 0, je, 10);
             return new Grenzplan([], guete, [.. Enumerable.Range(0, Massstab.Gruppen.Count).Select(g => m.Gruppe(guete, g))]);
@@ -129,7 +129,7 @@ public sealed class SchnellplanerTests
         Assert.Empty(v[0].Unterschiede);
         Vorschlag h = Assert.Single(v, x => x.Gruppe == 0);
         Assert.Same(wechsel, h.Plan);
-        Assert.Contains(new Unterschied(Kostenkriterium.WechselHeimAuswaerts, 20, 4), h.Unterschiede);
+        Assert.Contains(new Unterschied(Kostenkriterium.WechselFenster, 20, 4), h.Unterschiede);
         Assert.Contains(new Unterschied(Kostenkriterium.DreiTageAbstand, 10, 30), h.Unterschiede);
         Assert.Same(abstand, Assert.Single(v, x => x.Gruppe == 1).Plan);
 
@@ -152,7 +152,7 @@ public sealed class SchnellplanerTests
         je[(int)Kostenkriterium.Auswaertskoppel] = 2;
         je[(int)Kostenkriterium.Sperrtermine] = 3;
         je[(int)Kostenkriterium.Spielverteilung] = 5;
-        je[(int)Kostenkriterium.WechselHeimAuswaerts] = 9;
+        je[(int)Kostenkriterium.WechselFenster] = 9;
         var guete = new Planguete(0, 2, 3, 0, je, 10);
         var bericht = new Schrankenbericht(
             0,
@@ -176,7 +176,7 @@ public sealed class SchnellplanerTests
         Assert.Equal(Beweisstand.Offen, Stand(Kostenkriterium.Sperrtermine));
         Assert.Equal(1, status.Single(s => s.Kriterium == Kostenkriterium.Sperrtermine).Untergrenze);
         Assert.Equal(Beweisstand.AlleinBewiesen, Stand(Kostenkriterium.Spielverteilung));
-        Assert.Equal(Beweisstand.Offen, Stand(Kostenkriterium.WechselHeimAuswaerts));
+        Assert.Equal(Beweisstand.Offen, Stand(Kostenkriterium.WechselFenster));
         Assert.Equal(Beweisstand.Optimal, Stand(Kostenkriterium.Setzliste));
     }
 

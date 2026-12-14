@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Peter Buchmann
 // SPDX-License-Identifier: GPL-3.0-only
 
+using System.Globalization;
 using AndiGenerator.Application;
 using AndiGenerator.Domain.Stammdaten;
 using AndiGenerator.Engine.Einfach;
@@ -106,6 +107,82 @@ public sealed class NormalplanungTests : IDisposable
         Assert.Equal(Stufe.A, Planprobleme.StufeVon(Kostenkriterium.Pflichtspieltage));
         Assert.Equal(Stufe.B, Planprobleme.StufeVon(Kostenkriterium.Sperrtermine));
         Assert.Equal(Stufe.C, Planprobleme.StufeVon(Kostenkriterium.WechselHeimAuswaerts));
+    }
+
+    /// <summary>
+    /// Der normale Modus arbeitet nur mit dem Import (Peter, 17.11.2026): ohne .modifications und gespeicherte Optionen,
+    /// immer die ganze Runde ohne den bestehenden Spielplan aus click-TT, und er schreibt nichts in die Daten des
+    /// Expertenmodus.
+    /// </summary>
+    [Fact]
+    public void Nur_Import_uebernimmt_Datenkorrekturen_aber_nicht_Einteilung_Optionen_und_bestehenden_Plan_und_schreibt_nichts()
+    {
+        string ziel = Path.Combine(ordner, "daten", "staffel.xml");
+        File.Copy(Path.Combine(Testdaten.Referenz, "eingabe", R2 + ".xml"), ziel, overwrite: true);
+        string aenderungen = Plansitzung.ModifikationenPfad(ziel);
+
+        // Der Expertenmodus korrigiert die Daten (höchstens 7 parallele Heimspiele) und hinterlegt eine eigene Einteilung,
+        // eine Grenze und andere Optionen.
+        Plansitzung experte = Plansitzung.Oeffnen(ziel, Path.Combine(ordner, "basis"));
+        ParalleleSpieleKorrigieren(experte);
+        experte.KriterienstufenSpeichern("A:Hallenbelegung;B:Sperrtermine");
+        experte.KriteriengrenzenSpeichern("ParalleleSpiele=5");
+        experte.OptionenSpeichern(experte.Optionen with { Rundenplanung = Domain.Optionen.Rundenplanung.NurRueckrunde });
+        string vorher = File.ReadAllText(aenderungen);
+        Assert.NotEmpty(experte.Staffel.BestehenderSpielplan);
+
+        Plansitzung normal = Plansitzung.OeffnenNurImport(ziel, Path.Combine(ordner, "basis"));
+        Assert.True(normal.NurImSpeicher);
+        Assert.True(normal.KorrekturenUebernommen);
+        Assert.Equal("Korrekturen aus dem Expertenmodus übernommen", normal.Korrekturhinweis);
+        Assert.Contains(normal.Staffel.Mannschaften[0].Heimspieltermine, h => h.MaxParalleleSpiele == 7);
+        Assert.Empty(normal.Staffel.Kriterienstufen);
+        Assert.Empty(normal.Staffel.Kriteriengrenzen);
+        Assert.Empty(normal.Staffel.BestehenderSpielplan);
+        Assert.Equal(Domain.Optionen.Rundenplanung.Beide, normal.Optionen.Rundenplanung);
+        Assert.False(normal.OptionenWeichenVomStandardAb);
+        Assert.NotEqual(Rundenvorschlag.NurRueckrunde, normal.RundeVorschlagen(normal.Staffel.Rueckrundenbeginn ?? DateOnly.MinValue));
+
+        // Änderungen bleiben in der Sitzung – die Dateien des Expertenmodus bleiben unverändert.
+        normal.KriteriengrenzenSpeichern("Sperrtermine=0");
+        normal.OptionenSpeichern(normal.Optionen with { Rundenplanung = Domain.Optionen.Rundenplanung.Halbrunde });
+        Assert.Equal("Sperrtermine=0", normal.Staffel.Kriteriengrenzen);
+        Assert.Empty(normal.Staffel.BestehenderSpielplan);
+        Assert.Equal(vorher, File.ReadAllText(aenderungen));
+        Assert.Equal(Domain.Optionen.Rundenplanung.NurRueckrunde, Plansitzung.Oeffnen(ziel, Path.Combine(ordner, "basis")).Optionen.Rundenplanung);
+    }
+
+    [Fact]
+    public void Nur_Import_verwirft_Korrekturen_einer_frueheren_Saison()
+    {
+        string ziel = Path.Combine(ordner, "daten", "staffel.xml");
+        File.Copy(Path.Combine(Testdaten.Referenz, "eingabe", R2 + ".xml"), ziel, overwrite: true);
+        ParalleleSpieleKorrigieren(Plansitzung.Oeffnen(ziel, Path.Combine(ordner, "basis")));
+
+        // Dieselbe Klasse ein Jahr später unter demselben Dateinamen: Die Korrekturen daneben gehören zur alten Saison.
+        string text = File.ReadAllText(ziel);
+        File.WriteAllText(ziel, System.Text.RegularExpressions.Regex.Replace(
+            text,
+            @"(\d\d)\.(\d\d)\.(\d{4})",
+            m => string.Create(CultureInfo.InvariantCulture, $"{m.Groups[1].Value}.{m.Groups[2].Value}.{int.Parse(m.Groups[3].Value, CultureInfo.InvariantCulture) + 1}"),
+            System.Text.RegularExpressions.RegexOptions.None,
+            TimeSpan.FromSeconds(5)));
+
+        Plansitzung normal = Plansitzung.OeffnenNurImport(ziel, Path.Combine(ordner, "basis"));
+        Assert.False(normal.KorrekturenUebernommen);
+        Assert.Contains("anderen Saison", normal.Korrekturhinweis, StringComparison.Ordinal);
+        Assert.DoesNotContain(normal.Staffel.Mannschaften[0].Heimspieltermine, h => h.MaxParalleleSpiele == 7);
+    }
+
+    private static void ParalleleSpieleKorrigieren(Plansitzung sitzung)
+    {
+        Datenbearbeitung bearbeitung = sitzung.DatenBearbeiten();
+        string mannschaft = sitzung.Staffel.Mannschaften[0].Name;
+        List<Heimtag> tage = [.. bearbeitung.Heimtage(mannschaft)];
+        int erster = tage.FindIndex(t => !t.Sperrtermin);
+        tage[erster] = tage[erster] with { MaxParallel = 7 };
+        bearbeitung.HeimtageSpeichern(mannschaft, tage);
+        sitzung.DatenUebernehmen(bearbeitung);
     }
 
     private Plansitzung Oeffnen()

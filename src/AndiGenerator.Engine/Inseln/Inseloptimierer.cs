@@ -68,6 +68,7 @@ public sealed partial class Inseloptimierer : IDisposable
 
     /// <summary>Die harten Fehler des besten Plans (zusammen mit <see cref="besteKriterien"/> ermittelt).</summary>
     private int besteHarte;
+    private int besteUeber;
     private int abgleiche;
     private bool spezialLaeuft;
     private int spezialVerwendet;
@@ -239,7 +240,7 @@ public sealed partial class Inseloptimierer : IDisposable
                     stand = stand.Append(StandVon(spezial, spezial: true, laeuft: spezialLaeuft));
                 }
 
-                return new Maschinenraum(kerne, stand.ToArray(), einstellungen.DurchlaeufeVorNeustart, spezialKostenart, spezialVerwendet, BesteKriterien(), planVerbesserungen, Startstatistiken(), besteHarte);
+                return new Maschinenraum(kerne, stand.ToArray(), einstellungen.DurchlaeufeVorNeustart, spezialKostenart, spezialVerwendet, BesteKriterien(), planVerbesserungen, Startstatistiken(), besteHarte, besteUeber);
             }
         }
     }
@@ -397,6 +398,19 @@ public sealed partial class Inseloptimierer : IDisposable
         lock (sperre)
         {
             auto?.GrenzenSetzen(grenzen, AutoSekunden());
+        }
+    }
+
+    /// <summary>
+    /// Automodus: die weichen Grenzen je Kriterium, einzuhalten ohne Nachteil für A und B (siehe
+    /// <see cref="Automodus.WeicheGrenzenSetzen"/>); <c>null</c> oder leer hebt sie auf.
+    /// </summary>
+    /// <param name="grenzen">Je Kriterium die Grenze, oder <c>null</c>.</param>
+    public void WeicheGrenzenSetzen(IReadOnlyDictionary<Kostenkriterium, int>? grenzen)
+    {
+        lock (sperre)
+        {
+            auto?.WeicheGrenzenSetzen(grenzen, AutoSekunden());
         }
     }
 
@@ -734,12 +748,14 @@ public sealed partial class Inseloptimierer : IDisposable
                 not null when besteKosten >= 0 => auto.KriterienVon(beste),
                 _ => KostenDesBesten(),
             };
-            besteHarte = auto switch
+            Stufenwert? wert = auto switch
             {
-                { Grundlauf: false } => auto.BesterWert.Harte,
-                not null when besteKosten >= 0 => auto.NachStufen(beste).Harte,
-                _ => 0,
+                { Grundlauf: false } => auto.BesterWert,
+                not null when besteKosten >= 0 => auto.NachStufen(beste),
+                _ => null,
             };
+            besteHarte = wert?.OhneTermin ?? 0;
+            besteUeber = wert?.Ueber ?? 0;
         }
 
         return besteKriterien;

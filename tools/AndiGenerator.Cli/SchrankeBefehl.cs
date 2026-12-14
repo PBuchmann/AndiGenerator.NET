@@ -183,7 +183,8 @@ internal static class SchrankeBefehl
         {
             Planbewertung bewertung = Referenzbewertung.Bewerten(staffel with { BestehenderSpielplan = alternative.Plan }, optionen);
             Stufenwert wert = einteilung.Zaehlen(bewertung);
-            string b = string.Join(", ", einteilung.B.Select(k => $"{k} {bewertung.Mannschaften.Sum(m => Math.Max(0, m.JeKostenart[(int)k].Anzahl))}"));
+            double[] anzahl = Stufeneinteilung.Anzahlen(bewertung).Anzahl;
+            string b = string.Join(", ", einteilung.B.Select(k => $"{k} {anzahl[(int)k]}"));
             Console.WriteLine(string.Create(Deutsch, $"Variante: {(alternative.Kriterium is null ? alternative.Name : "Vorrang " + alternative.Name)}{(alternative.Bewiesen ? " (bewiesen)" : string.Empty)} – A {wert.A}, B {wert.B} ({b})"));
         }
 

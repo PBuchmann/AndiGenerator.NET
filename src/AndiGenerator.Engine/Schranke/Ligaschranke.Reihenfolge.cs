@@ -68,11 +68,9 @@ public sealed partial class Ligaschranke
     }
 
     /// <summary>
-    /// Wie <c>KernPlan.AbstandHeimAuswaerts</c>: Je Mannschaft t und Gegner j der Abstand d(j) zwischen Hin- und Rückspiel in eigenen
-    /// Spielen (Stelle des Spiels der Rückrunde − Stelle des Spiels der Hinrunde), daraus das Mittel über die n Gegner; gezählt
-    /// wird die größte Abweichung vom Mittel, gerundet: z ≥ |d(j) − Mittel| − 1/2, genau (die Abweichungen sind Vielfache von
-    /// 1/n): n · z ≥ |n · d(j) − Σ d| − (⌈n/2⌉ − 1); spielt t in jeder Halbrunde einmal gegen jeden, ist das Mittel n und
-    /// z ≥ |d(j) − n|. Die Stelle eines Spiels der Runde r ist eine Zahl Q mit
+    /// Wie <c>KernPlan.HinRueckAusserhalb</c>: Je Mannschaft t und Gegner j der Abstand d(j) zwischen Hin- und Rückspiel in eigenen
+    /// Spielen (Stelle des Spiels der Rückrunde − Stelle des Spiels der Hinrunde); gezählt werden die Gegner, bei denen d(j) mehr
+    /// als zwei Spiele vom Ideal (Spiele je Runde) entfernt liegt. Die Stelle eines Spiels der Runde r ist eine Zahl Q mit
     /// |Q − Stelle| ≤ g · (1 − x) je Termin-Entscheidung x; ein festes Spiel der Vorrunde hat seine feste Stelle. Nur für Hin- und
     /// Rückrunde (auch nur Rückrunde) ohne Doppelrunde und mit <see cref="Spielzaehler"/>; sonst <c>null</c>.
     /// </summary>
@@ -115,35 +113,22 @@ public sealed partial class Ligaschranke
             }
 
             int n = abstaende.Count;
-            if (n <= 1)
+            if (n == 0)
             {
                 continue;
             }
 
-            int abweichung = modell.Zahl(0, g);
-            ziel.Add((abweichung, 1.0));
-            if (2 * n == g)
-            {
-                // Je Halbrunde ein Spiel gegen jeden Gegner: Dann ist Σ d = n · g / 2 fest, das Mittel n, und die Abweichung ganz –
-                // z ≥ |d(j) − n| ohne die Summe (die alle Spiele der Mannschaft in jede Zeile holte; HiGHS war damit viel langsamer).
-                for (int j = 0; j < n; j++)
-                {
-                    modell.Zeile([(abweichung, 1.0), .. abstaende[j].Select(e => (e.Spalte, -e.Faktor))], konstanten[j] - n, double.PositiveInfinity);
-                    modell.Zeile([(abweichung, 1.0), .. abstaende[j]], n - konstanten[j], double.PositiveInfinity);
-                }
-
-                continue;
-            }
-
-            List<(int Spalte, double Faktor)> summe = Zusammenfassen(abstaende.SelectMany(a => a));
-            double summeKonstant = konstanten.Sum();
-            int spielraum = ((n + 1) / 2) - 1;
+            // Gezählt wird je Gegner, ob Hin- und Rückspiel mehr als zwei Spiele vom Ideal entfernt liegen (Peter, 28.11.2026; wie
+            // KernPlan.HinRueckAusserhalb): Das Ideal sind die Spiele je Runde – hier spielt t jeden der n Gegner in jeder Halbrunde
+            // einmal, also n. Mit y = 1 darf d(j) außerhalb von [n − 2, n + 2] liegen: d(j) ≤ n + 2 + g · y, d(j) ≥ n − 2 − g · y.
+            int unten = n - KernPlan.SollspanneHinRueck;
+            int oben = n + KernPlan.SollspanneHinRueck;
             for (int j = 0; j < n; j++)
             {
-                // n · z − n · d(j) + Σ d ≥ −Spielraum und n · z + n · d(j) − Σ d ≥ −Spielraum (Konstanten nach rechts).
-                double rest = (n * konstanten[j]) - summeKonstant;
-                modell.Zeile(Zusammenfassen([(abweichung, n), .. abstaende[j].Select(e => (e.Spalte, -n * e.Faktor)), .. summe]), rest - spielraum, double.PositiveInfinity);
-                modell.Zeile(Zusammenfassen([(abweichung, n), .. abstaende[j].Select(e => (e.Spalte, n * e.Faktor)), .. summe.Select(e => (e.Spalte, -e.Faktor))]), -rest - spielraum, double.PositiveInfinity);
+                int y = modell.Zahl(0, 1);
+                ziel.Add((y, 1.0));
+                modell.Zeile(Zusammenfassen([.. abstaende[j], (y, -g)]), double.NegativeInfinity, oben - konstanten[j]);
+                modell.Zeile(Zusammenfassen([.. abstaende[j], (y, g)]), unten - konstanten[j], double.PositiveInfinity);
             }
         }
 

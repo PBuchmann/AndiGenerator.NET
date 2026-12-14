@@ -27,23 +27,35 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
     /// </summary>
     private static readonly string[] Entfernt = ["HeimAuswaertsBilanz"];
 
+    /// <summary>Umbenannte Kriterien: Die „Serie über 3“ vom 30.11.2026 ist der Heim/Auswärts-Wechsel im Fenster (01.12.2026).</summary>
+    private static readonly Dictionary<string, Kostenkriterium> Umbenannt = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["LangeSerie"] = Kostenkriterium.WechselFenster,
+    };
+
     /// <summary>
     /// Gets die Standard-Einteilung (vereinsinterne Spiele am Anfang zuerst – die Wettspielordnung setzt sie voraus): A
     /// vereinsinterne Spiele am Anfang, Hallenbelegung, Pflichtspieltage, Auswärtskoppel;
-    /// B parallele Spiele, Heimkoppel (unbedingt), Sperr- und Ausweichtermine; C nach Wichtigkeit: Heim/Auswärts ausgeglichen,
-    /// Wechsel, Abstände, Spielverteilung, übrige (Heimkoppel „wenn möglich“ nach den gleichen Heimterminen), zuletzt die
+    /// B parallele Spiele, Heimkoppel (unbedingt), Sperr- und Ausweichtermine; C nach Wichtigkeit: Heim/Auswärts-Wechsel
+    /// im Fenster, Heim/Auswärts ausgeglichen, Abstände, Spielverteilung, übrige (Heimkoppel „wenn möglich“ nach den gleichen Heimterminen), zuletzt die
     /// Spieltage. Vorgabe Peter: Auswärtskoppel nach A, parallele Spiele nach B, Heimkoppel „wenn möglich“ nach C.
     /// </summary>
     public static Stufeneinteilung Standard { get; } = new(
         [Kostenkriterium.VereinsinterneSpieleAmAnfang, Kostenkriterium.Hallenbelegung, Kostenkriterium.Pflichtspieltage, Kostenkriterium.Auswaertskoppel],
         [Kostenkriterium.ParalleleSpiele, Kostenkriterium.Heimkoppel, Kostenkriterium.Sperrtermine, Kostenkriterium.Ausweichtermine],
         [
-            Kostenkriterium.UngleichHeimAuswaerts, Kostenkriterium.WechselHeimAuswaerts, Kostenkriterium.DreiTageAbstand,
+            Kostenkriterium.WechselFenster, Kostenkriterium.UngleichHeimAuswaerts, Kostenkriterium.DreiTageAbstand,
             Kostenkriterium.ZweiSpieleProWoche, Kostenkriterium.Spielverteilung, Kostenkriterium.AbstandHeimAuswaerts,
             Kostenkriterium.GleicheHeimtermine, Kostenkriterium.HeimkoppelWennMoeglich,
             Kostenkriterium.SechzigKilometerRegel, Kostenkriterium.Setzliste, Kostenkriterium.Spieltaglaenge,
             Kostenkriterium.Spieltagueberlappung, Kostenkriterium.LetzterSpieltagLaenge, Kostenkriterium.LetzterSpieltagUeberlappung,
         ]);
+
+    /// <summary>
+    /// Gets die Einteilung des normalen Modus: wie <see cref="Standard"/> (Peter, 01.12.2026: der Heim/Auswärts-Wechsel im Fenster
+    /// vorn im Feinschliff – bei gerader Mannschaftszahl hat jede Runde unvermeidbare Doppel, als Wunsch würde er nie erfüllt).
+    /// </summary>
+    public static Stufeneinteilung Normalmodus => Standard;
 
     /// <summary>Liest eine Einteilung wie <c>A:Hallenbelegung,ParalleleSpiele;B:Sperrtermine;C:DreiTageAbstand,Spielverteilung</c>.</summary>
     /// <param name="text">Der Text; nicht genannte Kriterien gehören zu C.</param>
@@ -62,9 +74,14 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
             foreach (string name in paar[1].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                 .Where(n => !Entfernt.Contains(n, StringComparer.OrdinalIgnoreCase)))
             {
-                if (!Enum.TryParse(name, true, out Kostenkriterium k) || !Enum.IsDefined(k) || listen.Any(l => l.Contains(k)))
+                if (!NameLesen(name, out Kostenkriterium k) || listen.Any(l => l.Contains(k)))
                 {
                     return null;
+                }
+
+                if (Ersetzt(k))
+                {
+                    continue;
                 }
 
                 listen[(int)stufe].Add(k);
@@ -78,24 +95,43 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
         return new Stufeneinteilung(listen[0], listen[1], listen[2]).Vervollstaendigt();
     }
 
+    /// <summary>Liest den Namen eines Kriteriums, auch einen umbenannten (die „Serie über 3“ als <c>LangeSerie</c>).</summary>
+    /// <param name="name">Der Name.</param>
+    /// <param name="k">Das Kriterium.</param>
+    /// <returns><c>true</c>, wenn es das Kriterium gibt.</returns>
+    public static bool NameLesen(string name, out Kostenkriterium k) =>
+        Umbenannt.TryGetValue(name, out k) || (Enum.TryParse(name, true, out k) && Enum.IsDefined(k));
+
     /// <summary>
     /// Liest eine gespeicherte Einteilung; leer oder ungültig ergibt den <see cref="Standard"/>. Namen entfernter Kriterien
-    /// (die Heim/Auswärts-Bilanz) werden überlesen.
+    /// (die Heim/Auswärts-Bilanz) und ersetzter (der Wechsel H/A) werden überlesen.
     /// </summary>
     /// <param name="text">Der Text, z. B. aus den Spielplandaten.</param>
     /// <returns>Die vollständige Einteilung.</returns>
     public static Stufeneinteilung AusText(string? text) =>
         string.IsNullOrWhiteSpace(text) || Lesen(text) is not { } gelesen ? Standard : gelesen;
 
-    /// <summary>Kriterien mit einer Anzahl von Verstößen (alle außer Spieltagslänge und -überlappung).</summary>
+    /// <summary>
+    /// Kriterien mit einer Anzahl von Verstößen (alle außer Spieltagslänge und -überlappung und dem ersetzten Wechsel H/A).
+    /// </summary>
     /// <param name="k">Das Kriterium.</param>
     /// <returns><c>true</c>, wenn es eine Anzahl hat.</returns>
-    public static bool HatAnzahl(Kostenkriterium k) => k <= Kostenkriterium.VereinsinterneSpieleAmAnfang || k == Kostenkriterium.HeimkoppelWennMoeglich;
+    public static bool HatAnzahl(Kostenkriterium k) =>
+        !Ersetzt(k) && (k <= Kostenkriterium.VereinsinterneSpieleAmAnfang || k >= Kostenkriterium.HeimkoppelWennMoeglich);
+
+    /// <summary>
+    /// Kriterien, die in den Stufen nicht mehr vorkommen: Der Wechsel H/A ist durch den Heim/Auswärts-Wechsel im Fenster
+    /// ersetzt (<see cref="Kostenkriterium.WechselFenster"/>, Peter, 30.11. und 01.12.2026) und zählt nur noch in den Kosten wie im Original.
+    /// Gespeicherte Einteilungen dürfen ihn noch nennen (er wird überlesen).
+    /// </summary>
+    /// <param name="k">Das Kriterium.</param>
+    /// <returns><c>true</c>, wenn es ersetzt ist.</returns>
+    public static bool Ersetzt(Kostenkriterium k) => k == Kostenkriterium.WechselHeimAuswaerts;
 
     /// <summary>
     /// Die Verstöße und Kosten je Kriterium einer Bewertung (wie der Automodus): Anzahlen je Mannschafts-Kostenart über alle
     /// Mannschaften, vereinsinterne Spiele am Anfang je Spiel davor; Spielverteilung und Spieltage nach
-    /// <see cref="Planbewertung.Zusatz"/>; der Wechsel H/A steigend (<see cref="Zusatzverstoesse.Wechselzuschlag"/>).
+    /// <see cref="Planbewertung.Zusatz"/>; der ersetzte Wechsel H/A zählt nicht (<see cref="Ersetzt"/>).
     /// </summary>
     /// <param name="bewertung">Die Bewertung eines Plans.</param>
     /// <returns>Anzahl und Kosten je Kriterium (Index = <see cref="Kostenkriterium"/>).</returns>
@@ -124,8 +160,18 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
             anzahl[(int)Kostenkriterium.Spieltagueberlappung] = bewertung.UeberlappungSpieltage > 0 ? z.SpieltageUeberlappung : 0;
             anzahl[(int)Kostenkriterium.LetzterSpieltagLaenge] = bewertung.LaengeLetzterSpieltag > 0 ? z.LetzterLaenge : 0;
             anzahl[(int)Kostenkriterium.LetzterSpieltagUeberlappung] = bewertung.UeberlappungLetzterSpieltag > 0 ? z.LetzterUeberlappung : 0;
-            int wechsel = (int)Kostenkriterium.WechselHeimAuswaerts;
-            anzahl[wechsel] += anzahl[wechsel] > 0 ? z.Wechselzuschlag?.Sum() ?? 0 : 0;
+
+            // Heim/Auswärts-Wechsel im Fenster (Peter, 01.12.2026), nur wenn der Wechsel H/A zählt.
+            if (z.WechselFenster is { } serien && bewertung.SichtbareKostenarten.Contains(MannschaftsKostenart.WechselHeimAuswaerts))
+            {
+                anzahl[(int)Kostenkriterium.WechselFenster] = serien.Sum();
+            }
+
+            // Abstand H/A: Gegner außerhalb des Solls statt der größten Abweichung (Peter, 28.11.2026).
+            if (z.HinRueckAusserhalb is { } hinRueck)
+            {
+                anzahl[(int)Kostenkriterium.AbstandHeimAuswaerts] = hinRueck.Sum();
+            }
 
             // Heimkoppel nur „unbedingt“, „wenn möglich“ für sich (Peter, 12.11.2026).
             if (z.Koppeln is { } koppeln && bewertung.SichtbareKostenarten.Contains(MannschaftsKostenart.Heimkoppel))
@@ -135,6 +181,11 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
             }
         }
 
+        // Der Wechsel H/A ist durch den Wechsel im Fenster ersetzt (Peter, 30.11. und 01.12.2026); seine Kosten wie im Original
+        // trägt jetzt dieser (sein Gewicht steuert ihn, und der Ausgleich misst an den Kosten).
+        kosten[(int)Kostenkriterium.WechselFenster] = kosten[(int)Kostenkriterium.WechselHeimAuswaerts];
+        anzahl[(int)Kostenkriterium.WechselHeimAuswaerts] = 0;
+        kosten[(int)Kostenkriterium.WechselHeimAuswaerts] = 0;
         return (anzahl, kosten);
     }
 
@@ -164,7 +215,7 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
     /// <returns>Die neue Einteilung (unverändert, wenn nicht möglich).</returns>
     public Stufeneinteilung Einstufen(Kostenkriterium k, Stufe stufe)
     {
-        if ((!HatAnzahl(k) && stufe != Stufe.C) || StufeVon(k) == stufe)
+        if (Ersetzt(k) || (!HatAnzahl(k) && stufe != Stufe.C) || StufeVon(k) == stufe)
         {
             return this;
         }
@@ -187,7 +238,7 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
     {
         Stufeneinteilung voll = Vervollstaendigt();
         Stufe ziel = voll.StufeVon(nachbar);
-        if (k == nachbar || (!HatAnzahl(k) && ziel != Stufe.C))
+        if (k == nachbar || Ersetzt(k) || Ersetzt(nachbar) || (!HatAnzahl(k) && ziel != Stufe.C))
         {
             return this;
         }
@@ -255,7 +306,7 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
     /// <summary>
     /// Zählt die Verstöße einer Bewertung nach dieser Einteilung (wie der Automodus): Anzahlen je Mannschafts-Kostenart über
     /// alle Mannschaften, vereinsinterne Spiele am Anfang je Spiel davor; Spielverteilung und Spieltage nach
-    /// <see cref="Planbewertung.Zusatz"/> (zu lange Pausen, zu lange bzw. überlappende Spieltage, Zuschlag zum Wechsel H/A).
+    /// <see cref="Planbewertung.Zusatz"/> (zu lange Pausen, zu lange bzw. überlappende Spieltage, Heim/Auswärts-Wechsel im Fenster).
     /// </summary>
     /// <param name="bewertung">Die Bewertung eines Plans.</param>
     /// <returns>Harte Fehler, Verstöße A, B und C, Kosten der Stufe C (ohne Ausreißer).</returns>
@@ -276,12 +327,15 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
         return new Stufenwert(harte, (int)jeStufe[0], (int)jeStufe[1], 0, (int)jeStufe[2], c);
     }
 
-    /// <summary>Alle Kriterien der Stufe C nach Wichtigkeit: die genannten, dann die übrigen in der Reihenfolge des Standards.</summary>
+    /// <summary>
+    /// Alle Kriterien der Stufe C nach Wichtigkeit: die genannten, dann die übrigen in der Reihenfolge des Standards; ohne
+    /// ersetzte Kriterien (<see cref="Ersetzt"/>).
+    /// </summary>
     /// <returns>Die Einteilung mit vollständiger C-Liste.</returns>
     public Stufeneinteilung Vervollstaendigt()
     {
         IEnumerable<Kostenkriterium> rest = Standard.C.Concat(Standard.A).Concat(Standard.B).Concat(Enum.GetValues<Kostenkriterium>());
-        List<Kostenkriterium> c = C.Concat(rest).Distinct().Where(k => !A.Contains(k) && !B.Contains(k)).ToList();
+        List<Kostenkriterium> c = C.Concat(rest).Distinct().Where(k => !Ersetzt(k) && !A.Contains(k) && !B.Contains(k)).ToList();
         return this with { C = c };
     }
 }

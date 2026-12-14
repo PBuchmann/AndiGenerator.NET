@@ -22,7 +22,7 @@ public static class Kriteriengrenzen
         foreach (string teil in (text ?? string.Empty).Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             string[] paar = teil.Split('=', 2, StringSplitOptions.TrimEntries);
-            if (paar.Length == 2 && Enum.TryParse(paar[0], out Kostenkriterium k) && Enum.IsDefined(k) && Stufeneinteilung.HatAnzahl(k)
+            if (paar.Length == 2 && Stufeneinteilung.NameLesen(paar[0], out Kostenkriterium k) && Stufeneinteilung.HatAnzahl(k)
                 && int.TryParse(paar[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out int wert) && wert >= 0)
             {
                 grenzen[k] = wert;

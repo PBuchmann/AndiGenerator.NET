@@ -31,6 +31,7 @@ public sealed class HauptfensterHighsTests : IDisposable
         File.Copy(Path.Combine(Testdaten.Referenz, "datendialoge", "D01_Allgemein.xml"), datei);
         o.DateiZumOeffnen = datei;
         hf = new HauptfensterViewModel(o, () => throw new InvalidOperationException("Keine Fenster im Test"), Path.Combine(ordner, "basis"), null);
+        hf.ExpertenmodusFuerDieseSitzung();
     }
 
     public void Dispose()
@@ -92,12 +93,15 @@ public sealed class HauptfensterHighsTests : IDisposable
         await hf.GenerierungCommand.ExecuteAsync(null);
         try
         {
-            for (int i = 0; i < 3600 && hf.Anzeige.Highs?.Titel != "HiGHS · Teilneuplanung"; i++)
+            // Warten, bis die Schranke fertig ist (nicht auf die Anzeige der Kachel: welcher Schritt dort steht, hängt unter Last
+            // von der Rechenzeit ab – Peter, 15.11.2026).
+            for (int i = 0; i < 3600 && hf.SchrankeHolen() is null; i++)
             {
                 await Task.Delay(100);
             }
 
-            Assert.Equal("HiGHS · Teilneuplanung", hf.Anzeige.Highs?.Titel);
+            Schrankenbericht? fertig = hf.SchrankeHolen();
+            Assert.NotNull(fertig);
 
             // Eine Grenze je Kriterium ändert das Modell von HiGHS nicht: Die Schranke beginnt nicht von vorn. (Hier ist sie bewiesen
             // und käme sonst sofort aus dem Gedächtnis – bei offener Grenze, wie in der Verbandsoberliga, rechnete HiGHS neu.)
@@ -115,11 +119,17 @@ public sealed class HauptfensterHighsTests : IDisposable
 
             Qualitaetszeile? zeile = qualitaet.Zeilen.FirstOrDefault(z => z.HatGrenze);
             Assert.True(zeile is not null, $"Keine Zeile mit Grenze: {qualitaet.Zeilen.Count} Zeilen, Bearbeitbar {qualitaet.Bearbeitbar}, Quelle {qualitaet.Quelle?.Name}, Plan {hf.HatPlan}");
+
+            // Beginnt die Schranke von vorn, gäbe es zwischendurch keine (null). Nach A und B kommt schon ein Zwischenbericht; der
+            // vollständige (mit Stufe C und den Szenarien) darf ihn ersetzen – unter Last kommt er erst hier (Peter, 23.11.2026).
             zeile.Grenze = "0";
             for (int i = 0; i < 50; i++)
             {
                 await Task.Delay(100);
-                Assert.Equal("HiGHS · Teilneuplanung", hf.Anzeige.Highs?.Titel);
+                Schrankenbericht? jetzt = hf.SchrankeHolen();
+                Assert.NotNull(jetzt);
+                Assert.Equal(fertig.SummeA, jetzt.SummeA);
+                Assert.Equal(fertig.SummeB, jetzt.SummeB);
             }
 
             hf.StoppenCommand.Execute(null);

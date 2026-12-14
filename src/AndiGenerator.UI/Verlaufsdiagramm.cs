@@ -176,6 +176,11 @@ public sealed class Verlaufsdiagramm : Control
             return p => p.Harte;
         }
 
+        if (letzter.Ueber > 0)
+        {
+            return p => p.Ueber;
+        }
+
         if (letzter.A > 0)
         {
             return p => p.A;

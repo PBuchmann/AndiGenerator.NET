@@ -19,6 +19,7 @@ namespace AndiGenerator.Presentation;
 /// <param name="Highs">Anteil für HiGHS (untere Schranke, Teilneuplanung).</param>
 /// <param name="Rest">Anteil für den Rest des Programms und andere Programme.</param>
 /// <param name="Harte">Im Automodus die Spiele ohne gültigen Termin des besten Plans (0 bei der Kostenoptimierung).</param>
+/// <param name="Ueber">Im Automodus die Verstöße des besten Plans über harten Grenzen (zählen wie harte Fehler, sind aber keine Spiele ohne Termin).</param>
 public sealed record Verlaufspunkt(
     double Sekunden,
     double Kosten,
@@ -33,4 +34,5 @@ public sealed record Verlaufspunkt(
     double Suche = 0,
     double Highs = 0,
     double Rest = 0,
-    int Harte = 0);
+    int Harte = 0,
+    int Ueber = 0);

@@ -55,7 +55,7 @@ public sealed partial class Ligaschranke
     {
         ArgumentNullException.ThrowIfNull(einteilung);
         Stufeneinteilung voll = einteilung.Vervollstaendigt();
-        static bool JeMannschaft(Kostenkriterium k) => (int)k < Berechnungsoptionen.AnzahlKostenarten || k == Kostenkriterium.HeimkoppelWennMoeglich;
+        static bool JeMannschaft(Kostenkriterium k) => (int)k < Berechnungsoptionen.AnzahlKostenarten || k is Kostenkriterium.HeimkoppelWennMoeglich or Kostenkriterium.WechselFenster;
         Kostenkriterium[] b = [.. voll.B.Where(JeMannschaft)];
         Kostenkriterium[] c = [.. voll.C.Where(JeMannschaft)];
         var sperre = new Lock();
@@ -79,6 +79,8 @@ public sealed partial class Ligaschranke
                 (Kostenkriterium.Heimkoppel, { } kp) when t < kp.Count => kp[t].Hart,
                 (Kostenkriterium.HeimkoppelWennMoeglich, { } kp) when t < kp.Count => kp[t].Weich,
                 (Kostenkriterium.HeimkoppelWennMoeglich, _) => 0,
+                (Kostenkriterium.AbstandHeimAuswaerts, _) => bewertung.AbstandAnzahl(t),
+                (Kostenkriterium.WechselFenster, _) => bewertung.Zusatz?.WechselFenster is { } serien && t < serien.Count ? serien[t] : 0,
                 _ => Math.Max(0, m.JeKostenart[(int)k].Anzahl),
             };
             Dictionary<string, int> je = bewertung.Mannschaften

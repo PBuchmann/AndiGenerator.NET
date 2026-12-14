@@ -37,11 +37,18 @@ internal sealed partial class KernPlan
 
             // Heimkoppel zählt nur „unbedingt“; „wenn möglich“ ist ein eigenes Kriterium (Peter, 12.11.2026).
             StufenAnzahl[(t * KernDefinition.AnzahlArten) + (int)MannschaftsKostenart.Heimkoppel] = KoppelHart[t];
+
+            // Abstand H/A: Gegner außerhalb des Solls (Peter, 28.11.2026).
+            StufenAnzahl[(t * KernDefinition.AnzahlArten) + (int)MannschaftsKostenart.AbstandHeimAuswaerts] = zusatz.HinRueckAusserhalb![t];
+
+            // Der Wechsel im Fenster ersetzt den Wechsel H/A (Peter, 30.11. und 01.12.2026), mit seinem Gewicht.
+            StufenAnzahl[(t * KernDefinition.AnzahlArten) + (int)MannschaftsKostenart.WechselHeimAuswaerts] = 0;
+            WechselFensterJe[t] = optionen.Fuer(MannschaftsKostenart.WechselHeimAuswaerts) == Gewichtung.NichtBeruecksichtigen ? 0 : zusatz.WechselFenster![t];
         }
 
         foreach (MannschaftsKostenart art in Enum.GetValues<MannschaftsKostenart>())
         {
-            if (optionen.Fuer(art) == Gewichtung.NichtBeruecksichtigen)
+            if (optionen.Fuer(art) == Gewichtung.NichtBeruecksichtigen || art == MannschaftsKostenart.WechselHeimAuswaerts)
             {
                 continue;
             }
@@ -79,9 +86,15 @@ internal sealed partial class KernPlan
             anzahl[(int)Kostenkriterium.HeimkoppelWennMoeglich] = KoppelWeich.Sum();
         }
 
-        // Der Wechsel H/A zählt steigend (Zuschlag nur zur Anzahl, die Kosten bleiben wie im Original).
-        int wechsel = (int)Kostenkriterium.WechselHeimAuswaerts;
-        anzahl[wechsel] += anzahl[wechsel] > 0 ? zusatz.Wechselzuschlag?.Sum() ?? 0 : 0;
+        // Die Kosten des ersetzten Wechsels H/A trägt der Wechsel im Fenster (wie Stufeneinteilung.Anzahlen).
+        anzahl[(int)Kostenkriterium.WechselFenster] = WechselFensterJe.Sum();
+        if (optionen.Fuer(MannschaftsKostenart.WechselHeimAuswaerts) != Gewichtung.NichtBeruecksichtigen)
+        {
+            for (int t = 0; t < D.N; t++)
+            {
+                kosten[(int)Kostenkriterium.WechselFenster] += KostenWert[(t * KernDefinition.AnzahlArten) + (int)MannschaftsKostenart.WechselHeimAuswaerts];
+            }
+        }
 
         double[] jeStufe = new double[3];
         double kostenC = 0;

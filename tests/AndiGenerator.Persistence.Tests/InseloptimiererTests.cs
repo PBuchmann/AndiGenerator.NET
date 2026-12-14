@@ -127,10 +127,39 @@ public class InseloptimiererTests
         Lenkungsstand mitGrenze = Assert.IsType<Lenkungsstand>(fest.Lenkung);
         Assert.Null(mitGrenze.Festgelegt);
         Assert.Equal(aufgehoben.Bester.Harte + ueber, mitGrenze.Bester.Harte);
+
+        // Die Verstöße über der Grenze stehen getrennt: Sie sind keine Spiele ohne gültigen Termin (Peter, 17.11.2026).
+        Assert.Equal(ueber, mitGrenze.Bester.Ueber);
+        Assert.Equal(aufgehoben.Bester.OhneTermin, mitGrenze.Bester.OhneTermin);
+        Assert.Equal(aufgehoben.Bester.OhneTermin, fest.Maschinenraum.BesterHarte);
+        Assert.Equal(ueber, fest.Maschinenraum.BesterUeber);
         Assert.Equal("Optimierung Stufe A", mitGrenze.Bezeichnung);
         Assert.Contains(mitGrenze.Aenderungen, z => z.Contains($"Grenzen: {begrenzt} ≤ 1", StringComparison.Ordinal));
         fest.GrenzenSetzen(null);
         Assert.Equal(aufgehoben.Bester.Harte, Assert.IsType<Lenkungsstand>(fest.Lenkung).Bester.Harte);
+
+        // Weiche Grenze (Peter, 15.11.2026): Verstöße darüber zählen nach B und vor C, nicht als harte Fehler.
+        fest.WeicheGrenzenSetzen(new Dictionary<Kostenkriterium, int> { [begrenzt] = 1 });
+        Lenkungsstand weich = Assert.IsType<Lenkungsstand>(fest.Lenkung);
+        Assert.Equal(aufgehoben.Bester.Harte, weich.Bester.Harte);
+        Assert.Equal(ueber, weich.Bester.Weich);
+        Assert.Contains(weich.Aenderungen, z => z.Contains($"weiche Grenzen: {begrenzt} ≤ 1", StringComparison.Ordinal));
+        fest.WeicheGrenzenSetzen(null);
+        Assert.Equal(0, Assert.IsType<Lenkungsstand>(fest.Lenkung).Bester.Weich);
+
+        // Kette (Peter, 17.11.2026): nacheinander weniger versuchen; ein Schritt, der nicht gelingt, schließt ab, dann der nächste.
+        Kostenkriterium[] folge = [.. voll.C.Where(Stufeneinteilung.HatAnzahl).Where(k => anzahl[(int)k] >= 2).Take(2)];
+        var kette = new Kette(staffel, Berechnungsoptionen.Standard, folge, 0.05, TimeSpan.FromSeconds(10), TimeSpan.Zero);
+        kette.Pruefen(fest, TimeSpan.FromSeconds(5));
+        IReadOnlyList<Kettenschritt> schritte = kette.Schritte();
+        Assert.Equal(folge.Length, schritte.Count);
+        Assert.True(schritte[0].Aktiv);
+        Assert.NotNull(schritte[0].Start);
+        Assert.True(folge.Length < 2 || schritte[1].Start is null);
+        kette.Pruefen(fest, TimeSpan.FromSeconds(60));
+        Assert.True(kette.Schritte()[0].Fertig);
+        Assert.Equal(schritte[0].Start, kette.Schritte()[0].Start);
+        fest.WeicheGrenzenSetzen(null);
 
         // Zählt die Suche beim Glätten schon und rückt ein Kriterium von C nach B, zählt sie gleich nach der neuen Einteilung
         // weiter – kein Drängen mit den Kosten des Originals, bei dem die Inseln Verstöße in A gegen B tauschten.
@@ -230,6 +259,10 @@ public class InseloptimiererTests
         Assert.False(Stufenvergleich.Besser(new Stufenwert(0, 1, 2, 0, 0, 0), new Stufenwert(0, 1, 1, 0, 99, 0)));
         Assert.False(Stufenvergleich.Besser(new Stufenwert(0, 2, 0, 0, 0, 0), new Stufenwert(0, 1, 9, 0, 99, 0)));
 
+        // Weiche Grenzen: nach B, vor den übrigen C-Verstößen.
+        Assert.True(Stufenvergleich.Besser(new Stufenwert(0, 1, 1, 0, 99, 0, Weich: 0), new Stufenwert(0, 1, 1, 0, 0, 0, Weich: 1)));
+        Assert.False(Stufenvergleich.Besser(new Stufenwert(0, 1, 2, 0, 0, 0, Weich: 0), new Stufenwert(0, 1, 1, 0, 0, 0, Weich: 5)));
+
         // Zurückziehen beim Glätten: mit einem B-Verstoß Spielraum, A nie.
         var bezug = new Stufenwert(0, 1, 1, 0, 20, 0);
         Assert.False(Stufenvergleich.AOderBSchlechter(new Stufenwert(0, 1, 2, 0, 30, 0), bezug));
@@ -250,7 +283,7 @@ public class InseloptimiererTests
         Assert.Equal(Stufe.C, stufen[(int)Kostenkriterium.Sperrtermine]);
         Kostenkriterium[] zuerst = [Kostenkriterium.Spielverteilung, Kostenkriterium.DreiTageAbstand];
         Assert.Equal(zuerst, einteilung.C.Take(2));
-        Assert.Equal(Stufeneinteilung.AnzahlKriterien - 3, einteilung.C.Count);
+        Assert.Equal(Stufeneinteilung.AnzahlKriterien - 4, einteilung.C.Count); // ohne den ersetzten Wechsel H/A
         Assert.Contains(Kostenkriterium.Sperrtermine, einteilung.C);
         Assert.Null(Stufeneinteilung.Lesen("A:Gibtsnicht"));
         Assert.Null(Stufeneinteilung.Lesen("X:Hallenbelegung"));

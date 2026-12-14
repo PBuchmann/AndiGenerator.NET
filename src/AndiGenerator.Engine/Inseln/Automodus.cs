@@ -69,6 +69,7 @@ internal sealed class Automodus
 
     /// <summary>Das Kriterium Heimkoppel „wenn möglich“ (zählt je Mannschaft, gesteuert über das Gewicht von Heimkoppel).</summary>
     private static readonly int Weich = (int)Kostenkriterium.HeimkoppelWennMoeglich;
+    private static readonly int Serie = (int)Kostenkriterium.WechselFenster;
 
     private readonly KernPlan bewerter;
     private readonly string[] ids;
@@ -117,7 +118,7 @@ internal sealed class Automodus
     private long plaeneLetzteSuche;
     private long plaene;
     private double deutlicheKosten = -1;
-    private (int, int, int, int, int)? sucheVerstoesse;
+    private (int, int, int, int, int, int)? sucheVerstoesse;
     private int zurueckgezogen;
     private int vonInseln;
     private int vonHighs;
@@ -138,6 +139,13 @@ internal sealed class Automodus
     /// <c>null</c> = keine. Jeder Verstoß darüber zählt wie ein harter Fehler, sonst bleibt alles wie ohne Grenzen.
     /// </summary>
     private int[]? grenzen;
+
+    /// <summary>
+    /// Weiche Grenzen (Peter, 15.11.2026): je Kriterium höchstens so viele Verstöße, ohne dass A oder B schlechter werden (−1 =
+    /// keine); <c>null</c> = keine. Verstöße darüber zählen nach B und vor den übrigen C-Verstößen (<see cref="Stufenwert.Weich"/>),
+    /// und beim Glätten kommen diese Kriterien zuerst.
+    /// </summary>
+    private int[]? weicheGrenzen;
     private Kostenkriterium[] draengKriterien = [];
     private Kostenkriterium? fokus;
     private Kostenkriterium? verschoben;
@@ -166,7 +174,7 @@ internal sealed class Automodus
         einteilung = (einstellungen.AutoStufen ?? Stufeneinteilung.Standard).Vervollstaendigt();
         stufen = einteilung.AlsFeld();
         zaehlen = einstellungen.AutoZaehlen;
-        reihenfolgeC = einteilung.C.Select(k => (int)k).ToArray();
+        reihenfolgeC = ReihenfolgeC(einteilung);
         spielraum = einstellungen.AutoSpielraum;
         kostenToleranz = einstellungen.AutoKostenToleranz;
         deutlich = einstellungen.AutoDeutlich;
@@ -174,7 +182,7 @@ internal sealed class Automodus
         maxGrundlauf = einstellungen.AutoMaxGrundlauf;
         original = referenz.Optionen;
         Optionen = referenz.Optionen;
-        basisMannschaft = new int[(ids.Length * KernDefinition.AnzahlArten) + ids.Length];
+        basisMannschaft = new int[(ids.Length * KernDefinition.AnzahlArten) + (2 * ids.Length)];
         Beste = new Loesung(bewerter.AnzahlErlaubt);
         basisLoesung = new Loesung(bewerter.AnzahlErlaubt);
     }
@@ -400,7 +408,7 @@ internal sealed class Automodus
 
         einteilung = neu;
         stufen = neu.AlsFeld();
-        reihenfolgeC = neu.C.Select(k => (int)k).ToArray();
+        reihenfolgeC = ReihenfolgeC(neu);
 
         // Die Schranke gilt nur für die Rangfolge, mit der sie berechnet wurde.
         schranke = (null, null);
@@ -589,6 +597,45 @@ internal sealed class Automodus
     }
 
     /// <summary>
+    /// Übernimmt die weichen Grenzen (Peter, 15.11.2026): je Kriterium höchstens so viele Verstöße, ohne dass A oder B schlechter
+    /// werden. Verstöße darüber zählen nach B und vor den übrigen C-Verstößen; beim Glätten kommen diese Kriterien zuerst. So
+    /// fordert der normale Modus Schritt für Schritt weniger Verstöße ein (je 5 % weniger), bis es ohne Preis nicht mehr geht.
+    /// <c>null</c> oder leer hebt sie auf.
+    /// </summary>
+    /// <param name="neu">Je Kriterium die Grenze, oder <c>null</c>.</param>
+    /// <param name="jetzt">Sekunden reiner Rechenzeit.</param>
+    public void WeicheGrenzenSetzen(IReadOnlyDictionary<Kostenkriterium, int>? neu, double jetzt)
+    {
+        int[]? vorher = weicheGrenzen;
+        if (neu is not { Count: > 0 })
+        {
+            weicheGrenzen = null;
+        }
+        else
+        {
+            weicheGrenzen = Enumerable.Repeat(-1, Stufeneinteilung.AnzahlKriterien).ToArray();
+            foreach ((Kostenkriterium k, int wert) in neu)
+            {
+                weicheGrenzen[(int)k] = Math.Max(0, wert);
+            }
+        }
+
+        if ((vorher ?? []).SequenceEqual(weicheGrenzen ?? []))
+        {
+            return;
+        }
+
+        reihenfolgeC = ReihenfolgeC(einteilung);
+        Notieren(weicheGrenzen is null
+            ? $"{jetzt:0} s weiche Grenzen aufgehoben"
+            : $"{jetzt:0} s weiche Grenzen: " + string.Join(", ", Enumerable.Range(0, weicheGrenzen.Length).Where(k => weicheGrenzen[k] >= 0).Select(k => $"{(Kostenkriterium)k} ≤ {weicheGrenzen[k]}")));
+        if (!Grundlauf)
+        {
+            NeuBewertenUndDraengen();
+        }
+    }
+
+    /// <summary>
     /// Übernimmt die untere Schranke aus HiGHS: Die Stufe, die gerade gedrängt wird, endet, sobald der beste Plan bei ihr ist
     /// (sofort geprüft, ohne Stillstand abzuwarten).
     /// </summary>
@@ -742,10 +789,17 @@ internal sealed class Automodus
     private static int Gesamtschluessel(int kriterium) => -Art(kriterium) - 1;
 
     /// <summary>Gibt an, ob ein Kriterium je Mannschaft zählt und gewichtet wird (die Kostenarten und Heimkoppel „wenn möglich“).</summary>
-    private static bool JeMannschaft(int kriterium) => kriterium < KernDefinition.AnzahlArten || kriterium == Weich;
+    private static bool JeMannschaft(int kriterium) => kriterium < KernDefinition.AnzahlArten || kriterium == Weich || kriterium == Serie;
 
-    /// <summary>Die Kostenart, deren Gewicht ein Kriterium steuert (Heimkoppel „wenn möglich“: Heimkoppel).</summary>
-    private static int Art(int kriterium) => kriterium == Weich ? (int)Kostenkriterium.Heimkoppel : kriterium;
+    /// <summary>
+    /// Die Kostenart, deren Gewicht ein Kriterium steuert (Heimkoppel „wenn möglich“: Heimkoppel; Wechsel im Fenster: Wechsel H/A).
+    /// </summary>
+    private static int Art(int kriterium) => kriterium switch
+    {
+        _ when kriterium == Weich => (int)Kostenkriterium.Heimkoppel,
+        _ when kriterium == Serie => (int)Kostenkriterium.WechselHeimAuswaerts,
+        _ => kriterium,
+    };
 
     /// <summary>Schlüssel des Gewichts einer Mannschaft für ein Kriterium (Mannschaft × Kostenart).</summary>
     private static int Schluessel(int kriterium, int mannschaft) => (mannschaft * KernDefinition.AnzahlArten) + Art(kriterium);
@@ -759,6 +813,21 @@ internal sealed class Automodus
     }
 
     private static bool Anhebbar(Gewichtung g) => g is not Gewichtung.NichtBeruecksichtigen and < Gewichtung.ExtremHoch;
+
+    /// <summary>Verstöße über den Grenzen einer Liste (−1 = keine Grenze; 0 ohne Liste).</summary>
+    private static int Ueberschreitung(double[] anzahl, int[]? liste)
+    {
+        int ueber = 0;
+        for (int k = 0; k < (liste?.Length ?? 0); k++)
+        {
+            if (liste![k] >= 0 && anzahl[k] > liste[k])
+            {
+                ueber += (int)Math.Ceiling(anzahl[k] - liste[k]);
+            }
+        }
+
+        return ueber;
+    }
 
     /// <summary>
     /// Rang der wichtigsten Änderung zwischen zwei Einteilungen: 0 = in Stufe A, 1 = in Stufe B, 2 + i = beim i-ten
@@ -791,7 +860,7 @@ internal sealed class Automodus
     private Gewichtsanhebung[] Anhebungsliste()
     {
         var liste = new List<Gewichtsanhebung>();
-        foreach (Kostenkriterium k in Enum.GetValues<Kostenkriterium>().Where(k => (int)k != Weich))
+        foreach (Kostenkriterium k in Enum.GetValues<Kostenkriterium>().Where(k => (int)k != Weich && (int)k != Serie))
         {
             Vergleichen(liste, k, null, Gesamtschluessel((int)k));
             if (Stufeneinteilung.HatAnzahl(k) && (int)k < KernDefinition.AnzahlArten)
@@ -1322,38 +1391,35 @@ internal sealed class Automodus
         double[] anzahl = new double[Stufeneinteilung.AnzahlKriterien];
         double[] kosten = new double[Stufeneinteilung.AnzahlKriterien];
         Stufenwert wert = bewerter.StufenBewerten(stufen, anzahl, kosten);
-        var plan = new Auswertung(wert, gesamt, anzahl, kosten, [.. bewerter.StufenAnzahl, .. bewerter.KoppelWeich]);
+        var plan = new Auswertung(wert, gesamt, anzahl, kosten, [.. bewerter.StufenAnzahl, .. bewerter.KoppelWeich, .. bewerter.WechselFensterJe]);
         if (Grundlauf)
         {
-            return plan with { Wert = wert with { Harte = wert.Harte + Ueberschreitung(anzahl) } };
+            int ueberGrund = Ueberschreitung(anzahl);
+            return plan with { Wert = wert with { Harte = wert.Harte + ueberGrund, Ueber = ueberGrund } };
         }
 
         int ausreisser = reihenfolgeC.Sum(k => AusreisserSchluessel(k, plan).Count());
-        return plan with { Wert = wert with { Ausreisser = ausreisser, Harte = wert.Harte + Ueberschreitung(anzahl) } };
+        int ueber = Ueberschreitung(anzahl);
+        return plan with { Wert = wert with { Ausreisser = ausreisser, Harte = wert.Harte + ueber, Ueber = ueber, Weich = Ueberschreitung(anzahl, weicheGrenzen) } };
     }
+
+    /// <summary>Reihenfolge der C-Kriterien beim Glätten: die mit weicher Grenze zuerst, sonst wie in der Einteilung.</summary>
+    private int[] ReihenfolgeC(Stufeneinteilung e) =>
+        [.. e.C.Select(k => (int)k).OrderBy(k => weicheGrenzen is not null && weicheGrenzen[k] >= 0 ? 0 : 1)];
 
     /// <summary>Verstöße über den festgelegten Obergrenzen und über den Grenzen des Staffelleiters (0 ohne beide).</summary>
     private int Ueberschreitung(double[] anzahl)
     {
-        int ueber = 0;
-        foreach (int[] liste in new[] { obergrenze, grenzen }.OfType<int[]>())
-        {
-            for (int k = 0; k < liste.Length; k++)
-            {
-                if (liste[k] >= 0 && anzahl[k] > liste[k])
-                {
-                    ueber += (int)Math.Ceiling(anzahl[k] - liste[k]);
-                }
-            }
-        }
-
-        return ueber;
+        return Ueberschreitung(anzahl, obergrenze) + Ueberschreitung(anzahl, grenzen);
     }
 
     /// <summary>Stelle der Verstöße einer Mannschaft für ein Kriterium in <see cref="Auswertung.Mannschaft"/>.</summary>
-    private int Stelle(int kriterium, int mannschaft) => kriterium == Weich
-        ? (ids.Length * KernDefinition.AnzahlArten) + mannschaft
-        : (mannschaft * KernDefinition.AnzahlArten) + kriterium;
+    private int Stelle(int kriterium, int mannschaft) => kriterium switch
+    {
+        _ when kriterium == Weich => (ids.Length * KernDefinition.AnzahlArten) + mannschaft,
+        _ when kriterium == Serie => (ids.Length * (KernDefinition.AnzahlArten + 1)) + mannschaft,
+        _ => (mannschaft * KernDefinition.AnzahlArten) + kriterium,
+    };
 
     /// <summary>Gibt an, ob ein Kriterium im Plan über der Grenze des Staffelleiters liegt.</summary>
     private bool UeberGrenze(int k, Auswertung plan) => grenzen is not null && grenzen[k] >= 0 && plan.Anzahl[k] > grenzen[k];

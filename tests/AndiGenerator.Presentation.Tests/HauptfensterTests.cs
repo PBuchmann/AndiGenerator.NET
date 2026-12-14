@@ -29,6 +29,7 @@ public sealed class HauptfensterTests : IDisposable
         File.Copy(Path.Combine(Testdaten.Referenz, "datendialoge", "D01_Allgemein.xml"), datei);
         o.DateiZumOeffnen = datei;
         hf = new HauptfensterViewModel(o, () => throw new InvalidOperationException("Keine Fenster im Test"), Path.Combine(ordner, "basis"), null);
+        hf.ExpertenmodusFuerDieseSitzung();
     }
 
     public void Dispose()
@@ -321,51 +322,6 @@ public sealed class HauptfensterTests : IDisposable
         {
             hf.StoppenCommand.Execute(null);
         }
-    }
-
-    /// <summary>
-    /// Grenze des Staffelleiters je Kriterium (Peter, 09.11.2026): im Automodus in der Qualitätsansicht einstellbar, mit der Staffel
-    /// gespeichert, rot, wenn der Plan darüber liegt; leer löscht sie.
-    /// </summary>
-    /// <returns>Der Testlauf.</returns>
-    [Fact]
-    public async Task Grenze_je_Kriterium_wird_in_der_Qualitaetsansicht_gesetzt_und_gespeichert()
-    {
-        await OeffnenAsync();
-        hf.AutomodusCommand.Execute(null);
-        hf.QualitaetsansichtCommand.Execute(null);
-        QualitaetAnsichtViewModel qualitaet = Assert.Single(Ansichten<QualitaetAnsichtViewModel>());
-        Assert.True(qualitaet.Bearbeitbar);
-        Assert.DoesNotContain(qualitaet.Zeilen, z => z.Kriterium is null && z.HatGrenze);
-        Qualitaetszeile zeile = qualitaet.Zeilen.First(z => z.HatGrenze && int.TryParse(z.Verstoesse.Split(' ')[0], out int n) && n > 0);
-        Kostenkriterium kriterium = zeile.Kriterium!.Value;
-
-        string aenderungen = Path.ChangeExtension(datei, ".modifications");
-        string gespeichert = "kriteriengrenzen=\"" + kriterium + "=0\"";
-        async Task<bool> Gespeichert() => File.Exists(aenderungen) && (await File.ReadAllTextAsync(aenderungen)).Contains(gespeichert, StringComparison.Ordinal);
-
-        // Gespeichert wird im Hintergrund, danach erst übernimmt der Automodus die Grenze und die Ansicht zeigt sie: auf beides warten.
-        bool Ueber() => qualitaet.Zeilen.First(z => z.Kriterium == kriterium).UeberGrenze;
-        zeile.Grenze = "0";
-        for (int i = 0; i < 400 && !(await Gespeichert() && Ueber()); i++)
-        {
-            await Task.Delay(50);
-        }
-
-        Assert.True(await Gespeichert());
-        Qualitaetszeile neu = qualitaet.Zeilen.First(z => z.Kriterium == kriterium);
-        Assert.Equal("0", neu.Grenze);
-        Assert.True(neu.UeberGrenze);
-
-        neu.Grenze = "keine Zahl";
-        for (int i = 0; i < 400 && (await Gespeichert() || Ueber()); i++)
-        {
-            await Task.Delay(50);
-        }
-
-        Assert.False(await Gespeichert());
-        Assert.Equal(string.Empty, qualitaet.Zeilen.First(z => z.Kriterium == kriterium).Grenze);
-        Assert.False(qualitaet.Zeilen.First(z => z.Kriterium == kriterium).UeberGrenze);
     }
 
     [Fact]
@@ -1033,6 +989,7 @@ public sealed class HauptfensterTests : IDisposable
         Assert.True(hf.HatZuletzt);
 
         using var zweites = new HauptfensterViewModel(o, () => throw new InvalidOperationException("Keine Fenster im Test"), Path.Combine(ordner, "basis"), null);
+        zweites.ExpertenmodusFuerDieseSitzung();
         Assert.Equal(zeile.Pfad, Assert.Single(zweites.Zuletzt).Pfad);
         await zweites.ZuletztOeffnenCommand.ExecuteAsync(zeile.Pfad);
         Assert.True(zweites.IstGeoeffnet);

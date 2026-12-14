@@ -12,6 +12,9 @@ internal sealed partial class RefMannschaft
     private const int MaxMannschaft = 30;
     private const int MaxRunde = 10;
 
+    /// <summary>So viele Spiele darf der Abstand von Hin- und Rückspiel vom Ideal abweichen (wie im Diagramm).</summary>
+    private const int SollspanneHinRueck = 2;
+
     /// <summary>Original <c>CalculateKosten</c>: alle Kostenarten.</summary>
     public void KostenBerechnen(RefPlan plan, RefMannschaftsKosten kosten, bool meldungen)
     {
@@ -124,6 +127,32 @@ internal sealed partial class RefMannschaft
 
         (int echt, double wert, double mittel) = MaxAbweichung(werte, 2, 1);
         kosten.Werte[(int)art].Anzahl = echt;
+        if (kosten.Fundstellen is not null)
+        {
+            // Saisonmatrix (Peter, 28.11.2026): Paarungen, deren Hin- und Rückspiel mehr als zwei Spiele vom Ideal (Spiele je Runde)
+            // abweichen – dieselbe Grenze wie das grüne Band im Diagramm „Abstand Hin-/Rückspiel“.
+            double ideal = (double)Spiele.Count(s => !s.NichtNotwendig) / Math.Max(1, plan.Runden.Count);
+            for (int j = 0; j < plan.Mannschaften.Count; j++)
+            {
+                if (j == Index || positionen[j] is null)
+                {
+                    continue;
+                }
+
+                for (int i = 0; i < positionen[j].Count - 1; i++)
+                {
+                    int abstand = positionen[j][i + 1] - positionen[j][i];
+                    if (Math.Abs(abstand - ideal) > SollspanneHinRueck)
+                    {
+                        RefSpiel hin = Spiele[positionen[j][i]];
+                        RefSpiel rueck = Spiele[positionen[j][i + 1]];
+                        string wie = abstand < ideal ? "schon" : "erst";
+                        kosten.Fund(art, hin.Datum, rueck.Datum, string.Create(System.Globalization.CultureInfo.GetCultureInfo("de-DE"), $"Rückspiel gegen {plan.Mannschaften[j].TeamName} {wie} {abstand} Spiele nach dem Hinspiel (ideal {ideal:0.#})"));
+                    }
+                }
+            }
+        }
+
         if (meldungen)
         {
             kosten.Meldungen.Add("Maximale Abweichung Reihenfolge Heim- und Auswärtsspiel: " + Zahl(echt));
@@ -173,6 +202,7 @@ internal sealed partial class RefMannschaft
             {
                 wert += faktor * (diff / Math.Pow(ziel, 1.25));
                 anzahl++;
+                kosten.Fund(art, Spiele[i].Datum, Spiele[i].Datum, $"gegen {Gegner(Spiele[i]).TeamName} zu spät in der Runde (Setzliste)");
                 if (meldungen)
                 {
                     // Nicht im Original (dort ohne Meldung): Je Spiel, das zu spät gegen einen weit entfernten Gegner liegt.
@@ -235,6 +265,7 @@ internal sealed partial class RefMannschaft
             if (anzahl < zeit.AnzahlSpiele && !(zeit.AnzahlSpiele == 1 && ReferenceEquals(plan.SpielfreieMannschaft(zeit), this)))
             {
                 kosten.Werte[(int)art].Anzahl += zeit.AnzahlSpiele - anzahl;
+                kosten.Fund(art, zeit.Von, zeit.Bis, $"{zeit.AnzahlSpiele - anzahl} Spiel(e) zu wenig vom {DelphiDatum.Text(zeit.Von)} bis {DelphiDatum.Text(zeit.Bis)}");
                 if (meldungen)
                 {
                     kosten.Meldungen.Add($"{zeit.AnzahlSpiele - anzahl} Spiel(e) zu wenig vom {DelphiDatum.Text(zeit.Von)} - {DelphiDatum.Text(zeit.Bis)}");
@@ -295,6 +326,7 @@ internal sealed partial class RefMannschaft
                     {
                         gleich++;
                         kosten.Werte[(int)art].Anzahl++;
+                        kosten.Fund(art, Spiele[i].Datum, Spiele[i].Datum, heim ? $"{gleich + 1}. Heimspiel hintereinander" : $"{gleich + 1}. Auswärtsspiel hintereinander");
                         wert += Math.Pow(gleich, 4);
                     }
                 }
@@ -343,6 +375,7 @@ internal sealed partial class RefMannschaft
                 if (heim != zielHeim)
                 {
                     heimrechtFehler++;
+                    kosten.Fund(art, spiel.Datum, spiel.Datum, zielHeim ? $"gegen {Gegner(spiel).TeamName} sollte ein Heimspiel sein (Heimrecht)" : $"bei {Gegner(spiel).TeamName} sollte ein Auswärtsspiel sein (Heimrecht)");
                     if (meldungen)
                     {
                         kosten.Meldungen.Add(spiel.Text() + (zielHeim ? " sollte ein Heimspiel sein" : " sollte ein Auswärtsspiel sein"));
@@ -588,6 +621,7 @@ internal sealed partial class RefMannschaft
                 && !ReferenceEquals(Spiele[i + 1], GekoppeltesSpiel(i)))
             {
                 kosten.Werte[(int)art].Anzahl++;
+                kosten.Fund(art, Spiele[i].Datum, Spiele[i + 1].Datum, $"zwei Spiele in einer Woche ({DelphiDatum.Text(Spiele[i].Datum)} und {DelphiDatum.Text(Spiele[i + 1].Datum)})");
                 if (meldungen)
                 {
                     kosten.Meldungen.Add($"Zwei Spiele die Woche: {DelphiDatum.Text(Spiele[i].Datum)} - {DelphiDatum.Text(Spiele[i + 1].Datum)}");
@@ -615,6 +649,7 @@ internal sealed partial class RefMannschaft
             {
                 kosten.Werte[(int)art].Anzahl++;
                 wert += Math.Pow(4.0 / (tage + 1), fehlerPotenz);
+                kosten.Fund(art, Spiele[i].Datum, Spiele[i + 1].Datum, $"nur {tage} Tage zwischen zwei Spielen ({DelphiDatum.Text(Spiele[i].Datum)} und {DelphiDatum.Text(Spiele[i + 1].Datum)})");
                 if (meldungen)
                 {
                     kosten.Meldungen.Add($"Weniger als drei Tage Abstand: {DelphiDatum.Text(Spiele[i].Datum)} - {DelphiDatum.Text(Spiele[i + 1].Datum)}");
@@ -724,6 +759,7 @@ internal sealed partial class RefMannschaft
             if (fehlend > 0)
             {
                 kosten.Werte[(int)art].Anzahl += fehlend;
+                kosten.Fund(art, datum, datum, "kein gleichzeitiges Heimspiel der Vereinsmannschaften");
                 if (meldungen)
                 {
                     kosten.Meldungen.Add("Kein gleichzeitiges Heimspiel: " + DelphiDatum.Text(datum));
@@ -758,6 +794,11 @@ internal sealed partial class RefMannschaft
             kosten.Meldungen.AddRange(verletzt.Select(t => "Sperrtermin wurde verletzt: " + DelphiDatum.Text(t)));
         }
 
+        foreach (double tag in verletzt)
+        {
+            kosten.Fund(art, tag, tag, "Spiel an einem Sperrtermin");
+        }
+
         kosten.Werte[(int)art].Anzahl = verletzt.Count;
         double wert = verletzt.Count * 1.0 / Sperrtermine.Count * 20.0;
         wert *= plan.AnzahlWunschtage() * 1.0 / 50.0;
@@ -775,12 +816,13 @@ internal sealed partial class RefMannschaft
         kosten.Werte[(int)art].AllCount = Ausweichtermine.Count;
         if (Ausweichtermine.Count > 0)
         {
-            foreach (RefSpiel spiel in Spiele.Where(s => ReferenceEquals(s.Heim, this) && plan.IstInZuPlanenderRunde(s.Datum) && IstAusweichtermin(DelphiDatum.Trunc(s.Datum))))
+            foreach (double datum in Spiele.Where(s => ReferenceEquals(s.Heim, this) && plan.IstInZuPlanenderRunde(s.Datum) && IstAusweichtermin(DelphiDatum.Trunc(s.Datum))).Select(s => s.Datum))
             {
                 kosten.Werte[(int)art].Anzahl++;
+                kosten.Fund(art, datum, datum, "Heimspiel auf einem Ausweichtermin");
                 if (meldungen)
                 {
-                    kosten.Meldungen.Add("Ausweichtermin wurde verwendet: " + DelphiDatum.Text(spiel.Datum));
+                    kosten.Meldungen.Add("Ausweichtermin wurde verwendet: " + DelphiDatum.Text(datum));
                 }
             }
         }
@@ -803,6 +845,7 @@ internal sealed partial class RefMannschaft
             if (belegung >= spiel.DatumMaxHeim)
             {
                 kosten.Werte[(int)art].Anzahl += belegung - spiel.DatumMaxHeim + 1;
+                kosten.Fund(art, spiel.Datum, spiel.Datum, "Halle schon belegt");
                 if (meldungen)
                 {
                     kosten.Meldungen.Add($"Halle belegt von {string.Join(", ", belegtVon!)}: {DelphiDatum.Text(spiel.Datum)}");
@@ -829,6 +872,7 @@ internal sealed partial class RefMannschaft
             {
                 kosten.Werte[(int)art].Anzahl += anzahl;
                 wert += Math.Pow(anzahl, 3);
+                kosten.Fund(art, datum, datum, "gleichzeitig mit einer Vereinsmannschaft (Spieler fehlen)");
                 if (meldungen)
                 {
                     kosten.Meldungen.Add("Parallele Spiele: " + DelphiDatum.Text(datum));
@@ -863,6 +907,11 @@ internal sealed partial class RefMannschaft
         }
 
         kosten.Werte[(int)art].Anzahl = verletzt.Count;
+        foreach (RefSpiel s in verletzt)
+        {
+            kosten.Fund(art, s.Datum, s.Datum, $"unter der Woche bei {s.Heim.TeamName} (60-km-Regel)");
+        }
+
         if (meldungen)
         {
             kosten.Meldungen.AddRange(verletzt.Select(s => $"60km Regel nicht beachtet: {DelphiDatum.Text(s.Datum)} beim {s.Heim.TeamName}"));

@@ -22,6 +22,15 @@ internal sealed partial class KernPlan
     /// <summary>Ein Spieltag gilt als zu lang ab dieser Dauer (Tage, auf 10 Mannschaften bezogen wie im Original).</summary>
     internal const double SpieltagTage = 6.0;
 
+    /// <summary>So viele Spiele darf der Abstand von Hin- und Rückspiel vom Ideal abweichen (wie das grüne Band im Diagramm).</summary>
+    internal const int SollspanneHinRueck = 2;
+
+    /// <summary>
+    /// So viele Kalenderwochen umfasst ein Fenster des Heim/Auswärts-Wechsels (<see cref="Inseln.Kostenkriterium.WechselFenster"/>):
+    /// die Woche selbst und vier davor – so zählt auch eine Pause von drei Wochen zwischen zwei Heimspielen.
+    /// </summary>
+    internal const int FensterWochen = 5;
+
     /// <summary>Zählt die Verstöße der Kriterien ohne Anzahl im Original.</summary>
     /// <param name="meldungen">Auch die Meldungen dazu (für die Qualitätsansicht).</param>
     /// <returns>Die Anzahlen (und Meldungen).</returns>
@@ -48,9 +57,13 @@ internal sealed partial class KernPlan
         }
 
         int[] zuschlag = new int[D.N];
+        int[] hinRueck = new int[D.N];
+        int[] serien = new int[D.N];
         for (int t = 0; t < D.N; t++)
         {
             zuschlag[t] = Wechselzuschlag(t);
+            hinRueck[t] = HinRueckAusserhalb(t);
+            serien[t] = WechselFenster(t);
         }
 
         (int laenge, int ueberlappung, bool letzteLaenge, bool letzteUeberlappung, List<string> spieltage, List<string> letzter, List<int> zuLang, List<int> ueberlappend) = Spieltage(meldungen);
@@ -68,7 +81,9 @@ internal sealed partial class KernPlan
             zuLang,
             ueberlappend,
             zuschlag,
-            koppeln);
+            koppeln,
+            hinRueck,
+            serien);
     }
 
     /// <summary>Je Mannschaft die Heimkoppel getrennt nach „unbedingt“ und „wenn möglich“ (leer, wenn die Kostenart nicht zählt).</summary>
@@ -152,6 +167,139 @@ internal sealed partial class KernPlan
         }
 
         return (pausen, laenge, ueberlappung, letzteLaenge, letzteUeberlappung, zuschlag);
+    }
+
+    /// <summary>
+    /// Die Gegner einer Mannschaft, bei denen Hin- und Rückspiel mehr als zwei Spiele vom Ideal (Spiele je Runde) entfernt liegen
+    /// (Peter, 28.11.2026; <see cref="Zusatzverstoesse.HinRueckAusserhalb"/>). Abstände in eigenen Spielen wie
+    /// <c>AbstandHeimAuswaerts</c>; ohne Rückspiele 0.
+    /// </summary>
+    /// <param name="t">Die Mannschaft.</param>
+    /// <returns>Anzahl.</returns>
+    public int HinRueckAusserhalb(int t)
+    {
+        if (D.Rundenplanung is Domain.Optionen.Rundenplanung.Halbrunde or Domain.Optionen.Rundenplanung.NurVorrunde or Domain.Optionen.Rundenplanung.Corona && !D.Doppelrunde)
+        {
+            return 0;
+        }
+
+        Array.Clear(positionenAnzahl);
+        int[] liste = Spiele[t];
+        int notwendig = 0;
+        for (int i = 0; i < SpieleAnzahl[t]; i++)
+        {
+            if (!NichtNotwendig[liste[i]])
+            {
+                notwendig++;
+            }
+
+            if (Datum[liste[i]] == 0.0)
+            {
+                continue;
+            }
+
+            int gegner = Gegner(t, liste[i]);
+            if (positionenAnzahl[gegner] >= MaxRunde - 1)
+            {
+                continue;
+            }
+
+            positionen[(gegner * MaxRunde) + positionenAnzahl[gegner]] = i;
+            positionenAnzahl[gegner]++;
+        }
+
+        double ideal = (double)notwendig / Math.Max(1, D.Runden.Length);
+        int anzahl = 0;
+        for (int j = 0; j < D.N; j++)
+        {
+            for (int i = 0; j != t && i < positionenAnzahl[j] - 1; i++)
+            {
+                int abstand = positionen[(j * MaxRunde) + i + 1] - positionen[(j * MaxRunde) + i];
+                if (Math.Abs(abstand - ideal) > SollspanneHinRueck)
+                {
+                    anzahl++;
+                }
+            }
+        }
+
+        return anzahl;
+    }
+
+    /// <summary>
+    /// Der Heim/Auswärts-Wechsel einer Mannschaft im Fenster (Peter, 01.12.2026, <see cref="Zusatzverstoesse.WechselFenster"/>):
+    /// je Kalenderwoche (Montag bis Sonntag) ihre Heimtermine minus Auswärtstermine (aktive Spiele; gekoppelte Spiele sind ein
+    /// Termin, wie beim Wechsel H/A). Für jede Woche mit Heimtermin zählt der größte Heimüberschuss über 1 in einem Fenster aus
+    /// dieser und bis zu <see cref="FensterWochen"/> − 1 Wochen davor, ebenso für Auswärtstermine. Bei wöchentlichen Spielen: H A H A
+    /// zählt 0, H H 1, H H H 3 (1 + 2), H H A A 2; H, drei Wochen spielfrei, H zählt 1. Wochen statt Tage, damit HiGHS es genau so
+    /// rechnen kann (Kreisklassen spielen auch unter der Woche).
+    /// </summary>
+    /// <param name="t">Die Mannschaft.</param>
+    /// <returns>Die Verstöße.</returns>
+    public int WechselFenster(int t)
+    {
+        int[] liste = Spiele[t];
+        int anzahl = SpieleAnzahl[t];
+        Span<int> wochen = stackalloc int[anzahl];
+        Span<int> heim = stackalloc int[anzahl];
+        Span<int> auswaerts = stackalloc int[anzahl];
+        int n = 0;
+        for (int i = 0; i < anzahl; i++)
+        {
+            int spiel = liste[i];
+            if (!Aktiv(spiel) || (i > 0 && liste[i - 1] == Gekoppelt(t, i)))
+            {
+                continue;
+            }
+
+            int woche = (Tag[spiel] + 5) / 7;
+            if (n == 0 || wochen[n - 1] != woche)
+            {
+                wochen[n] = woche;
+                heim[n] = 0;
+                auswaerts[n] = 0;
+                n++;
+            }
+
+            if (Heim[spiel] == t)
+            {
+                heim[n - 1]++;
+            }
+            else
+            {
+                auswaerts[n - 1]++;
+            }
+        }
+
+        int verstoesse = 0;
+        for (int w = 0; w < n; w++)
+        {
+            int summe = 0;
+            int heimUeber = 0;
+            int auswaertsUeber = 0;
+            for (int w1 = w; w1 >= 0 && wochen[w] - wochen[w1] < FensterWochen; w1--)
+            {
+                summe += heim[w1] - auswaerts[w1];
+                heimUeber = Math.Max(heimUeber, summe - 1);
+                auswaertsUeber = Math.Max(auswaertsUeber, -summe - 1);
+            }
+
+            verstoesse += (heim[w] > 0 ? heimUeber : 0) + (auswaerts[w] > 0 ? auswaertsUeber : 0);
+        }
+
+        return verstoesse;
+    }
+
+    /// <summary>Summe von <see cref="WechselFenster(int)"/> über alle Mannschaften.</summary>
+    /// <returns>Die Verstöße.</returns>
+    public int WechselFenster()
+    {
+        int summe = 0;
+        for (int t = 0; t < D.N; t++)
+        {
+            summe += WechselFenster(t);
+        }
+
+        return summe;
     }
 
     /// <summary>

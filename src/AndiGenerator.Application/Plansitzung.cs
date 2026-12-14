@@ -38,21 +38,22 @@ public sealed class Plansitzung
     private (DateTime Geaendert, DatenKnoten Knoten)? import;
     private bool standardKriterienstufen;
 
-    private Plansitzung(string pfad, DatenKnoten stand, bool istClickTt, bool ersterStart, string basisordner, string? uebernahmeAus)
+    private Plansitzung(string pfad, DatenKnoten stand, bool istClickTt, bool ersterStart, string basisordner, string? uebernahmeAus, bool nurImSpeicher = false)
     {
         Pfad = pfad;
         this.stand = stand;
         IstClickTtDatei = istClickTt;
         ErsterStart = ersterStart;
-        Staffel = StaffelAbbildung.AusPlanDaten(stand);
+        NurImSpeicher = nurImSpeicher;
+        Staffel = Abbilden(stand);
         Staffelordner = Persistence.Gemeinsam.Staffelordner.Pfad(basisordner, Staffel.Name, Staffel.Beginn);
-        if (uebernahmeAus is not null && !Directory.Exists(Staffelordner))
+        if (!nurImSpeicher && uebernahmeAus is not null && !Directory.Exists(Staffelordner))
         {
             UebernommenAus = Uebernehmen(Persistence.Gemeinsam.Staffelordner.Pfad(uebernahmeAus, Staffel.Name, Staffel.Beginn), Staffelordner);
         }
 
         string optionsdatei = Path.Combine(Staffelordner, OptionenDatei.Dateiname);
-        Optionen = MitHalbrunde(File.Exists(optionsdatei) ? OptionenDatei.Laden(optionsdatei) : Berechnungsoptionen.Standard);
+        Optionen = MitHalbrunde(!nurImSpeicher && File.Exists(optionsdatei) ? OptionenDatei.Laden(optionsdatei) : Berechnungsoptionen.Standard);
     }
 
     /// <summary>Pfad der geöffneten Datei.</summary>
@@ -63,6 +64,24 @@ public sealed class Plansitzung
 
     /// <summary>click-TT-Datei ohne <c>.modifications</c>: das Original startet dann den Erststart-Assistenten.</summary>
     public bool ErsterStart { get; }
+
+    /// <summary>
+    /// Holt einen Wert, der angibt, ob die Sitzung nur mit den Daten arbeitet, die beim Öffnen importiert wurden (normaler
+    /// Modus, Peter 17.11.2026): Sie liest die gespeicherten Optionen nicht (die <c>.modifications</c> nur, wenn sie zum Import
+    /// gehören, Peter 23.11.2026), verwendet immer die Standardoptionen, plant immer die ganze Runde neu (ohne den bestehenden Spielplan aus click-TT) und schreibt Änderungen
+    /// an Daten und Optionen nicht in Dateien – die Daten des Expertenmodus bleiben unberührt. Gemerkte Pläne (das Ergebnis)
+    /// werden weiter im Staffelordner gespeichert.
+    /// </summary>
+    public bool NurImSpeicher { get; }
+
+    /// <summary>Holt einen Wert, der angibt, ob der normale Modus die Korrekturen aus dem Expertenmodus übernommen hat.</summary>
+    public bool KorrekturenUebernommen { get; private init; }
+
+    /// <summary>
+    /// Holt, was der normale Modus mit den Korrekturen aus dem Expertenmodus gemacht hat („übernommen“ oder warum nicht);
+    /// leer, wenn es keine gibt oder die Sitzung im Expertenmodus läuft.
+    /// </summary>
+    public string Korrekturhinweis { get; private init; } = string.Empty;
 
     /// <summary>Die Staffel (Stammdaten mit allen Änderungen; bestehender Plan = „in Click-TT vorhandener Plan“).</summary>
     public Staffel Staffel { get; private set; }
@@ -187,6 +206,53 @@ public sealed class Plansitzung
     }
 
     /// <summary>
+    /// Öffnet eine click-TT-Exportdatei oder eine eigene Plandatei nur mit ihrem Inhalt (normaler Modus, siehe
+    /// <see cref="NurImSpeicher"/>): ohne gespeicherte Optionen, ohne bestehenden Spielplan. Die Korrekturen aus dem
+    /// Expertenmodus (<c>.modifications</c>) gelten mit, wenn sie zu diesem Import gehören (<see cref="Korrekturabgleich"/>);
+    /// sonst bleiben sie unberücksichtigt, und <see cref="Korrekturhinweis"/> sagt warum.
+    /// </summary>
+    /// <param name="pfad">Pfad der Datei.</param>
+    /// <param name="basisordner">Basis der Staffelordner (für das Ergebnis); <c>null</c> = <c>%LOCALAPPDATA%</c> wie im Original.</param>
+    /// <returns>Die geöffnete Staffel.</returns>
+    /// <exception cref="ClickTtFormatException">Die click-TT-Datei ist ungültig.</exception>
+    /// <exception cref="PlanDatenFormatException">Die Plandatei ist ungültig.</exception>
+    public static Plansitzung OeffnenNurImport(string pfad, string? basisordner = null)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(pfad);
+        string basis = basisordner ?? Persistence.Gemeinsam.Staffelordner.StandardBasis();
+        bool clickTt = ClickTtLeser.IstClickTtDatei(pfad);
+        DatenKnoten stand = clickTt ? ClickTtNachPlanDaten.Laden(pfad) : PlanDatenDatei.Laden(pfad);
+        string modifikationen = ModifikationenPfad(pfad);
+        string hinweis = string.Empty;
+        bool uebernommen = false;
+        if (clickTt && File.Exists(modifikationen))
+        {
+            DatenKnoten korrekturen = PlanDatenDatei.Laden(modifikationen);
+            if (Korrekturabgleich.Grund(stand, korrekturen) is string grund)
+            {
+                hinweis = grund;
+            }
+            else
+            {
+                // Nur die Daten: Einteilung und Grenzen der Kriterien gehören zur Planung im Expertenmodus.
+                string stufen = stand.Lesen(StaffelAbbildung.KriterienAttribut);
+                string grenzen = stand.Lesen(StaffelAbbildung.GrenzenAttribut);
+                stand.Zusammenfuehren(korrekturen);
+                stand.Setzen(StaffelAbbildung.KriterienAttribut, stufen);
+                stand.Setzen(StaffelAbbildung.GrenzenAttribut, grenzen);
+                uebernommen = true;
+                hinweis = "Korrekturen aus dem Expertenmodus übernommen";
+            }
+        }
+
+        return new Plansitzung(pfad, stand, clickTt, ersterStart: clickTt && !uebernommen, basis, uebernahmeAus: null, nurImSpeicher: true)
+        {
+            KorrekturenUebernommen = uebernommen,
+            Korrekturhinweis = hinweis,
+        };
+    }
+
+    /// <summary>
     /// Legt eine leere eigene Plandatei zur komplett manuellen Eingabe an (Original <c>MenuNewClick</c>:
     /// <c>&lt;andigenerator&gt;&lt;plan/&gt;&lt;/andigenerator&gt;</c>). Eine vorhandene Datei wird wie im Original überschrieben.
     /// </summary>
@@ -218,8 +284,12 @@ public sealed class Plansitzung
     public void DatenUebernehmen(Datenbearbeitung bearbeitung)
     {
         ArgumentNullException.ThrowIfNull(bearbeitung);
-        Staffel neu = StaffelAbbildung.AusPlanDaten(bearbeitung.Arbeitsstand);
-        if (IstClickTtDatei)
+        Staffel neu = Abbilden(bearbeitung.Arbeitsstand);
+        if (NurImSpeicher)
+        {
+            // Normaler Modus: nur in dieser Sitzung, nichts in Dateien.
+        }
+        else if (IstClickTtDatei)
         {
             DatenKnoten differenz = DatenKnoten.Differenz(bearbeitung.Arbeitsstand, Import().Kopie());
             PlanDatenDatei.Speichern(ModifikationenPfad(Pfad), differenz);
@@ -280,6 +350,11 @@ public sealed class Plansitzung
         ArgumentNullException.ThrowIfNull(neu);
         Directory.CreateDirectory(Staffelordner);
         Optionen = MitHalbrunde(neu);
+        if (NurImSpeicher)
+        {
+            return;
+        }
+
         OptionenDatei.Speichern(Path.Combine(Staffelordner, OptionenDatei.Dateiname), Optionen);
     }
 
@@ -298,6 +373,14 @@ public sealed class Plansitzung
     public Rundenvorschlag RundeVorschlagen(DateOnly heute)
     {
         if (VorgegebeneRundenplanung is not null)
+        {
+            return Rundenvorschlag.Keiner;
+        }
+
+        // Normaler Modus: immer die ganze Runde, auch wenn ein Teil der Zeit schon vorbei ist (Peter, 17.11.2026). Eine kurze
+        // Saison (unter sechs Monaten) ist dagegen von Natur aus eine Halbrunde.
+        bool kurz = Staffel.Beginn is DateOnly b && Staffel.Ende is DateOnly e && Math.Abs(e.DayNumber - b.DayNumber) < 6 * 30;
+        if (NurImSpeicher && !kurz)
         {
             return Rundenvorschlag.Keiner;
         }
@@ -445,6 +528,12 @@ public sealed class Plansitzung
     public IReadOnlyList<string> Meldungen(IReadOnlyList<Spiel> spiele, string mannschaftsName, MannschaftsKostenart art) =>
         Referenzbewertung.Meldungen(Staffel with { BestehenderSpielplan = spiele }, Optionen, mannschaftsName, art);
 
+    /// <summary>Wo die Verstöße des Plans liegen: je Mannschaft und Kostenart die betroffenen Tage (Saisonmatrix).</summary>
+    /// <param name="spiele">Spiele des Plans.</param>
+    /// <returns>Die Fundstellen.</returns>
+    public IReadOnlyList<Fundstelle> Fundstellen(IReadOnlyList<Spiel> spiele) =>
+        Referenzbewertung.Fundstellen(Staffel with { BestehenderSpielplan = spiele }, Optionen);
+
     /// <summary>Meldungen aller Mannschaften zu einer Kostenart (Einzelheiten eines Kriteriums in der Qualitätsansicht).</summary>
     /// <param name="spiele">Spiele des Plans.</param>
     /// <param name="art">Kostenart.</param>
@@ -573,6 +662,13 @@ public sealed class Plansitzung
     }
 
     /// <summary>Setzt die vom Klassennamen vorgegebene Halbrunde in die Optionen ein.</summary>
+    /// <summary>Die Staffel zu den Daten; im normalen Modus ohne den bestehenden Spielplan (die ganze Runde wird neu geplant).</summary>
+    private Staffel Abbilden(DatenKnoten daten)
+    {
+        Staffel staffel = StaffelAbbildung.AusPlanDaten(daten);
+        return NurImSpeicher ? staffel with { BestehenderSpielplan = [] } : staffel;
+    }
+
     private Berechnungsoptionen MitHalbrunde(Berechnungsoptionen optionen) =>
         VorgegebeneRundenplanung is Rundenplanung runde ? optionen with { Rundenplanung = runde } : optionen;
 

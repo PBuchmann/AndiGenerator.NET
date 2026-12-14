@@ -65,7 +65,7 @@ public static class Diagrammauswertung
                 Anzahl(m, MannschaftsKostenart.DreiTageAbstand),
                 Anzahl(m, MannschaftsKostenart.ZweiSpieleProWoche),
                 pausen && t < zusatz!.Spielverteilung.Count ? zusatz.Spielverteilung[t] : null,
-                Anzahl(m, MannschaftsKostenart.AbstandHeimAuswaerts),
+                optionen.Fuer(MannschaftsKostenart.AbstandHeimAuswaerts) == Gewichtung.NichtBeruecksichtigen ? null : bewertung.AbstandAnzahl(t),
                 Anzahl(m, MannschaftsKostenart.Setzliste),
                 zeiten.Select(z => (DelphiDatum.ZuDateTime(z.Start), DelphiDatum.ZuDateTime(z.Ende))).ToList());
         }

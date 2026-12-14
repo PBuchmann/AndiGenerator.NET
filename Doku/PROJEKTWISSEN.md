@@ -29,7 +29,8 @@ Entscheidungen mit Begründung stehen ausführlich im [MIGRATIONSPLAN](MIGRATION
   für normale Klassenleiter; Seltenes hinter das Menü.
 - Neue Kriterien oder Zählweisen, die das Original nicht hat, gehören nur in den Automodus (Peter, 27.10.2026): keine
   neue Kostenart, keine Gewichtung, die Kostenoptimierung bleibt wie im Original – zählen wie die Zusatzanzahlen
-  (`KernPlan.ZusatzZaehlen`). Beispiel: Wechsel H/A zählt steigend (29.10.2026, Zuschlag `Wechselzuschlag`). Die
+  (`KernPlan.ZusatzZaehlen`). Beispiele: Wechsel H/A zählt steigend (29.10.2026, Zuschlag `Wechselzuschlag`); Abstand
+  H/A zählt die Gegner außerhalb des Solls (Ideal ± 2 Spiele, 28.11.2026, `HinRueckAusserhalb`, auch im HiGHS-Modell). Die
   Heim/Auswärts-Bilanz (27.10.) war ein Irrweg und ist entfernt: kein Stellvertreter für den Wechsel, in B schädlich; ohne
   sie und mit steigendem Wechsel −22 % Güte in 6 Klassen. Lehre: einen Stellvertreter erst messen, bevor er in B kommt.
 - **Einfacher Modus (Peter, 28.10.2026):** nicht „der beste Plan“, sondern der beste für die gewählten Kriterien. Der
@@ -37,11 +38,34 @@ Entscheidungen mit Begründung stehen ausführlich im [MIGRATIONSPLAN](MIGRATION
   aus. Bewertung nach Gruppen statt A/B/C, Wünsche der Vereine nie opfern, Auffälligkeit zählt (mehrfach zu Hause > etwas
   schlechtere Verteilung). Oberfläche später anschaulich als „Wippe“ (Gruppe drücken → andere gehen hoch), Diagramme schnell
   einblendbar – keine Gruppen in Zeilen. MIGRATIONSPLAN Abschnitt 14.
-- **Normaler Modus = geführte Planung mit dem Automodus (Peter, 10.11.2026):** Der Klassenleiter plant ein- bis zweimal im
-  Jahr; er soll in 3–5 Minuten einen Plan haben und überzeugt sein, dass er seinen Wünschen entspricht. Keine Einrichtung nach
-  dem Öffnen (Vorschläge übernehmen, „Einstellungen durchgehen“ auf Wunsch), sofort der Automodus, die Oberfläche wie ein
-  Experte, der erklärt: Schritte, Rat in Sätzen, je Kriterium was bewiesen ist, Erklärung mit Diagramm, „Verbessern“ als
-  Grenze je Kriterium mit sichtbarem Preis. Der Automodus selbst bleibt unverändert (Peter: er funktioniert gut).
+- **Normaler Modus = Varianten zur Wahl (Peter, 15.11.2026; vorher 10.11. geführt Stufe für Stufe):** Der Klassenleiter
+  plant ein- bis zweimal im Jahr; er soll in etwa 5 Minuten einen Plan haben und überzeugt sein, dass er seinen Wünschen
+  entspricht. Keine Einrichtung nach dem Öffnen. Erst HiGHS, dann mehrere Läufe gleichzeitig; die Varianten stehen in einer
+  Tabelle (Peter mag Tabellen lieber als Karten); danach je Kriterium „weniger“ (weiche Grenze in 5-%-Schritten, ohne Nachteil),
+  Grenze weich/hart, wichtiger machen, länger rechnen; jeder Schritt ein Stand. Für den Klassenleiter keine internen Begriffe
+  („herausfordern“) – Knöpfe sagen, was er davon hat („Weniger Wechselverletzungen“).
+- **Normaler Modus = Rechnen, dann Bewertung mit Diagrammen (Peter, 23.11.2026):** Varianten-Tabelle und Weiterarbeiten
+  entfallen; nach „Gut genug“, „Fertig“ oder dem Ende der Suche kommt gleich die Bewertung. Die Diagramme stehen dort groß;
+  je Diagramm lassen sich seine Kriterien nachoptimieren („so lange, bis es mir gefällt“) – nur übernehmen, wenn das
+  Kriterium wirklich weniger Verstöße hat (Muss und Soll nicht schlechter, Erreichtes bleibt als weiche Grenze).
+  Jedes Kriterium wird begründet (bewiesen / ausgeschöpft / nur im Tausch / noch offen). Das Nachoptimieren Schritt für
+  Schritt ist durch den Stern ersetzt (siehe unten).
+- **Normaler Modus = Automodus (Peter, 26.11.2026):** Gemessen gleich lang war der Automodus besser als die Varianten-Läufe
+  (Tausch, „weniger“, Kette); jetzt rechnet ein Automodus-Lauf mit HiGHS nebenher wie im Expertenmodus (Ruhen der Inseln
+  für HiGHS, Zwischenpläne sofort einspielen – ohne beides blieb der normale Modus deutlich zurück). Messungen auf 2 Kernen
+  streuen stark; vorher prüfen, dass kein alter testhost noch rechnet.
+- **Abwägen im Stern (Peter, 25.11.2026; ersetzt Kacheln und „Der Reihe nach verbessern“):** Soll und Kann werden bisher nur innerhalb ihrer Kategorie verbessert
+  (Stufenvergleich lexikografisch) – so sind sie scheinbar „optimal“. Der Beweis eines Soll-Kriteriums gilt nur für die Summe;
+  als Muss gerechnet (die anderen Soll bleiben Soll) kann es besser werden. Muss wird nie abgewogen. Darstellung: ein
+  Netzdiagramm, je Soll-/Kann-Kriterium eine Achse mit den Punkten ohne Nachteil · kleiner Preis (Soll +1, Kann +10 %) ·
+  großer Preis (Soll +3, Kann +30 %) · bestenfalls; jeder Punkt ein gerechneter Plan (`Ligaschranke.Stern`, Suche mit der
+  Teilneuplanung, Ziel zuerst das Kriterium, dann möglichst wenig Preis; HiGHS allein auf dem ganzen Modell kam in einer
+  Minute nicht vom Plan weg). Die Rechnungen sind unabhängig und laufen gleichzeitig (kleine Rechner nacheinander, wichtigste
+  zuerst). Keine Schieberegler: Man weiß nicht, wie weit es geht – das soll HiGHS rechnen. R21: ohne Nachteil geht fast nichts,
+  mit Preis viel (3-Tage 9 → 4 für Soll +2). Die Bewertung entscheidet am Ende (Koppelwochenenden zählt das Modell noch um 1
+  anders). Stern-Punkte prüft die Bewertung: nur, wenn das Kriterium wirklich besser und Muss nicht schlechter ist; „ohne
+  Nachteil“ nur, wenn kein anderes Kriterium schlechter wird. Startpunkte der Soll-Achsen auch die HiGHS-Pläne „Muss +
+  Kriterium“ (R21: parallele Spiele 3 → 1 nur so).
 - **Kriterien sind im Automodus nicht fest** (Peter, 27.10.2026 – wichtigste Erkenntnis für den Automodus): Ein Kriterium
   geht nach B, wenn es sich dort (nahezu) auf 0 bringen lässt, ohne andere Kriterien zu kannibalisieren; sonst bleibt bzw.
   geht es nach C. Beispiel war die (inzwischen entfernte) H/A-Bilanz: in Klassen mit sehr vielen Koppelwünschen

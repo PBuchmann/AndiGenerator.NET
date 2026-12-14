@@ -116,6 +116,29 @@ public static class Referenzbewertung
     }
 
     /// <summary>
+    /// Wo die Verstöße liegen (Peter, 28.11.2026: Saisonmatrix): je Mannschaft und Kostenart die Tage der Spiele, die den Verstoß
+    /// verursachen, mit einem Satz in Alltagsworten. Nur Kostenarten mit Terminen (nicht Koppel, Abstand H/A, Ungleich H/A,
+    /// Spielverteilung – deren Pausen stehen in <see cref="Zusatzverstoesse.Pausen"/>).
+    /// </summary>
+    /// <param name="staffel">Staffel mit dem zu bewertenden Plan als bestehendem Spielplan.</param>
+    /// <param name="optionen">Berechnungsoptionen.</param>
+    /// <returns>Die Fundstellen aller Mannschaften.</returns>
+    public static IReadOnlyList<Fundstelle> Fundstellen(Staffel staffel, Berechnungsoptionen optionen)
+    {
+        ArgumentNullException.ThrowIfNull(staffel);
+        ArgumentNullException.ThrowIfNull(optionen);
+        RefPlan plan = RefPlan.Laden(staffel, optionen);
+        var liste = new List<Fundstelle>();
+        foreach (RefMannschaft mannschaft in plan.Mannschaften)
+        {
+            var kosten = new RefMannschaftsKosten { Fundstellen = liste, Mannschaft = mannschaft.TeamName };
+            mannschaft.KostenBerechnen(plan, kosten, meldungen: false);
+        }
+
+        return liste;
+    }
+
+    /// <summary>
     /// Meldungen aller Mannschaften zu einer einzelnen Kostenart (wie <see cref="Meldungen"/>, aber mit einmaligem Laden des
     /// Plans; für die Einzelheiten eines Kriteriums in der Qualitätsansicht).
     /// </summary>

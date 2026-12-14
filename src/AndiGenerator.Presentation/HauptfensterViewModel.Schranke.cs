@@ -37,6 +37,13 @@ public sealed partial class HauptfensterViewModel
     /// </summary>
     private (Staffel? Neu, Staffel? Alt) gleicheSchranke;
 
+    /// <summary>
+    /// Während eine Grenze je Kriterium gespeichert wird: die Staffel davor. Die Sitzung hat dann schon die neue Staffel, die
+    /// Zuordnung in <see cref="gleicheSchranke"/> kommt aber erst danach – fragte die Qualitätsansicht dazwischen nach der Schranke,
+    /// begann HiGHS sonst von vorn (Peter, 15.11.2026: unter Last im Test „Neustart_uebernimmt_die_fertige_Schranke_sofort“).
+    /// </summary>
+    private Staffel? grenzeVon;
+
     /// <summary>Die Schranke; <c>null</c>, solange sie berechnet wird.</summary>
     private Schrankenbericht? schranke = KeineSchranke;
 
@@ -134,7 +141,11 @@ public sealed partial class HauptfensterViewModel
             .ToList();
 
     /// <summary>Die Staffel, für die die Schranke gilt: nach geänderten Grenzen die bisherige (siehe <see cref="gleicheSchranke"/>).</summary>
-    private Staffel SchrankenStaffel(Staffel staffel) => ReferenceEquals(staffel, gleicheSchranke.Neu) && gleicheSchranke.Alt is { } alt ? alt : staffel;
+    private Staffel SchrankenStaffel(Staffel staffel)
+    {
+        Staffel s = Volatile.Read(ref grenzeVon) is { } vorher && !ReferenceEquals(staffel, vorher) ? vorher : staffel;
+        return ReferenceEquals(s, gleicheSchranke.Neu) && gleicheSchranke.Alt is { } alt ? alt : s;
+    }
 
     /// <summary>
     /// Automodus: Schranke und Plan aus HiGHS in die laufende Generierung übernehmen. Ist die Schranke noch nicht berechnet,

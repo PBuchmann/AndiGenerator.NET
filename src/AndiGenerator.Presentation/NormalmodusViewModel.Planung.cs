@@ -4,237 +4,225 @@
 
 using System.Globalization;
 using AndiGenerator.Application;
+using AndiGenerator.Domain.Stammdaten;
 using AndiGenerator.Engine.Inseln;
 using AndiGenerator.Engine.Referenz;
-using AndiGenerator.Engine.Schranke;
 using AndiGenerator.Rendering;
+using CommunityToolkit.Mvvm.Input;
 
 namespace AndiGenerator.Presentation;
 
 /// <summary>
-/// Die Seite „Planung“ des normalen Modus: Jede Sekunde liest sie den besten Plan des Automodus und die Grenzen von HiGHS,
-/// zeigt je Stufe die Kriterien, den nächsten Schritt und einen Rat in Sätzen; „Verbessern“ setzt ein Ziel (Grenze je
-/// Kriterium), das der laufende Automodus sofort übernimmt.
+/// Die Seite „Rechnen“ des normalen Modus (Peter, 15.11.2026, nach der Messung und der Klickattrappe): HiGHS, dann mehrere
+/// Läufe gleichzeitig; ihre Pläne sind Varianten, die beste wird übernommen. Danach geht es gleich zur Bewertung (Peter,
+/// 23.11.2026: keine Variantentabelle und kein Weiterarbeiten mehr), wo sich die Kriterien der Diagramme nachoptimieren lassen.
 /// </summary>
 public sealed partial class NormalmodusViewModel
 {
-    /// <summary>So viele Kriterien des Feinschliffs zeigt die Seite höchstens (dazu alle mit Ziel).</summary>
-    public const int FeinschliffHoechstens = 8;
-
-    /// <summary>So viele Gruppen von Einzelheiten zeigt das Feld rechts höchstens.</summary>
+    /// <summary>So viele Gruppen betroffener Spiele zeigt das Detail höchstens.</summary>
     public const int MeldungsgruppenHoechstens = 8;
 
-    private static readonly TimeSpan AnsichtAbstand = TimeSpan.FromSeconds(3);
+    /// <summary>So viele Probleme des besten Plans zeigt die Seite „Rechnen“.</summary>
+    private const int SichtbarePunkte = 6;
 
-    private readonly Dictionary<string, Normalkriterium> zeilen = [];
-    private readonly Dictionary<string, int> vorherWerte = [];
+    private static readonly TimeSpan VariantenAbstand = TimeSpan.FromSeconds(2);
+
+    /// <summary>So lange lohnt sich Weiterrechnen nach dem Start in jedem Fall.</summary>
+    private static readonly TimeSpan LohntSichAnfangs = TimeSpan.FromSeconds(90);
+
+    /// <summary>Wurde der Plan vor weniger als dieser Zeit besser, lohnt sich Weiterrechnen.</summary>
+    private static readonly TimeSpan LohntSich = TimeSpan.FromSeconds(45);
+
+    /// <summary>So lange ohne Verbesserung: Weiterrechnen bringt kaum noch etwas.</summary>
+    private static readonly TimeSpan BringtKaumNoch = TimeSpan.FromMinutes(2);
+
+    private readonly Dictionary<string, (TimeSpan Beginn, int? Von)> schrittbeginn = [];
+    private Variantensuche? suche;
     private Timer? takt;
     private int imTakt;
-    private Planstand? letzterStand;
-    private Schrankenbericht? letzterBericht;
-    private string letzteGrenzen = string.Empty;
-    private Stand? auswertung;
+    private Stufeneinteilung basisEinteilung = Stufeneinteilung.Normalmodus.Vervollstaendigt();
+    private (int? A, int? B, string Einteilung) schranke = (null, null, string.Empty);
+    private string sucheEinteilung = string.Empty;
+    private TimeSpan? letzteVarianten;
+    private IReadOnlyList<Normallauf> laeufe = [];
+    private IReadOnlyList<Normallauf> highszeilen = [];
+    private double fortschritt;
+    private string fortschrittText = string.Empty;
+    private string besterText = string.Empty;
+    private IReadOnlyList<Normalpunkt> bestePunkte = [];
+    private IReadOnlyList<Normaltacho> tachos = [];
+    private IReadOnlyList<Normalschritt> fahrplan = [];
+    private IReadOnlyList<string> gutGeloest = [];
+    private string urteil = string.Empty;
+    private bool urteilGut;
+    private string weiterePunkte = string.Empty;
+    private string empfehlung = string.Empty;
+    private bool empfehlungFertig;
     private (int Harte, int A, int B, int C)? besterRang;
     private TimeSpan zuletztBesser;
-    private TimeSpan letzteAnsicht = TimeSpan.MinValue;
-    private TimeSpan letztesDiagramm = TimeSpan.MinValue;
-    private (Kostenkriterium Kriterium, int Wert, TimeSpan Zeit)? zielEntscheidung;
-    private int phase = -1;
-    private (Kostenkriterium Kriterium, int? Wert)? ausstehend;
-    private IReadOnlyList<Normalschritt> schritte = [];
+    private IReadOnlyList<Normalvariante> varianten = [];
     private string laufzeit = string.Empty;
-    private string ratTitel = string.Empty;
-    private string ratText = string.Empty;
-    private bool ratGut;
-    private bool uebernehmenEmpfohlen;
-    private string aenderungen = string.Empty;
-    private Normalkriterium? gewaehlt;
-    private string detailStand = string.Empty;
-    private string detailAbwaegung = string.Empty;
-    private IReadOnlyList<Meldungsgruppe> detailMeldungen = [];
-    private Diagrammdaten? detailDiagramm;
-    private IReadOnlyList<Diagrammteil> detailTeile = [];
+    private string highsText = string.Empty;
 
-    /// <summary>Holt die Stufe „Pflicht“.</summary>
-    public Normalstufe Pflicht { get; }
+    /// <summary>Holt oder setzt die Zeiten der Suche (Standard: 5 Minuten; Tests und Bildschirmfotos: kürzer).</summary>
+    public Variantenzeiten Zeiten { get; set; } = Variantenzeiten.Standard;
 
-    /// <summary>Holt die Stufe „Wünsche der Vereine“.</summary>
-    public Normalstufe Wuensche { get; }
+    /// <summary>Holt den Befehl „Gut genug – jetzt beenden“: Die Suche endet, der beste Plan wird übernommen und bewertet.</summary>
+    public IAsyncRelayCommand? JetztBeendenCommand { get; private set; }
 
-    /// <summary>Holt die Stufe „Feinschliff“.</summary>
-    public Normalstufe Feinschliff { get; }
-
-    /// <summary>Holt die drei Stufen in der Rangfolge.</summary>
-    public IReadOnlyList<Normalstufe> Stufen { get; }
-
-    /// <summary>Holt die Schritte der Planung (Leiste oben).</summary>
-    public IReadOnlyList<Normalschritt> Schritte
+    /// <summary>Holt den Fortschritt der Suche in Prozent der geplanten Zeit.</summary>
+    public double Fortschritt
     {
-        get => schritte;
-        private set => SetProperty(ref schritte, value);
+        get => fortschritt;
+        private set => SetProperty(ref fortschritt, value);
     }
 
-    /// <summary>Holt „läuft seit … · zuletzt besser vor …“.</summary>
+    /// <summary>Holt den Fortschritt in Worten, z. B. „Schritt 1 von 2 · 1:10 von etwa 5:00 min“.</summary>
+    public string FortschrittText
+    {
+        get => fortschrittText;
+        private set => SetProperty(ref fortschrittText, value);
+    }
+
+    /// <summary>Holt die Rechnungen von HiGHS (Schritt 1) mit ihrem Stand.</summary>
+    public IReadOnlyList<Normallauf> Highszeilen
+    {
+        get => highszeilen;
+        private set => SetProperty(ref highszeilen, value);
+    }
+
+    /// <summary>Holt, wie gut der beste Plan bis jetzt ist und wann er sich zuletzt verbessert hat (leer, solange keiner).</summary>
+    public string BesterText
+    {
+        get => besterText;
+        private set
+        {
+            if (SetProperty(ref besterText, value))
+            {
+                OnPropertyChanged(nameof(HatBesten));
+            }
+        }
+    }
+
+    /// <summary>Holt einen Wert, der angibt, ob es schon einen Plan gibt.</summary>
+    public bool HatBesten => BesterText.Length > 0;
+
+    /// <summary>Holt die konkreten Probleme des besten Plans bis jetzt, die Muss-Kriterien zuerst (höchstens sechs).</summary>
+    public IReadOnlyList<Normalpunkt> BestePunkte
+    {
+        get => bestePunkte;
+        private set
+        {
+            if (SetProperty(ref bestePunkte, value))
+            {
+                OnPropertyChanged(nameof(OhneProbleme));
+            }
+        }
+    }
+
+    /// <summary>Holt je Gewicht (Muss, Soll, Kann) einen Tacho: erfüllt in Prozent, mit bewiesener Bestmarke.</summary>
+    public IReadOnlyList<Normaltacho> Tachos
+    {
+        get => tachos;
+        private set => SetProperty(ref tachos, value);
+    }
+
+    /// <summary>Holt das Urteil über den besten Plan bis jetzt, z. B. „Sehr guter Plan“.</summary>
+    public string Urteil
+    {
+        get => urteil;
+        private set => SetProperty(ref urteil, value);
+    }
+
+    /// <summary>Holt einen Wert, der angibt, ob das Urteil gut ist (grün).</summary>
+    public bool UrteilGut
+    {
+        get => urteilGut;
+        private set => SetProperty(ref urteilGut, value);
+    }
+
+    /// <summary>Holt, was am besten Plan bis jetzt gut gelöst ist.</summary>
+    public IReadOnlyList<string> GutGeloest
+    {
+        get => gutGeloest;
+        private set => SetProperty(ref gutGeloest, value);
+    }
+
+    /// <summary>Holt den Fahrplan, wie das Programm vorgeht (Muss, Soll, dann die Schritte der Kette; einer läuft gerade).</summary>
+    public IReadOnlyList<Normalschritt> Fahrplan
+    {
+        get => fahrplan;
+        private set => SetProperty(ref fahrplan, value);
+    }
+
+    /// <summary>Holt einen Wert, der angibt, ob der beste Plan bis jetzt gar keine Probleme hat.</summary>
+    public bool OhneProbleme => HatBesten && BestePunkte.Count == 0;
+
+    /// <summary>Holt, was über die angezeigten Probleme hinaus noch offen ist, z. B. „und 240 Kann-Verstöße“ (leer, wenn nichts).</summary>
+    public string WeiterePunkte
+    {
+        get => weiterePunkte;
+        private set => SetProperty(ref weiterePunkte, value);
+    }
+
+    /// <summary>Holt die Empfehlung, ob sich Weiterrechnen lohnt (Peter, 17.11.2026: das will der Klassenleiter wissen).</summary>
+    public string Empfehlung
+    {
+        get => empfehlung;
+        private set => SetProperty(ref empfehlung, value);
+    }
+
+    /// <summary>Holt einen Wert, der angibt, ob die Empfehlung lautet, dass Weiterrechnen kaum noch etwas bringt (dann grün).</summary>
+    public bool EmpfehlungFertig
+    {
+        get => empfehlungFertig;
+        private set => SetProperty(ref empfehlungFertig, value);
+    }
+
+    /// <summary>Holt die Läufe der Suche.</summary>
+    public IReadOnlyList<Normallauf> Laeufe
+    {
+        get => laeufe;
+        private set => SetProperty(ref laeufe, value);
+    }
+
+    /// <summary>Holt, was HiGHS bewiesen hat (oder dass es rechnet).</summary>
+    public string HighsText
+    {
+        get => highsText;
+        private set => SetProperty(ref highsText, value);
+    }
+
+    /// <summary>Holt die Laufzeit in Worten.</summary>
     public string Laufzeit
     {
         get => laufzeit;
         private set => SetProperty(ref laufzeit, value);
     }
 
-    /// <summary>Holt die Überschrift des Rats, z. B. „Pflicht ist bestmöglich – jetzt die Wünsche der Vereine“.</summary>
-    public string RatTitel
+    /// <summary>Holt die Varianten (die Pläne der Läufe; die empfohlene wird übernommen).</summary>
+    public IReadOnlyList<Normalvariante> Varianten
     {
-        get => ratTitel;
-        private set => SetProperty(ref ratTitel, value);
-    }
-
-    /// <summary>Holt den Rat in Sätzen: was gerade geschieht und was der Klassenleiter tun kann.</summary>
-    public string RatText
-    {
-        get => ratText;
-        private set => SetProperty(ref ratText, value);
-    }
-
-    /// <summary>Holt einen Wert, der angibt, ob der Stand gut ist (grüner Haken statt Sanduhr).</summary>
-    public bool RatGut
-    {
-        get => ratGut;
-        private set => SetProperty(ref ratGut, value);
-    }
-
-    /// <summary>Holt einen Wert, der angibt, ob der Ratgeber empfiehlt, den Plan jetzt zu übernehmen.</summary>
-    public bool UebernehmenEmpfohlen
-    {
-        get => uebernehmenEmpfohlen;
-        private set => SetProperty(ref uebernehmenEmpfohlen, value);
-    }
-
-    /// <summary>Holt, was sich seit der letzten Entscheidung des Klassenleiters geändert hat (leer, wenn nichts).</summary>
-    public string Aenderungen
-    {
-        get => aenderungen;
+        get => varianten;
         private set
         {
-            if (SetProperty(ref aenderungen, value))
+            if (SetProperty(ref varianten, value))
             {
-                OnPropertyChanged(nameof(HatAenderungen));
+                OnPropertyChanged(nameof(HatVarianten));
+                FertigCommand.NotifyCanExecuteChanged();
             }
         }
     }
 
-    /// <summary>Holt einen Wert, der angibt, ob es <see cref="Aenderungen"/> gibt.</summary>
-    public bool HatAenderungen => Aenderungen.Length > 0;
+    /// <summary>Holt einen Wert, der angibt, ob es schon Varianten gibt.</summary>
+    public bool HatVarianten => Varianten.Count > 0;
 
-    /// <summary>Holt das gewählte Kriterium (Einzelheiten rechts), oder <c>null</c>.</summary>
-    public Normalkriterium? Gewaehlt
-    {
-        get => gewaehlt;
-        private set
-        {
-            Normalkriterium? bisher = gewaehlt;
-            if (SetProperty(ref gewaehlt, value))
-            {
-                if (bisher is not null)
-                {
-                    bisher.IstGewaehlt = false;
-                }
+    /// <summary>Die Einteilung einer Staffel im normalen Modus: die gespeicherte, ohne sie die des normalen Modus.</summary>
+    private static Stufeneinteilung Normaleinteilung(Staffel staffel) => string.IsNullOrWhiteSpace(staffel.Kriterienstufen)
+        ? Stufeneinteilung.Normalmodus.Vervollstaendigt()
+        : Stufeneinteilung.AusText(staffel.Kriterienstufen).Vervollstaendigt();
 
-                if (value is not null)
-                {
-                    value.IstGewaehlt = true;
-                }
-
-                OnPropertyChanged(nameof(HatGewaehlt));
-                OnPropertyChanged(nameof(DetailErklaerung));
-                OnPropertyChanged(nameof(DetailLesehilfe));
-            }
-        }
-    }
-
-    /// <summary>Holt einen Wert, der angibt, ob ein Kriterium gewählt ist.</summary>
-    public bool HatGewaehlt => Gewaehlt is not null;
-
-    /// <summary>Holt die Erklärung des gewählten Kriteriums.</summary>
-    public string DetailErklaerung => Gewaehlt switch
-    {
-        { Kriterium: Kostenkriterium k } => Kriteriumserklaerung.Text(k),
-        null => string.Empty,
-        _ => Kriteriumserklaerung.OhneTermin,
-    };
-
-    /// <summary>Holt, wie das Diagramm des gewählten Kriteriums zu lesen ist.</summary>
-    public string DetailLesehilfe => Gewaehlt?.Kriterium is Kostenkriterium k ? Kriteriumserklaerung.Lesehilfe(k) : string.Empty;
-
-    /// <summary>Holt den Stand des gewählten Kriteriums in Sätzen (Verstöße, was bewiesen ist, Ziel).</summary>
-    public string DetailStand
-    {
-        get => detailStand;
-        private set => SetProperty(ref detailStand, value);
-    }
-
-    /// <summary>Holt, was es kosten würde, das gewählte Kriterium bestmöglich zu machen (nur Wünsche; leer, wenn unbekannt).</summary>
-    public string DetailAbwaegung
-    {
-        get => detailAbwaegung;
-        private set
-        {
-            if (SetProperty(ref detailAbwaegung, value))
-            {
-                OnPropertyChanged(nameof(HatDetailAbwaegung));
-            }
-        }
-    }
-
-    /// <summary>Holt einen Wert, der angibt, ob es eine <see cref="DetailAbwaegung"/> gibt.</summary>
-    public bool HatDetailAbwaegung => DetailAbwaegung.Length > 0;
-
-    /// <summary>Holt die betroffenen Spiele des gewählten Kriteriums, je Mannschaft.</summary>
-    public IReadOnlyList<Meldungsgruppe> DetailMeldungen
-    {
-        get => detailMeldungen;
-        private set
-        {
-            if (SetProperty(ref detailMeldungen, value))
-            {
-                OnPropertyChanged(nameof(HatDetailMeldungen));
-            }
-        }
-    }
-
-    /// <summary>Holt einen Wert, der angibt, ob es <see cref="DetailMeldungen"/> gibt.</summary>
-    public bool HatDetailMeldungen => DetailMeldungen.Count > 0;
-
-    /// <summary>Holt die Diagrammdaten des besten Plans für das Diagramm des gewählten Kriteriums.</summary>
-    public Diagrammdaten? DetailDiagramm
-    {
-        get => detailDiagramm;
-        private set
-        {
-            if (SetProperty(ref detailDiagramm, value))
-            {
-                OnPropertyChanged(nameof(HatDetailDiagramm));
-            }
-        }
-    }
-
-    /// <summary>Holt den Teil der Diagramme, der zum gewählten Kriterium passt.</summary>
-    public IReadOnlyList<Diagrammteil> DetailTeile
-    {
-        get => detailTeile;
-        private set
-        {
-            if (SetProperty(ref detailTeile, value))
-            {
-                OnPropertyChanged(nameof(HatDetailDiagramm));
-            }
-        }
-    }
-
-    /// <summary>Holt einen Wert, der angibt, ob es ein Diagramm zum gewählten Kriterium gibt.</summary>
-    public bool HatDetailDiagramm => DetailDiagramm is not null && DetailTeile.Count > 0;
-
-    private static bool Besser((int Harte, int A, int B, int C) a, (int Harte, int A, int B, int C) b) =>
-        (a.Harte, a.A, a.B, a.C).CompareTo((b.Harte, b.A, b.B, b.C)) < 0;
+    private static bool Besser((int Harte, int A, int B, int C) a, (int Harte, int A, int B, int C) b) => a.CompareTo(b) < 0;
 
     private static Stufe StufeVon(Qualitaetskriterium k) => k.Stufe[0] switch
     {
@@ -243,176 +231,251 @@ public sealed partial class NormalmodusViewModel
         _ => Stufe.C,
     };
 
-    /// <summary>Die Änderungen seit der letzten Entscheidung, z. B. „Sperrtermine 6 → 3 · Heimkoppel 1 → 2“.</summary>
-    private static string AenderungenText(IEnumerable<Normalkriterium> zeilen) => string.Join(" · ", zeilen
-        .Where(z => z.Vorher is int v && v != z.Anzahl)
-        .Select(z => string.Create(Deutsch, $"{z.Name} {z.Vorher} → {z.Anzahl}")));
-
-    /// <summary>Die bewiesene Untergrenze eines Kriteriums: A und B allein für sich; C nur bei bestmöglichem A und B.</summary>
-    private static int? Untergrenze(Schrankenbericht? bericht, Kostenkriterium x, Stufe stufe, Stand st)
+    /// <summary>Die Verstöße je Kriterium eines Plans (Anzahl, harte Fehler zusammen unter <c>null</c>).</summary>
+    private static Dictionary<Kostenkriterium, int> Zaehlen(Planbewertung bewertung)
     {
-        if (bericht is null || bericht.Unbekannt?.Contains(x) == true || (stufe == Stufe.C && !st.BBest))
-        {
-            return null;
-        }
-
-        return bericht.Stufen.FirstOrDefault(s => s.Kriterium == x)?.Schranke;
+        (double[] anzahl, _) = Stufeneinteilung.Anzahlen(bewertung);
+        return Enum.GetValues<Kostenkriterium>().Where(Stufeneinteilung.HatAnzahl).ToDictionary(k => k, k => (int)Math.Round(anzahl[(int)k]));
     }
 
-    private static void ZeileBewerten(Normalkriterium z, int n, int? unten, bool stufeBest, bool rechnet)
+    private static int HarteFehler(Planbewertung b) => (int)Math.Round(b.NichtTerminiert + b.UngueltigeSpiele + b.SpieleAnSpielfreienTagen);
+
+    private static string HighsFertigText(Suchstand st)
     {
-        z.Untergrenze = Math.Min(n, unten ?? 0);
-        (z.Urteil, z.Bestmoeglich) = (n, unten, stufeBest) switch
+        if (st.HighsSekunden.Length == 0)
         {
-            (0, _, _) => ("keine Verstöße", true),
-            (_, int u, _) when n <= u => ("besser geht es nicht", true),
-            (_, _, true) => ("ausgereizt – besser nur auf Kosten anderer", true),
-            (_, > 0, _) => (string.Create(Deutsch, $"weniger als {unten} geht nicht"), false),
-            (_, 0, _) => ("es geht vielleicht noch besser", false),
-            _ => (rechnet && z.Stufe != Stufe.C ? "HiGHS rechnet …" : string.Empty, false),
+            return "Ohne HiGHS: Die Läufe suchen ohne bewiesene Untergrenzen.";
+        }
+
+        // Eine Untergrenze sagt nur, dass es nicht besser geht – nicht, dass sie erreichbar ist (Peter, 17.11.2026).
+        string schwer = st.SchrankeA switch
+        {
+            int a and > 0 => string.Create(Deutsch, $"mindestens {Zahl(a, "Muss-Verstoß ist", "Muss-Verstöße sind")} unvermeidbar"),
+            0 => "bei den Muss-Kriterien ist keine Untergrenze bekannt (bestenfalls 0)",
+            _ => "die Muss-Kriterien sind noch nicht geprüft",
         };
-        z.KannVerbessern = n > 0 && !(unten is int g && n <= g) && z.Ziel is not 0 && (z.Ziel is not int zi || zi > (unten ?? 0)) && Stufeneinteilung.HatAnzahl(z.Kriterium!.Value);
-        if (z.Ziel is not int ziel)
+        string mittel = st.SchrankeB switch
         {
-            (z.ZielText, z.ZielErreicht) = (string.Empty, false);
-            return;
-        }
-
-        string erreicht = n <= ziel ? "erreicht" : "noch offen";
-        (z.ZielText, z.ZielErreicht) = (string.Create(Deutsch, $"Ziel höchstens {ziel} · {erreicht}"), n <= ziel);
+            int b and > 0 => string.Create(Deutsch, $"mindestens {Zahl(b, "Soll-Verstoß bleibt", "Soll-Verstöße bleiben")}"),
+            0 => "bei den Soll-Kriterien bestenfalls 0",
+            _ => "die Soll-Kriterien sind noch nicht geprüft",
+        };
+        string tausch = st.Tausch.Count == 0
+            ? string.Empty
+            : $" {string.Join(", ", st.Tausch.Select(Planqualitaet.Name))} lassen sich nur gegen andere Soll-Kriterien tauschen.";
+        return $"Fertig nach {st.HighsSekunden} s: {schwer}, {mittel}.{tausch}";
     }
 
-    private static string PflichtText(Stand st)
+    /// <summary>Lohnt sich Weiterrechnen? Nach den bewiesenen Grenzen und danach, wann der Plan zuletzt besser wurde.</summary>
+    private static (string Text, bool Fertig) EmpfehlungBilden(Stand st, TimeSpan seitBesser, TimeSpan laufzeit, bool fertig)
     {
         if (st.Harte > 0)
         {
-            return Zahl(st.Harte, "Spiel", "Spiele") + " ohne gültigen Termin – wird zuerst behoben";
+            return (string.Create(Deutsch, $"Noch nicht spielbar: {Zahl(st.Harte, "Spiel hat", "Spiele haben")} keinen gültigen Termin. Bitte weiterrechnen lassen."), false);
         }
 
-        return StufenText(st.SummeA, st.ABest, st.UntenA, "Verstoß", "Verstöße", "alle Pflichtregeln eingehalten");
-    }
-
-    private static string WunschText(Stand st) =>
-        StufenText(st.SummeB, st.BBest, st.ABest ? st.UntenB : null, "Wunsch offen", "Wünsche offen", "alle Wünsche erfüllt");
-
-    private static string StufenText(int summe, bool best, int? unten, string einzahl, string mehrzahl, string keiner)
-    {
-        if (summe == 0)
+        if (st.ABest && st.BBest)
         {
-            return keiner;
+            return ("Besser geht es bei den Muss- und Soll-Kriterien nicht. Weiterrechnen verbessert höchstens noch Kann-Kriterien – Sie können den Plan übernehmen.", true);
         }
 
-        string zahl = Zahl(summe, einzahl, mehrzahl);
-        if (best)
+        if (fertig)
         {
-            return zahl + " – weniger geht nicht (bewiesen)";
+            return ("Die Suche ist fertig. Sie können den Plan übernehmen.", true);
         }
 
-        return unten is int u ? $"{zahl} – mindestens {u} unvermeidbar (bewiesen)" : zahl + " – HiGHS rechnet, wie viele unvermeidbar sind";
-    }
-
-    private static List<Normalschritt> SchritteBilden(int phase) =>
-    [
-        new(1, "Erster Plan", phase > 0, phase == 0),
-        new(2, "Pflicht", phase > 1, phase == 1),
-        new(3, "Wünsche der Vereine", phase > 2, phase == 2),
-        new(4, "Feinschliff", false, phase == 3),
-    ];
-
-    private static string PflichtRat(Stand st, bool still, TimeSpan ruhe)
-    {
-        string text = "Die Pflichtregeln gehen allem anderen vor. ";
-        text += st.UntenA is int u
-            ? $"Im besten Plan sind es {Zahl(st.SummeA, "Verstoß", "Verstöße")}; mindestens {u} lassen sich nicht vermeiden – das hat HiGHS bewiesen. "
-            : $"Im besten Plan sind es {Zahl(st.SummeA, "Verstoß", "Verstöße")}; HiGHS rechnet noch aus, wie viele unvermeidbar sind. ";
-        return text + (still ? $"Seit {Dauer(ruhe)} wurde nichts besser – der Plan ist spielbar, Sie können ihn übernehmen." : string.Empty);
-    }
-
-    private static string WunschRat(Stand st, bool still, TimeSpan ruhe)
-    {
-        string text = st.SummeA == 0 ? "Alle Pflichtregeln sind eingehalten. " : $"{Zahl(st.SummeA, "Pflichtverstoß lässt", "Pflichtverstöße lassen")} sich nicht vermeiden – das ist bewiesen. ";
-        text += $"Jetzt geht es um die Wünsche der Vereine: noch {Zahl(st.SummeB, "Wunsch", "Wünsche")} offen";
-        text += st.UntenB is int u ? $", mindestens {u} sind unvermeidbar. " : ". ";
-        return text + (still ? $"Seit {Dauer(ruhe)} wurde nichts besser – Sie können den Plan übernehmen." : string.Empty);
-    }
-
-    /// <summary>Wertet einen Plan aus wie der Automodus: Summen je Stufe, Überschreitungen der Ziele, was bewiesen ist.</summary>
-    private Stand Auswertung(Planbewertung bewertung, Schrankenbericht? bericht)
-    {
-        Stufeneinteilung einteilung = hauptfenster.Einteilung.Vervollstaendigt();
-        IReadOnlyList<Qualitaetskriterium> kriterien = Planqualitaet.Kriterien(bewertung, einteilung);
-        IReadOnlyDictionary<Kostenkriterium, int> grenzen = hauptfenster.Grenzen;
-        int harte = kriterien.Where(k => k.Kriterium is null).Sum(k => k.Anzahl ?? 0);
-        int Summe(char stufe) => kriterien.Where(k => k.Stufe[0] == stufe && k.Kriterium is not null).Sum(k => k.Anzahl ?? 0);
-        int ueber = kriterien
-            .Where(k => k.Kriterium is Kostenkriterium x && grenzen.ContainsKey(x))
-            .Sum(k => Math.Max(0, (k.Anzahl ?? 0) - grenzen[k.Kriterium!.Value]));
-        int a = Summe('A');
-        int b = Summe('B');
-        bool aBest = harte == 0 && (a == 0 || (bericht?.SchrankeA is int sa && a <= sa));
-        bool bBest = aBest && (b == 0 || (bericht?.SchrankeB is int sb && b <= sb));
-        return new Stand(kriterien, harte, a, b, Summe('C'), ueber, bericht?.SummeA?.Schranke, bericht?.SummeB?.Schranke, aBest, bBest, bericht);
-    }
-
-    private (int Harte, int A, int B, int C) Rang(Planbewertung bewertung)
-    {
-        Stand st = Auswertung(bewertung, null);
-        return (st.Harte + st.Ueber, st.SummeA, st.SummeB, st.SummeC);
-    }
-
-    /// <summary>Übernimmt die laufende Generierung des Hauptfensters: Seite „Planung“, jede Sekunde ein Blick auf den Stand.</summary>
-    private void Anmelden(bool neu)
-    {
-        if (neu)
+        if (laufzeit < LohntSichAnfangs || seitBesser < LohntSich)
         {
-            letzterStand = null;
-            letzterBericht = null;
-            letzteGrenzen = string.Empty;
-            auswertung = null;
-            besterRang = null;
-            zuletztBesser = TimeSpan.Zero;
-            zielEntscheidung = null;
-            vorherWerte.Clear();
-            zeilen.Clear();
-            Gewaehlt = null;
-            foreach (Normalstufe stufe in Stufen)
+            return ("Der Plan wird gerade noch besser – Weiterrechnen lohnt sich.", false);
+        }
+
+        if (seitBesser >= BringtKaumNoch)
+        {
+            return (string.Create(Deutsch, $"Seit {Dauer(seitBesser)} keine Verbesserung – Weiterrechnen bringt kaum noch etwas. Sie können den Plan übernehmen."), true);
+        }
+
+        return (string.Create(Deutsch, $"Verbesserungen werden seltener (zuletzt vor {Dauer(seitBesser)}). Etwas Weiterrechnen kann sich noch lohnen."), false);
+    }
+
+    /// <summary>Die konkreten Probleme eines Plans, die Muss-Kriterien zuerst (in der Reihenfolge der Einteilung).</summary>
+    private static List<Normalpunkt> Punkte(Planbewertung bewertung, Stufeneinteilung einteilung)
+    {
+        var punkte = new List<Normalpunkt>();
+        foreach (Qualitaetskriterium q in Planqualitaet.Kriterien(bewertung, einteilung))
+        {
+            int n = q.Anzahl ?? 0;
+            if (n <= 0)
             {
-                stufe.Zeilen = [];
-                stufe.Zusammenfassung = string.Empty;
-                stufe.Bestmoeglich = false;
+                continue;
             }
 
-            phase = -1;
-            Schritte = SchritteBilden(0);
-            Aenderungen = string.Empty;
-            ergebnisQuelle = null;
-            Terminplan = null;
-            Diagramme = null;
-            Reiter = 0;
-            laufuhr.Restart();
+            punkte.Add(q.Kriterium is Kostenkriterium k
+                ? new Normalpunkt(Kriteriumserklaerung.Problem(k, n), StufeVon(q))
+                : new Normalpunkt(string.Create(Deutsch, $"{n} × {q.Name}"), Stufe.A));
+        }
+
+        return punkte;
+    }
+
+    /// <summary>Die ersten Probleme in einer Zeile, z. B. „2 × Halle überbelegt · 3 × zwei Spiele in einer Woche“.</summary>
+    private static string Kurzfassung(List<Normalpunkt> punkte, int hoechstens)
+    {
+        if (punkte.Count == 0)
+        {
+            return "keine Probleme";
+        }
+
+        string text = string.Join(" · ", punkte.Take(hoechstens).Select(p => p.Text));
+        return punkte.Count > hoechstens ? text + " · …" : text;
+    }
+
+    /// <summary>Eine Rechnung von HiGHS als Zeile: was sie prüft und wie weit sie ist.</summary>
+    private static Normallauf HighsZeile(Highsstand h)
+    {
+        string name = h.Kriterium is Kostenkriterium k ? $"{Planqualitaet.Name(k)} als Muss-Kriterium" : "übliche Gewichtung";
+        string pflicht = h.SchrankeA is int a ? string.Create(Deutsch, $"Muss bestenfalls {a}") : string.Empty;
+        string wuensche = h.SchrankeB is int b ? string.Create(Deutsch, $"Soll bestenfalls {b}") : string.Empty;
+        string grenzen = string.Join(", ", new[] { pflicht, wuensche }.Where(t => t.Length > 0));
+        string stand = h.Fertig ? "fertig" : h.Schritt;
+        if (grenzen.Length > 0)
+        {
+            stand = h.Fertig ? $"fertig: {grenzen}" : $"{stand} · {grenzen}";
+        }
+
+        return new Normallauf(name, stand, 100 * h.Anteil, h.Fertig);
+    }
+
+    /// <summary>Name und Beschreibung eines Laufs für den Klassenleiter.</summary>
+    private static (string Titel, string Untertitel) Benennen(Laufstand l, Suchstand st) => l.Art switch
+    {
+        Laufart.Basis => ("Ausgewogen", "Die übliche Gewichtung: Muss-Kriterien zuerst, dann Soll-, dann Kann-Kriterien"),
+        Laufart.Tausch when st.Tausch.Count > 0 => (Kriteriumserklaerung.Weniger(st.Tausch[0]), $"{Planqualitaet.Name(st.Tausch[0])} zählt als Muss-Kriterium – auf Kosten anderer Soll-Kriterien"),
+        Laufart.Weniger when l.Auftrag.Weniger is Kostenkriterium k => (Kriteriumserklaerung.Weniger(k), l.Schritte.Length > 0 ? $"In kleinen Schritten: {l.Schritte}" : "In kleinen Schritten, ohne Nachteil bei Muss- und Soll-Kriterien"),
+        _ => ("Weiter gerechnet", string.Empty),
+    };
+
+    /// <summary>Die Auswertung eines Plans nach der Einteilung der Staffel (mit den Untergrenzen aus HiGHS).</summary>
+    private Stand Auswertung(Planbewertung bewertung)
+    {
+        IReadOnlyList<Qualitaetskriterium> kriterien = Planqualitaet.Kriterien(bewertung, basisEinteilung);
+        int harte = kriterien.Where(k => k.Kriterium is null).Sum(k => k.Anzahl ?? 0);
+        int Summe(Stufe s) => kriterien.Where(k => k.Kriterium is not null && StufeVon(k) == s).Sum(k => k.Anzahl ?? 0);
+        int a = Summe(Stufe.A);
+        int b = Summe(Stufe.B);
+
+        // Die Schranken von HiGHS gelten nur für die Einteilung, mit der gerechnet wurde (nicht nach dem Verschieben).
+        (int? schrankeA, int? schrankeB) = schranke.Einteilung == basisEinteilung.Text() ? (schranke.A, schranke.B) : (null, null);
+        bool aBest = harte == 0 && schrankeA is int ua && a <= ua;
+        bool bBest = aBest && schrankeB is int ub && b <= ub;
+        return new Stand(kriterien, harte, a, b, Summe(Stufe.C), 0, schrankeA, schrankeB, aBest, bBest);
+    }
+
+    /// <summary>Rang eines Plans nach der Einteilung der Staffel: harte Fehler, Pflicht, Wünsche, Feinschliff (kleiner ist besser).</summary>
+    private (int Harte, int A, int B, int C) Rang(Planbewertung bewertung)
+    {
+        Stand st = Auswertung(bewertung);
+        return (st.Harte, st.SummeA, st.SummeB, st.SummeC);
+    }
+
+    /// <summary>Der Plan, den „Fertig“ übernimmt: die empfohlene Variante (die beste bis jetzt).</summary>
+    private IReadOnlyList<Spiel>? GewaehlterPlan() => Empfohlene()?.Plan;
+
+    private Normalvariante? Empfohlene() => Varianten.FirstOrDefault(v => v.Empfohlen);
+
+    private void PlanungsbefehleAnlegen()
+    {
+        JetztBeendenCommand = new AsyncRelayCommand(FertigAsync, () => suche is not null && HatVarianten);
+    }
+
+    /// <summary>Beginnt die Planung: die Suche nach Varianten, Seite „Rechnen“.</summary>
+    /// <param name="s">Die Sitzung.</param>
+    /// <param name="weiter">
+    /// Von einem Plan aus bei einem Kriterium weniger versuchen (Peter, 29.11.2026: „verringern“ in der Bewertung), oder
+    /// <c>null</c> für eine neue Planung. Was HiGHS schon bewiesen hat, bleibt dabei.
+    /// </param>
+    private void Anmelden(Plansitzung s, (IReadOnlyList<Spiel> Plan, Kostenkriterium Kriterium)? weiter = null)
+    {
+        SucheBeenden();
+        SternBeenden();
+        SaisonLeeren();
+        if (weiter is null)
+        {
+            untenMitMuss.Clear();
+            highsJeKriterium.Clear();
+            highsBewertet.Clear();
+            automatischVerschoben.Clear();
+            schranke = (null, null, string.Empty);
+        }
+
+        VerschiebeMeldung = string.Empty;
+        VerringernMeldung = string.Empty;
+        AusgleichText = string.Empty;
+        tauschKriterien = [];
+        letzteKette = [];
+        Varianten = [];
+        Laeufe = [];
+        Highszeilen = [];
+        Fortschritt = 0;
+        FortschrittText = string.Empty;
+        BesterText = string.Empty;
+        BestePunkte = [];
+        Tachos = [];
+        Fahrplan = [];
+        schrittbeginn.Clear();
+        GutGeloest = [];
+        Urteil = string.Empty;
+        UrteilGut = false;
+        WeiterePunkte = string.Empty;
+        Empfehlung = "Das Programm sucht den ersten Plan …";
+        EmpfehlungFertig = false;
+        besterRang = null;
+        zuletztBesser = TimeSpan.Zero;
+        LaengerVergessen();
+        HighsText = weiter is null ? "HiGHS prüft, wie gut ein Plan bestenfalls werden kann …" : "HiGHS hat schon gerechnet.";
+        letzteVarianten = null;
+
+        // Verschobene Kriterien gelten bis zur nächsten Staffel, gespeichert werden sie nicht (Peter, 29.11.2026).
+        basisEinteilung = eigeneEinteilung ?? Normaleinteilung(s.Staffel);
+        ergebnisQuelle = null;
+        Terminplan = null;
+        Diagramme = null;
+        Reiter = 0;
+        laufSitzung = s;
+        sucheEinteilung = basisEinteilung.Text();
+        Staffel staffel = s.Staffel with { Kriterienstufen = sucheEinteilung, Kriteriengrenzen = Kriteriengrenzen.Text(eigeneGrenzen) };
+        if (weiter is { } w)
+        {
+            bool gilt = schranke.Einteilung == sucheEinteilung;
+            var auftrag = new Suchauftrag(basisEinteilung, eigeneGrenzen, null, w.Plan, gilt ? schranke.A : null, gilt ? schranke.B : null, VerringernDauer)
+            {
+                Ausgleich = true,
+                Bevorzugt = [w.Kriterium],
+            };
+            suche = Variantensuche.Weiterrechnen(staffel, s.Optionen, auftrag, Zeiten, Laufart.Basis);
+            VerringernMeldung = VerringernText(w.Kriterium);
         }
         else
         {
-            laufuhr.Start();
+            suche = Variantensuche.Starten(staffel, s.Optionen, Zeiten, ausgleich: true);
         }
 
-        laufSitzung = hauptfenster.Sitzung;
+        laufuhr.Restart();
         beendet = false;
         angemeldet = true;
         hauptfenster.Oberflaeche.WachHalten(true);
         takt?.Dispose();
         takt = new Timer(_ => hauptfenster.Oberflaeche.AufOberflaeche(Takt), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
         Seite = Normalseite.Planung;
-        RatBilden(laufuhr.Elapsed);
         LaufGeaendert();
     }
 
-    /// <summary>Gibt die Generierung frei (sie selbst hält der Aufrufer an, falls nötig).</summary>
+    /// <summary>Beendet die Planung (eine laufende Suche endet).</summary>
     private void Abmelden()
     {
         takt?.Dispose();
         takt = null;
         laufuhr.Stop();
+        SucheBeenden();
         if (angemeldet)
         {
             angemeldet = false;
@@ -421,7 +484,16 @@ public sealed partial class NormalmodusViewModel
         }
     }
 
-    /// <summary>Jede Sekunde (auf der Oberfläche): neuen Stand auswerten, Rat und Ansichten nachziehen.</summary>
+    private void SucheBeenden()
+    {
+        if (suche is { } alt)
+        {
+            suche = null;
+            _ = Task.Run(alt.Dispose, CancellationToken.None);
+        }
+    }
+
+    /// <summary>Jede Sekunde (auf der Oberfläche): Stand der Suche auswerten.</summary>
     private void Takt()
     {
         if (!angemeldet || Interlocked.Exchange(ref imTakt, 1) == 1)
@@ -431,7 +503,19 @@ public sealed partial class NormalmodusViewModel
 
         try
         {
-            TaktAusfuehren();
+            if (!ReferenceEquals(hauptfenster.Sitzung, laufSitzung) || laufSitzung is not Plansitzung s)
+            {
+                Abmelden();
+                return;
+            }
+
+            if (suche is not { } laufend)
+            {
+                return;
+            }
+
+            Suchstand st = laufend.Stand();
+            SucheAuswerten(s, laufend, st);
         }
         finally
         {
@@ -439,400 +523,148 @@ public sealed partial class NormalmodusViewModel
         }
     }
 
-    private void TaktAusfuehren()
+    /// <summary>Die Suche nach Varianten: HiGHS, Läufe, Varianten (alle drei Sekunden neu).</summary>
+    private void SucheAuswerten(Plansitzung s, Variantensuche laufend, Suchstand st)
     {
-        // Andere Staffel geöffnet oder geschlossen: Die Planung gehört nicht mehr hierher (das Hauptfenster meldet sich gleich).
-        if (!ReferenceEquals(hauptfenster.Sitzung, laufSitzung))
+        TimeSpan jetzt = laufuhr.Elapsed;
+        if (st.SchrankeA is not null || st.SchrankeB is not null)
         {
-            Abmelden();
-            return;
+            Laufstand? basis = st.Laeufe.FirstOrDefault(l => l.Art == Laufart.Basis);
+            schranke = (st.SchrankeA, st.SchrankeB, basis?.Auftrag.Einteilung.Text() ?? sucheEinteilung);
         }
 
-        if (!hauptfenster.Laeuft)
+        HighsText = st.Phase == 0
+            ? "HiGHS prüft, wie gut ein Plan bestenfalls werden kann …"
+            : HighsFertigText(st);
+        string gesamt = Dauer(st.Gesamt);
+        Laufzeit = st.Pausiert ? $"angehalten nach {Dauer(st.Zeit)}" : $"{Dauer(st.Zeit)} von etwa {gesamt}";
+        Fortschritt = st.Gesamt > TimeSpan.Zero ? Math.Min(100, 100 * st.Zeit.TotalSeconds / st.Gesamt.TotalSeconds) : 0;
+        string schrittText = st.Phase == 0 ? "Schritt 1 von 2: HiGHS prüft" : "Schritt 2 von 2: mehrere Suchen";
+        FortschrittText = st.Pausiert ? $"angehalten · {schrittText}" : $"{schrittText} · {Dauer(st.Zeit)} von etwa {gesamt}";
+        Highszeilen = [.. st.Highs.Select(HighsZeile)];
+        KriterienwissenMerken(st);
+        VerringernVerfolgen(st);
+        bool fertig = st.Fertig;
+        if (fertig || letzteVarianten is not TimeSpan zuletzt || jetzt - zuletzt >= VariantenAbstand)
         {
-            // Anderswo beendet (Expertenmodus): im normalen Modus das Ergebnis zeigen, sonst nur loslassen.
-            if (hauptfenster.IstNormal)
+            letzteVarianten = jetzt;
+            VariantenBilden(s, st);
+        }
+
+        VonAlleinVerlaengern(laufend, st);
+        if (fertig)
+        {
+            suche = null;
+            _ = Task.Run(laufend.Dispose, CancellationToken.None);
+            Laufzeit = $"fertig nach {Dauer(st.Zeit)}";
+            Fortschritt = 100;
+            FortschrittText = $"fertig nach {Dauer(st.Zeit)}";
+            LaufGeaendert();
+
+            // Die Suche ist zu Ende: gleich zur Bewertung (Peter, 23.11.2026: keine Varianten, kein Weiterarbeiten).
+            if (Varianten.Count > 0)
             {
                 _ = FertigAsync();
             }
-            else
-            {
-                Abmelden();
-            }
-
-            return;
-        }
-
-        if (!hauptfenster.IstNormal)
-        {
-            return;
-        }
-
-        TimeSpan jetzt = laufuhr.Elapsed;
-        Planstand? stand = hauptfenster.LaufenderStand;
-        Schrankenbericht? bericht = hauptfenster.SchrankeHolen();
-        string grenzen = Kriteriengrenzen.Text(hauptfenster.Grenzen);
-        bool neuerStand = stand is not null && !ReferenceEquals(stand, letzterStand);
-        if (stand is not null && (neuerStand || !ReferenceEquals(bericht, letzterBericht) || grenzen != letzteGrenzen))
-        {
-            letzterStand = stand;
-            letzterBericht = bericht;
-            letzteGrenzen = grenzen;
-            Auswerten(stand, bericht, jetzt);
-            DetailAktualisieren(neuerStand);
-        }
-
-        string besser = besterRang is null ? string.Empty : $" · zuletzt besser vor {Dauer(jetzt - zuletztBesser)}";
-        Laufzeit = Pausiert ? $"angehalten nach {Dauer(jetzt)}" : $"läuft seit {Dauer(jetzt)}" + besser;
-        RatBilden(jetzt);
-        if (neuerStand)
-        {
-            PlanungsansichtNachziehen(erzwingen: false);
         }
     }
 
-    /// <summary>Wertet den besten Plan aus: Zeilen je Stufe, Zusammenfassungen, Schritt.</summary>
-    private void Auswerten(Planstand stand, Schrankenbericht? bericht, TimeSpan jetzt)
+    /// <summary>Die Läufe und ihre Pläne als Varianten (mit Empfehlung und Tabelle).</summary>
+    private void VariantenBilden(Plansitzung s, Suchstand st)
     {
-        Stand st = Auswertung(stand.Bewertung, bericht);
-        auswertung = st;
-        var rang = (st.Harte + st.Ueber, st.SummeA, st.SummeB, st.SummeC);
-        if (besterRang is null || Besser(rang, besterRang.Value))
+        var liste = new List<Normalvariante>();
+        var laufzeilen = new List<Normallauf>();
+        foreach (Laufstand l in st.Laeufe)
+        {
+            (string titel, string untertitel) = Benennen(l, st);
+            double anteil = l.Auftrag.Dauer > TimeSpan.Zero ? Math.Min(100, 100 * l.Zeit.TotalSeconds / l.Auftrag.Dauer.TotalSeconds) : 0;
+            if (l.Plan.Count == 0)
+            {
+                laufzeilen.Add(new Normallauf(titel, "sucht den ersten Plan …", anteil, l.Fertig));
+                continue;
+            }
+
+            Planbewertung b = s.Bewerten(l.Plan);
+            string schritte = l.Schritte.Length > 0 ? $" · {l.Schritte}" : string.Empty;
+            string laufstand = l.Auftrag.Weniger is Kostenkriterium k
+                ? string.Create(Deutsch, $"{Planqualitaet.Name(k)} {Zaehlen(b)[k]}{schritte}")
+                : Kurzfassung(Punkte(b, l.Auftrag.Einteilung), 2);
+            laufzeilen.Add(new Normallauf(titel, laufstand, anteil, l.Fertig));
+            liste.Add(new Normalvariante(titel, untertitel, l.Plan, b) { Einteilung = l.Auftrag.Einteilung });
+        }
+
+        Laeufe = laufzeilen;
+
+        // Solange kein Lauf einen Plan hat: der Zwischenplan von HiGHS für die Einteilung der Staffel (so lässt sich früh beenden).
+        // Nur ein vollständiger Plan: Zwischenpläne von HiGHS können Spiele ohne Termin haben.
+        if (liste.Count == 0 && st.Highs.Count > 0 && st.Highs[0].Plan is { Count: > 0 } highsPlan
+            && highsPlan.All(x => x.Zeitpunkt is not null) && s.Bewerten(highsPlan) is { } highsBewertung && HarteFehler(highsBewertung) == 0)
+        {
+            liste.Add(new Normalvariante("Ausgewogen", "Erster Plan von HiGHS – die Suche verbessert ihn noch", highsPlan, highsBewertung) { Einteilung = basisEinteilung });
+        }
+
+        if (liste.Count == 0)
+        {
+            return;
+        }
+
+        Normalvariante empfohlen = liste.OrderBy(v => Rang(v.Bewertung)).First();
+        empfohlen.Empfohlen = true;
+        Varianten = [empfohlen, .. liste.Where(v => !ReferenceEquals(v, empfohlen))];
+        BesterBilden(empfohlen.Bewertung, empfohlen.Plan.Count, st);
+        SaisonBilden(s, empfohlen.Plan, empfohlen.Bewertung, vergleichen: true);
+        JetztBeendenCommand?.NotifyCanExecuteChanged();
+        LaengerCommand.NotifyCanExecuteChanged();
+    }
+
+    /// <summary>
+    /// Wie gut der beste Plan bis jetzt ist (seine konkreten Probleme) und ob sich Weiterrechnen noch lohnt (Peter, 17.11.2026:
+    /// das ist alles, was den Klassenleiter beim Rechnen interessiert).
+    /// </summary>
+    private void BesterBilden(Planbewertung bewertung, int spiele, Suchstand st)
+    {
+        TimeSpan jetzt = laufuhr.Elapsed;
+        (int Harte, int A, int B, int C) rang = Rang(bewertung);
+        if (besterRang is not { } bisher || Besser(rang, bisher))
         {
             besterRang = rang;
             zuletztBesser = jetzt;
         }
 
-        // Ein eben gesetztes Ziel gilt schon, während es noch gespeichert wird.
-        IReadOnlyDictionary<Kostenkriterium, int> grenzen = ausstehend is { } a
-            ? Kriteriengrenzen.Mit(hauptfenster.Grenzen, a.Kriterium, a.Wert)
-            : hauptfenster.Grenzen;
-        var pflicht = new List<Normalkriterium>();
-        var wuensche = new List<Normalkriterium>();
-        var fein = new List<Normalkriterium>();
-        if (st.Harte > 0)
-        {
-            Normalkriterium z = Zeile(null, "Spiele ohne gültigen Termin", Stufe.A);
-            z.Anzahl = st.Harte;
-            (z.Untergrenze, z.Urteil, z.Bestmoeglich, z.KannVerbessern, z.Ziel, z.ZielText) = (0, "wird zuerst behoben", false, false, null, string.Empty);
-            pflicht.Add(z);
-        }
+        List<Normalpunkt> punkte = Punkte(bewertung, basisEinteilung);
+        BestePunkte = [.. punkte.Take(SichtbarePunkte)];
+        int rest = punkte.Skip(SichtbarePunkte).Count();
+        WeiterePunkte = rest == 0 ? string.Empty : string.Create(Deutsch, $"und {Zahl(rest, "weiteres Problem", "weitere Probleme")} (Einzelheiten nach dem Beenden)");
+        BesterText = string.Create(Deutsch, $"Letzte Verbesserung vor {Dauer(jetzt - zuletztBesser)}");
+        Stand stand = Auswertung(bewertung);
+        (Empfehlung, EmpfehlungFertig) = EmpfehlungBilden(stand, jetzt - zuletztBesser, st.Zeit, st.Fertig);
 
-        foreach (Qualitaetskriterium k in st.Kriterien)
-        {
-            if (k.Kriterium is not Kostenkriterium x || k.Anzahl is not int n)
-            {
-                continue;
-            }
-
-            Stufe stufe = StufeVon(k);
-            int? ziel = grenzen.TryGetValue(x, out int g) ? g : null;
-            if (stufe == Stufe.C && n == 0 && ziel is null)
-            {
-                continue;
-            }
-
-            Normalkriterium z = Zeile(x, k.Name, stufe);
-            z.Anzahl = n;
-            z.Ziel = ziel;
-            ZeileBewerten(z, n, Untergrenze(bericht, x, stufe, st), stufe == Stufe.A ? st.ABest : stufe == Stufe.B && st.BBest, bericht is null);
-            List<Normalkriterium> liste = stufe switch
-            {
-                Stufe.A => pflicht,
-                Stufe.B => wuensche,
-                _ => fein,
-            };
-            liste.Add(z);
-        }
-
-        // Im Feinschliff die größten Punkte, dazu alle mit Ziel.
-        fein = [.. fein.Where(z => z.HatZiel).Concat(fein.Where(z => !z.HatZiel).OrderByDescending(z => z.Anzahl).Take(FeinschliffHoechstens))
-            .OrderBy(z => st.Kriterien.ToList().FindIndex(q => q.Kriterium == z.Kriterium))];
-        StufeSetzen(Pflicht, pflicht, PflichtText(st));
-        StufeSetzen(Wuensche, wuensche, WunschText(st));
-        StufeSetzen(Feinschliff, fein, string.Create(Deutsch, $"{Zahl(st.SummeC, "Schönheitsfehler", "Schönheitsfehler")}{(st.BBest ? " – wird jetzt geglättet" : " – kommt nach Pflicht und Wünschen")}"));
-        Pflicht.Bestmoeglich = st.ABest;
-        Wuensche.Bestmoeglich = st.BBest;
-        Aenderungen = AenderungenText(pflicht.Concat(wuensche).Concat(fein));
-        int neuePhase = (st.Harte > 0, st.ABest, st.BBest) switch
-        {
-            (true, _, _) => 0,
-            (_, false, _) => 1,
-            (_, _, false) => 2,
-            _ => 3,
-        };
-        if (neuePhase != phase)
-        {
-            phase = neuePhase;
-            Schritte = SchritteBilden(neuePhase);
-        }
+        // Wie gut ist der Plan – nicht nur, was fehlt (Peter, 17.11.2026): Tachos, Urteil, was gut gelöst ist, Fahrplan. Woran das
+        // Programm gerade arbeitet und was bewiesen ist, zeigen Fahrplan und Tachos gemeinsam (Peter, 23.11.2026).
+        var lage = new Beweislage(stand.SummeA + stand.Harte, stand.UntenA, stand.SummeB, stand.ABest ? stand.UntenB : null, st.Phase > 0, st.Fertig);
+        IReadOnlyList<Kettenschritt> kette = st.Laeufe.FirstOrDefault(l => l.Art == Laufart.Basis)?.Kette ?? [];
+        letzteKette = kette;
+        Fahrplan = Normalurteil.Fahrplan(lage, kette, (titel, wert) => SchrittMerken(titel, wert, jetzt));
+        Tachos = Normalurteil.MitZustand(
+            Normalurteil.Tachos(stand.Kriterien, StufeVon, bewertung, spiele, stand.Harte, stand.UntenA, stand.ABest ? stand.UntenB : null),
+            Fahrplan,
+            lage);
+        bool schwerBest = stand.Harte == 0 && (stand.SummeA == 0 || stand.ABest);
+        bool mittelBest = schwerBest && (stand.SummeB == 0 || stand.BBest);
+        (Urteil, UrteilGut) = Normalurteil.Urteil(Tachos, stand.Harte, schwerBest, mittelBest);
+        GutGeloest = Normalurteil.GutGeloest(stand.Kriterien, bewertung, spiele);
     }
 
-    /// <summary>Setzt Zeilen und Zusammenfassung einer Stufe; die Liste nur neu, wenn sich die Kriterien ändern.</summary>
-    private void StufeSetzen(Normalstufe stufe, List<Normalkriterium> liste, string zusammenfassung)
+    /// <summary>Merkt sich, wann ein Schritt des Fahrplans zu laufen begann und mit wie vielen Verstößen.</summary>
+    private (string Seit, int? Von) SchrittMerken(string titel, int? wert, TimeSpan jetzt)
     {
-        // Der Strich nur, wo sich seit der Entscheidung etwas geändert hat.
-        foreach (Normalkriterium z in liste)
+        if (!schrittbeginn.TryGetValue(titel, out (TimeSpan Beginn, int? Von) beginn))
         {
-            z.Vorher = vorherWerte.TryGetValue(z.Schluessel, out int v) && v != z.Anzahl ? v : null;
+            beginn = (jetzt, wert);
+            schrittbeginn[titel] = beginn;
         }
 
-        int maximum = Math.Max(1, liste.Select(z => Math.Max(z.Anzahl, z.Vorher ?? 0)).DefaultIfEmpty(0).Max());
-        foreach (Normalkriterium z in liste)
-        {
-            z.Maximum = maximum;
-        }
-
-        if (!stufe.Zeilen.SequenceEqual(liste))
-        {
-            stufe.Zeilen = liste;
-        }
-
-        stufe.Zusammenfassung = zusammenfassung;
-    }
-
-    private Normalkriterium Zeile(Kostenkriterium? kriterium, string name, Stufe stufe)
-    {
-        string schluessel = kriterium?.ToString() ?? "OhneTermin";
-        if (!zeilen.TryGetValue(schluessel, out Normalkriterium? z) || z.Stufe != stufe)
-        {
-            z = new Normalkriterium(kriterium, name, stufe, (Waehlen, Verbessern, ZielAufheben));
-            zeilen[schluessel] = z;
-        }
-
-        return z;
-    }
-
-    /// <summary>Der Rat in Sätzen, je nach Schritt, Ziel und wie lange nichts mehr besser wurde.</summary>
-    private void RatBilden(TimeSpan jetzt)
-    {
-        TimeSpan ruhe = jetzt - zuletztBesser;
-        bool still = auswertung is not null && ruhe.TotalSeconds >= StillstandHinweisSekunden;
-        (string Titel, string Text, bool Gut, bool Uebernehmen) rat = (auswertung, zielEntscheidung) switch
-        {
-            (_, _) when Pausiert => ("Angehalten", "Die Suche ruht. „Weiter“ setzt sie fort. Sie können den besten Plan auch jetzt übernehmen.", false, true),
-            (null, _) => ("Ich suche einen ersten Plan", "Zuerst bekommt jedes Spiel einen gültigen Termin. Gleichzeitig rechnet HiGHS – ein mathematisches Verfahren – aus, wie gut ein Plan für diese Klasse höchstens werden kann.", false, false),
-            ({ Harte: > 0 } st, _) => ("Ich suche einen ersten Plan", $"Noch {Zahl(st.Harte, "Spiel hat", "Spiele haben")} keinen gültigen Termin. Das dauert meist nur Sekunden.", false, false),
-            (_, { } ziel) when ZielZeile(ziel.Kriterium) is { ZielErreicht: false } z && jetzt - ziel.Zeit > TimeSpan.FromSeconds(ZielWartenSekunden) =>
-                ($"Ihr Ziel für {z.Name} ist noch nicht erreicht", $"Seit {Dauer(jetzt - ziel.Zeit)} versuche ich, {z.Name} auf höchstens {ziel.Wert} zu senken. Vielleicht geht das nicht, ohne anderes zu verschlechtern. Heben Sie das Ziel auf („Ziel aufheben“), oder warten Sie noch etwas.", false, false),
-            (_, { } ziel) when ZielZeile(ziel.Kriterium) is { ZielErreicht: false } z =>
-                ($"Ich arbeite an Ihrem Ziel: {z.Name} höchstens {ziel.Wert}", "Der senkrechte Strich in den Balken zeigt den Stand vor Ihrer Entscheidung – so sehen Sie, was sich dafür bei den anderen Kriterien ändert.", false, false),
-            ({ ABest: false } st, _) => ("Jetzt kommt die Pflicht", PflichtRat(st, still, ruhe), false, still),
-            ({ BBest: false } st, _) => ("Die Pflicht ist bestmöglich – jetzt die Wünsche der Vereine", WunschRat(st, still, ruhe), true, still),
-            _ when still => ("Der Plan ist fertig", $"Pflicht und Wünsche sind bestmöglich, und seit {Dauer(ruhe)} wurde nichts mehr besser. Übernehmen Sie den Plan – oder wählen Sie ein Kriterium, das Ihnen besonders wichtig ist, und klicken Sie „Verbessern“.", true, true),
-            _ => ("Pflicht und Wünsche sind bestmöglich", "Mehr geht dort nicht – das hat HiGHS bewiesen. Jetzt glätte ich den Feinschliff (Wechsel Heim/Auswärts, Abstände, Pausen). Sie können den Plan schon übernehmen.", true, true),
-        };
-        (RatTitel, RatText, RatGut, UebernehmenEmpfohlen) = rat;
-    }
-
-    private Normalkriterium? ZielZeile(Kostenkriterium k) => zeilen.GetValueOrDefault(k.ToString());
-
-    /// <summary>Wählt ein Kriterium (oder hebt die Wahl auf) und zeigt seine Einzelheiten.</summary>
-    private void Waehlen(Normalkriterium z)
-    {
-        Gewaehlt = ReferenceEquals(Gewaehlt, z) ? null : z;
-        DetailAktualisieren(diagrammNeu: true);
-    }
-
-    /// <summary>
-    /// „Verbessern“: ein engeres Ziel für das Kriterium (Grenze je Kriterium im Automodus). Ein Viertel weniger als jetzt, aber
-    /// nicht unter das, was HiGHS als Untergrenze bewiesen hat; hat HiGHS einen Plan, in dem das Kriterium Vorrang hat, und ist
-    /// der dort besser, nicht unter dessen Wert – der ist sicher erreichbar.
-    /// </summary>
-    private void Verbessern(Normalkriterium z)
-    {
-        if (z.Kriterium is not Kostenkriterium k || !z.KannVerbessern)
-        {
-            return;
-        }
-
-        int basis = Math.Min(z.Anzahl, z.Ziel ?? int.MaxValue);
-        int unten = Untergrenze(letzterBericht, k, z.Stufe, auswertung ?? Stand.Leer) ?? 0;
-        int ziel = basis - Math.Max(1, (int)Math.Ceiling(basis / 4.0));
-        if (Vorrangwert(k) is int vorrang && vorrang < basis)
-        {
-            ziel = Math.Max(ziel, vorrang);
-        }
-
-        ziel = Math.Max(ziel, unten);
-        if (ziel >= basis)
-        {
-            return;
-        }
-
-        ZielSetzen(z, k, ziel);
-    }
-
-    private void ZielAufheben(Normalkriterium z)
-    {
-        if (z.Kriterium is Kostenkriterium k)
-        {
-            ZielSetzen(z, k, null);
-        }
-    }
-
-    /// <summary>Setzt oder löscht das Ziel; der Stand davor bleibt als Strich in den Balken stehen.</summary>
-    private void ZielSetzen(Normalkriterium z, Kostenkriterium k, int? wert)
-    {
-        vorherWerte.Clear();
-        foreach (Normalkriterium zeile in Stufen.SelectMany(s => s.Zeilen))
-        {
-            vorherWerte[zeile.Schluessel] = zeile.Anzahl;
-        }
-
-        zielEntscheidung = wert is int w ? (k, w, laufuhr.Elapsed) : null;
-        ausstehend = (k, wert);
-        z.Ziel = wert;
-        if (letzterStand is { } stand)
-        {
-            Auswerten(stand, letzterBericht, laufuhr.Elapsed);
-        }
-
-        _ = GrenzeSetzenAsync(k, wert);
-        RatBilden(laufuhr.Elapsed);
-        DetailAktualisieren(diagrammNeu: false);
-    }
-
-    private async Task GrenzeSetzenAsync(Kostenkriterium k, int? wert)
-    {
-        try
-        {
-            await hauptfenster.GrenzeSetzenAsync(k, wert).ConfigureAwait(true);
-        }
-        finally
-        {
-            if (ausstehend is { } a && a.Kriterium == k && a.Wert == wert)
-            {
-                ausstehend = null;
-            }
-
-            letzteGrenzen = string.Empty;
-        }
-    }
-
-    /// <summary>Die Verstöße des Kriteriums im Plan von HiGHS, in dem es Vorrang hat (nur Wünsche), sonst <c>null</c>.</summary>
-    private int? Vorrangwert(Kostenkriterium k) => Vorrang(k)?.Anzahl;
-
-    private (int Anzahl, string Name, IReadOnlyList<(string Name, int Vorher, int Nachher)> Folgen)? Vorrang(Kostenkriterium k)
-    {
-        if (auswertung is not { } st || hauptfenster.AlternativenHolen() is not { Count: > 0 } varianten
-            || varianten.FirstOrDefault(v => v.Alternative.Kriterium == k) is not { Alternative: not null } paar)
-        {
-            return null;
-        }
-
-        IReadOnlyList<Qualitaetskriterium> dann = Planqualitaet.Kriterien(paar.Bewertung, hauptfenster.Einteilung.Vervollstaendigt());
-        int nachher = dann.FirstOrDefault(q => q.Kriterium == k)?.Anzahl ?? 0;
-        var folgen = new List<(string, int, int)>();
-        foreach (Qualitaetskriterium q in st.Kriterien.Where(q => q.Kriterium is not null && q.Kriterium != k && q.Stufe[0] is 'A' or 'B'))
-        {
-            int vorher = q.Anzahl ?? 0;
-            int neu = dann.FirstOrDefault(d => d.Kriterium == q.Kriterium)?.Anzahl ?? 0;
-            if (neu != vorher)
-            {
-                folgen.Add((q.Name, vorher, neu));
-            }
-        }
-
-        return (nachher, HauptfensterViewModel.Alternativname(paar.Alternative), folgen);
-    }
-
-    /// <summary>Das Feld rechts: Stand, Abwägung, betroffene Spiele und das passende Diagramm des gewählten Kriteriums.</summary>
-    private void DetailAktualisieren(bool diagrammNeu)
-    {
-        if (Gewaehlt is not { } z || letzterStand is not { } stand)
-        {
-            DetailStand = string.Empty;
-            DetailAbwaegung = string.Empty;
-            DetailMeldungen = [];
-            DetailDiagramm = null;
-            DetailTeile = [];
-            return;
-        }
-
-        DetailStand = DetailStandText(z);
-        DetailAbwaegung = AbwaegungText(z);
-        DetailMeldungen = [.. hauptfenster.Kriteriumsdetails(z.Kriterium is null, z.Kriterium, stand).Take(MeldungsgruppenHoechstens)];
-        TimeSpan jetzt = laufuhr.Elapsed;
-        if (z.Kriterium is not Kostenkriterium x || Kriteriumserklaerung.Diagramm(x) is not Diagrammteil teil)
-        {
-            DetailDiagramm = null;
-            DetailTeile = [];
-            return;
-        }
-
-        if (!diagrammNeu && DetailDiagramm is not null && jetzt - letztesDiagramm < AnsichtAbstand)
-        {
-            return;
-        }
-
-        letztesDiagramm = jetzt;
-        Diagrammdaten? daten = hauptfenster.Diagramme(stand);
-        bool passt = daten is not null && Diagrammzeichner.Teile(daten).Contains(teil);
-        DetailDiagramm = passt ? daten : null;
-        DetailTeile = passt ? [teil] : [];
-    }
-
-    /// <summary>Was es kosten würde, ein Wunsch-Kriterium bestmöglich zu machen (Plan von HiGHS mit Vorrang für es).</summary>
-    private string AbwaegungText(Normalkriterium z)
-    {
-        if (z is not { Kriterium: Kostenkriterium k, Stufe: Stufe.B } || Vorrang(k) is not { } v || v.Anzahl >= z.Anzahl)
-        {
-            return string.Empty;
-        }
-
-        string folgen = v.Folgen.Count == 0
-            ? "Bei Pflicht und Wünschen änderte sich sonst nichts."
-            : "Dafür: " + string.Join(", ", v.Folgen.Select(f => string.Create(Deutsch, $"{f.Name} {f.Vorher} → {f.Nachher}"))) + ".";
-        return string.Create(Deutsch, $"Hätte {z.Name} Vorrang, ginge es mit {v.Anzahl} statt {z.Anzahl}. ") + folgen;
-    }
-
-    private string DetailStandText(Normalkriterium z)
-    {
-        string text = z.Anzahl == 0
-            ? "Im besten Plan gibt es keinen Verstoß."
-            : $"Im besten Plan: {Zahl(z.Anzahl, "Verstoß", "Verstöße")}.";
-        int? unten = z.Kriterium is Kostenkriterium k ? Untergrenze(letzterBericht, k, z.Stufe, auswertung ?? Stand.Leer) : null;
-        if (z.Anzahl > 0 && unten is int u)
-        {
-            text += u > 0
-                ? $" Weniger als {u} hat kein möglicher Plan – das hat HiGHS bewiesen."
-                : " Rechnerisch ginge es bis 0 – ob das zusammen mit allem anderen klappt, ist offen.";
-        }
-
-        if (z.Bestmoeglich && z.Anzahl > 0 && !(unten is int g && z.Anzahl <= g))
-        {
-            text += " Die Stufe ist insgesamt bestmöglich: Weniger hier hieße mehr bei einem anderen Kriterium der Stufe.";
-        }
-
-        if (z.Ziel is int ziel)
-        {
-            text += z.ZielErreicht ? $" Ihr Ziel (höchstens {ziel}) ist erreicht." : $" Ihr Ziel: höchstens {ziel}.";
-        }
-        else if (z.KannVerbessern)
-        {
-            text += " Mit „Verbessern“ setzen Sie ein Ziel: Das Programm versucht dann, hier weniger Verstöße zu erreichen, und Sie sehen, was es an anderer Stelle kostet.";
-        }
-
-        return text;
-    }
-
-    /// <summary>Terminplan bzw. Diagramme während der Planung: der beste Plan bis jetzt (höchstens alle drei Sekunden neu).</summary>
-    private void PlanungsansichtNachziehen(bool erzwingen)
-    {
-        if (!angemeldet || Reiter == 0 || letzterStand is null)
-        {
-            return;
-        }
-
-        TimeSpan jetzt = laufuhr.Elapsed;
-        if (!erzwingen && jetzt - letzteAnsicht < AnsichtAbstand)
-        {
-            return;
-        }
-
-        letzteAnsicht = jetzt;
-        AnsichtenZeigen(PlanQuelle.Laufend);
+        return (Dauer(jetzt - beginn.Beginn), beginn.Von);
     }
 
     /// <summary>Die Auswertung eines Plans.</summary>
@@ -846,7 +678,6 @@ public sealed partial class NormalmodusViewModel
     /// <param name="UntenB">Untergrenze der Wünsche bei bestmöglicher Pflicht, oder <c>null</c>.</param>
     /// <param name="ABest">Ob die Pflicht bestmöglich ist (bewiesen).</param>
     /// <param name="BBest">Ob auch die Wünsche bestmöglich sind (bewiesen).</param>
-    /// <param name="Bericht">Der Bericht von HiGHS, oder <c>null</c>.</param>
     private sealed record Stand(
         IReadOnlyList<Qualitaetskriterium> Kriterien,
         int Harte,
@@ -857,10 +688,5 @@ public sealed partial class NormalmodusViewModel
         int? UntenA,
         int? UntenB,
         bool ABest,
-        bool BBest,
-        Schrankenbericht? Bericht)
-    {
-        /// <summary>Holt eine leere Auswertung (nichts bewiesen).</summary>
-        public static Stand Leer { get; } = new([], 0, 0, 0, 0, 0, null, null, false, false, null);
-    }
+        bool BBest);
 }

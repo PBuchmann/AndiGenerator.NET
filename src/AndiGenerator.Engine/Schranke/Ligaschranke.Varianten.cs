@@ -65,7 +65,7 @@ public sealed partial class Ligaschranke
     {
         if (k != Kostenkriterium.VereinsinterneSpieleAmAnfang)
         {
-            return bewertung.Mannschaften.Sum(m => Math.Max(0, m.JeKostenart[(int)k].Anzahl));
+            return (int)Stufeneinteilung.Anzahlen(bewertung).Anzahl[(int)k];
         }
 
         return bewertung.VereinsinterneSpieleAmAnfang > 0 ? bewertung.VereinsinterneAnzahl : 0;

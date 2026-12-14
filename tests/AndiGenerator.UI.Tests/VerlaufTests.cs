@@ -58,10 +58,27 @@ public sealed class VerlaufTests
         return Task.CompletedTask;
     });
 
-    private static Optimierungsstand Stand(string phase, int harte = 0)
+    [Fact]
+    public Task Verlauf_zeigt_Verstoesse_ueber_harten_Grenzen_getrennt() => oberflaeche.Ausfuehren(() =>
     {
-        var lenkung = new Lenkungsstand(null, new Stufenwert(harte, 12, 30, 0, 300, 0), null, string.Empty, phase, 0, 0, Berechnungsoptionen.Standard, []);
-        var raum = new Maschinenraum([], [], 0, null, 0, [new(Kostenkriterium.ParalleleSpiele, 12, Stufe.A)], 1, BesterHarte: harte);
+        // Peter, 17.11.2026: Verstöße über harten Grenzen erschienen als „ohne gültigen Termin“.
+        var verlauf = new Suchverlauf();
+        verlauf.Hinzufuegen(Stand("Optimierung Stufe A", ueber: 4), 3);
+        verlauf.Hinzufuegen(Stand("Optimierung Stufe A", ueber: 2), 5);
+
+        using var bild = new RenderTargetBitmap(new PixelSize(900, 500));
+        using var context = bild.CreateDrawingContext();
+        new Verlaufszeichnung(context, verlauf, new Rect(0, 0, 900, 500)).Zeichnen(450);
+
+        Assert.All(verlauf.Punkte, p => Assert.Equal(0, p.Harte));
+        Assert.Equal([4, 2], verlauf.Punkte.Select(p => p.Ueber));
+        return Task.CompletedTask;
+    });
+
+    private static Optimierungsstand Stand(string phase, int harte = 0, int ueber = 0)
+    {
+        var lenkung = new Lenkungsstand(null, new Stufenwert(harte + ueber, 12, 30, 0, 300, 0, Ueber: ueber), null, string.Empty, phase, 0, 0, Berechnungsoptionen.Standard, []);
+        var raum = new Maschinenraum([], [], 0, null, 0, [new(Kostenkriterium.ParalleleSpiele, 12, Stufe.A)], 1, BesterHarte: harte, BesterUeber: ueber);
         return new Optimierungsstand(true, false, 100, 10, 1000, 1, TimeSpan.Zero, null, [], lenkung, raum);
     }
 }

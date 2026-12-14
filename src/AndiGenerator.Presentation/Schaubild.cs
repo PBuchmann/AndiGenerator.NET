@@ -318,7 +318,8 @@ public sealed class Schaubild : ObservableObject
     private static string Wert(Inselanzeige? karte) => karte switch
     {
         null => string.Empty,
-        { ZeigtVerstoesse: true, HatHarte: true } => $"ungültig · {karte.VerstossA} · {karte.VerstossB} · {karte.VerstossC}",
+        { ZeigtVerstoesse: true, HatOhneTermin: true } => $"ungültig · {karte.VerstossA} · {karte.VerstossB} · {karte.VerstossC}",
+        { ZeigtVerstoesse: true, HatHarte: true } => $"über Grenze · {karte.VerstossA} · {karte.VerstossB} · {karte.VerstossC}",
         { ZeigtVerstoesse: true } => $"{karte.VerstossA} · {karte.VerstossB} · {karte.VerstossC}",
         _ => karte.Kosten,
     };
