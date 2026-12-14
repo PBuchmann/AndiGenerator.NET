@@ -122,7 +122,7 @@ public sealed class GenerierungsanzeigeTests
     public void Plan_mit_Spielen_ohne_Termin_zaehlt_sie_im_Verlauf_extra()
     {
         var verlauf = new Suchverlauf();
-        Optimierungsstand Basis(int a, int harte)
+        static Optimierungsstand Basis(int a, int harte)
         {
             var lenkung = new Lenkungsstand(null, new Stufenwert(harte, a, 30, 0, 300, 0), null, string.Empty, "Basisoptimierung", 0, 0, Berechnungsoptionen.Standard, []);
             var raum = new Maschinenraum([], [], 0, null, 0, [new(Kostenkriterium.ParalleleSpiele, a, Stufe.A)], 1, BesterHarte: harte);

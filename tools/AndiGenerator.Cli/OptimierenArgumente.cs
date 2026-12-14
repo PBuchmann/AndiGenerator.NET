@@ -164,7 +164,7 @@ internal sealed class OptimierenArgumente
     private bool SchrankeLesen(string text, out string fehler)
     {
         string[] teile = text.Split(':');
-        int? Wert(string t) => int.TryParse(t, NumberStyles.Integer, CultureInfo.InvariantCulture, out int w) && w >= 0 ? w : null;
+        static int? Wert(string t) => int.TryParse(t, NumberStyles.Integer, CultureInfo.InvariantCulture, out int w) && w >= 0 ? w : null;
         SchrankeA = teile.Length == 2 ? Wert(teile[0]) : null;
         SchrankeB = teile.Length == 2 ? Wert(teile[1]) : null;
         fehler = SchrankeA is null && SchrankeB is null ? "--schranke erwartet z. B. \"1:3\" (A:B, \"?\" für unbekannt)." : string.Empty;

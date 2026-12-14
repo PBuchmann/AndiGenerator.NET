@@ -172,7 +172,7 @@ public sealed partial class NormalmodusViewModel
             return string.Empty;
         }
 
-        string Namen(IEnumerable<Kostenkriterium> ks) => string.Join(", ", ks.Select(Planqualitaet.Name));
+        static string Namen(IEnumerable<Kostenkriterium> ks) => string.Join(", ", ks.Select(Planqualitaet.Name));
         string text = a switch
         {
             { Fertig: true } => "Ausgewogen: Kein Kriterium lässt sich mehr verbessern, ohne dass ein anderes dafür schlechter dasteht.",
@@ -281,7 +281,7 @@ public sealed partial class NormalmodusViewModel
             return ergebnis;
         }
 
-        int Summe(IEnumerable<Kostenkriterium> ks, IReadOnlyDictionary<Kostenkriterium, int> w) => ks.Sum(j => w.GetValueOrDefault(j));
+        static int Summe(IEnumerable<Kostenkriterium> ks, IReadOnlyDictionary<Kostenkriterium, int> w) => ks.Sum(j => w.GetValueOrDefault(j));
         int aJetzt = Summe(basisEinteilung.A, saisonAnzahlen) + saisonHarte;
         int bJetzt = Summe(basisEinteilung.B, saisonAnzahlen);
         foreach (Kostenkriterium k in basisEinteilung.B.Where(k => saisonAnzahlen.GetValueOrDefault(k) > 0))

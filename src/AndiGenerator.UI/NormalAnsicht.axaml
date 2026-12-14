@@ -430,7 +430,7 @@
               <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center"
                           ToolTip.Tip="Höchstens so viele Verstöße, wenn möglich: Jeder Verstoß darüber zählt wie ein Spiel ohne gültigen Termin. Leer lassen und „Festlegen“ hebt die Grenze auf. Gilt bis zur nächsten Staffel.">
                 <TextBlock Text="Höchstens" FontSize="13" VerticalAlignment="Center" />
-                <TextBox Text="{Binding Normal.GrenzeEingabe}" Width="56" Watermark="–" HorizontalContentAlignment="Right" VerticalAlignment="Center">
+                <TextBox Text="{Binding Normal.GrenzeEingabe}" Width="56" PlaceholderText="–" HorizontalContentAlignment="Right" VerticalAlignment="Center">
                   <TextBox.KeyBindings>
                     <KeyBinding Gesture="Enter" Command="{Binding Normal.GrenzeCommand}" />
                   </TextBox.KeyBindings>

@@ -93,7 +93,7 @@ public class TurniereTests
     public void Ausrichter_werden_ueber_alle_Turniere_verteilt()
     {
         // Gierig richtete A beide Turniere aus; verteilt richten zwei verschiedene Mannschaften je eines aus.
-        Turniermeldung Alles(string name) => Meldung(name, Turnierbereitschaft.Heim | Turnierbereitschaft.Auswaerts);
+        static Turniermeldung Alles(string name) => Meldung(name, Turnierbereitschaft.Heim | Turnierbereitschaft.Auswaerts);
 
         Turnierpruefungsergebnis ergebnis = Pruefen(
             [.. Vierer(Tag1, "A", "B", "C", "D"), .. Vierer(Tag2, "A", "D", "B", "C")],

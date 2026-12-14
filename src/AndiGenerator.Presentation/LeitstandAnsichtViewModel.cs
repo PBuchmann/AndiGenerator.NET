@@ -316,7 +316,7 @@ public sealed class LeitstandAnsichtViewModel : Document
         {
             int? a = lenkung.SchrankeA;
             int? bb = lenkung.SchrankeB;
-            string Teil(string stufe, int? schranke, int wert)
+            static string Teil(string stufe, int? schranke, int wert)
             {
                 if (schranke is not int s)
                 {

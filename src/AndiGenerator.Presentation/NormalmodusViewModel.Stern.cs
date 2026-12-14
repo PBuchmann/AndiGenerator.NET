@@ -633,7 +633,7 @@ public sealed partial class NormalmodusViewModel
         Kostenkriterium k = p.Kriterium;
         int vorher = sternBasis.GetValueOrDefault(k);
         SternTitel = string.Create(Deutsch, $"Vorschlag: {Kriteriumserklaerung.Ziel(k)} – {vorher} → {p.Wert}");
-        int Summe(IEnumerable<Kostenkriterium> ks, IReadOnlyDictionary<Kostenkriterium, int> w) => ks.Sum(j => w.GetValueOrDefault(j));
+        static int Summe(IEnumerable<Kostenkriterium> ks, IReadOnlyDictionary<Kostenkriterium, int> w) => ks.Sum(j => w.GetValueOrDefault(j));
         int sollVor = Summe(basisEinteilung.B, sternBasis);
         int sollNach = Summe(basisEinteilung.B, p.Werte);
         int kannVor = Summe(basisEinteilung.C.Where(j => j != k), sternBasis);

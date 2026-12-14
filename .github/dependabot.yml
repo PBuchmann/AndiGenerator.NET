@@ -19,6 +19,13 @@ updates:
       # Velopack hängt mit dem Werkzeug vpk im Release-Workflow (VPK_VERSION) zusammen und wird mit ihm gemeinsam von Hand
       # aktualisiert, sonst passen Programm und Update-Pakete nicht zusammen.
       - dependency-name: Velopack
+      # HiGHS 1.16 meldet im Kompaktplaner keinen Zwischenstand mehr (Test Kuerzester_4er_Plan_wie_die_vollstaendige_Suche);
+      # bleibt bei 1.15.1, bis das geklärt ist.
+      - dependency-name: Highs.Native
+        versions: [">= 1.16.0"]
+      # StyleCop 1.3 meldet gut 400 neue Befunde; erst nach einer eigenen Aufräumrunde aktualisieren.
+      - dependency-name: StyleCop.Analyzers
+        versions: [">= 1.3.0"]
 
   - package-ecosystem: github-actions
     directory: /

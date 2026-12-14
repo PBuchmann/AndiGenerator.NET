@@ -21,6 +21,9 @@
     <!-- Unter WSL/Linux (tools/tests-wsl.sh) im Linux-Dateisystem, nicht im OneDrive-Ordner -->
     <ArtifactsPath Condition="'$(LOCALAPPDATA)' == '' and '$(HOME)' != ''">$(HOME)/.cache/andigenerator.net/artifacts</ArtifactsPath>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <!-- Zentrale Versionen gelten auch für indirekte Pakete: Avalonia.Skia verlangt SkiaSharp.NativeAssets.Linux ab 3.119.4 und
+         bekäme sonst diese alte Version zur neueren SkiaSharp-Bibliothek (unter Linux startet Skia dann nicht). -->
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
     <!-- Analyzer (StyleCop, Sonar): Konfiguration in .editorconfig und stylecop.json; ihre Warnungen gelten wie alle als Fehler. -->
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>

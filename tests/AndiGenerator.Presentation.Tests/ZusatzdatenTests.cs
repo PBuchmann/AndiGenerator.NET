@@ -24,7 +24,7 @@ public sealed class ZusatzdatenTests : IDisposable
     public async Task Staerkste_Mannschaft_zuerst_ohne_Aufstellung_am_Ende_und_als_Setzliste_uebernommen()
     {
         IReadOnlyList<string> namen = a.Bearbeitung.Setzliste().Reihenfolge;
-        string Zeilen(string name, params int[] ttr) =>
+        static string Zeilen(string name, params int[] ttr) =>
             string.Concat(ttr.Select((t, i) => $"{name};{MannschaftsaufstellungenCsv.Nummer(name)};{i + 1};{t};\n"));
         await File.WriteAllTextAsync(csv, Kopf + "\n" + Zeilen(namen[0], 1500, 1500, 1500, 1500) + Zeilen(namen[1], 1900, 1800, 1700, 1600, 1000) + Zeilen(namen[2], 1700, 1700, 1700, 1700));
         var seite = new ZusatzdatenSeiteViewModel(a.Bearbeitung, a.Oberflaeche);
@@ -48,7 +48,7 @@ public sealed class ZusatzdatenTests : IDisposable
     public async Task TTR_Werte_werden_gespeichert_in_der_Setzliste_gezeigt_und_ordnen_sie()
     {
         IReadOnlyList<string> namen = a.Bearbeitung.Setzliste().Reihenfolge;
-        string Zeilen(string name, params int[] ttr) =>
+        static string Zeilen(string name, params int[] ttr) =>
             string.Concat(ttr.Select((t, i) => $"{name};{MannschaftsaufstellungenCsv.Nummer(name)};{i + 1};{t};\n"));
         await File.WriteAllTextAsync(csv, Kopf + "\n" + Zeilen(namen[0], 1400, 1400, 1400, 1400) + Zeilen(namen[^1], 1650, 1650, 1650, 1650));
         var seite = new ZusatzdatenSeiteViewModel(a.Bearbeitung, a.Oberflaeche);

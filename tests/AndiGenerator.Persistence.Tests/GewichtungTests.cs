@@ -94,7 +94,7 @@ public class GewichtungTests
     [Fact]
     public void Qualitaet_zaehlt_Verstoesse_je_Kriterium()
     {
-        Kostenzelle[] Zellen(int sperrAnzahl, int sperrGesamt)
+        static Kostenzelle[] Zellen(int sperrAnzahl, int sperrGesamt)
         {
             var zellen = Enumerable.Repeat(new Kostenzelle(-1, -1, 0), Berechnungsoptionen.AnzahlKostenarten).ToArray();
             zellen[(int)MannschaftsKostenart.Sperrtermine] = new Kostenzelle(sperrAnzahl, sperrGesamt, sperrAnzahl * 100.0);
