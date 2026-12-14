@@ -65,9 +65,11 @@ internal sealed partial class RefMannschaft
         StandardLokal = quelle.Spiellokal;
         HeimspieleRundeEins = quelle.HeimspieleHinrunde;
 
+        // Heimtermine ohne Hallennamen bekommen die Halle der übrigen Heimtermine (nicht im Original, siehe Hallenvergleich).
+        string ersatzhalle = Ersatzhalle(quelle.Heimspieltermine.Select(t => t.Halle));
         foreach (Heimspieltermin termin in quelle.Heimspieltermine)
         {
-            HeimspielLaden(termin);
+            HeimspielLaden(termin, ersatzhalle);
         }
 
         foreach (DateOnly tag in quelle.Sperrtermine)
@@ -393,6 +395,23 @@ internal sealed partial class RefMannschaft
         return anzahl;
     }
 
+    /// <summary>
+    /// Die Halle, in der eine Mannschaft sonst zu Hause spielt (Peter, 13.11.2026): Fehlt bei einem Heimspiel der Hallenname aus
+    /// click-TT, verglich die Hallenbelegung wie das Original nur die Spiellokal-Nummern – ohne Nummern (ohne PDF) belegte dann
+    /// jedes Heimspiel des Vereins die Halle, mit Nummern keins. Gibt es eine Halle, ist es diese; bei mehreren die häufigste
+    /// (bei Gleichstand die alphabetisch erste); leer, wenn keine bekannt ist (dann wie bisher die Spiellokal-Nummer).
+    /// </summary>
+    /// <param name="hallen">Die Hallen der Heimspiele (leer = unbekannt).</param>
+    /// <returns>Die Halle oder leer.</returns>
+    private static string Ersatzhalle(IEnumerable<string> hallen) => hallen
+        .Select(h => h.Trim())
+        .Where(h => h.Length > 0)
+        .GroupBy(h => h, StringComparer.OrdinalIgnoreCase)
+        .OrderByDescending(g => g.Count())
+        .ThenBy(g => g.Key, StringComparer.OrdinalIgnoreCase)
+        .Select(g => g.Key)
+        .FirstOrDefault() ?? string.Empty;
+
     /// <summary>Original <c>TAuswaertsKoppelCachedTeams.AddTeamIdToTeamId</c>.</summary>
     private static void PartnerHinzufuegen(Dictionary<string, List<string>> partner, string von, string zu)
     {
@@ -470,7 +489,7 @@ internal sealed partial class RefMannschaft
     }
 
     /// <summary>Original <c>loadHomeGame</c>.</summary>
-    private void HeimspielLaden(Heimspieltermin termin)
+    private void HeimspielLaden(Heimspieltermin termin, string ersatzhalle)
     {
         double datum = DelphiDatum.Wert(termin.Zeitpunkt);
         var wunsch = new RefWunschtermin
@@ -478,7 +497,7 @@ internal sealed partial class RefMannschaft
             Datum = datum,
             ParalleleSpiele = termin.MaxParalleleSpiele,
             Spiellokal = termin.Spiellokal.Length > 0 ? termin.Spiellokal : StandardLokal,
-            Halle = termin.Halle,
+            Halle = termin.Halle.Trim().Length > 0 ? termin.Halle : ersatzhalle,
         };
         Wunschtermine.Add(wunsch);
 
@@ -521,6 +540,8 @@ internal sealed partial class RefMannschaft
     /// <summary>Original <c>loadSisterTeam</c>.</summary>
     private void NachbarmannschaftLaden(Nachbarmannschaft nachbar)
     {
+        // Heimspiele ohne Hallennamen: die Halle ihrer übrigen Heimspiele (siehe Ersatzhalle).
+        string ersatzhalle = Ersatzhalle(nachbar.Spiele.Where(s => s.Heim == nachbar.Name).Select(s => s.Halle));
         foreach (Nachbarspiel spiel in nachbar.Spiele)
         {
             bool heimspiel = nachbar.Name == spiel.Heim;
@@ -540,7 +561,7 @@ internal sealed partial class RefMannschaft
                 Heim = spiel.Heim,
                 Gast = spiel.Gast,
                 Lokal = lokal,
-                Halle = spiel.Halle,
+                Halle = heimspiel && spiel.Halle.Trim().Length == 0 ? ersatzhalle : spiel.Halle,
                 KeineParallelenSpiele = nachbar.KeineParallelenSpiele,
                 ParalleleHeimspiele = nachbar.ParalleleHeimspiele,
             };

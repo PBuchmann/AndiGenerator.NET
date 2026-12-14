@@ -15,7 +15,6 @@ namespace AndiGenerator.Mcp;
 /// <param name="LetzteVerbesserung">Wann zuletzt.</param>
 /// <param name="BerechnetePlaene">Zahl der berechneten Pläne.</param>
 /// <param name="Highs">Woran HiGHS rechnet (Automodus), sonst leer.</param>
-/// <param name="BVarianten">Zahl der B-Varianten, die zur Wahl stehen.</param>
 public sealed record Generierungsstand(
     string Titel,
     string Kosten,
@@ -26,5 +25,4 @@ public sealed record Generierungsstand(
     string Verbesserungen,
     string LetzteVerbesserung,
     string BerechnetePlaene,
-    string Highs,
-    int BVarianten);
+    string Highs);

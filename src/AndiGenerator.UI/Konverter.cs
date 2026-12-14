@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Peter Buchmann
 // SPDX-License-Identifier: GPL-3.0-only
 
+using AndiGenerator.Engine.Inseln;
 using AndiGenerator.Engine.Referenz;
 using AndiGenerator.Presentation;
 using Avalonia;
@@ -28,6 +29,40 @@ public static class Konverter
     private static readonly IImmutableSolidColorBrush WarnungDunkel = new ImmutableSolidColorBrush(Color.FromRgb(0x6E, 0x44, 0x00));
     private static readonly IImmutableSolidColorBrush GrauHell = new ImmutableSolidColorBrush(Color.FromRgb(0xF0, 0xEF, 0xEA));
     private static readonly IImmutableSolidColorBrush GutHell = new ImmutableSolidColorBrush(Color.FromRgb(0xE4, 0xF1, 0xE8));
+    private static readonly IImmutableSolidColorBrush Akzent = new ImmutableSolidColorBrush(Color.FromRgb(0x1F, 0x4F, 0xB0));
+    private static readonly IImmutableSolidColorBrush Mehr = new ImmutableSolidColorBrush(Color.FromRgb(0xA8, 0x4A, 0x0A));
+    private static readonly IImmutableSolidColorBrush Bester = new ImmutableSolidColorBrush(Color.FromRgb(0xE3, 0xEA, 0xFA));
+
+    /// <summary>
+    /// Holt die Farbe eines Vergleichs im normalen Modus (Peter, 15.11.2026): weniger Verstöße blau, mehr orange – Farben, die sich
+    /// auch in der Helligkeit unterscheiden.
+    /// </summary>
+    public static IValueConverter BesserFarbe { get; } = new FuncValueConverter<bool, IBrush>(besser => besser ? Akzent : Mehr);
+
+    /// <summary>Holt den Hintergrund des besten Werts einer Zeile der Variantentabelle.</summary>
+    public static IValueConverter BesterHintergrund { get; } = new FuncValueConverter<bool, IBrush>(bester => bester ? Bester : Brushes.Transparent);
+
+    /// <summary>Holt den Rahmen der empfohlenen Variante.</summary>
+    public static IValueConverter Rahmen { get; } = new FuncValueConverter<bool, Thickness>(an => an ? new Thickness(2) : new Thickness(0));
+
+    /// <summary>Holt den Hintergrund der Marke einer Variante (empfohlen: Akzent).</summary>
+    public static IValueConverter MarkeHintergrund { get; } = new FuncValueConverter<bool, IBrush>(empfohlen => empfohlen ? Akzent : GrauHell);
+
+    /// <summary>Holt die Schrift der Marke einer Variante.</summary>
+    public static IValueConverter MarkeSchrift { get; } = new FuncValueConverter<bool, IBrush>(empfohlen => empfohlen ? Brushes.White : Grau);
+
+    /// <summary>Holt die Farbe des Urteils: grün, wenn es gut ist, sonst dunkel.</summary>
+    public static IValueConverter UrteilFarbe { get; } = new FuncValueConverter<bool, IBrush>(gut => gut
+        ? new ImmutableSolidColorBrush(Color.FromRgb(0x1E, 0x56, 0x31))
+        : new ImmutableSolidColorBrush(Color.FromRgb(0x1F, 0x1F, 0x1C)));
+
+    /// <summary>Holt die Farbe des Punkts vor einem Problem: schwer rot, mittel orange, leicht grau.</summary>
+    public static IValueConverter GewichtFarbe { get; } = new FuncValueConverter<Stufe, IBrush>(stufe => stufe switch
+    {
+        Stufe.A => new ImmutableSolidColorBrush(Color.FromRgb(0xC0, 0x39, 0x2B)),
+        Stufe.B => new ImmutableSolidColorBrush(Color.FromRgb(0xD9, 0x8C, 0x1F)),
+        _ => new ImmutableSolidColorBrush(Color.FromRgb(0x9A, 0x9A, 0x92)),
+    });
 
     /// <summary>Holt die Farbe zum Zustand eines Qualitätskriteriums (grün, orange, rot).</summary>
     public static IValueConverter ZustandFarbe { get; } = new FuncValueConverter<Qualitaetszustand, IBrush>(z => z switch

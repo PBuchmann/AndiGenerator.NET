@@ -286,8 +286,21 @@ public sealed class LeitstandAnsichtViewModel : Document
     }
 
     /// <summary>Die harten Fehler eines Plans in Worten.</summary>
-    private static string Hartetext(int harte) =>
-        (harte == 1 ? "1 Spiel" : harte.ToString(Deutsch) + " Spiele") + " ohne gültigen Termin – so nicht verwendbar";
+    private static string Hartetext(Stufenwert wert)
+    {
+        var teile = new List<string>();
+        if (wert.OhneTermin > 0)
+        {
+            teile.Add((wert.OhneTermin == 1 ? "1 Spiel" : wert.OhneTermin.ToString(Deutsch) + " Spiele") + " ohne gültigen Termin – so nicht verwendbar");
+        }
+
+        if (wert.Ueber > 0)
+        {
+            teile.Add((wert.Ueber == 1 ? "1 Verstoß" : wert.Ueber.ToString(Deutsch) + " Verstöße") + " über harten Grenzen");
+        }
+
+        return string.Join(" · ", teile);
+    }
 
     /// <summary>
     /// Was der Automodus aus HiGHS weiß und wie er danach arbeitet: Schranke je Stufe gegen den besten Plan, geschützte
@@ -303,7 +316,7 @@ public sealed class LeitstandAnsichtViewModel : Document
         {
             int? a = lenkung.SchrankeA;
             int? bb = lenkung.SchrankeB;
-            string Teil(string stufe, int? schranke, int wert)
+            static string Teil(string stufe, int? schranke, int wert)
             {
                 if (schranke is not int s)
                 {
@@ -388,7 +401,8 @@ public sealed class LeitstandAnsichtViewModel : Document
                 anzeige.VerstossC = verstoesse.CAnzahl.ToString(Deutsch);
             }
 
-            anzeige.Harte = insel.Verstoesse is { Harte: > 0 and int harte } ? Hartetext(harte) : string.Empty;
+            anzeige.HatOhneTermin = insel.Verstoesse is { OhneTermin: > 0 };
+            anzeige.Harte = insel.Verstoesse is { Harte: > 0 } wert ? Hartetext(wert) : string.Empty;
 
             anzeige.Strategien = "Suchstrategien der Suchplätze: " + string.Join(" · ", insel.Strategien);
             anzeige.Kostentreiber = (insel.Kostentreiber ?? [])

@@ -92,7 +92,10 @@ public abstract class MehrMannschaftenSeiteViewModel : DatenSeiteViewModel
     {
         Namen = Bearbeitung.Mannschaftsnamen();
         string? erste = Namen.Count > 0 ? Namen[0] : null;
-        string? wahl = letzteMannschaft is string letzte && Namen.Contains(letzte) ? letzte : erste;
+
+        // Zuerst die Wahl in diesem Dialog (seine Arbeitskopie), sonst die zuletzt in irgendeinem Dialog gewählte.
+        string? gemerkt = Bearbeitung.LetzteMannschaft ?? letzteMannschaft;
+        string? wahl = gemerkt is string letzte && Namen.Contains(letzte) ? letzte : erste;
         mannschaft = null;
         detail = null;
         if (wahl is not null)
@@ -115,7 +118,13 @@ public abstract class MehrMannschaftenSeiteViewModel : DatenSeiteViewModel
     /// <returns>Die Detailansicht, bereits geladen.</returns>
     protected abstract DatenSeiteViewModel DetailErzeugen(string name);
 
-    private static void Merken(string name) => letzteMannschaft = name;
+    private static void UeberallMerken(string name) => letzteMannschaft = name;
+
+    private void Merken(string name)
+    {
+        UeberallMerken(name);
+        Bearbeitung.LetzteMannschaft = name;
+    }
 
     private void Anzeigen(string name)
     {

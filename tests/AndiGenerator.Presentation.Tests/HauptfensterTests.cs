@@ -29,6 +29,7 @@ public sealed class HauptfensterTests : IDisposable
         File.Copy(Path.Combine(Testdaten.Referenz, "datendialoge", "D01_Allgemein.xml"), datei);
         o.DateiZumOeffnen = datei;
         hf = new HauptfensterViewModel(o, () => throw new InvalidOperationException("Keine Fenster im Test"), Path.Combine(ordner, "basis"), null);
+        hf.ExpertenmodusFuerDieseSitzung();
     }
 
     public void Dispose()
@@ -739,6 +740,43 @@ public sealed class HauptfensterTests : IDisposable
         Assert.Single(Directory.EnumerateFiles(Path.Combine(ordner, "basis"), "*" + HauptfensterViewModel.NotfallsicherungName + "*", SearchOption.AllDirectories));
     }
 
+    /// <summary>
+    /// Wechsel zu einer anderen Staffel mit einem gemerkten Plan der bisherigen (Peter, 08.11.2026): Das Öffnen bricht nicht mit
+    /// „Der Plan gehört nicht zu dieser Staffel“ ab, die Planquellen sind die der neuen Staffel, und Schließen geht auch.
+    /// </summary>
+    /// <returns>Der Testlauf.</returns>
+    [Fact]
+    public async Task Wechsel_der_Staffel_mit_gemerktem_Plan_der_bisherigen()
+    {
+        await OeffnenAsync();
+        o.Sammeln = true;
+        await hf.GenerierungCommand.ExecuteAsync(null);
+        for (int i = 0; i < 300 && !hf.PlanMerkenCommand.CanExecute(null); i++)
+        {
+            await Task.Delay(100);
+            o.Abarbeiten();
+        }
+
+        o.Texteingabe = "Testplan";
+        await hf.PlanMerkenCommand.ExecuteAsync(null);
+        hf.StoppenCommand.Execute(null);
+
+        // Neu geöffnet zeigen die Ansichten einen gespeicherten Plan aus dem Staffelordner (ohne laufende Generierung).
+        o.Antwort = true;
+        await OeffnenAsync();
+        Assert.NotNull(hf.AktuellerPlanQuelle.Eintrag);
+
+        string andere = Path.Combine(ordner, "daten", "andere.xml");
+        File.Copy(Path.Combine(Testdaten.Referenz, "eingabe", "R04_1__Kreisklasse_Gruppe_A (1).xml"), andere);
+        o.DateiZumOeffnen = andere;
+        await OeffnenAsync();
+
+        Assert.DoesNotContain(hf.Planquellen, q => q.Art == PlanQuellenArt.GemerkterPlan);
+        Assert.NotNull(hf.CsvHinweis);
+        await hf.SchliessenCommand.ExecuteAsync(null);
+        Assert.False(hf.IstGeoeffnet);
+    }
+
     [Fact]
     public async Task Generierung_Pause_Plan_merken_exportieren_und_entfernen()
     {
@@ -951,6 +989,7 @@ public sealed class HauptfensterTests : IDisposable
         Assert.True(hf.HatZuletzt);
 
         using var zweites = new HauptfensterViewModel(o, () => throw new InvalidOperationException("Keine Fenster im Test"), Path.Combine(ordner, "basis"), null);
+        zweites.ExpertenmodusFuerDieseSitzung();
         Assert.Equal(zeile.Pfad, Assert.Single(zweites.Zuletzt).Pfad);
         await zweites.ZuletztOeffnenCommand.ExecuteAsync(zeile.Pfad);
         Assert.True(zweites.IstGeoeffnet);

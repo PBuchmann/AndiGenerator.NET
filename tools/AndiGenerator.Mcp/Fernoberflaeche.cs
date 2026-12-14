@@ -35,14 +35,8 @@ internal sealed class Fernoberflaeche : IOberflaeche
     /// <summary>Holt oder setzt die Antwort auf Ja/Nein-Fragen und Entscheidungen (Standard: nein).</summary>
     public bool Zustimmen { get; set; }
 
-    /// <summary>Holt oder setzt, was mit dem Dialog der B-Varianten geschieht: <c>null</c> = nur merken, sonst die zu übernehmende Spalte.</summary>
-    public Func<AlternativendialogViewModel, bool>? Varianten { get; set; }
-
     /// <summary>Holt oder setzt die Antwort auf die Druckauswahl (stellt sie ein und liefert, ob gedruckt wird); ohne: nicht drucken.</summary>
     public Func<DruckauswahlViewModel, bool>? Druckauswahl { get; set; }
-
-    /// <summary>Holt den zuletzt gezeigten Dialog der B-Varianten.</summary>
-    public AlternativendialogViewModel? LetzteVarianten { get; private set; }
 
     /// <summary>Gibt die gesammelten Meldungen und Fragen zurück und leert die Liste.</summary>
     /// <returns>Die Meldungen.</returns>
@@ -92,13 +86,6 @@ internal sealed class Fernoberflaeche : IOberflaeche
         // Der gesicherte Plan bleibt; der aktuelle ist ohnehin als bester Plan bzw. gemerkter Plan erreichbar.
         Merken("Plan sichern: Der gesicherte Plan bleibt erhalten.");
         return Task.FromResult(Sicherungswahl.Behalten);
-    }
-
-    /// <inheritdoc/>
-    public Task<bool> AlternativenZeigenAsync(AlternativendialogViewModel dialog)
-    {
-        LetzteVarianten = dialog;
-        return Task.FromResult(Varianten?.Invoke(dialog) ?? false);
     }
 
     /// <inheritdoc/>

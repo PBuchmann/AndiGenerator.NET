@@ -26,15 +26,6 @@ public sealed record Highsanzeige(string Titel, string Schritt, string Zeit, dou
 
     private const int Teilneuplanung = 5;
 
-    /// <summary>Holt die Zahl der B-Varianten, die zur Wahl stehen (0: keine, oder A und B sind festgelegt).</summary>
-    public int Varianten { get; init; }
-
-    /// <summary>Holt einen Wert, der angibt, ob die Kachel den Knopf zu den B-Varianten zeigt.</summary>
-    public bool ZeigtVarianten => Varianten > 0;
-
-    /// <summary>Holt den Text des Knopfs, z. B. <c>B-Varianten wählen (4) …</c>.</summary>
-    public string VariantenText => string.Create(CultureInfo.InvariantCulture, $"B-Varianten wählen ({Varianten}) …");
-
     /// <summary>Holt einen Wert, der angibt, ob ein Balken die Zeit des Schritts zeigt.</summary>
     public bool ZeigtAnteil => Anteil is not null;
 

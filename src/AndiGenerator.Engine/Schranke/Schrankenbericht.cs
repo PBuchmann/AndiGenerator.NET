@@ -27,6 +27,9 @@ namespace AndiGenerator.Engine.Schranke;
 /// erreichbar, solange der Plan dort Verstöße hat) und in den Varianten; leer, wenn keine.
 /// </param>
 /// <param name="Proben">Nur bei der schnellen Schranke (einfacher Modus): je Kriterium der Stufe C seine Probe, sonst <c>null</c>.</param>
+/// <param name="Szenarien">
+/// Versuch: je B-Kriterium das Szenario „A + Kriterium“ (ob es ohne Nachteil nach A kann); <c>null</c>, wenn nicht gerechnet.
+/// </param>
 public sealed record Schrankenbericht(
     int Spalten,
     int Zeilen,
@@ -37,7 +40,8 @@ public sealed record Schrankenbericht(
     Schrankenstufe? SummeB = null,
     IReadOnlyList<Planalternative>? Alternativen = null,
     IReadOnlyList<Kostenkriterium>? Unbekannt = null,
-    IReadOnlyList<Kriteriumsprobe>? Proben = null)
+    IReadOnlyList<Kriteriumsprobe>? Proben = null,
+    IReadOnlyList<Szenario>? Szenarien = null)
 {
     /// <summary>Holt die bewiesene Schranke der Stufe A (Summe); <c>null</c>, wenn sie nicht bewiesen ist.</summary>
     public int? SchrankeA => SummeA is { Bewiesen: true } a && (Stufen.FirstOrDefault(s => s.Stufe == "A1")?.Bewiesen ?? false) ? a.Schranke : null;

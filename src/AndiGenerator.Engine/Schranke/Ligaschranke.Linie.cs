@@ -59,13 +59,23 @@ public sealed partial class Ligaschranke
         }
 
         modell.Zeile(a1, double.NegativeInfinity, h);
-        List<(int Spalte, double Faktor)> ziel = Zusammenfassen(Stufensumme(einteilung.B).Concat(Stufensumme(einteilung.A).Select(e => (e.Spalte, e.Faktor * LinieGewichtA))));
-        double[]? start = new[] { Plan(planA1), startplan() }
-            .OfType<IReadOnlyList<Spiel>>()
-            .Where(p => p.Count > 0)
-            .Select(p => Einbetten(modell, p, ziel, loeser))
-            .OfType<double[]>()
-            .MinBy(w => Wert(ziel, w));
+        List<(int Spalte, double Faktor)> summeA = Stufensumme(einteilung.A);
+        List<(int Spalte, double Faktor)> summeB = Stufensumme(einteilung.B);
+        List<(int Spalte, double Faktor)> ziel = Zusammenfassen(summeB.Concat(summeA.Select(e => (e.Spalte, e.Faktor * LinieGewichtA))));
+        double[]? ausA1 = Einbetten(modell, Plan(planA1), ziel, loeser);
+        double[]? gegeben = startplan() is { Count: > 0 } p ? Einbetten(modell, p, ziel, loeser) : null;
+        double[]? start = gegeben is not null && (ausA1 is null || Wert(ziel, gegeben) <= Wert(ziel, ausA1)) ? gegeben : ausA1;
+
+        // Ab einem guten gegebenen Plan (z. B. dem besten des Automodus): A höchstens so viel wie dort, Ziel nur B – wie die Summe
+        // B der Kette. So fand eine Linie von B 34 der Inseln aus B 33 nach 6 und B 32 nach 8½ Minuten; mit dem gewichteten Ziel
+        // 100 · A + B fand sie in 8 Minuten nichts (Verbandsoberliga, Peter, 08.11.2026).
+        bool nurB = start is not null && ReferenceEquals(start, gegeben) && summeA.Count > 0 && summeB.Count > 0;
+        if (nurB && start is not null)
+        {
+            modell.Zeile(summeA, double.NegativeInfinity, Math.Round(Wert(summeA, start)));
+            ziel = summeB;
+        }
+
         void Melden(double[]? werte)
         {
             if (werte is not null)
@@ -76,7 +86,9 @@ public sealed partial class Ligaschranke
 
         (int schranke, int? gefunden, double[]? ende, _) = Minimieren(modell, ziel, loeser, dauer, start, aufhoeren, zwischen: Melden);
         Melden(ende);
-        return gefunden is int g && schranke >= g && !aufhoeren();
+
+        // Bewiesen heißt nur ohne die Bedingung für A: Mit ihr ist B nur bei diesem A bestmöglich.
+        return !nurB && gefunden is int g && schranke >= g && !aufhoeren();
     }
 
     /// <summary>Die Summe der Verstöße einer Stufe im Modell (Kriterien, die das Modell nicht kennt, fehlen).</summary>

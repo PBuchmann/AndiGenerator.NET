@@ -49,6 +49,9 @@ public sealed class DiagrammAnsichtViewModel : AnsichtViewModel
         private set => SetProperty(ref teile, value);
     }
 
+    /// <summary>Holt das gewählte Diagramm, oder <c>null</c>.</summary>
+    public Diagrammteil? Gewaehlt => gewaehlt;
+
     /// <summary>Holt die Beschreibung des gewählten Diagramms.</summary>
     public string Beschreibung => gewaehlt is Diagrammteil teil && Teile.Count > 0 ? Diagrammwahl.BeschreibungVon(teil) : string.Empty;
 
@@ -57,6 +60,14 @@ public sealed class DiagrammAnsichtViewModel : AnsichtViewModel
 
     /// <summary>Holt den Befehl, ein Diagramm zu wählen.</summary>
     public IRelayCommand<Diagrammwahl> WaehlenCommand { get; }
+
+    /// <summary>Zeigt ein bestimmtes Diagramm (sofern es das für den Plan gibt).</summary>
+    /// <param name="teil">Das Diagramm.</param>
+    public void Zeigen(Diagrammteil teil)
+    {
+        gewaehlt = teil;
+        Aufbauen();
+    }
 
     /// <inheritdoc/>
     protected override void Anzeigen(Planstand? stand)
@@ -88,5 +99,6 @@ public sealed class DiagrammAnsichtViewModel : AnsichtViewModel
         Teile = gewaehlt is Diagrammteil einzeln ? [einzeln] : [];
         OnPropertyChanged(nameof(Beschreibung));
         OnPropertyChanged(nameof(HatBeschreibung));
+        OnPropertyChanged(nameof(Gewaehlt));
     }
 }

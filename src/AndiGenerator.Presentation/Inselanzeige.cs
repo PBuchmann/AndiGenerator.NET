@@ -124,8 +124,9 @@ public sealed class Inselanzeige : ObservableObject
     }
 
     /// <summary>
-    /// Holt die harten Fehler ihres besten Plans (Spiele ohne gültigen Termin), z. B. „3 Spiele ohne gültigen Termin – der Plan
-    /// ist so nicht verwendbar“; leer, wenn es keine gibt. Ein solcher Plan kann in A weniger Verstöße haben als jeder gültige.
+    /// Holt die harten Fehler ihres besten Plans (Spiele ohne gültigen Termin, Verstöße über harten Grenzen), z. B. „3 Spiele
+    /// ohne gültigen Termin – so nicht verwendbar“; leer, wenn es keine gibt. Ein solcher Plan kann in A weniger Verstöße haben
+    /// als jeder gültige.
     /// </summary>
     public string Harte
     {
@@ -141,6 +142,9 @@ public sealed class Inselanzeige : ObservableObject
 
     /// <summary>Holt einen Wert, der angibt, ob ihr bester Plan harte Fehler hat.</summary>
     public bool HatHarte => harte.Length > 0;
+
+    /// <summary>Holt einen Wert, der angibt, ob ihr bester Plan Spiele ohne gültigen Termin hat (nicht nur Verstöße über harten Grenzen).</summary>
+    public bool HatOhneTermin { get; internal set; }
 
     /// <summary>Holt einen erklärenden Hinweis (Spezial-Insel).</summary>
     public string Hinweis

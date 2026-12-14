@@ -114,14 +114,15 @@ public sealed class GenerierungsanzeigeTests
     }
 
     /// <summary>
-    /// Ein Plan mit Spielen ohne gültigen Termin (zu Beginn der Basisoptimierung) erscheint im Verlauf nicht: Er hat weniger
-    /// Verstöße, und die Treppe sähe aus, als wäre ein besserer Plan verloren gegangen.
+    /// Ein Plan mit Spielen ohne gültigen Termin erscheint im Verlauf mit seinen Verstößen, die Spiele ohne Termin zählen extra
+    /// (Peter, 12.11.2026): Vorher fiel er weg, und hatte der beste Plan den ganzen Lauf harte Fehler, zeigte der Verlauf die
+    /// Kosten statt der Stufen des Automodus.
     /// </summary>
     [Fact]
-    public void Plan_mit_Spielen_ohne_Termin_erscheint_im_Verlauf_ohne_Verstoesse()
+    public void Plan_mit_Spielen_ohne_Termin_zaehlt_sie_im_Verlauf_extra()
     {
         var verlauf = new Suchverlauf();
-        Optimierungsstand Basis(int a, int harte)
+        static Optimierungsstand Basis(int a, int harte)
         {
             var lenkung = new Lenkungsstand(null, new Stufenwert(harte, a, 30, 0, 300, 0), null, string.Empty, "Basisoptimierung", 0, 0, Berechnungsoptionen.Standard, []);
             var raum = new Maschinenraum([], [], 0, null, 0, [new(Kostenkriterium.ParalleleSpiele, a, Stufe.A)], 1, BesterHarte: harte);
@@ -131,7 +132,30 @@ public sealed class GenerierungsanzeigeTests
         verlauf.Hinzufuegen(Basis(12, 40), 1);
         verlauf.Hinzufuegen(Basis(40, 0), 2);
 
-        Assert.Equal([null, 40], verlauf.Punkte.Select(p => p.A));
+        Assert.Equal([12, 40], verlauf.Punkte.Select(p => p.A));
+        Assert.Equal([40, 0], verlauf.Punkte.Select(p => p.Harte));
+        Assert.All(verlauf.Punkte, p => Assert.Equal("Basisoptimierung", p.Phase));
+    }
+
+    /// <summary>
+    /// Verstöße über harten Grenzen zählen im Automodus wie harte Fehler, erscheinen im Verlauf aber getrennt von den Spielen
+    /// ohne gültigen Termin (Peter, 17.11.2026: Der Verlauf zeigte 4 „ohne gültigen Termin“, die Qualitätsansicht keine – es
+    /// waren 4 Sperrtermine über der Grenze 0).
+    /// </summary>
+    [Fact]
+    public void Verstoesse_ueber_harten_Grenzen_sind_keine_Spiele_ohne_Termin()
+    {
+        var wert = new Stufenwert(4, 14, 200, 0, 214, 0, Ueber: 4);
+        Assert.Equal(0, wert.OhneTermin);
+        Assert.Contains("davon über harten Grenzen 4", wert.ToString(), StringComparison.Ordinal);
+
+        var verlauf = new Suchverlauf();
+        var lenkung = new Lenkungsstand(null, wert, null, string.Empty, "Optimierung Stufe A", 0, 0, Berechnungsoptionen.Standard, []);
+        var raum = new Maschinenraum([], [], 0, null, 0, [new(Kostenkriterium.Sperrtermine, 4, Stufe.A)], 1, BesterHarte: wert.OhneTermin, BesterUeber: wert.Ueber);
+        verlauf.Hinzufuegen(new Optimierungsstand(true, false, 100, 10, 1000, 1, TimeSpan.Zero, null, [], lenkung, raum), 1);
+
+        Assert.Equal(0, verlauf.Punkte[0].Harte);
+        Assert.Equal(4, verlauf.Punkte[0].Ueber);
     }
 
     private static Optimierungsstand Stand(double kosten) =>

@@ -390,7 +390,7 @@ public sealed class ZusatzdatenSeiteViewModel : DatenSeiteViewModel
         Vereine.Clear();
         if (neu is not null)
         {
-            string Zahl(int n) => n.ToString(CultureInfo.InvariantCulture);
+            static string Zahl(int n) => n.ToString(CultureInfo.InvariantCulture);
             List<Mannschaftsabgleich> m = neu.Mannschaften.ToList();
             Kennzahlen.Add(new Kachelwert(Zahl(m.Count(x => x.Gefunden)) + " / " + Zahl(m.Count), "Mannschaften im Bericht gefunden"));
             Kennzahlen.Add(new Kachelwert(Zahl(neu.NummernGesetzt), "Heimtermine erhalten die Spiellokal-Nummer"));
@@ -460,7 +460,7 @@ public sealed class ZusatzdatenSeiteViewModel : DatenSeiteViewModel
             (b.Art == Wochenspielhinweis.SperreFehlt ? FehlendeSperren : UnnoetigeSperren).Add(zeile);
         }
 
-        string Zahl(int n) => n.ToString(CultureInfo.InvariantCulture);
+        static string Zahl(int n) => n.ToString(CultureInfo.InvariantCulture);
         WochenspielKennzahlen.Clear();
         WochenspielKennzahlen.Add(new Kachelwert(Zahl(p.Wochentagsgastgeber.Count), "Gastgeber mit Heimterminen unter der Woche und am Wochenende"));
         WochenspielKennzahlen.Add(new Kachelwert(Zahl(p.GeprueftePaare), "Paare geprüft (Gast → Gastgeber)"));

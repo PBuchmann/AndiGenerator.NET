@@ -25,6 +25,20 @@ namespace AndiGenerator.Engine.Referenz;
 /// 1, das dritte 2 … (drei in Folge 1 + 2 = 3, vier 6); der Zuschlag ist der Unterschied. Nur Anzahl (Automodus, einfacher
 /// Modus, Qualitätsansicht), die Kostentabelle bleibt wie im Original; <c>null</c> = nicht ermittelt.
 /// </param>
+/// <param name="Koppeln">
+/// Je Mannschaft die Heimkoppel getrennt nach „unbedingt“ und „wenn möglich“ (Peter, 12.11.2026; nur Automodus und
+/// Qualitätsansicht – die Kostentabelle zählt wie im Original beide zusammen); <c>null</c> = nicht ermittelt.
+/// </param>
+/// <param name="HinRueckAusserhalb">
+/// Je Mannschaft die Gegner, bei denen Hin- und Rückspiel mehr als zwei Spiele vom Ideal (Spiele je Runde) entfernt liegen
+/// (Peter, 28.11.2026: so zählen Automodus, Qualitätsansicht und normaler Modus den Abstand H/A – wie das grüne Band im
+/// Diagramm; das Original zählt die größte Abweichung vom eigenen Mittel, die Kostentabelle bleibt so); <c>null</c> = nicht ermittelt.
+/// </param>
+/// <param name="WechselFenster">
+/// Je Mannschaft die Verstöße des Heim/Auswärts-Wechsels im Fenster (Peter, 01.12.2026: Heim +1, Auswärts −1; je Woche der
+/// Überschuss über 1 im schlechtesten Fenster von höchstens fünf Kalenderwochen, das mit ihr endet; gekoppelte Spiele zählen wie beim
+/// Wechsel H/A als ein Termin); <c>null</c> = nicht ermittelt.
+/// </param>
 public sealed record Zusatzverstoesse(
     IReadOnlyList<int> Spielverteilung,
     int SpieltageLaenge,
@@ -37,4 +51,7 @@ public sealed record Zusatzverstoesse(
     IReadOnlyList<IReadOnlyList<(double Start, double Ende)>>? Pausen = null,
     IReadOnlyList<int>? ZuLangeSpieltage = null,
     IReadOnlyList<int>? UeberlappendeSpieltage = null,
-    IReadOnlyList<int>? Wechselzuschlag = null);
+    IReadOnlyList<int>? Wechselzuschlag = null,
+    IReadOnlyList<Koppelstand>? Koppeln = null,
+    IReadOnlyList<int>? HinRueckAusserhalb = null,
+    IReadOnlyList<int>? WechselFenster = null);

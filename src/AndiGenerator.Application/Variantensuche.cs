@@ -1,0 +1,775 @@
+// SPDX-FileCopyrightText: 2017 Andreas Hofmann
+// SPDX-FileCopyrightText: 2026 Peter Buchmann
+// SPDX-License-Identifier: GPL-3.0-only
+
+using System.Diagnostics;
+using AndiGenerator.Domain.Optionen;
+using AndiGenerator.Domain.Stammdaten;
+using AndiGenerator.Engine.Inseln;
+using AndiGenerator.Engine.Referenz;
+using AndiGenerator.Engine.Schranke;
+using AndiGenerator.Engine.Turniere;
+
+namespace AndiGenerator.Application;
+
+/// <summary>
+/// Die Suche des normalen Modus (Peter, 15.11.2026; seit 26.11.2026 ein Lauf): Der Automodus mit HiGHS rechnet wie im
+/// Expertenmodus mit allen Kernen; daneben beweist HiGHS, was die Einteilung der Staffel bestenfalls erreicht und je
+/// Soll-Kriterium „Muss + Kriterium“ (Grenzen und Pläne für die Begründung und den Stern), und spielt Grenzen und Plan ein. Mit <see cref="Weiterrechnen"/> rechnet ein
+/// einzelner Lauf von einem gewählten Plan aus weiter (weniger Verstöße, eine Grenze, ein verschobenes Kriterium, länger).
+/// </summary>
+public sealed class Variantensuche : IDisposable
+{
+    private readonly Staffel staffel;
+    private readonly Berechnungsoptionen optionen;
+    private readonly Variantenzeiten zeiten;
+    private readonly Func<ISchrankenloeser> loeser;
+    private readonly Stopwatch uhr = new();
+    private readonly Lock sperre = new();
+    private readonly List<Suchlauf> laeufe = [];
+    private readonly List<Highsrechnung> highs = [];
+    private readonly Thread? faden;
+    private readonly bool mitAusgleich;
+    private int phase;
+    private int? schrankeA;
+    private int? schrankeB;
+    private string highsText = string.Empty;
+    private IReadOnlyList<Kostenkriterium> tausch = [];
+    private bool pausiert;
+    private TimeSpan gesamt;
+
+    /// <summary>Die Suche soll enden (ein Flag statt eines CancellationTokenSource: der Faden darf das Ende überleben).</summary>
+    private volatile bool beendet;
+
+    private Variantensuche(Staffel staffel, Berechnungsoptionen optionen, Variantenzeiten zeiten, Func<ISchrankenloeser>? loeser)
+    {
+        this.staffel = staffel with { BestehenderSpielplan = Vorrunde.Festhalten(staffel, optionen, null) };
+        this.optionen = optionen;
+        this.zeiten = zeiten;
+        this.loeser = loeser ?? (() => new Highsbruecke());
+        gesamt = zeiten.Gesamt;
+        uhr.Start();
+    }
+
+    private Variantensuche(Staffel staffel, Berechnungsoptionen optionen, Variantenzeiten zeiten, Func<ISchrankenloeser>? loeser, bool mitSuche, bool ausgleich = false)
+        : this(staffel, optionen, zeiten, loeser)
+    {
+        mitAusgleich = ausgleich;
+        if (mitSuche)
+        {
+            faden = new Thread(Suchen) { IsBackground = true, Name = "Variantensuche" };
+            faden.Start();
+        }
+    }
+
+    /// <summary>Holt oder setzt einen Wert, der angibt, ob die Suche angehalten ist.</summary>
+    public bool Pausiert
+    {
+        get => pausiert;
+        set
+        {
+            lock (sperre)
+            {
+                pausiert = value;
+                if (value)
+                {
+                    uhr.Stop();
+                }
+                else
+                {
+                    uhr.Start();
+                }
+
+                foreach (Suchlauf l in laeufe)
+                {
+                    l.Anhalten(value);
+                }
+            }
+        }
+    }
+
+    /// <summary>Startet die Suche nach Varianten (HiGHS, dann die Läufe des Automodus).</summary>
+    /// <param name="staffel">Die Staffel (mit Einteilung und Grenzen des Klassenleiters).</param>
+    /// <param name="optionen">Die Optionen.</param>
+    /// <param name="zeiten">Die Zeiten, oder <c>null</c> für <see cref="Variantenzeiten.Standard"/>.</param>
+    /// <param name="loeser">Der Löser für HiGHS, oder <c>null</c> für HiGHS selbst.</param>
+    /// <returns>Die laufende Suche.</returns>
+    /// <param name="ausgleich">Ob der Hauptlauf nach Pflicht und Wünschen einen ausgewogenen Plan sucht (<see cref="Ausgleich"/>).</param>
+    public static Variantensuche Starten(Staffel staffel, Berechnungsoptionen optionen, Variantenzeiten? zeiten = null, Func<ISchrankenloeser>? loeser = null, bool ausgleich = false)
+    {
+        ArgumentNullException.ThrowIfNull(staffel);
+        ArgumentNullException.ThrowIfNull(optionen);
+        return new Variantensuche(staffel, optionen, zeiten ?? Variantenzeiten.Standard, loeser, mitSuche: true, ausgleich);
+    }
+
+    /// <summary>Rechnet von einem Plan aus mit einem Lauf weiter (alle Kerne).</summary>
+    /// <param name="staffel">Die Staffel.</param>
+    /// <param name="optionen">Die Optionen.</param>
+    /// <param name="auftrag">Was der Lauf tun soll.</param>
+    /// <param name="zeiten">Die Zeiten, oder <c>null</c> für <see cref="Variantenzeiten.Standard"/>.</param>
+    /// <param name="art">Die Art des Laufs (<see cref="Laufart.Basis"/>: Einteilung änderbar wie beim Hauptlauf).</param>
+    /// <returns>Die laufende Suche mit einem Lauf.</returns>
+    public static Variantensuche Weiterrechnen(Staffel staffel, Berechnungsoptionen optionen, Suchauftrag auftrag, Variantenzeiten? zeiten = null, Laufart art = Laufart.Auftrag)
+    {
+        ArgumentNullException.ThrowIfNull(staffel);
+        ArgumentNullException.ThrowIfNull(optionen);
+        ArgumentNullException.ThrowIfNull(auftrag);
+        var suche = new Variantensuche(staffel, optionen, zeiten ?? Variantenzeiten.Standard, null, mitSuche: false);
+        lock (suche.sperre)
+        {
+            suche.phase = 1;
+            suche.gesamt = auftrag.Dauer;
+            suche.laeufe.Add(new Suchlauf(suche.staffel, optionen, auftrag, Math.Max(1, Environment.ProcessorCount - 1), Stufenschranke.Linien, suche.zeiten, ende: auftrag.Weniger is not null || auftrag.Ausgleich) { Art = art });
+        }
+
+        return suche;
+    }
+
+    /// <summary>Der Stand der Suche.</summary>
+    /// <returns>Phase, Grenzen aus HiGHS und je Lauf der beste Plan.</returns>
+    public Suchstand Stand()
+    {
+        lock (sperre)
+        {
+            Laufstand[] staende = [.. laeufe.Select(l => l.Stand())];
+            bool fertig = phase == 2 || (phase == 1 && faden is null && staende.All(s => s.Fertig));
+            return new Suchstand(fertig ? 2 : phase, uhr.Elapsed, gesamt, schrankeA, schrankeB, highsText, tausch, staende, pausiert)
+            {
+                Highs = [.. highs.Select(h => h.Stand())],
+            };
+        }
+    }
+
+    /// <summary>
+    /// Ändert die Einteilung der Kriterien im laufenden Hauptlauf (Peter, 29.11.2026: im normalen Modus verschieben, nicht
+    /// gespeichert); die übrigen Läufe und die Rechnungen von HiGHS bleiben, wie sie sind.
+    /// </summary>
+    /// <param name="neu">Die neue Einteilung.</param>
+    /// <param name="plan">Ein Plan, der zur neuen Einteilung passt (z. B. von HiGHS „Pflicht + Kriterium“), oder <c>null</c>.</param>
+    public void EinteilungAendern(Stufeneinteilung neu, IReadOnlyList<Spiel>? plan = null)
+    {
+        ArgumentNullException.ThrowIfNull(neu);
+        foreach (Suchlauf l in Basislaeufe())
+        {
+            l.EinteilungAendern(neu, plan);
+        }
+    }
+
+    /// <summary>
+    /// Ändert die Grenzen je Kriterium im laufenden Hauptlauf (Peter, 30.11.2026: „höchstens“ im normalen Modus, nicht
+    /// gespeichert): Jeder Verstoß darüber zählt wie ein harter Fehler, wie im Automodus des Expertenmodus.
+    /// </summary>
+    /// <param name="neu">Je Kriterium die Grenze (leer: keine).</param>
+    public void GrenzenAendern(IReadOnlyDictionary<Kostenkriterium, int> neu)
+    {
+        ArgumentNullException.ThrowIfNull(neu);
+        foreach (Suchlauf l in Basislaeufe())
+        {
+            l.GrenzenAendern(neu);
+        }
+    }
+
+    /// <summary>
+    /// Lässt den Hauptlauf länger rechnen (Peter, 30.11.2026: von allein, solange sich Weiterrechnen lohnt, oder auf Wunsch);
+    /// ab jetzt, wenn er schon länger rechnet als geplant.
+    /// </summary>
+    /// <param name="mehr">So viel länger.</param>
+    public void Verlaengern(TimeSpan mehr)
+    {
+        foreach (Suchlauf l in Basislaeufe())
+        {
+            l.Verlaengern(mehr);
+        }
+
+        lock (sperre)
+        {
+            gesamt = (gesamt > uhr.Elapsed ? gesamt : uhr.Elapsed) + mehr;
+        }
+    }
+
+    /// <summary>
+    /// Versucht im laufenden Hauptlauf bei einem Kriterium Schritt für Schritt weniger Verstöße, ohne Nachteil für Pflicht und
+    /// Wünsche (Peter, 29.11.2026: „verringern“ im normalen Modus); die Suche rechnet dafür länger.
+    /// </summary>
+    /// <param name="k">Das Kriterium.</param>
+    /// <param name="mehr">So viel länger rechnet die Suche (ab jetzt, wenn sie schon länger rechnet als geplant).</param>
+    public void Verringern(Kostenkriterium k, TimeSpan mehr)
+    {
+        foreach (Suchlauf l in Basislaeufe())
+        {
+            l.Verringern(k, mehr);
+        }
+
+        lock (sperre)
+        {
+            gesamt = (gesamt > uhr.Elapsed ? gesamt : uhr.Elapsed) + mehr;
+        }
+    }
+
+    /// <summary>Beendet die Suche (alle Läufe).</summary>
+    public void Beenden()
+    {
+        beendet = true;
+        Suchlauf[] alle;
+        lock (sperre)
+        {
+            alle = [.. laeufe];
+        }
+
+        foreach (Suchlauf l in alle)
+        {
+            l.Beenden();
+        }
+
+        faden?.Join(TimeSpan.FromSeconds(30));
+    }
+
+    /// <inheritdoc/>
+    public void Dispose()
+    {
+        Beenden();
+        lock (sperre)
+        {
+            foreach (Suchlauf l in laeufe)
+            {
+                l.Dispose();
+            }
+        }
+    }
+
+    private Suchlauf[] Basislaeufe()
+    {
+        lock (sperre)
+        {
+            return beendet ? [] : [.. laeufe.Where(l => l.Art == Laufart.Basis)];
+        }
+    }
+
+    /// <summary>Zählt die Verstöße eines Plans je Kriterium.</summary>
+    private double[] Anzahlen(IReadOnlyList<Spiel> plan) =>
+        Stufeneinteilung.Anzahlen(Referenzbewertung.Bewerten(staffel with { BestehenderSpielplan = plan }, optionen)).Anzahl;
+
+    private Stufenwert Zaehlen(Stufeneinteilung e, IReadOnlyList<Spiel> plan) =>
+        e.Zaehlen(Referenzbewertung.Bewerten(staffel with { BestehenderSpielplan = plan }, optionen));
+
+    private void Abbrechen()
+    {
+        if (beendet)
+        {
+            throw new OperationCanceledException();
+        }
+    }
+
+    private void Suchen()
+    {
+        try
+        {
+            SuchenIntern();
+        }
+        catch (OperationCanceledException)
+        {
+            // Beendet.
+        }
+        finally
+        {
+            lock (sperre)
+            {
+                if (phase < 1)
+                {
+                    phase = 1;
+                }
+            }
+        }
+    }
+
+    private void SuchenIntern()
+    {
+        Stufeneinteilung basis = Stufeneinteilung.AusText(staffel.Kriterienstufen).Vervollstaendigt();
+        IReadOnlyDictionary<Kostenkriterium, int> grenzen = Kriteriengrenzen.Lesen(staffel.Kriteriengrenzen);
+
+        // Der Hauptlauf ist der Automodus mit HiGHS wie im Expertenmodus (Peter, 26.11.2026: gleich lang gemessen war er bei den
+        // Kann-Kriterien besser als mehrere Läufe mit Tausch, „weniger“ und Kette – R21 C 293 statt 348). Er beginnt sofort mit
+        // allen Kernen; HiGHS rechnet daneben und spielt Grenzen und Plan ein, sobald es fertig ist. Abwägungen zeigt danach der
+        // Stern.
+        Suchlauf haupt;
+        lock (sperre)
+        {
+            Abbrechen();
+            haupt = new Suchlauf(staffel, optionen, new Suchauftrag(basis, grenzen, null, null, null, null, zeiten.Gesamt) { Ausgleich = mitAusgleich }, Environment.ProcessorCount, Stufenschranke.Linien, zeiten, ende: false) { Art = Laufart.Basis };
+            haupt.Anhalten(pausiert);
+            laeufe.Add(haupt);
+        }
+
+        // Phase 1: HiGHS für die Basis und je B-Kriterium „A + Kriterium“, gleichzeitig.
+        var szenarien = new List<(Kostenkriterium? K, Stufeneinteilung E)> { (null, basis) };
+        bool mitHighs = Stufenschranke.Verfuegbar && Ligaschranke.Unbekannt(staffel, optionen) is not null;
+        if (mitHighs)
+        {
+            szenarien.AddRange(basis.B.Where(Stufeneinteilung.HatAnzahl).Select(k => ((Kostenkriterium?)k, basis.Einstufen(k, Stufe.A).Vervollstaendigt())));
+        }
+
+        var berichte = new Schrankenbericht?[szenarien.Count];
+        if (mitHighs)
+        {
+            Highsrechnung[] rechnungen = [.. szenarien.Select(x => new Highsrechnung(x.K))];
+            lock (sperre)
+            {
+                highs.AddRange(rechnungen);
+            }
+
+            // Die Einteilung der Staffel rechnet HiGHS wie im Automodus des Expertenmodus nebenher (mit Varianten, Stufe C und
+            // Feinschliff) und spielt Grenzen und Zwischenpläne sofort ein; die Teilneuplanung wartet, bis Stufe A fertig ist.
+            // Die Rechnungen „Muss + Kriterium“ (für Begründung und Stern) laufen daneben, höchstens bis HighsHoechstens.
+            haupt.HighsVorrangSetzen(true);
+            Parallel.For(0, szenarien.Count, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Math.Min(szenarien.Count, Environment.ProcessorCount / 2)) }, i =>
+            {
+                if (i == 0)
+                {
+                    Schrankenbericht b0 = Ligaschranke.Berechnen(
+                        staffel,
+                        optionen,
+                        loeser(),
+                        Stufenschranke.ZeitJeStufe,
+                        szenarien[0].E,
+                        f =>
+                        {
+                            rechnungen[0].Melden(f);
+                            haupt.HighsMelden(f);
+                        },
+                        startplan: () => haupt.Stand().Plan,
+                        aufhoeren: () => beendet || haupt.Stand().Fertig,
+                        laufzeit: Stufenschranke.Laufzeit);
+                    berichte[0] = b0;
+                    rechnungen[0].Fertig(b0);
+                    haupt.BerichtEinspielen(b0);
+                    haupt.HighsVorrangSetzen(false);
+                    return;
+                }
+
+                berichte[i] = Ligaschranke.Berechnen(
+                    staffel,
+                    optionen,
+                    loeser(),
+                    Stufenschranke.ZeitJeStufe,
+                    szenarien[i].E,
+                    rechnungen[i].Melden,
+                    aufhoeren: () => beendet || uhr.Elapsed >= zeiten.HighsHoechstens,
+                    laufzeit: Stufenschranke.Laufzeit,
+                    mitVarianten: false,
+                    mitStufeC: false);
+                rechnungen[i].Fertig(berichte[i]!);
+            });
+        }
+
+        Abbrechen();
+        IReadOnlyList<Spiel>? basisplan = berichte[0] is { Plan.Count: > 0 } b0 ? b0.Plan : null;
+
+        // Tausch: ein Soll-Kriterium wird als Muss seltener verletzt, aber nur gegen andere Soll-Kriterien (für die Begründung).
+        var tauschKandidaten = new List<Kostenkriterium>();
+        if (basisplan is not null)
+        {
+            double[] a0 = Anzahlen(basisplan);
+            Stufenwert w0 = Zaehlen(basis, basisplan);
+            for (int i = 1; i < szenarien.Count; i++)
+            {
+                if (szenarien[i].K is not Kostenkriterium k || berichte[i] is not { Plan.Count: > 0 } bi)
+                {
+                    continue;
+                }
+
+                double[] ai = Anzahlen(bi.Plan);
+                Stufenwert wi = Zaehlen(basis, bi.Plan);
+                if (a0[(int)k] - ai[(int)k] > 0 && wi.Harte <= w0.Harte && wi.A <= w0.A && !basis.A.Concat(basis.B).All(x => x == k || ai[(int)x] <= a0[(int)x]))
+                {
+                    tauschKandidaten.Add(k);
+                }
+            }
+        }
+
+        lock (sperre)
+        {
+            schrankeA = berichte[0]?.SchrankeA;
+            schrankeB = berichte[0]?.SchrankeB;
+            tausch = tauschKandidaten;
+            highsText = mitHighs ? $"{uhr.Elapsed.TotalSeconds:0}" : string.Empty;
+            phase = 1;
+        }
+
+        haupt.Warten(() => beendet);
+
+        lock (sperre)
+        {
+            phase = 2;
+        }
+    }
+
+    /// <summary>Eine Rechnung von HiGHS in Phase 1 (Fortschritt und Zwischenpläne für die Anzeige).</summary>
+    /// <param name="kriterium">Das B-Kriterium „als Pflicht“, oder <c>null</c> für die Basis.</param>
+    private sealed class Highsrechnung(Kostenkriterium? kriterium)
+    {
+        private readonly Lock sperre = new();
+        private string schritt = "beginnt";
+        private double anteil;
+        private bool fertig;
+        private int? a;
+        private int? b;
+        private IReadOnlyList<Spiel> plan = [];
+
+        public void Melden(Schrankenfortschritt f)
+        {
+            lock (sperre)
+            {
+                if ((f.Plan ?? f.Zwischenbericht?.Plan) is { Count: > 0 } neu)
+                {
+                    plan = neu;
+                }
+
+                if (f.NurPlan)
+                {
+                    return;
+                }
+
+                schritt = f.Text;
+                anteil = f.Schritte > 0 ? Math.Clamp((double)f.Schritt / f.Schritte, 0, 1) : anteil;
+                a = f.Zwischenbericht?.SchrankeA ?? f.SchrankeA ?? a;
+                b = f.Zwischenbericht?.SchrankeB ?? b;
+            }
+        }
+
+        public void Fertig(Schrankenbericht bericht)
+        {
+            lock (sperre)
+            {
+                fertig = true;
+                anteil = 1;
+                a = bericht.SchrankeA ?? a;
+                b = bericht.SchrankeB ?? b;
+                plan = bericht.Plan.Count > 0 ? bericht.Plan : plan;
+            }
+        }
+
+        public Highsstand Stand()
+        {
+            lock (sperre)
+            {
+                return new Highsstand(kriterium, schritt, anteil, fertig, a, b, plan);
+            }
+        }
+    }
+
+    /// <summary>Ein Lauf des Automodus mit Teilneuplanung, auf einem eigenen Faden.</summary>
+    private sealed class Suchlauf : IDisposable
+    {
+        private readonly Suchauftrag auftrag;
+        private readonly Staffel laufStaffel;
+        private readonly Berechnungsoptionen laufOptionen;
+        private readonly Variantenzeiten laufZeiten;
+        private readonly Dictionary<Kostenkriterium, int> verringert = [];
+        private readonly Inseloptimierer optimierer;
+        private readonly Lock teilneuplanerSperre = new();
+        private readonly Func<Stufeneinteilung, Teilneuplaner>? teilneuplanerBauen;
+        private readonly Kette? kette;
+        private readonly Stopwatch uhr = new();
+        private readonly Thread faden;
+        private readonly Ausgleich? ausgleich;
+        private readonly TimeSpan ausgleichEndetAb;
+        private readonly CancellationTokenSource ende = new();
+        private readonly bool endetMitGrenze;
+        private Teilneuplaner? teilneuplaner;
+        private volatile Herausforderung? herausforderung;
+        private long dauer;
+        private bool gestartet;
+        private volatile bool fertig;
+        private volatile bool vorrang;
+
+        public Suchlauf(Staffel staffel, Berechnungsoptionen optionen, Suchauftrag auftrag, int kerne, int linien, Variantenzeiten zeiten, bool ende)
+        {
+            this.auftrag = auftrag;
+            endetMitGrenze = ende;
+            Staffel s = staffel with { BestehenderSpielplan = Vorrunde.Festhalten(staffel, optionen, auftrag.Start) };
+            laufStaffel = s;
+            laufOptionen = optionen;
+            laufZeiten = zeiten;
+            dauer = auftrag.Dauer.Ticks;
+            Optimierungseinstellungen e = Optimierungseinstellungen.Standard with
+            {
+                Automodus = true,
+                AutoStufen = auftrag.Einteilung,
+                Kerne = kerne,
+                Startplan = auftrag.Start is { Count: > 0 } p ? p : null,
+            };
+            optimierer = new Inseloptimierer(s, optionen, e);
+            optimierer.GrenzenSetzen(auftrag.Grenzen);
+            if (auftrag.WeicheGrenzen is { Count: > 0 } weiche)
+            {
+                optimierer.WeicheGrenzenSetzen(weiche);
+            }
+
+            if (auftrag.SchrankeA is not null || auftrag.SchrankeB is not null)
+            {
+                optimierer.HighsEinspielen(auftrag.Start ?? [], auftrag.SchrankeA, auftrag.SchrankeB);
+            }
+
+            if (auftrag.Weniger is Kostenkriterium k)
+            {
+                // Im Variantenlauf zuerst wie die Basis rechnen, dann Schritt für Schritt weniger; von einem gewählten Plan aus sofort.
+                TimeSpan vorlauf = ende ? TimeSpan.FromSeconds(15) : TimeSpan.FromTicks(Math.Min(zeiten.Vorlauf.Ticks, auftrag.Dauer.Ticks / 2));
+                herausforderung = new Herausforderung(s, optionen, k, zeiten.Schritt, zeiten.Schrittzeit, vorlauf, auftrag.WeicheGrenzen);
+            }
+            else if (auftrag.Kette is { Count: > 0 } folge)
+            {
+                TimeSpan vorlauf = TimeSpan.FromTicks(Math.Min(zeiten.Vorlauf.Ticks, auftrag.Dauer.Ticks / 3));
+                kette = new Kette(s, optionen, folge, zeiten.Schritt, zeiten.Schrittzeit, vorlauf, auftrag.WeicheGrenzen);
+            }
+            else if (auftrag.Ausgleich)
+            {
+                // Ein ausgewogener Plan von allein (Peter, 29.11.2026): erst Pflicht und Wünsche wie eingeteilt, dann der Ausgleich;
+                // von einem gewählten Plan aus (verringern in der Bewertung) gleich, und dann endet der Lauf, sobald nichts mehr zu holen
+                // ist. Beim Rechnen beginnt nach dem Ende eine neue Runde (der Plan wird weiter besser).
+                TimeSpan vorlauf = ende ? TimeSpan.FromSeconds(3) : zeiten.Vorlauf;
+                ausgleich = new Ausgleich(s, optionen, auftrag.Einteilung, zeiten.Schrittzeit / 2, vorlauf, runden: !ende);
+                ausgleichEndetAb = ende ? TimeSpan.Zero : TimeSpan.MaxValue;
+                foreach (Kostenkriterium b in auftrag.Bevorzugt)
+                {
+                    ausgleich.Bevorzugen(b);
+                }
+            }
+
+            if (Stufenschranke.Verfuegbar)
+            {
+                teilneuplanerBauen = e => new Teilneuplaner(optimierer, s, optionen, new Highsbruecke(), e, null, () => vorrang, arbeiter: Math.Max(1, kerne / 2), linienloeser: Stufenschranke.Linienloeser, linien: linien);
+                teilneuplaner = teilneuplanerBauen(auftrag.Einteilung);
+            }
+
+            faden = new Thread(Rechnen) { IsBackground = true, Name = "Suchlauf" };
+            faden.Start();
+        }
+
+        public Laufart Art { get; init; } = Laufart.Auftrag;
+
+        /// <summary>
+        /// Übernimmt eine geänderte Einteilung (Peter, 29.11.2026: Kriterien im normalen Modus verschieben) wie der Automodus des
+        /// Expertenmodus: ohne Neustart, die Teilneuplanung beginnt mit der neuen Einteilung neu.
+        /// </summary>
+        /// <param name="neu">Die neue Einteilung.</param>
+        /// <param name="plan">Ein Plan, der dazu passt, oder <c>null</c>.</param>
+        public void EinteilungAendern(Stufeneinteilung neu, IReadOnlyList<Spiel>? plan)
+        {
+            ausgleich?.EinteilungAendern(neu);
+            optimierer.EinteilungAendern(neu);
+
+            if (plan is { Count: > 0 })
+            {
+                optimierer.PlanEinspielen(plan, "HiGHS: Vorrang nach dem Verschieben", inselnNachziehen: true);
+            }
+
+            lock (teilneuplanerSperre)
+            {
+                if (teilneuplanerBauen is null || fertig || ende.IsCancellationRequested)
+                {
+                    return;
+                }
+
+                teilneuplaner?.Dispose();
+                teilneuplaner = teilneuplanerBauen(neu);
+                if (gestartet)
+                {
+                    teilneuplaner.Starten();
+                }
+            }
+        }
+
+        /// <summary>Übernimmt geänderte Grenzen je Kriterium ohne Neustart (wie der Automodus des Expertenmodus).</summary>
+        /// <param name="neu">Je Kriterium die Grenze.</param>
+        public void GrenzenAendern(IReadOnlyDictionary<Kostenkriterium, int> neu) => optimierer.GrenzenSetzen(neu);
+
+        /// <summary>Legt fest, ob die Teilneuplanung auf HiGHS wartet (bis Stufe A fertig ist).</summary>
+        /// <param name="warten">Ob sie wartet.</param>
+        public void HighsVorrangSetzen(bool warten) => vorrang = warten;
+
+        /// <summary>Wie im Automodus des Expertenmodus: Grenzen, Zwischenbericht und Zwischenpläne von HiGHS sofort einspielen.</summary>
+        /// <param name="f">Der Fortschritt von HiGHS.</param>
+        public void HighsMelden(Schrankenfortschritt f)
+        {
+            if (f.AFertig)
+            {
+                vorrang = false;
+            }
+
+            if (f.NurPlan)
+            {
+                if (f.Plan is { Count: > 0 } neu)
+                {
+                    optimierer.PlanEinspielen(neu, $"HiGHS ({f.Text})");
+                }
+
+                return;
+            }
+
+            if (f.Zwischenbericht is { } bericht)
+            {
+                BerichtEinspielen(bericht);
+            }
+
+            if (f.SchrankeA is int a)
+            {
+                optimierer.HighsEinspielen([], a, null);
+            }
+
+            if (f.Plan is { Count: > 0 } plan)
+            {
+                optimierer.PlanEinspielen(plan, $"Zwischenplan aus HiGHS (vor {f.Text})", inselnNachziehen: true);
+            }
+        }
+
+        /// <summary>Schranke und Plan von HiGHS einspielen, dazu seine Varianten.</summary>
+        /// <param name="bericht">Der Bericht.</param>
+        public void BerichtEinspielen(Schrankenbericht bericht)
+        {
+            optimierer.HighsEinspielen(bericht.Plan, bericht.SchrankeA, bericht.SchrankeB);
+            foreach (Planalternative alternative in bericht.Alternativen ?? [])
+            {
+                optimierer.PlanEinspielen(alternative.Plan, "Alternative aus HiGHS", inselnNachziehen: true);
+            }
+        }
+
+        public void Anhalten(bool angehalten)
+        {
+            optimierer.Pausiert = angehalten;
+            if (angehalten)
+            {
+                uhr.Stop();
+            }
+            else if (!fertig)
+            {
+                uhr.Start();
+            }
+        }
+
+        public Laufstand Stand()
+        {
+            Herausforderung? h = herausforderung;
+            Suchauftrag jetzt = auftrag with { Weniger = h?.Kriterium ?? auftrag.Weniger, Dauer = TimeSpan.FromTicks(Interlocked.Read(ref dauer)) };
+            return new(Art, jetzt, optimierer.BesterStand().Spiele, uhr.Elapsed, fertig, h?.Schritte() ?? string.Empty, h?.Erreicht)
+            {
+                Kette = kette?.Schritte() ?? [],
+                KetteErreicht = kette?.Erreicht() ?? new Dictionary<Kostenkriterium, int>(),
+                Ausgleich = ausgleich?.Stand(),
+            };
+        }
+
+        /// <summary>
+        /// Bei einem Kriterium Schritt für Schritt weniger versuchen; was frühere Versuche erreicht haben, bleibt als weiche Grenze.
+        /// Beim Ausgleich zählt das Kriterium stattdessen mehr (der Ausgleich drückt es dann zuerst).
+        /// </summary>
+        /// <param name="k">Das Kriterium.</param>
+        /// <param name="mehr">So viel länger rechnet der Lauf.</param>
+        public void Verringern(Kostenkriterium k, TimeSpan mehr)
+        {
+            lock (teilneuplanerSperre)
+            {
+                long bis = Math.Max(Interlocked.Read(ref dauer), uhr.Elapsed.Ticks);
+                if (ausgleich is { } a)
+                {
+                    a.Bevorzugen(k);
+                    Interlocked.Exchange(ref dauer, bis + mehr.Ticks);
+                    return;
+                }
+
+                if (herausforderung is { Erreicht: int e } bisher)
+                {
+                    verringert[bisher.Kriterium] = e;
+                }
+
+                var weitere = new Dictionary<Kostenkriterium, int>(auftrag.WeicheGrenzen ?? new Dictionary<Kostenkriterium, int>());
+                foreach ((Kostenkriterium j, int g) in verringert.Where(x => x.Key != k))
+                {
+                    weitere[j] = g;
+                }
+
+                herausforderung = new Herausforderung(laufStaffel, laufOptionen, k, laufZeiten.Schritt, laufZeiten.Schrittzeit, TimeSpan.Zero, weitere);
+                Interlocked.Exchange(ref dauer, bis + mehr.Ticks);
+            }
+        }
+
+        /// <summary>Rechnet länger (ab jetzt, wenn der Lauf schon länger rechnet als geplant).</summary>
+        /// <param name="mehr">So viel länger.</param>
+        public void Verlaengern(TimeSpan mehr)
+        {
+            long bis = Math.Max(Interlocked.Read(ref dauer), uhr.Elapsed.Ticks);
+            Interlocked.Exchange(ref dauer, bis + mehr.Ticks);
+        }
+
+        public void Warten(Func<bool> abbruch)
+        {
+            while (!faden.Join(TimeSpan.FromMilliseconds(500)))
+            {
+                if (abbruch())
+                {
+                    Beenden();
+                }
+            }
+        }
+
+        public void Beenden()
+        {
+            ende.Cancel();
+            faden.Join(TimeSpan.FromSeconds(10));
+        }
+
+        public void Dispose()
+        {
+            Beenden();
+            lock (teilneuplanerSperre)
+            {
+                teilneuplaner?.Dispose();
+                teilneuplaner = null;
+            }
+
+            optimierer.Dispose();
+            ende.Dispose();
+        }
+
+        private void Rechnen()
+        {
+            try
+            {
+                optimierer.Starten();
+                lock (teilneuplanerSperre)
+                {
+                    teilneuplaner?.Starten();
+                    gestartet = true;
+                }
+
+                uhr.Start();
+                while (!ende.IsCancellationRequested && uhr.Elapsed.Ticks < Interlocked.Read(ref dauer) && optimierer.Fehler is null)
+                {
+                    ende.Token.WaitHandle.WaitOne(200);
+
+                    // Wie im Automodus des Expertenmodus: Je laufende Rechnung von HiGHS ruht eine Insel.
+                    optimierer.Ruhend = Highsauslastung.Laufend;
+                    Herausforderung? h = herausforderung;
+                    h?.Pruefen(optimierer, uhr.Elapsed);
+                    kette?.Pruefen(optimierer, uhr.Elapsed);
+                    ausgleich?.Pruefen(optimierer, uhr.Elapsed);
+                    if ((endetMitGrenze && h is { Fertig: true }) || (ausgleich is { Fertig: true } && uhr.Elapsed >= ausgleichEndetAb))
+                    {
+                        break;
+                    }
+                }
+            }
+            finally
+            {
+                uhr.Stop();
+                lock (teilneuplanerSperre)
+                {
+                    teilneuplaner?.Dispose();
+                    teilneuplaner = null;
+                }
+
+                optimierer.Stoppen();
+                fertig = true;
+            }
+        }
+    }
+}

@@ -22,6 +22,7 @@ public sealed class BeispieleTests : IDisposable
     public BeispieleTests()
     {
         hf = new HauptfensterViewModel(o, () => throw new InvalidOperationException("Keine Fenster im Test"), Path.Combine(ordner, "basis"), null);
+        hf.ExpertenmodusFuerDieseSitzung();
     }
 
     public void Dispose()

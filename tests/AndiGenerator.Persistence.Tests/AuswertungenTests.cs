@@ -177,6 +177,36 @@ public class AuswertungenTests
         Assert.Equal(["Vorrunde", "Rückrunde"], einfach.Rundennamen);
     }
 
+    /// <summary>
+    /// Abstand Hin-/Rückspiel (Peter, 08.11.2026): Ideal sind die Spiele je Runde – bei Doppelrunde und halber Doppelrunde wie bei
+    /// der einfachen Runde n − 1 (nicht die Spiele der anderen Hälfte mitzählen). Bei halber Doppelrunde je Gegner ein Abstand.
+    /// </summary>
+    [Fact]
+    public void Abstand_Hin_Rueckspiel_hat_bei_Doppelrunde_das_richtige_Ideal()
+    {
+        Staffel staffel = Laden("R23_Liga für Doppelrunde.xml") with { BestehenderSpielplan = [] };
+        int n = staffel.Mannschaften.Count;
+        Berechnungsoptionen[] alle =
+        [
+            Berechnungsoptionen.Standard,
+            Berechnungsoptionen.Standard with { Doppelrunde = true },
+            Berechnungsoptionen.Standard with { Doppelrunde = true, Rundenplanung = Rundenplanung.Halbrunde },
+        ];
+        foreach (Berechnungsoptionen optionen in alle)
+        {
+            IReadOnlyList<Spiel> plan = Kernoptimierung.Optimieren(staffel, optionen, "15", 200, startwert: 1).Spiele;
+            Diagrammdaten daten = Diagrammauswertung.Ermitteln(staffel with { BestehenderSpielplan = plan }, optionen);
+
+            List<Abstandslinie> linien = [.. daten.Mannschaften.SelectMany(m => m.Abstaende).SelectMany(z => z)];
+            Assert.NotEmpty(linien);
+            Assert.All(linien, l => Assert.Equal(n - 1, l.Ideal));
+            if (optionen.Rundenplanung == Rundenplanung.Halbrunde)
+            {
+                Assert.All(daten.Mannschaften, m => Assert.All(m.Abstaende, z => Assert.Single(z)));
+            }
+        }
+    }
+
     [Fact]
     public void Sonderzeichen_werden_in_Plandateien_maskiert()
     {

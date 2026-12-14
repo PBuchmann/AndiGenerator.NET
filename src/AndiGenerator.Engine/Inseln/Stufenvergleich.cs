@@ -18,9 +18,9 @@ public static class Stufenvergleich
 
     /// <summary>Rangschlüssel eines Werts ohne C-Kosten: kleiner ist besser.</summary>
     /// <param name="wert">Der Wert.</param>
-    /// <returns>Harte Fehler, A, B, C-Verstöße, zuletzt die Ausreißer.</returns>
-    public static (int Harte, int A, int B, int C, int Ausreisser) Schluessel(Stufenwert wert) =>
-        (wert.Harte, wert.A, wert.B, wert.CAnzahl, wert.Ausreisser);
+    /// <returns>Harte Fehler, A, B, Verstöße über den weichen Grenzen, C-Verstöße, zuletzt die Ausreißer.</returns>
+    public static (int Harte, int A, int B, int Weich, int C, int Ausreisser) Schluessel(Stufenwert wert) =>
+        (wert.Harte, wert.A, wert.B, wert.Weich, wert.CAnzahl, wert.Ausreisser);
 
     /// <summary>Gibt an, ob <paramref name="neu"/> besser ist als <paramref name="alt"/> (bei gleichen Anzahlen: kleinere C-Kosten).</summary>
     /// <param name="neu">Der neue Wert.</param>

@@ -19,8 +19,10 @@ namespace AndiGenerator.Engine.Inseln;
 /// <param name="Starts">Im Automodus je Startverfahren die Neustarts der Inseln und ihre Erfolge; leer, solange keine.</param>
 /// <param name="BesterHarte">
 /// Im Automodus die harten Fehler des besten Plans (Spiele ohne gültigen Termin) – zu Beginn der Basisoptimierung hat er oft
-/// noch welche, und seine Verstöße in A sind dann nicht vergleichbar (weniger Spiele mit Termin, weniger Verstöße).
+/// noch welche, und seine Verstöße in A sind dann nicht vergleichbar (weniger Spiele mit Termin, weniger Verstöße). Ohne die
+/// Verstöße über harten Grenzen (die stehen in <paramref name="BesterUeber"/>).
 /// </param>
+/// <param name="BesterUeber">Im Automodus die Verstöße des besten Plans über harten Grenzen (zählen wie harte Fehler).</param>
 public sealed record Maschinenraum(
     IReadOnlyList<long> Kerne,
     IReadOnlyList<Inselstand> Inseln,
@@ -30,4 +32,5 @@ public sealed record Maschinenraum(
     IReadOnlyList<Kriterienwert>? BesterPlan = null,
     int BesterPlanNummer = 0,
     IReadOnlyList<Startstatistik>? Starts = null,
-    int BesterHarte = 0);
+    int BesterHarte = 0,
+    int BesterUeber = 0);

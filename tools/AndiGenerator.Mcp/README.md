@@ -57,7 +57,6 @@ die verbleibenden Sperrtermin-Verstöße.“
 | `starten`, `anhalten`, `fortsetzen`, `stoppen`, `warten` | Generierung bzw. Berechnung steuern und verfolgen |
 | `qualitaet`, `verstoesse` | Qualitätsansicht: Stufen, Verstöße, bestmöglich (HiGHS); Verstöße je Mannschaft |
 | `einstufen` | Kriterium in A, B oder C einstufen (Automodus) |
-| `b_varianten`, `b_variante_festlegen`, `festlegung_aufheben` | B-Varianten aus HiGHS vergleichen und festlegen |
 | `plan_merken`, `csv_exportieren`, `drucken` | Plan merken; CSV für den Import in click-TT; Ausdruck als PDF (Plan, Abschnitte, Format wählbar) |
 | `gewichtungen`, `gewichtung_setzen` | Gewichtungen der Kostenoptimierung lesen und ändern (Kostenart, Mannschaft oder beides) |
 | `spielplandaten`, `mannschaft` | Spielplandaten im Überblick bzw. einer Mannschaft (Termine, Sperren, 60-km-Regel, Bemerkung) |

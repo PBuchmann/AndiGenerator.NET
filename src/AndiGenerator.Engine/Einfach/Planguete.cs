@@ -23,12 +23,10 @@ namespace AndiGenerator.Engine.Einfach;
 public sealed record Planguete(int Harte, int A, int Wuensche, double Guete, IReadOnlyList<int> Anzahl, int Mannschaften)
 {
     /// <summary>Die Pflichtkriterien (Stufe A des Standards).</summary>
-    public static readonly IReadOnlyList<Kostenkriterium> Pflicht =
-        [Kostenkriterium.VereinsinterneSpieleAmAnfang, Kostenkriterium.Hallenbelegung, Kostenkriterium.ParalleleSpiele, Kostenkriterium.Pflichtspieltage];
+    public static readonly IReadOnlyList<Kostenkriterium> Pflicht = Stufeneinteilung.Standard.A;
 
     /// <summary>Die Wünsche der Vereine (Stufe B des Standards).</summary>
-    public static readonly IReadOnlyList<Kostenkriterium> Wunschkriterien =
-        [Kostenkriterium.Auswaertskoppel, Kostenkriterium.Heimkoppel, Kostenkriterium.Sperrtermine, Kostenkriterium.Ausweichtermine];
+    public static readonly IReadOnlyList<Kostenkriterium> Wunschkriterien = Stufeneinteilung.Standard.B;
 
     /// <summary>Bewertet einen Plan.</summary>
     /// <param name="bewertung">Die Bewertung des Plans.</param>

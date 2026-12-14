@@ -13,6 +13,20 @@ internal sealed class RefMannschaftsKosten
 
     public List<string> Meldungen { get; } = [];
 
+    /// <summary>Holt oder setzt die Fundstellen der Verstöße (nur, wenn gesetzt: für die Saisonmatrix).</summary>
+    public List<Fundstelle>? Fundstellen { get; set; }
+
+    /// <summary>Holt oder setzt die Mannschaft, deren Fundstellen gesammelt werden.</summary>
+    public string Mannschaft { get; set; } = string.Empty;
+
+    /// <summary>Merkt eine Fundstelle (nur, wenn <see cref="Fundstellen"/> gesetzt ist).</summary>
+    /// <param name="art">Die Kostenart.</param>
+    /// <param name="von">Erster Tag (Delphi-Datum).</param>
+    /// <param name="bis">Letzter Tag (Delphi-Datum).</param>
+    /// <param name="text">Was nicht stimmt, in Alltagsworten.</param>
+    public void Fund(MannschaftsKostenart art, double von, double bis, string text) =>
+        Fundstellen?.Add(new Fundstelle(art, Mannschaft, DelphiDatum.ZuDateTime(von), DelphiDatum.ZuDateTime(bis), text));
+
     /// <summary>Original <c>ClearValues</c>.</summary>
     public void Leeren(MannschaftsKostenart art)
     {

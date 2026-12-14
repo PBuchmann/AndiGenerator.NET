@@ -42,6 +42,12 @@ public sealed record Staffel(
     /// </summary>
     public string Kriterienstufen { get; init; } = string.Empty;
 
+    /// <summary>
+    /// Holt die Grenzen des Staffelleiters je Kriterium (Attribut <c>kriteriengrenzen</c> am Knoten <c>plan</c>, z. B.
+    /// <c>Sperrtermine=3;ParalleleSpiele=10</c>; nicht im Original): höchstens so viele Verstöße, wenn möglich. Leer = keine.
+    /// </summary>
+    public string Kriteriengrenzen { get; init; } = string.Empty;
+
     /// <summary>Holt eine leere Staffel (Original: „Neu“ im Menü).</summary>
     public static Staffel Leer { get; } = new(string.Empty, string.Empty, string.Empty, null, null, null, [], [], [], [], null, []);
 }

@@ -34,9 +34,6 @@ public static class Fuehrungsziel
     /// <summary>Die Kachel „Berechnete Pläne“ (öffnet den Leitstand).</summary>
     public const string KachelLeitstand = "KachelLeitstand";
 
-    /// <summary>Der Knopf „B-Varianten wählen“ in der Kachel.</summary>
-    public const string BVarianten = "BVarianten";
-
     /// <summary>Links: Einstellungen (Gewichtungen).</summary>
     public const string NavEinstellungen = "NavEinstellungen";
 
@@ -88,7 +85,7 @@ public static class Fuehrungsziel
     /// <summary>Holt alle Ziele (für den Test, dass es jedes in der Oberfläche gibt).</summary>
     public static IReadOnlyList<string> Alle { get; } =
     [
-        Verfahren, Start, Stopp, PlanMerken, Kacheln, KachelErgebnis, KachelVerlauf, KachelLeitstand, BVarianten,
+        Verfahren, Start, Stopp, PlanMerken, Kacheln, KachelErgebnis, KachelVerlauf, KachelLeitstand,
         NavEinstellungen, NavDaten, NavKompakt, NavKosten, NavQualitaet, NavMeldungen, NavDiagramme, NavExport, NavDrucken,
         KostenMatrix, QualitaetTabelle, KompaktPlaene, KompaktRaster, KompaktBearbeiten, KompaktKarte, KompaktSpieltage,
     ];

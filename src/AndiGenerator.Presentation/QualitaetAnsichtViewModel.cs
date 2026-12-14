@@ -30,7 +30,6 @@ public sealed class QualitaetAnsichtViewModel : AnsichtViewModel
     private bool zeigtKosten = true;
     private bool bearbeitbar;
     private bool zeigtSchranke;
-    private bool zeigtFestlegung;
     private string schrankeHinweis = string.Empty;
     private Planstand? letzter;
     private Qualitaetszeile? schwebend;
@@ -51,7 +50,6 @@ public sealed class QualitaetAnsichtViewModel : AnsichtViewModel
         : base(hauptfenster, "Qualität", id)
     {
         DetailsSchliessenCommand = new RelayCommand(() => Waehlen(null));
-        AufhebenCommand = new RelayCommand(() => Hauptfenster.FestlegungAufheben());
     }
 
     /// <summary>Holt die Kriterien.</summary>
@@ -111,9 +109,6 @@ public sealed class QualitaetAnsichtViewModel : AnsichtViewModel
         private set => SetProperty(ref detailTitel, value);
     }
 
-    /// <summary>Holt den Befehl, der die Festlegung aufhebt.</summary>
-    public IRelayCommand AufhebenCommand { get; }
-
     /// <summary>Holt den Befehl, der die Verstöße rechts schließt (Auswahl aufheben).</summary>
     public IRelayCommand DetailsSchliessenCommand { get; }
 
@@ -150,13 +145,6 @@ public sealed class QualitaetAnsichtViewModel : AnsichtViewModel
     {
         get => zeigtSchranke;
         private set => SetProperty(ref zeigtSchranke, value);
-    }
-
-    /// <summary>Holt einen Wert, der angibt, ob die Spalte „Festgelegt“ gezeigt wird (eine B-Variante ist übernommen).</summary>
-    public bool ZeigtFestlegung
-    {
-        get => zeigtFestlegung;
-        private set => SetProperty(ref zeigtFestlegung, value);
     }
 
     /// <summary>
@@ -297,16 +285,19 @@ public sealed class QualitaetAnsichtViewModel : AnsichtViewModel
         Stufeneinteilung einteilung = vorschau ?? Hauptfenster.Einteilung.Vervollstaendigt();
         IReadOnlyList<Qualitaetskriterium> kriterien = Planqualitaet.Kriterien(stand.Bewertung, einteilung);
 
-        // Gleiche Zeilen (Stufe und Kriterium) werden nur aktualisiert, damit eine offene Auswahl nicht verschwindet.
-        bool gleich = Zeilen.Count == kriterien.Count && Zeilen.Zip(kriterien).All(p => p.First.Stufe == p.Second.Stufe && p.First.Name == p.Second.Name);
+        // Gleiche Zeilen (Stufe, Kriterium und Bearbeitung) werden nur aktualisiert, damit eine offene Auswahl nicht verschwindet und
+        // ein Feld für die Grenze beim Tippen nicht neu entsteht (sonst sprang der Cursor bei jeder Meldung von HiGHS).
+        bool gleich = Zeilen.Count == kriterien.Count && Zeilen.Zip(kriterien).All(p => p.First.Stufe == p.Second.Stufe && p.First.Name == p.Second.Name && Gleich(p.First, p.Second));
         if (!gleich)
         {
             Zeilen = kriterien.Select((k, i) => NeueZeile(k, Nachbar(kriterien, i, -1), Nachbar(kriterien, i, +1))).ToList();
         }
 
+        IReadOnlyDictionary<Kostenkriterium, int> grenzen = Hauptfenster.Grenzen;
         foreach ((Qualitaetszeile zeile, Qualitaetskriterium k) in Zeilen.Zip(kriterien))
         {
             Werte(zeile, k);
+            zeile.GrenzeAnzeigen(k.Kriterium is Kostenkriterium x && grenzen.TryGetValue(x, out int g) ? g : null, k.Anzahl);
         }
 
         Schwebend = gezogen is null ? null : SchwebendeZeile(kriterien);
@@ -408,7 +399,6 @@ public sealed class QualitaetAnsichtViewModel : AnsichtViewModel
         }
 
         KoepfeSetzen(kriterien, bericht, schranke is null, harte, (a, b));
-        AlternativenZeigen(kriterien);
 
         foreach ((Qualitaetszeile zeile, Qualitaetskriterium k) in Zeilen.Zip(kriterien))
         {
@@ -428,6 +418,14 @@ public sealed class QualitaetAnsichtViewModel : AnsichtViewModel
             // kurzes Leeren dazwischen).
             bool unbekannt = ab && schranke is not null && k.Kriterium is { } x && bericht?.Unbekannt?.Contains(x) == true;
             (string Text, bool Erreicht) ohne = (unbekannt ? "HiGHS kennt es nicht" : string.Empty, false);
+
+            // C bei bestmöglichem A und B: Fehlt die Grenze (Wechsel H/A rechnet HiGHS in C nicht, manche Kriterien kennt es für die
+            // Staffel nicht), steht das da, statt die Stelle leer zu lassen.
+            if (k.Stufe[0] == 'C' && b && schranke is not null && stufe is null)
+            {
+                ohne = ("keine Untergrenze", false);
+            }
+
             (zeile.Bestmoeglich, zeile.BestmoeglichErreicht) = stufe is not null && (ab || (k.Stufe[0] == 'C' && b)) ? Schrankentext(k, stufe.Schranke) : ohne;
 
             // Erreicht der Plan die Grenze der Stufe A, sind die übrigen Verstöße dort unvermeidbar: kein rotes Kreuz.
@@ -469,7 +467,7 @@ public sealed class QualitaetAnsichtViewModel : AnsichtViewModel
             };
             if (stufe == 'C')
             {
-                return new Stufenkopf(titel, planText, string.Empty, best.B ? "Grenze je Kriterium in der Spalte „allein“" : "keine Grenze – erst wenn A und B bestmöglich sind", Spielraumzustand.Unbekannt);
+                return new Stufenkopf(titel, planText, string.Empty, best.B ? "keine Grenze für die Summe – die Untergrenze steht rechts in der Zeile jedes Kriteriums" : "keine Grenze – erst wenn A und B bestmöglich sind", Spielraumzustand.Unbekannt);
             }
 
             if (summe is null)
@@ -513,63 +511,6 @@ public sealed class QualitaetAnsichtViewModel : AnsichtViewModel
             char stufe = k.Stufe[0];
             zeile.Kopf = zeigen && stufe != vorige ? Kopf(stufe) : null;
             vorige = stufe;
-        }
-    }
-
-    /// <summary>
-    /// Die B-Varianten (Automodus, aus HiGHS, im Hintergrund bewertet): ein Knopf in der Kopfzeile der Stufe B öffnet den Dialog
-    /// zum Vergleichen und Wählen. Ist eine Variante übernommen, stehen je A- und B-Kriterium die Obergrenzen in der Spalte
-    /// „Festgelegt“, und der Knopf hebt die Festlegung auf.
-    /// </summary>
-    private void AlternativenZeigen(IReadOnlyList<Qualitaetskriterium> kriterien)
-    {
-        CultureInfo deutsch = CultureInfo.GetCultureInfo("de-DE");
-        foreach (Qualitaetszeile zeile in Zeilen)
-        {
-            zeile.Festgelegt = string.Empty;
-        }
-
-        Qualitaetszeile? kopfzeileB = Zeilen.FirstOrDefault(z => z.Klasse == "B" && z.Kopf is not null);
-
-        // Festgelegt: je A- und B-Kriterium die Obergrenze, in den Kopfzeilen was gilt und der Knopf zum Aufheben.
-        if (Hauptfenster.Automodus && Hauptfenster.Festlegung is { } festlegung)
-        {
-            foreach ((Qualitaetszeile zeile, Qualitaetskriterium k) in Zeilen.Zip(kriterien))
-            {
-                if (k.Kriterium is Kostenkriterium kriterium && festlegung.Grenzen.TryGetValue(kriterium, out int grenze))
-                {
-                    zeile.Festgelegt = string.Create(deutsch, $"höchstens {grenze}");
-                }
-            }
-
-            bool eingehalten = kriterien.All(k => k.Kriterium is not Kostenkriterium x || !festlegung.Grenzen.TryGetValue(x, out int g) || (k.Anzahl ?? 0) <= g);
-            foreach (Qualitaetszeile erste in Zeilen.Where(z => z.Kopf is not null && z.Klasse is "A" or "B"))
-            {
-                erste.Kopf = erste.Kopf! with
-                {
-                    Spielraum = eingehalten ? $"festgelegt: {festlegung.Name} – bleibt so, C wird geglättet" : $"festgelegt: {festlegung.Name} – wird übernommen …",
-                    Zustand = eingehalten ? Spielraumzustand.Bestmoeglich : Spielraumzustand.Offen,
-                    Unvermeidbar = null,
-                    Knopf = erste == kopfzeileB ? "Festlegung aufheben" : string.Empty,
-                    KnopfBefehl = erste == kopfzeileB ? AufhebenCommand : null,
-                };
-            }
-
-            ZeigtFestlegung = true;
-            return;
-        }
-
-        ZeigtFestlegung = false;
-        IReadOnlyList<(Planalternative Alternative, Planbewertung Bewertung)> liste = Hauptfenster.Automodus && gezogen is null ? Hauptfenster.BesondereVarianten(letzter) : [];
-        if (kopfzeileB is { Kopf: { } kopf } && liste.Count > 0)
-        {
-            // Zuerst ausgewählt: der Plan mit der niedrigsten Summe in B (A und B zusammen bestmöglich).
-            Planalternative start = liste.FirstOrDefault(e => e.Alternative.Kriterium is null).Alternative ?? liste[0].Alternative;
-            kopfzeileB.Kopf = kopf with
-            {
-                Knopf = string.Create(deutsch, $"B-Varianten wählen ({liste.Count}) …"),
-                KnopfBefehl = new AsyncRelayCommand(() => Hauptfenster.AlternativenZeigenAsync(start, letzter)),
-            };
         }
     }
 
@@ -653,11 +594,17 @@ public sealed class QualitaetAnsichtViewModel : AnsichtViewModel
         FolgeTitel = titel;
     }
 
-    /// <summary>Baut die Zeilen neu auf (Bearbeitbarkeit oder Vorschau geändert).</summary>
-    private void Neu()
+    /// <summary>
+    /// Zeigt den Plan neu (Verfahren, Bearbeitbarkeit oder Vorschau geändert); die Zeilen entstehen nur neu, wenn sie sich ändern.
+    /// </summary>
+    private void Neu() => Anzeigen(letzter);
+
+    /// <summary>Gibt an, ob eine bestehende Zeile so bleiben kann (dieselbe Bearbeitung, wie <see cref="NeueZeile"/> sie anlegte).</summary>
+    private bool Gleich(Qualitaetszeile zeile, Qualitaetskriterium k)
     {
-        Zeilen = [];
-        Anzeigen(letzter);
+        bool einstufbar = Bearbeitbar && k.Kriterium is not null;
+        string nurC = einstufbar ? Hauptfenster.NurCGrund(k.Kriterium!.Value) : string.Empty;
+        return zeile.IstEinstufbar == einstufbar && zeile.NurCGrund == nurC && zeile.IstGezogen == (einstufbar && k.Kriterium == gezogen);
     }
 
     private Qualitaetszeile NeueZeile(Qualitaetskriterium k, Kostenkriterium? oben, Kostenkriterium? unten)
@@ -684,7 +631,7 @@ public sealed class QualitaetAnsichtViewModel : AnsichtViewModel
             null when klasse < Stufe.C => () => _ = Hauptfenster.EinteilungAendernAsync(e => e.Einstufen(kriterium, klasse + 1)),
             _ => null,
         };
-        var bearbeitung = new Zeilenbearbeitung((x, stufe) => _ = Hauptfenster.EinteilungAendernAsync(e => e.Einstufen(x, stufe)), hoch, runter);
+        var bearbeitung = new Zeilenbearbeitung((x, stufe) => _ = Hauptfenster.EinteilungAendernAsync(e => e.Einstufen(x, stufe)), hoch, runter, (x, wert) => _ = Hauptfenster.GrenzeSetzenAsync(x, wert));
         return new Qualitaetszeile(k.Stufe, k.Name, kriterium, bearbeitung, kriterium == gezogen, nurC);
     }
 }

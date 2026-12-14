@@ -65,6 +65,9 @@ public sealed partial class Ligaschranke
     /// <summary>Gekoppelte Paare je Mannschaft (siehe <see cref="KoppelPaare"/>).</summary>
     private readonly Dictionary<int, List<(int Spalte, int Tag1, int Tag2)>> koppelPaare = [];
 
+    /// <summary>Die Spalten der gekoppelten Paare aus zwei Heimspielen (die übrigen sind Auswärtskoppel).</summary>
+    private readonly HashSet<int> heimPaare = [];
+
     /// <summary>Feste Spiele außerhalb der geplanten Runde (nur Rückrunde: die Vorrunde aus dem bestehenden Plan).</summary>
     private readonly FesterTermin[] feste;
 
@@ -85,6 +88,18 @@ public sealed partial class Ligaschranke
 
     /// <summary>Schnelle Schranke (einfacher Modus, <see cref="Schnell"/>): nur die Kette A → B, danach die Proben in C.</summary>
     private bool schnell;
+
+    /// <summary>Mit den Varianten (B-Varianten und „A und B zusammen“); ohne sie rechnet die Kette nur A1, die Summen und die Kriterien einzeln.</summary>
+    private bool mitVarianten = true;
+
+    /// <summary>
+    /// Versuch: Gedächtnis über Rechnungen und Einteilungen hinweg (<see cref="Schrankenvorrat"/>) und die Szenarien „A + Kriterium“;
+    /// <c>null</c> = wie bisher.
+    /// </summary>
+    private Schrankenvorrat? vorrat;
+
+    /// <summary>Mit Stufe C und Feinschliff nach der Kette; ohne sie endet die Rechnung nach der Summe B.</summary>
+    private bool mitStufeC = true;
 
     private Ligaschranke(KernDefinition d)
     {
@@ -125,8 +140,15 @@ public sealed partial class Ligaschranke
     /// zusammen): mindestens, solange es vorangeht, höchstens; <c>null</c> = fest <paramref name="zeitJeStufe"/>. Stufe C und
     /// Feinschliff bleiben bei ihrer festen Zeit.
     /// </param>
+    /// <param name="mitVarianten">Mit den Varianten (B-Varianten und „A und B zusammen“); ohne sie nur A1, die Summen und die Kriterien einzeln.</param>
+    /// <param name="vorrat">
+    /// Versuch: Gedächtnis für diese Staffel (<see cref="Schrankenvorrat"/>) – bekannte Rechnungen werden übernommen statt neu
+    /// gerechnet, und neben Stufe A rechnen die Szenarien „A + Kriterium“ (<see cref="Schrankenbericht.Szenarien"/>); <c>null</c> = wie
+    /// bisher.
+    /// </param>
+    /// <param name="mitStufeC">Mit Stufe C und Feinschliff; <c>false</c> = Ende nach der Summe B (Vergleich der Szenarien).</param>
     /// <returns>Der Bericht.</returns>
-    public static Schrankenbericht Berechnen(Staffel staffel, Berechnungsoptionen optionen, ISchrankenloeser loeser, TimeSpan zeitJeStufe, Stufeneinteilung? einteilung = null, Action<Schrankenfortschritt>? fortschritt = null, TimeSpan? zeitStufeC = null, Func<bool>? aufhoeren = null, Func<IReadOnlyList<Spiel>?>? startplan = null, Laufzeitregel? laufzeit = null)
+    public static Schrankenbericht Berechnen(Staffel staffel, Berechnungsoptionen optionen, ISchrankenloeser loeser, TimeSpan zeitJeStufe, Stufeneinteilung? einteilung = null, Action<Schrankenfortschritt>? fortschritt = null, TimeSpan? zeitStufeC = null, Func<bool>? aufhoeren = null, Func<IReadOnlyList<Spiel>?>? startplan = null, Laufzeitregel? laufzeit = null, bool mitVarianten = true, Schrankenvorrat? vorrat = null, bool mitStufeC = true)
     {
         ArgumentNullException.ThrowIfNull(staffel);
         ArgumentNullException.ThrowIfNull(optionen);
@@ -140,7 +162,7 @@ public sealed partial class Ligaschranke
             return new Schrankenbericht(0, 0, [], [grund], []);
         }
 
-        return new Ligaschranke(d) { aufhoeren = aufhoeren, startplan = startplan, laufzeit = laufzeit }.Rechnen(loeser, zeitJeStufe, zeitStufeC ?? zeitJeStufe, (einteilung ?? Stufeneinteilung.Standard).Vervollstaendigt(), fortschritt ?? (_ => { }));
+        return new Ligaschranke(d) { aufhoeren = aufhoeren, startplan = startplan, laufzeit = laufzeit, mitVarianten = mitVarianten, vorrat = vorrat, mitStufeC = mitStufeC }.Rechnen(loeser, zeitJeStufe, zeitStufeC ?? zeitJeStufe, (einteilung ?? Stufeneinteilung.Standard).Vervollstaendigt(), fortschritt ?? (_ => { }));
     }
 
     /// <summary>
@@ -250,6 +272,9 @@ public sealed partial class Ligaschranke
     /// <summary>Kriterien, deren genaue Form das Modell für HiGHS schwer macht (Stufe B rechnet erst ohne sie).</summary>
     private static bool Schwer(Kostenkriterium k) => k is Kostenkriterium.AbstandHeimAuswaerts or Kostenkriterium.Setzliste;
 
+    /// <summary>Die Kalenderwoche eines Tages (Montag bis Sonntag; Delphi-Tag 0 ist ein Samstag).</summary>
+    private static int Woche(int tag) => (tag + 5) / 7;
+
     /// <summary>Ob ein Kriterium dieser Stufe erst nach Stufe A ins Modell kommt (siehe <see cref="SpaeteKriterien"/>).</summary>
     private static bool Spaet(string stufe, Kostenkriterium k) => stufe[0] == 'B' && SpaeteKriterien.Contains(k);
 
@@ -259,6 +284,8 @@ public sealed partial class Ligaschranke
         Kostenkriterium.VereinsinterneSpieleAmAnfang => "Vereinsinterne Spiele am Anfang",
         Kostenkriterium.ParalleleSpiele => "Parallele Spiele",
         Kostenkriterium.Auswaertskoppel => "Auswärtskoppel",
+        Kostenkriterium.Heimkoppel => "Heimkoppel unbedingt",
+        Kostenkriterium.HeimkoppelWennMoeglich => "Heimkoppel wenn möglich",
         _ => k.ToString(),
     };
 
@@ -384,17 +411,32 @@ public sealed partial class Ligaschranke
         string Schluessel(List<(int Spalte, double Faktor)> ziel) =>
             grundmodell + "|" + festgehalten + "|" + string.Join(";", ziel.OrderBy(e => e.Spalte).Select(e => string.Create(CultureInfo.InvariantCulture, $"{e.Spalte}:{e.Faktor}")));
 
-        // Der beste Plan der Generierung im Modell (mit Hilfsspalten): Startlösung jeder Stufe, solange er die festgehaltenen
-        // Stufen einhält (sonst null).
-        double[]? VomPlan()
+        // Versuch (Schrankenvorrat): dasselbe nach dem Sinn – festgehaltene Stufen als Mengen von Kriterien mit Obergrenze, das Ziel als
+        // Menge von Kriterien. So gilt eine Rechnung auch für eine andere Einteilung mit denselben Mengen.
+        var festSinn = new System.Text.StringBuilder();
+        static string Sinn(string fest, IEnumerable<string> ziel) => fest + "|" + string.Join(",", ziel.Order(StringComparer.Ordinal));
+        string berichtSchluessel = einteilung.Text() + (schnell ? "|schnell" : string.Empty) + (mitVarianten ? string.Empty : "|ohne Varianten") + (mitStufeC ? string.Empty : "|ohne C");
+        if (vorrat is not null)
+        {
+            vorrat.Modell(grundmodell);
+            if (vorrat.Bericht(berichtSchluessel) is { } gemerkt)
+            {
+                // Dieselbe Einteilung mit bewiesenem A und B: nichts neu rechnen.
+                vorrat.Getroffen();
+                return gemerkt;
+            }
+        }
+
+        // Ein Plan im Modell (mit Hilfsspalten), wenn er die festgehaltenen Stufen einhält (sonst null).
+        double[]? WerteVon(IReadOnlyList<Spiel> p)
         {
             List<(int Spalte, double Faktor)> alles = Zusammenfassen(a1.Concat(einzelne.SelectMany(z => z.Ziel)));
-            if (startplan?.Invoke() is not { Count: > 0 } p || aufhoeren?.Invoke() == true)
+            double[] x = Abbilden(p, out int fremd);
+            if (fremd > 0)
             {
                 return null;
             }
 
-            double[] x = Abbilden(p, out _);
             Ganzzahlmodell kopie = modell.Kopie();
             foreach (int spalte in termine.Select(t => t.Spalte).Concat(ohneTermin.Select(u => u.Spalte)))
             {
@@ -402,6 +444,22 @@ public sealed partial class Ligaschranke
             }
 
             return Minimieren(kopie, alles, loeser, zeit, aufhoeren: aufhoeren).Werte;
+        }
+
+        // Der beste Plan der Generierung im Modell (mit Hilfsspalten): Startlösung jeder Stufe, solange er die festgehaltenen
+        // Stufen einhält (sonst null).
+        double[]? VomPlan() => startplan?.Invoke() is not { Count: > 0 } p || aufhoeren?.Invoke() == true ? null : WerteVon(p);
+
+        // Versuch: eine bewiesene Rechnung aus dem Gedächtnis, deren Plan hier gilt (sonst null – dann wird gerechnet).
+        (int Schranke, int? Gefunden, double[]? Werte, bool Unloesbar)? AusVorrat(string sinn, List<(int Spalte, double Faktor)> ziel)
+        {
+            if (vorrat?.Holen(sinn) is not { Bewiesen: true } e || WerteVon(e.Plan!) is not { } w || (int)Math.Round(Wert(ziel, w)) != e.Gefunden)
+            {
+                return null;
+            }
+
+            vorrat.Getroffen();
+            return (e.Schranke, e.Gefunden, w, false);
         }
 
         // Für die Alternativen in B: das Modell mit festgehaltenem A (vor den Bedingungen der Summe B) und je B-Kriterium sein
@@ -437,6 +495,11 @@ public sealed partial class Ligaschranke
         var hauptBeginnt = new System.Runtime.CompilerServices.StrongBox<bool>();
         Task<double[]?>? summeFrueh = null;
         const int Stufen = 3;
+
+        // Versuch: die Kriterien einer Stufe der Kette nach dem Sinn (A1, dann die Kriterien von A bzw. B), und die Szenarien
+        // „A + Kriterium“, die neben Stufe A rechnen.
+        List<string> Kettennamen(int n) => n == 0 ? ["A1"] : [.. einzelne.Where(z => z.Stufe[0] == kettenziele[n].Stufe[0]).Select(z => z.Kriterium!.Value.ToString())];
+        Task<List<Szenariorechnung>>? szenarien = null;
         for (int n = 0; n < Stufen && n < kettenziele.Count; n++)
         {
             (string stufe, string name, List<(int Spalte, double Faktor)> ziel) = kettenziele[n];
@@ -471,7 +534,29 @@ public sealed partial class Ligaschranke
                     mitA = modell.Kopie();
                 }
 
-                (int Schranke, int? Gefunden, double[]? Werte, bool Unloesbar)[] ergebnisse = Parallel(kopien, alleine, loeser, zeit, aufhoeren, stufenstart, laufzeit);
+                // Versuch: Was das Gedächtnis bewiesen kennt, wird übernommen; nur der Rest rechnet.
+                string[] sinne = index.Select(i => Sinn(festSinn.ToString(), [einzelne[i].Kriterium!.Value.ToString()])).ToArray();
+                var ergebnisse = new (int Schranke, int? Gefunden, double[]? Werte, bool Unloesbar)[index.Length];
+                var offen = new List<int>();
+                for (int j = 0; j < index.Length; j++)
+                {
+                    if (AusVorrat(sinne[j], alleine[j]) is { } bekannt)
+                    {
+                        ergebnisse[j] = bekannt;
+                    }
+                    else
+                    {
+                        offen.Add(j);
+                    }
+                }
+
+                (int Schranke, int? Gefunden, double[]? Werte, bool Unloesbar)[] gerechnet = Parallel([.. offen.Select(j => kopien[j])], [.. offen.Select(j => alleine[j])], loeser, zeit, aufhoeren, stufenstart, laufzeit);
+                for (int j = 0; j < offen.Count; j++)
+                {
+                    ergebnisse[offen[j]] = gerechnet[j];
+                    vorrat?.Merken(sinne[offen[j]], gerechnet[j].Schranke, gerechnet[j].Gefunden, gerechnet[j].Werte is { } w ? Plan(w) : null);
+                }
+
                 int[] einzelwerte = ergebnisse.Select((r, i) => Schrankengedaechtnis.Merken(Schluessel(alleine[i]), r.Schranke)).ToArray();
                 for (int i = 0; i < index.Length; i++)
                 {
@@ -493,7 +578,7 @@ public sealed partial class Ligaschranke
             // Startplan der Summe B – ohne ihn findet HiGHS dort in der Zeit oft nur schlechte Pläne.
             // Startlösung: die beste aus dem Plan der Generierung und den Alternativen.
             double[]? start = stufenstart;
-            if (stufe == "B" && mitA is not null && aufhoeren?.Invoke() != true)
+            if (stufe == "B" && mitA is not null && mitVarianten && aufhoeren?.Invoke() != true)
             {
                 fortschritt(new Schrankenfortschritt("Varianten in Stufe B", n, Stufen + 1, beste is null ? null : Plan(beste)));
                 Dictionary<int, double[]> starts = [];
@@ -554,8 +639,11 @@ public sealed partial class Ligaschranke
             // Stufe A mit mehr Geduld: Mit der Regel für die übrigen Schritte brach sie nach 27 s mit A 66 ab, wenige Sekunden bevor
             // HiGHS A 10 gefunden und bewiesen hätte (Verbandsoberliga).
             Laufzeitregel? regel = n == 1 && laufzeit is not null ? Geduldig(laufzeit) : laufzeit;
-            (int schranke, int? gefunden, double[]? werte, bool unloesbar) = Minimieren(modell, ziel, loeser, zeit, start, aufhoeren, regel, Zwischen(n == 0 ? $"{stufe} {name}" : name));
+            string kettensinn = Sinn(festSinn.ToString(), Kettennamen(n));
+            (int schranke, int? gefunden, double[]? werte, bool unloesbar) = AusVorrat(kettensinn, ziel)
+                ?? Minimieren(modell, ziel, loeser, zeit, start, aufhoeren, regel, Zwischen(n == 0 ? $"{stufe} {name}" : name));
             schranke = Schrankengedaechtnis.Merken(Schluessel(ziel), schranke);
+            vorrat?.Merken(kettensinn, schranke, gefunden, werte is null ? null : Plan(werte));
             if (stufe == "B")
             {
                 summenplanB = werte ?? start;
@@ -606,6 +694,7 @@ public sealed partial class Ligaschranke
             }
 
             festgehalten.Append(CultureInfo.InvariantCulture, $"{stufe}≤{halten};");
+            festSinn.Append(CultureInfo.InvariantCulture, $"{{{string.Join(",", Kettennamen(n).Order(StringComparer.Ordinal))}}}≤{halten};");
             if (n == 1 && einteilung.B.Any(k => Spaet("B", k)))
             {
                 // Die späten B-Kriterien erst jetzt ins Modell (sie machten Stufe A für HiGHS um ein Vielfaches langsamer); der
@@ -635,10 +724,14 @@ public sealed partial class Ligaschranke
             if (n == 0)
             {
                 // Die genauen Formen (Spieltage, Abstand H/A, Setzliste) zählen nur Spiele mit Termin: nur, wenn es keine gibt.
-                genauMoeglich = halten == 0;
-                if (!genauMoeglich)
+                genauMoeglich = halten == 0 && d.Vorgegeben.Length == 0;
+                if (halten > 0)
                 {
                     hinweise.Add("Spiele ohne Termin sind unvermeidbar: Abstand H/A, Setzliste und Spieltage kennt das Modell dann nicht.");
+                }
+                else if (!genauMoeglich)
+                {
+                    hinweise.Add("Mit Vorgabespielen kennt das Modell Abstand H/A, Setzliste und Spieltage nicht.");
                 }
 
                 ZieleAnlegen(spaete: false);
@@ -651,6 +744,12 @@ public sealed partial class Ligaschranke
                 {
                     beste = Ergaenzen(beste) ?? beste;
                 }
+
+                // Versuch: neben Stufe A je B-Kriterium (das das Modell schon kennt) das Szenario „A + Kriterium“.
+                if (vorrat is not null && !schnell && mitVarianten && aufhoeren?.Invoke() != true)
+                {
+                    szenarien = SzenarienStarten();
+                }
             }
         }
 
@@ -658,7 +757,7 @@ public sealed partial class Ligaschranke
         // weniger B-Verstöße bringt. Start ist der Plan für die Summe B (er erfüllt das Modell nach A1).
         List<(int Spalte, double Faktor)> zielAB = kettenziele.Count > 2 ? Zusammenfassen(kettenziele[1].Ziel.Concat(kettenziele[2].Ziel)) : [];
         (double[]? Werte, bool Bewiesen)? planAB = null;
-        if (nachA1 is not null && summenplanB is not null && zielAB.Count > 0 && !schnell && aufhoeren?.Invoke() != true)
+        if (nachA1 is not null && summenplanB is not null && zielAB.Count > 0 && !schnell && mitVarianten && aufhoeren?.Invoke() != true)
         {
             fortschritt(new Schrankenfortschritt("A und B zusammen", Stufen, Stufen + 1, beste is null ? null : Plan(beste)));
             (int schrankeAB, int? gefundenAB, double[]? werteAB, _) = Minimieren(nachA1, zielAB, loeser, zeit, summenplanB, aufhoeren, laufzeit, Zwischen("A und B zusammen"));
@@ -732,22 +831,110 @@ public sealed partial class Ligaschranke
             };
         }
 
+        // Versuch: je B-Kriterium die Summe von A und ihm minimieren, auf einer Kopie des Modells nach A1 (A frei), gleichzeitig mit
+        // Stufe A auf einem Viertel der Kerne. Bewiesen Bekanntes kommt aus dem Gedächtnis.
+        Task<List<Szenariorechnung>> SzenarienStarten()
+        {
+            string fest = festSinn.ToString();
+            List<string> aNamen = Kettennamen(1);
+            List<(int Spalte, double Faktor)> aZiel = Zusammenfassen(einzelne.Where(z => z.Stufe[0] == 'A').SelectMany(z => z.Ziel));
+            var auftraege = einzelne.Where(z => z.Stufe[0] == 'B').Select(z => (
+                Kriterium: z.Kriterium!.Value,
+                z.Name,
+                Sinn: Sinn(fest, aNamen.Append(z.Kriterium.Value.ToString())),
+                Ziel: Zusammenfassen(aZiel.Concat(z.Ziel)),
+                Modell: nachA1.Kopie())).ToList();
+            double[]? start = beste is not null && beste.Length == modell.Spalten ? (double[])beste.Clone() : null;
+            return Task.Run(() =>
+            {
+                var ergebnis = new Szenariorechnung[auftraege.Count];
+                var optionen = new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount / 4) };
+                System.Threading.Tasks.Parallel.For(0, auftraege.Count, optionen, i =>
+                {
+                    var a = auftraege[i];
+                    if (vorrat.Holen(a.Sinn) is { Bewiesen: true } e)
+                    {
+                        vorrat.Getroffen();
+                        ergebnis[i] = new Szenariorechnung(a.Kriterium, a.Name, a.Sinn, e.Schranke, e.Gefunden, e.Plan!, 0);
+                        return;
+                    }
+
+                    var uhr = Stopwatch.StartNew();
+                    (int schranke, int? gefunden, double[]? werte, _) = Minimieren(a.Modell, a.Ziel, loeser, zeit, start, aufhoeren, laufzeit);
+                    List<Spiel> plan = Plan(werte);
+                    vorrat.Merken(a.Sinn, schranke, gefunden, plan.Count > 0 ? plan : null);
+                    ergebnis[i] = new Szenariorechnung(a.Kriterium, a.Name, a.Sinn, schranke, gefunden, plan, uhr.Elapsed.TotalSeconds);
+                });
+                return ergebnis.ToList();
+            });
+        }
+
+        // Versuch: Ein Szenario ist für A ohne Nachteil, wenn seine Grenze A plus das Kriterium bei bestmöglichem A erreicht – der
+        // Plan mit Vorrang für das Kriterium hat genau diesen Wert und ist dann der beste der neuen Stufe A (er kommt ins Gedächtnis).
+        // Ein Plan mit weniger heißt Tausch. Ohne Nachteil insgesamt nur, wenn auch B zusammen nicht schlechter wird: Die Variante
+        // mit Vorrang für das Kriterium (übrige B-Verstöße so klein wie möglich) hat dann so viele B-Verstöße wie die Summe B.
+        Szenario Auswerten(Szenariorechnung r)
+        {
+            int i = einzelne.FindIndex(z => z.Kriterium == r.Kriterium);
+            Schrankenstufe? a = Summe(1);
+            Schrankenstufe? bSumme = Summe(2);
+            int? vergleich = a is { Bewiesen: true } && i >= 0 && alleinGefunden[i] == einzeln[i] ? a.Schranke + einzeln[i] : null;
+            double[]? vorrang = alternativenB.Where(e => e.Index == i).Select(e => e.Werte).FirstOrDefault() ?? summenplanB;
+            int? bDanach = vorrang is not null && kettenziele.Count > 2 ? (int)Math.Round(Wert(kettenziele[2].Ziel, vorrang)) : null;
+            int? bBestmoeglich = bSumme is { Bewiesen: true } ? bSumme.Schranke : null;
+            if (vergleich is int v && r.Schranke >= v)
+            {
+                IReadOnlyList<Spiel> plan = r.Gefunden == v || !alleinB.TryGetValue(i, out (int? Gefunden, double[]? Werte) allein) ? r.Spiele : Plan(allein.Werte);
+                vorrat?.Merken(r.Sinn, v, v, plan.Count > 0 ? plan : null);
+                Szenarioergebnis fuerB = Szenarioergebnis.Offen;
+                if (bDanach is int danach && bBestmoeglich is int bestmoeglich)
+                {
+                    fuerB = danach > bestmoeglich ? Szenarioergebnis.BSchlechter : Szenarioergebnis.OhneNachteil;
+                }
+
+                return new Szenario(r.Kriterium, r.Bezeichnung, v, v, true, fuerB, v, plan, r.Sekunden, bDanach, bBestmoeglich);
+            }
+
+            Szenarioergebnis ergebnis = vergleich is int w && r.Gefunden < w ? Szenarioergebnis.Tausch : Szenarioergebnis.Offen;
+            return new Szenario(r.Kriterium, r.Bezeichnung, r.Schranke, r.Gefunden, r.Gefunden == r.Schranke, ergebnis, vergleich, r.Spiele, r.Sekunden, bDanach, bBestmoeglich);
+        }
+
+        // Am Ende: die Szenarien abwarten und auswerten; mit bewiesenem A und B merkt sich das Gedächtnis den ganzen Bericht.
+        Schrankenbericht Fertig(Schrankenbericht b)
+        {
+            if (szenarien is not null)
+            {
+                // Die Schranke rechnet auf einem Hintergrund-Thread ohne Synchronisationskontext: Warten blockiert keine Oberfläche.
+#pragma warning disable VSTHRD002
+                List<Szenariorechnung> roh = szenarien.GetAwaiter().GetResult();
+#pragma warning restore VSTHRD002
+                b = b with { Szenarien = [.. roh.Select(Auswerten)] };
+            }
+
+            if (vorrat is not null && b.SchrankeA is not null && b.SchrankeB is not null && !hinweise.Contains("Abgebrochen."))
+            {
+                vorrat.BerichtMerken(berichtSchluessel, b);
+            }
+
+            return b;
+        }
+
         if (kette.Count == Stufen && beste is not null && schnell)
         {
             // Einfacher Modus: A und B sind fertig; je C-Kriterium eine Probe bei festgehaltenem A und B.
             fortschritt(new Schrankenfortschritt("Proben in Stufe C", Stufen, Stufen + 1, Plan(beste), Bericht(beste, []) with { Alternativen = [] }));
-            return Bericht(beste, []) with { Alternativen = [], Proben = Proben(einteilung, beste, loeser, zeitC) };
+            return Fertig(Bericht(beste, []) with { Alternativen = [], Proben = Proben(einteilung, beste, loeser, zeitC) });
         }
 
-        if (kette.Count == Stufen && beste is not null)
+        if (kette.Count == Stufen && beste is not null && mitStufeC)
         {
             // A und B sind fertig: Bericht mit den Varianten schon jetzt (zum Wählen, während C rechnet).
             fortschritt(new Schrankenfortschritt("Stufe C und Feinschliff", Stufen, Stufen + 1, Plan(beste), Bericht(beste, [])));
             (List<Schrankenstufe> c, double[] plan) = StufeC(einteilung, beste, loeser, zeitC);
-            return Bericht(plan, c);
+            return Fertig(Bericht(plan, c));
         }
 
-        return Bericht(beste, []);
+        return Fertig(Bericht(beste, []));
     }
 
     /// <summary>
@@ -791,7 +978,7 @@ public sealed partial class Ligaschranke
 
     /// <summary>
     /// Die Proben der schnellen Schranke: je Kriterium der Stufe C, das das Modell kennt und im Plan Verstöße hat, so wenige wie
-    /// möglich bei festgehaltenem A und B (gleichzeitig auf Kopien, Start ist der beste Plan). Wechsel H/A fehlt (zu schwer).
+    /// möglich bei festgehaltenem A und B (gleichzeitig auf Kopien, Start ist der beste Plan).
     /// </summary>
     private List<Kriteriumsprobe> Proben(Stufeneinteilung einteilung, double[] beste, ISchrankenloeser loeser, TimeSpan zeit)
     {
@@ -801,7 +988,7 @@ public sealed partial class Ligaschranke
         }
 
         var ziele = einteilung.C
-            .Where(k => k != Kostenkriterium.WechselHeimAuswaerts && Stufeneinteilung.HatAnzahl(k))
+            .Where(Stufeneinteilung.HatAnzahl)
             .Select(k => (Kriterium: k, Ziel: Ziel(k)))
             .Where(e => e.Ziel is { Count: > 0 })
             .Select(e => (e.Kriterium, Ziel: Zusammenfassen(e.Ziel!)))
@@ -847,10 +1034,11 @@ public sealed partial class Ligaschranke
     /// </summary>
     private (List<Schrankenstufe> Stufen, double[] Plan) StufeC(Stufeneinteilung einteilung, double[] beste, ISchrankenloeser loeser, TimeSpan zeit)
     {
-        // Wechsel H/A macht das Modell zu schwer (in 20 s keine Verbesserung) – das glättet der Automodus. Abstand H/A und
-        // Setzliste (genau) ebenso: Ihre Grenzen werden berechnet, der Feinschliff lässt sie aus.
+        // Der Heim/Auswärts-Wechsel im Fenster ist ohne Zustände je Spieltag leicht genug (Peter, 01.12.2026; der frühere Wechsel H/A
+        // brachte in 20 s keine Verbesserung). Abstand H/A und Setzliste (genau): Ihre Grenzen werden berechnet, der Feinschliff
+        // lässt sie aus.
         var c = einteilung.C
-            .Select((k, i) => (Kriterium: k, Stufe: "C" + (i + 1).ToString(CultureInfo.InvariantCulture), Ziel: k == Kostenkriterium.WechselHeimAuswaerts ? null : Ziel(k)))
+            .Select((k, i) => (Kriterium: k, Stufe: "C" + (i + 1).ToString(CultureInfo.InvariantCulture), Ziel: Ziel(k)))
             .Where(e => e.Ziel is { Count: > 0 })
             .Select(e => (e.Kriterium, e.Stufe, Ziel: Zusammenfassen(e.Ziel!)))
             .ToList();
@@ -923,36 +1111,48 @@ public sealed partial class Ligaschranke
             {
                 SpielOderOhneTermin(s, jeSpiel[s]);
             }
+
+            // Vorgabespiele (predefinedgames) bleiben mit Paarung, Datum und Uhrzeit: genau dieser Termin ist festgelegt.
+            foreach (FesterTermin v in d.Vorgegeben)
+            {
+                int spalte = termine.First(t => d.SpielHeim[t.Spiel] == v.Heim && d.SpielGast[t.Spiel] == v.Gast
+                    && Math.Abs(d.WunschDatum[t.Wunsch] - v.Datum) < 1e-4).Spalte;
+                modell.Zeile([spalte], 1, 1);
+            }
         }
         else
         {
-            // Halbrunde, nur Vor- oder Rückrunde: je Paarung ein Spiel. Die Richtung ist frei, außer bei der Rückrunde, wenn
-            // die Vorrunde ein Spiel der Paarung festlegt: Dann ist das Rückspiel gesetzt.
+            // Halbrunde, nur Vor- oder Rückrunde: je Paarung die Hälfte ihrer Spiele (eins, bei Doppelrunde zwei). Die Richtung ist
+            // frei, je Richtung aber höchstens so viele, wie nach den festen Spielen (bei der Rückrunde die Vorrunde aus dem bestehenden
+            // Plan) noch offen sind; ist eine Richtung ausgeschöpft, ist die andere gesetzt.
             for (int h = 0; h < d.N; h++)
             {
                 for (int g = h + 1; g < d.N; g++)
                 {
                     int[] hin = d.Paarung[(h * d.N) + g];
                     int[] rueck = d.Paarung[(g * d.N) + h];
-                    bool hinFest = Array.Exists(feste, f => f.Heim == h && f.Gast == g);
-                    bool rueckFest = Array.Exists(feste, f => f.Heim == g && f.Gast == h);
-                    int[] erlaubt = (hinFest, rueckFest) switch
-                    {
-                        (false, false) => [.. hin, .. rueck],
-                        (true, false) => rueck,
-                        (false, true) => hin,
-                        _ => [],
-                    };
+                    int hinOffen = Math.Max(0, hin.Length - feste.Count(f => f.Heim == h && f.Gast == g));
+                    int rueckOffen = Math.Max(0, rueck.Length - feste.Count(f => f.Heim == g && f.Gast == h));
+                    int[] erlaubt = [.. hin.Take(hinOffen), .. rueck.Take(rueckOffen)];
                     foreach (int s in hin.Concat(rueck).Except(erlaubt).Where(s => jeSpiel[s].Count > 0))
                     {
                         modell.Zeile(jeSpiel[s], 0, 0);
                     }
 
-                    if (erlaubt.Length > 0)
+                    int anzahl = Math.Min((hin.Length + rueck.Length) / 2, erlaubt.Length);
+                    if (anzahl > 0)
                     {
-                        SpielOderOhneTermin(erlaubt[0], erlaubt.SelectMany(s => jeSpiel[s]).ToList());
+                        SpieleOderOhneTermin(erlaubt, erlaubt.SelectMany(s => jeSpiel[s]).ToList(), anzahl);
                     }
                 }
+            }
+
+            // Vorgabespiele in der geplanten Runde bleiben an ihrem Termin (wie bei Hin- und Rückrunde).
+            foreach (FesterTermin v in d.Vorgegeben)
+            {
+                int spalte = termine.First(t => d.SpielHeim[t.Spiel] == v.Heim && d.SpielGast[t.Spiel] == v.Gast
+                    && Math.Abs(d.WunschDatum[t.Wunsch] - v.Datum) < 1e-4).Spalte;
+                modell.Zeile([spalte], 1, 1);
             }
         }
 
@@ -988,6 +1188,29 @@ public sealed partial class Ligaschranke
         int ohne = modell.Zahl(0, 1);
         ohneTermin.Add((ohne, spiel));
         modell.Zeile([.. spalten, ohne], 1, 1);
+    }
+
+    /// <summary>
+    /// Genau <paramref name="anzahl"/> der Termin-Spalten oder „ohne Termin“ (je fehlendem Spiel eine Spalte, sie stehen für die
+    /// ersten <paramref name="anzahl"/> Spiele aus <paramref name="spiele"/>). Mit einem Spiel wie <see cref="SpielOderOhneTermin"/>.
+    /// </summary>
+    private void SpieleOderOhneTermin(int[] spiele, List<int> spalten, int anzahl)
+    {
+        if (anzahl == 1)
+        {
+            SpielOderOhneTermin(spiele[0], spalten);
+            return;
+        }
+
+        var ohne = new List<int>();
+        for (int k = 0; k < anzahl; k++)
+        {
+            int spalte = modell.Zahl(0, 1);
+            ohneTermin.Add((spalte, spiele[k]));
+            ohne.Add(spalte);
+        }
+
+        modell.Zeile([.. spalten, .. ohne], anzahl, anzahl);
     }
 
     /// <summary>
@@ -1112,16 +1335,19 @@ public sealed partial class Ligaschranke
         Kostenkriterium.ParalleleSpiele => ParalleleSpiele(),
         Kostenkriterium.Pflichtspieltage => Pflichtspieltage(),
         Kostenkriterium.VereinsinterneSpieleAmAnfang when d.Optionen.VereinsinterneSpieleAmAnfang == Gewichtung.NichtBeruecksichtigen => [],
-        Kostenkriterium.VereinsinterneSpieleAmAnfang when !d.Doppelrunde => VereinsinterneAmAnfang(),
+        Kostenkriterium.VereinsinterneSpieleAmAnfang => VereinsinterneAmAnfang(),
         Kostenkriterium.Sperrtermine => Sperrtermine(),
         Kostenkriterium.Ausweichtermine => Ausweichtermine(),
-        Kostenkriterium.Heimkoppel => Heimkoppel(),
+        Kostenkriterium.Heimkoppel => Heimkoppel(hart: true),
+        Kostenkriterium.HeimkoppelWennMoeglich => Heimkoppel(hart: false),
         Kostenkriterium.Auswaertskoppel => Auswaertskoppel(),
         Kostenkriterium.GleicheHeimtermine => GleicheHeimtermine(),
         Kostenkriterium.ZweiSpieleProWoche => ZweiSpieleProWoche(),
         Kostenkriterium.DreiTageAbstand => DreiTageAbstand(),
         Kostenkriterium.UngleichHeimAuswaerts => UngleichHeimAuswaerts(),
-        Kostenkriterium.WechselHeimAuswaerts => WechselHeimAuswaerts(),
+        Kostenkriterium.WechselHeimAuswaerts => [],
+        Kostenkriterium.WechselFenster when d.Optionen.Fuer(MannschaftsKostenart.WechselHeimAuswaerts) == Gewichtung.NichtBeruecksichtigen => [],
+        Kostenkriterium.WechselFenster => WechselFenster(),
         _ => null,
     };
 
@@ -1198,6 +1424,7 @@ public sealed partial class Ligaschranke
                 if (Math.Abs(d.WunschTag[w1] - d.WunschTag[w2]) <= 1 && Math.Abs(d.WunschDatum[w1] - d.WunschDatum[w2]) >= DelphiDatum.MinGameDistance)
                 {
                     paare.Add(Paar(heim[a].Select(i => termine[i].Spalte), heim[b].Select(i => termine[i].Spalte), d.WunschTag[w1], d.WunschTag[w2]));
+                    heimPaare.Add(paare[^1].Spalte);
                 }
             }
         }
@@ -1293,53 +1520,99 @@ public sealed partial class Ligaschranke
     }
 
     /// <summary>
-    /// Wie <c>KernPlan.WechselHeimAuswaerts</c> (Anzahl): aufeinanderfolgende Spiele derselben Art (heim–heim, auswärts–auswärts),
-    /// die nicht gekoppelt sind. Je Spieltag der Mannschaft: heim h, auswärts a, „schon gespielt“ G und „letztes Spiel heim“ L.
+    /// Heim/Auswärts-Wechsel im Fenster wie <c>KernPlan.WechselFenster</c> (Peter, 01.12.2026,
+    /// <see cref="Kostenkriterium.WechselFenster"/>): je Kalenderwoche der Mannschaft ihre Heimtermine H und Auswärtstermine A
+    /// (spielt an einem Tag zu Hause bzw. auswärts, ohne das zweite Spiel eines gekoppelten Paars über zwei Tage), die Zwischensumme
+    /// Q = Σ (H − A) und je Fenster aus bis zu <c>KernPlan.FensterWochen</c> Wochen, das mit einer Woche mit Heimtermin endet:
+    /// e ≥ Q(Ende) − Q(davor) − 1 − M·(1 − „Heimtermin in der Woche“), ebenso für Auswärtstermine. Wochen statt Tage halten das
+    /// Modell klein (Kreisklassen spielen auch unter der Woche).
     /// </summary>
-    private List<(int Spalte, double Faktor)> WechselHeimAuswaerts()
+    private List<(int Spalte, double Faktor)> WechselFenster()
     {
         var ziel = new List<(int Spalte, double Faktor)>();
         for (int t = 0; t < d.N; t++)
         {
             List<(int Spalte, int Tag1, int Tag2)> paare = KoppelPaare(t);
-            int vorG = -1;
-            int vorL = -1;
-            foreach (IGrouping<int, int> tag in jeMannschaft[t].GroupBy(i => d.WunschTag[termine[i].Wunsch]).OrderBy(g => g.Key))
+            var wochen = jeMannschaft[t]
+                .GroupBy(i => d.WunschTag[termine[i].Wunsch])
+                .GroupBy(g => Woche(g.Key))
+                .OrderBy(w => w.Key)
+                .ToList();
+            int versatz = jeMannschaft[t].Select(i => d.WunschTag[termine[i].Wunsch]).Distinct().Count();
+            int[] woche = new int[wochen.Count];
+            int[] tageDerWoche = new int[wochen.Count];
+            int[] q = new int[wochen.Count];
+            int[] heimWoche = new int[wochen.Count];
+            int[] auswaertsWoche = new int[wochen.Count];
+            for (int w = 0; w < wochen.Count; w++)
             {
-                int h = Tagesart(tag.Where(i => d.SpielHeim[termine[i].Spiel] == t));
-                int a = Tagesart(tag.Where(i => d.SpielGast[termine[i].Spiel] == t));
-                int g = modell.Spalte(0);
-                int l = modell.Spalte(0);
-
-                // G: schon gespielt; L: letztes Spiel war ein Heimspiel (bis einschließlich heute).
-                modell.Zeile([(g, 1.0), (h, -1.0)], 0, double.PositiveInfinity);
-                modell.Zeile([(g, 1.0), (a, -1.0)], 0, double.PositiveInfinity);
-                modell.Zeile([(l, 1.0), (h, -1.0)], 0, double.PositiveInfinity);
-                modell.Zeile([(l, 1.0), (a, 1.0)], double.NegativeInfinity, 1);
-                if (vorG < 0)
+                woche[w] = wochen[w].Key;
+                tageDerWoche[w] = wochen[w].Count();
+                q[w] = modell.Zahl(0, 2 * versatz);
+                heimWoche[w] = modell.Spalte(0);
+                auswaertsWoche[w] = modell.Spalte(0);
+                List<(int Spalte, double Faktor)> schritt = [(q[w], 1.0)];
+                if (w > 0)
                 {
-                    modell.Zeile([(g, 1.0), (h, -1.0), (a, -1.0)], double.NegativeInfinity, 0);
-                    modell.Zeile([(l, 1.0), (h, -1.0)], double.NegativeInfinity, 0);
-                }
-                else
-                {
-                    modell.Zeile([(g, 1.0), (vorG, -1.0)], 0, double.PositiveInfinity);
-                    modell.Zeile([(g, 1.0), (vorG, -1.0), (h, -1.0), (a, -1.0)], double.NegativeInfinity, 0);
-                    modell.Zeile([(l, 1.0), (vorL, -1.0), (a, 1.0)], 0, double.PositiveInfinity);
-                    modell.Zeile([(l, 1.0), (vorL, -1.0), (h, -1.0)], double.NegativeInfinity, 0);
-
-                    // Gleiche Art wie das letzte Spiel, abzüglich gekoppelter Paare, die heute enden.
-                    List<(int Spalte, double Faktor)> gekoppelt = paare.Where(p => p.Tag2 == tag.Key && p.Tag1 < p.Tag2).Select(p => (p.Spalte, 1.0)).ToList();
-                    int sh = modell.Spalte(0);
-                    modell.Zeile([(sh, 1.0), (h, -1.0), (vorL, -1.0), .. gekoppelt], -1, double.PositiveInfinity);
-                    int sa = modell.Spalte(0);
-                    modell.Zeile([(sa, 1.0), (a, -1.0), (vorG, -1.0), (vorL, 1.0), .. gekoppelt], -1, double.PositiveInfinity);
-                    ziel.Add((sh, 1));
-                    ziel.Add((sa, 1));
+                    schritt.Add((q[w - 1], -1.0));
                 }
 
-                vorG = g;
-                vorL = l;
+                foreach (IGrouping<int, int> tag in wochen[w])
+                {
+                    int h = Tagesart(tag.Where(i => d.SpielHeim[termine[i].Spiel] == t));
+                    int a = Tagesart(tag.Where(i => d.SpielGast[termine[i].Spiel] == t));
+
+                    // Das zweite Spiel eines gekoppelten Paars über zwei Tage ist kein eigener Termin.
+                    int dieserTag = tag.Key;
+                    int[] endet = [.. paare.Where(p => p.Tag2 == dieserTag && p.Tag1 < p.Tag2).Select(p => p.Spalte)];
+                    List<(int Spalte, double Faktor)> heim = [(h, 1.0), .. endet.Where(heimPaare.Contains).Select(p => (p, -1.0))];
+                    List<(int Spalte, double Faktor)> auswaerts = [(a, 1.0), .. endet.Where(p => !heimPaare.Contains(p)).Select(p => (p, -1.0))];
+                    schritt.AddRange(heim.Select(e => (e.Spalte, -e.Faktor)));
+                    schritt.AddRange(auswaerts);
+
+                    // „Heimtermin in der Woche“ ≥ jeder Heimtermin der Woche (ebenso auswärts).
+                    modell.Zeile([(heimWoche[w], 1.0), .. heim.Select(e => (e.Spalte, -e.Faktor))], 0, double.PositiveInfinity);
+                    modell.Zeile([(auswaertsWoche[w], 1.0), .. auswaerts.Select(e => (e.Spalte, -e.Faktor))], 0, double.PositiveInfinity);
+                }
+
+                // Q(w) = Q(w − 1) + Σ (H − A) der Woche; vor der ersten Woche ist Q = K (damit Q nicht negativ wird).
+                double rest = w > 0 ? 0 : versatz;
+                modell.Zeile(Zusammenfassen(schritt), rest, rest);
+            }
+
+            for (int w = 0; w < wochen.Count; w++)
+            {
+                int erste = w;
+                while (erste > 0 && woche[w] - woche[erste - 1] < KernPlan.FensterWochen)
+                {
+                    erste--;
+                }
+
+                int tage = Enumerable.Range(erste, w - erste + 1).Sum(i => tageDerWoche[i]);
+                int eh = modell.Zahl(0, tage);
+                int ea = modell.Zahl(0, tage);
+                ziel.Add((eh, 1));
+                ziel.Add((ea, 1));
+                for (int w1 = w; w1 >= erste; w1--)
+                {
+                    // Höchstens so viel Überschuss, wie das Fenster Tage hat.
+                    int m = Enumerable.Range(w1, w - w1 + 1).Sum(i => tageDerWoche[i]);
+
+                    // Σ = Q(w) − Q(w1 − 1); vor der ersten Woche ist Q = K (feste Zahl, wandert in die Grenze).
+                    List<(int Spalte, double Faktor)> summe = [(q[w], 1.0)];
+                    double vorher = versatz;
+                    if (w1 > 0)
+                    {
+                        summe.Add((q[w1 - 1], -1.0));
+                        vorher = 0;
+                    }
+
+                    // Heimüberschuss: e ≥ Σ − 1 − m·(1 − H) ⇔ e − Σ − m·H ≥ −1 − m (− K, wenn das Fenster mit der ersten Woche beginnt).
+                    modell.Zeile([(eh, 1.0), .. summe.Select(e => (e.Spalte, -e.Faktor)), (heimWoche[w], -m)], -1 - m - vorher, double.PositiveInfinity);
+
+                    // Auswärtsüberschuss: e ≥ −Σ − 1 − m·(1 − A).
+                    modell.Zeile([(ea, 1.0), .. summe, (auswaertsWoche[w], -m)], -1 - m + vorher, double.PositiveInfinity);
+                }
             }
         }
 
@@ -1465,9 +1738,12 @@ public sealed partial class Ligaschranke
     /// <summary>
     /// Wie <c>KernPlan.Koppeltermine</c>: je Mannschaft Soll (gemeldete Koppeltermine je Runde, halbiert und gedeckelt) minus
     /// gekoppelte Heimspiel-Paare, mindestens 0 (negative Zahlen zählt die Qualität nicht). Als Paar zählt jedes Paar belegter
-    /// Koppel-Wunschtermine höchstens einen Tag auseinander (Lockerung: ohne Reihenfolge und Ausschlüsse).
+    /// Koppel-Wunschtermine höchstens einen Tag auseinander (Lockerung: ohne Reihenfolge und Ausschlüsse). Getrennt nach
+    /// „unbedingt“ und „wenn möglich“ (Peter, 12.11.2026): Ein Paar zählt für „unbedingt“, wenn einer seiner Termine so gemeldet
+    /// ist, für „wenn möglich“, wenn nicht beide – so bleibt es eine Lockerung der Zählung je Art.
     /// </summary>
-    private List<(int Spalte, double Faktor)> Heimkoppel()
+    /// <param name="hart"><c>true</c> für „unbedingt“, <c>false</c> für „wenn möglich“.</param>
+    private List<(int Spalte, double Faktor)> Heimkoppel(bool hart)
     {
         var ziel = new List<(int Spalte, double Faktor)>();
         if (!d.HatKoppeltermine)
@@ -1516,7 +1792,7 @@ public sealed partial class Ligaschranke
                     g = maxJeRunde - h;
                 }
 
-                soll += h + g;
+                soll += hart ? h : g;
             }
 
             if (soll <= 0)
@@ -1535,7 +1811,10 @@ public sealed partial class Ligaschranke
                 {
                     int w1 = belegt[i];
                     int w2 = belegt[j];
-                    if (Math.Abs(d.WunschTag[w1] - d.WunschTag[w2]) > 1 || Math.Abs(d.WunschDatum[w1] - d.WunschDatum[w2]) < DelphiDatum.MinGameDistance)
+                    bool beideHart = Terminoptionen.IstKoppelHart(d.WunschOptionen[w1]) && Terminoptionen.IstKoppelHart(d.WunschOptionen[w2]);
+                    bool einerHart = Terminoptionen.IstKoppelHart(d.WunschOptionen[w1]) || Terminoptionen.IstKoppelHart(d.WunschOptionen[w2]);
+                    if (Math.Abs(d.WunschTag[w1] - d.WunschTag[w2]) > 1 || Math.Abs(d.WunschDatum[w1] - d.WunschDatum[w2]) < DelphiDatum.MinGameDistance
+                        || (hart ? !einerHart : beideHart))
                     {
                         continue;
                     }

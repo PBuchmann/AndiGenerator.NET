@@ -97,6 +97,55 @@ public sealed class KorrekturenTests
         Assert.Equal(1, Hallenbelegungen(Referenzbewertung.Bewerten(Staffel(string.Empty), korrigiert)));
     }
 
+    /// <summary>
+    /// Fehlt der Hallenname eines Heimspiels, gilt die Halle der übrigen Heimspiele dieser Mannschaft (Peter, 13.11.2026). Vorher
+    /// zählte dann die Spiellokal-Nummer: ohne Nummern (ohne PDF) belegte jedes Heimspiel des Vereins die Halle, mit Nummern keins.
+    /// </summary>
+    /// <param name="halleNachbar">Halle der übrigen Heimspiele der Nachbarmannschaft.</param>
+    /// <param name="eigeneOhneHalle">Ob auch der eigene Termin ohne Hallennamen ist (er hat aber weitere in „Halle Nord“).</param>
+    /// <param name="belegt">Erwartet: die Halle ist belegt.</param>
+    [Theory]
+    [InlineData("Halle Süd", false, 0)]
+    [InlineData("Halle Nord", false, 1)]
+    [InlineData("Halle Süd", true, 0)]
+    [InlineData("Halle Nord", true, 1)]
+    public void Ohne_Hallennamen_gilt_die_Halle_der_uebrigen_Heimspiele(string halleNachbar, bool eigeneOhneHalle, int belegt)
+    {
+        var termin = new DateTime(2026, 9, 12, 18, 0, 0, DateTimeKind.Unspecified);
+        var spaeter = new DateTime(2026, 9, 19, 18, 0, 0, DateTimeKind.Unspecified);
+        Nachbarspiel[] spiele =
+        [
+            new Nachbarspiel(termin, "A II", "X", string.Empty),
+            new Nachbarspiel(spaeter, "A II", "Y", string.Empty) { Halle = halleNachbar },
+        ];
+        var nachbar = new Nachbarmannschaft("A II", "Erwachsene", 2, string.Empty, false, false, spiele);
+        Mannschaft a = Team("A", "1") with
+        {
+            Heimspieltermine =
+            [
+                new Heimspieltermin(termin, 1, false, string.Empty, Terminkoppelung.Keine, Koppelprioritaet.Moeglich, null, false) { Halle = eigeneOhneHalle ? string.Empty : "Halle Nord" },
+                new Heimspieltermin(spaeter.AddDays(7), 1, false, string.Empty, Terminkoppelung.Keine, Koppelprioritaet.Moeglich, null, false) { Halle = "Halle Nord" },
+            ],
+            Nachbarmannschaften = [nachbar],
+        };
+        Staffel staffel = Domain.Stammdaten.Staffel.Leer with
+        {
+            Name = "Test",
+            Geschlecht = "Erwachsene",
+            Beginn = new DateOnly(2026, 8, 17),
+            Ende = new DateOnly(2027, 5, 9),
+            Rueckrundenbeginn = new DateOnly(2026, 12, 7),
+            Mannschaften = [a, Team("B", "2")],
+            BestehenderSpielplan = [new Spiel(termin, "A", "B", string.Empty)],
+        };
+
+        Berechnungsoptionen original = Berechnungsoptionen.Original with { Rundenplanung = Rundenplanung.Halbrunde };
+        Berechnungsoptionen korrigiert = original with { Korrekturen = Korrekturen.Keine with { HallenNachNamen = true } };
+
+        Assert.Equal(belegt, Hallenbelegungen(Referenzbewertung.Bewerten(staffel, korrigiert)));
+        Assert.Equal(1, Hallenbelegungen(Referenzbewertung.Bewerten(staffel, original)));
+    }
+
     [Fact]
     public void Die_Einstellung_wird_nur_bei_Abweichung_gespeichert()
     {

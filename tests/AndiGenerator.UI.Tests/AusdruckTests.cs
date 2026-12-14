@@ -45,6 +45,7 @@ public sealed class AusdruckTests : IDisposable
         File.Copy(Path.Combine(Testdaten.Referenz, "datendialoge", "D01_Allgemein.xml"), datei);
         var o = new TestOberflaeche { DateiZumOeffnen = datei };
         using var modell = new HauptfensterViewModel(o, () => new HostWindow(), Path.Combine(ordner, "basis"), null);
+        modell.ExpertenmodusFuerDieseSitzung();
         await OeffnenAsync(modell);
 
         (Druckdokument dokument, Seitenformat format) = await AusdruckAsync(modell, o);
@@ -58,6 +59,7 @@ public sealed class AusdruckTests : IDisposable
     {
         var o = new TestOberflaeche { DateiZumOeffnen = Kompaktklasse.Vorbereiten(ordner) };
         using var modell = new HauptfensterViewModel(o, () => new HostWindow(), Path.Combine(ordner, "basis"), null);
+        modell.ExpertenmodusFuerDieseSitzung();
         await OeffnenAsync(modell);
         modell.KompaktspieltageCommand.Execute(null);
 

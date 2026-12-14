@@ -56,6 +56,12 @@ public sealed class UeberTests
             Assert.False(Programmeinstellungen.Laden(basis).UpdatesSuchen);
             Assert.False(new UeberViewModel(o, "1.0", basis).UpdatesSuchen);
 
+            // Der Versuch mit Gedächtnis und Szenarien ist an und bleibt beim Speichern anderer Einstellungen erhalten.
+            Assert.True(Programmeinstellungen.Laden(basis).VersuchSzenarien);
+            (Programmeinstellungen.Laden(basis) with { VersuchSzenarien = false }).Speichern(basis);
+            ueber.UpdatesSuchen = true;
+            Assert.False(Programmeinstellungen.Laden(basis).VersuchSzenarien);
+
             File.WriteAllLines(Path.Combine(basis, Programmeinstellungen.Dateiname), ["unbekannt=1", "updates-suchen=vielleicht"]);
             Assert.True(Programmeinstellungen.Laden(basis).UpdatesSuchen);
             Assert.Empty(o.Meldungen);

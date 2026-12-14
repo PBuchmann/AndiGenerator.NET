@@ -69,8 +69,8 @@ public sealed class LigaschrankeTests
     }
 
     /// <summary>
-    /// R3: Zwei parallele Spiele sind unvermeidbar, und der Plan des Modells erreicht genau das – gültig und mit denselben
-    /// Zahlen nach der echten Kostenfunktion. Damit ist Stufe A dort beweisbar bestmöglich.
+    /// R3: Zwei parallele Spiele (Stufe B) sind unvermeidbar, und der Plan des Modells erreicht genau das – gültig und mit
+    /// denselben Zahlen nach der echten Kostenfunktion. Damit sind A und B dort beweisbar bestmöglich.
     /// </summary>
     [HighsFact]
     public void R3_Schranke_wird_vom_Plan_erreicht()
@@ -87,8 +87,8 @@ public sealed class LigaschrankeTests
         // Last des Rechners ab (im vollen Testlauf oder neben einer laufenden Generierung oft nicht) – geprüft wird es nicht.
         Assert.All(bericht.Stufen.Where(s => s.Stufe[0] == 'C'), s => Assert.Equal(0, s.Schranke));
         Assert.DoesNotContain(bericht.Stufen, s => s.Kriterium == Kostenkriterium.WechselHeimAuswaerts);
-        Assert.Equal([0, 0, 0, 2, 0, 0, 0, 0, 0], bericht.Stufen.Where(s => s.Stufe[0] != 'C').Select(s => s.Schranke));
-        Assert.Equal((2, 0), (bericht.SchrankeA, bericht.SchrankeB));
+        Assert.Equal([0, 0, 0, 0, 0, 2, 0, 0, 0], bericht.Stufen.Where(s => s.Stufe[0] != 'C').Select(s => s.Schranke));
+        Assert.Equal((0, 2), (bericht.SchrankeA, bericht.SchrankeB));
 
         Planbewertung b = Referenzbewertung.Bewerten(staffel with { BestehenderSpielplan = bericht.Plan }, Berechnungsoptionen.Standard);
         Assert.Equal(0, b.NichtTerminiert + b.UngueltigeSpiele + b.SpieleAnSpielfreienTagen);
@@ -106,13 +106,15 @@ public sealed class LigaschrankeTests
 
     /// <summary>
     /// R11: Stufe A zählt als Summe (wie im Automodus) – die Reihenfolge innerhalb von A ändert die Schranke nicht. Allein lassen
-    /// sich die vereinsinternen Spiele an den Anfang legen; zusammen sind drei A-Verstöße unvermeidbar.
+    /// sich die vereinsinternen Spiele an den Anfang legen; zusammen mit Hallenbelegung, parallelen Spielen und Pflichtspieltagen
+    /// in A (bis 07.11.2026 der Standard) sind drei A-Verstöße unvermeidbar.
     /// </summary>
     [HighsFact]
     public void R11_Stufe_A_zaehlt_als_Summe()
     {
         Staffel staffel = Laden("R11_4__Kreisklasse (5).xml");
-        Stufeneinteilung hinten = Stufeneinteilung.Standard.Platzieren(Kostenkriterium.VereinsinterneSpieleAmAnfang, Kostenkriterium.Pflichtspieltage, davor: false);
+        Stufeneinteilung hinten = Assert.IsType<Stufeneinteilung>(Stufeneinteilung.Lesen(
+            "A:Hallenbelegung,ParalleleSpiele,Pflichtspieltage,VereinsinterneSpieleAmAnfang;B:Auswaertskoppel,Heimkoppel,Sperrtermine,Ausweichtermine"));
 
         // Die Summe von B ist hier schwer zu beweisen; geprüft wird nur A – die Rechnung endet, sobald B beginnt (sonst rechnet
         // die Kette mit dem besten gefundenen B weiter).
@@ -127,7 +129,7 @@ public sealed class LigaschrankeTests
         Assert.Equal(3, hinten.Zaehlen(b).A);
     }
 
-    /// <summary>Halbrunde: je Paarung ein Spiel in beliebiger Richtung; R08 hat zwei unvermeidbare A-Verstöße.</summary>
+    /// <summary>Halbrunde: je Paarung ein Spiel in beliebiger Richtung; R08 hat je einen unvermeidbaren Verstoß in A und B.</summary>
     [HighsFact]
     public void Halbrunde_R08()
     {
@@ -136,13 +138,13 @@ public sealed class LigaschrankeTests
 
         Schrankenbericht bericht = Ligaschranke.Berechnen(staffel, optionen, new Highsbruecke(), Kette, zeitStufeC: StufeC);
 
-        // Allein ist jedes A-Kriterium vermeidbar, zusammen sind zwei Verstöße unvermeidbar.
-        Assert.Equal([0, 0, 0, 0, 0, 0, 0, 0, 0], bericht.Stufen.Where(s => s.Stufe[0] != 'C').Select(s => s.Schranke));
-        Assert.Equal((2, 0), (bericht.SchrankeA, bericht.SchrankeB));
+        // Allein ist jedes A-Kriterium vermeidbar, zusammen ist ein Verstoß unvermeidbar; bei bestem A bleibt ein paralleles Spiel (B1).
+        Assert.Equal([0, 0, 0, 0, 0, 1, 0, 0, 0], bericht.Stufen.Where(s => s.Stufe[0] != 'C').Select(s => s.Schranke));
+        Assert.Equal((1, 1), (bericht.SchrankeA, bericht.SchrankeB));
         Planbewertung b = Referenzbewertung.Bewerten(staffel with { BestehenderSpielplan = bericht.Plan }, optionen);
         Assert.Equal(0, b.NichtTerminiert + b.UngueltigeSpiele);
         Assert.Equal(staffel.Mannschaften.Count * (staffel.Mannschaften.Count - 1) / 2, bericht.Plan.Count);
-        Assert.Equal(2, Stufeneinteilung.Standard.Zaehlen(b).A);
+        Assert.Equal((1, 1), (Stufeneinteilung.Standard.Zaehlen(b).A, Stufeneinteilung.Standard.Zaehlen(b).B));
     }
 
     /// <summary>Nur Rückrunde: Die Vorrunde des bestehenden Plans bleibt fest, die Rückspiele haben ihre Richtung.</summary>
@@ -154,7 +156,7 @@ public sealed class LigaschrankeTests
 
         Schrankenbericht bericht = Ligaschranke.Berechnen(staffel, optionen, new Highsbruecke(), Kette, zeitStufeC: StufeC);
 
-        Assert.Equal([0, 0, 0, 2, 0, 0, 0, 0, 0], bericht.Stufen.Where(s => s.Stufe[0] != 'C').Select(s => s.Schranke));
+        Assert.Equal([0, 0, 0, 0, 0, 2, 0, 0, 0], bericht.Stufen.Where(s => s.Stufe[0] != 'C').Select(s => s.Schranke));
         Assert.Equal(72, bericht.Plan.Count);
         Assert.All(bericht.Plan, s => Assert.Contains(staffel.BestehenderSpielplan, v => (v.Heim == s.Gast && v.Gast == s.Heim) || (v.Heim == s.Heim && v.Gast == s.Gast && v.Zeitpunkt == s.Zeitpunkt)));
         Planbewertung b = Referenzbewertung.Bewerten(staffel with { BestehenderSpielplan = bericht.Plan }, optionen);
@@ -180,8 +182,8 @@ public sealed class LigaschrankeTests
 
     /// <summary>
     /// Welche Kriterien das Modell nicht kennt: bei Hin- und Rückrunde keines (auch Abstand H/A, Setzliste und Pausen sind
-    /// modelliert), bei der Doppelrunde Abstand H/A und vereinsinterne Spiele am Anfang (R23 hat keine Setzliste); bei der
-    /// Corona-Rückrunde gibt es kein Modell.
+    /// modelliert), bei der Doppelrunde Abstand H/A (R23 hat keine Setzliste; vereinsinterne Spiele am Anfang kennt es seit
+    /// 08.11.2026 auch dort); bei der Corona-Rückrunde gibt es kein Modell.
     /// </summary>
     [Fact]
     public void Unbekannte_Kriterien_je_Staffel()
@@ -191,14 +193,14 @@ public sealed class LigaschrankeTests
 
         Assert.Equal([], Ligaschranke.Unbekannt(staffel, Berechnungsoptionen.Standard));
         Assert.Equal(
-            [Kostenkriterium.AbstandHeimAuswaerts, Kostenkriterium.VereinsinterneSpieleAmAnfang],
+            [Kostenkriterium.AbstandHeimAuswaerts],
             Ligaschranke.Unbekannt(doppel, Berechnungsoptionen.Standard with { Doppelrunde = true }));
         Assert.Null(Ligaschranke.Unbekannt(staffel, Berechnungsoptionen.Standard with { Rundenplanung = Rundenplanung.Corona }));
     }
 
     /// <summary>
-    /// Teilneuplanung (O7 Schritt 3): Ausschnitte des click-TT-Plans werden neu geplant; A und B werden nicht schlechter, C nicht
-    /// mehr, und der Bericht bewertet den Plan, den er liefert.
+    /// Teilneuplanung (O7 Schritt 3): Ausschnitte des click-TT-Plans werden neu geplant; A und B werden nicht schlechter, C nur
+    /// mehr für weniger B, und der Bericht bewertet den Plan, den er liefert.
     /// </summary>
     [HighsFact]
     public void Neuplanen_macht_A_und_B_nicht_schlechter()
@@ -208,9 +210,12 @@ public sealed class LigaschrankeTests
 
         Neuplanungsbericht bericht = Ligaschranke.Neuplanen(staffel, staffel.BestehenderSpielplan, Berechnungsoptionen.Standard, new Highsbruecke(), Stufeneinteilung.Standard, einstellungen);
 
-        Assert.True(bericht.Schritte > 0);
+        Assert.True(bericht.Schritte > 0, string.Join(Environment.NewLine, bericht.Protokoll));
         Assert.True(bericht.Nachher.Harte <= bericht.Vorher.Harte && bericht.Nachher.A <= bericht.Vorher.A && bericht.Nachher.B <= bericht.Vorher.B);
-        Assert.True(bericht.Nachher.CAnzahl <= bericht.Vorher.CAnzahl);
+
+        // C darf nur mehr werden, wenn B dafür weniger wird (seit der Wechsel H/A lange Folgen wie die Bewertung zählt, fand R11
+        // B 16 → 15 für C 256 → 259).
+        Assert.True(bericht.Nachher.B < bericht.Vorher.B || bericht.Nachher.CAnzahl <= bericht.Vorher.CAnzahl, $"{bericht.Vorher} → {bericht.Nachher}");
         Assert.Equal(staffel.BestehenderSpielplan.Count, bericht.Plan.Count);
         Planbewertung b = Referenzbewertung.Bewerten(staffel with { BestehenderSpielplan = bericht.Plan }, Berechnungsoptionen.Standard);
         Assert.Equal(bericht.Nachher, Stufeneinteilung.Standard.Zaehlen(b));
@@ -240,6 +245,78 @@ public sealed class LigaschrankeTests
 
         Assert.NotNull(modell);
         Assert.Equal(Echt(staffel, optionen, kriterien), kriterien.Select(k => modell.GetValueOrDefault(k, -1)));
+    }
+
+    /// <summary>
+    /// Heim/Auswärts-Wechsel im Fenster (Peter, 01.12.2026): Das Modell zählt ihn genau wie die Bewertung (Überschuss über 1 im
+    /// Fenster von fünf Kalenderwochen, gekoppelte Spiele als ein Termin) – höchstens weniger, sonst wäre die Grenze von HiGHS falsch. Die
+    /// Verbandsoberliga hat ein Koppelwochenende mit vier Heimspielen, dort zählt das Modell eins weniger (wie beim Wechsel H/A).
+    /// </summary>
+    /// <param name="datei">Die Staffel mit Plan.</param>
+    /// <param name="weniger">So viel zählt das Modell weniger.</param>
+    [HighsTheory]
+    [InlineData("R16_Bezirksoberliga_Rheinhessen_Nord (1).xml", 0)]
+    [InlineData("R21_Verbandsoberliga (1).xml", 1)]
+    public void Wechsel_im_Fenster_im_Modell_wie_in_der_Bewertung(string datei, int weniger)
+    {
+        Staffel staffel = Laden(datei, mitPlan: true);
+        Planbewertung b = Referenzbewertung.Bewerten(staffel, Berechnungsoptionen.Standard);
+        int echt = (int)Stufeneinteilung.Anzahlen(b).Anzahl[(int)Kostenkriterium.WechselFenster];
+
+        Dictionary<Kostenkriterium, int>? modell = Ligaschranke.ImModellZaehlen(staffel, staffel.BestehenderSpielplan, Berechnungsoptionen.Standard, new Highsbruecke(), [Kostenkriterium.WechselFenster]);
+
+        Assert.NotNull(modell);
+        Assert.Equal(b.Zusatz!.WechselFenster!.Sum(), echt);
+        Assert.Equal(echt - weniger, modell[Kostenkriterium.WechselFenster]);
+    }
+
+    /// <summary>
+    /// Der Stern zum Abwägen (Peter, 25.11.2026): je Stufe ein Plan, der das Kriterium nicht verschlechtert; Muss bleibt
+    /// geschützt, und ohne Nachteil wird auch kein anderes Kriterium schlechter (im Modell gezählt).
+    /// </summary>
+    [HighsFact]
+    public void Stern_schuetzt_Muss_und_ohne_Nachteil_alle_anderen()
+    {
+        Staffel staffel = Laden("R21_Verbandsoberliga (1).xml", mitPlan: true);
+        var regel = new Laufzeitregel(TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(4), TimeSpan.FromSeconds(2));
+        Stufeneinteilung e = Stufeneinteilung.Standard.Vervollstaendigt();
+
+        IReadOnlyList<Sternachse>? stern = Ligaschranke.Stern(staffel, Berechnungsoptionen.Standard, new Highsbruecke(), e, staffel.BestehenderSpielplan, regel, 2, nur: [Kostenkriterium.WechselFenster]);
+
+        Assert.NotNull(stern);
+        Sternachse achse = Assert.Single(stern);
+        Assert.Equal(Enum.GetValues<Sternstufe>(), achse.Rechnungen.Select(r => r.Stufe));
+        Sternrechnung ohne = achse.Rechnungen[0];
+        Assert.NotEmpty(ohne.Danach);
+        Dictionary<Kostenkriterium, int>? vorher = Ligaschranke.ImModellZaehlen(staffel, staffel.BestehenderSpielplan, Berechnungsoptionen.Standard, new Highsbruecke(), ohne.Danach.Keys);
+        Assert.NotNull(vorher);
+        foreach (Sternrechnung r in achse.Rechnungen.Where(r => r.Danach.Count > 0))
+        {
+            Assert.True(r.Gefunden <= achse.Plan);
+            Assert.All(e.A.Where(r.Danach.ContainsKey), k => Assert.True(r.Danach[k] <= vorher[k], $"{r.Stufe} {k}"));
+        }
+
+        Assert.All(ohne.Danach, x => Assert.True(x.Value <= vorher[x.Key], $"{x.Key}: {vorher[x.Key]} → {x.Value}"));
+    }
+
+    /// <summary>
+    /// Was ohne Nachteil geht, nimmt das Programm selbst (Peter, 25.11.2026): Der Plan danach ist bei keinem Kriterium schlechter
+    /// (nach der Bewertung), und jeder Schritt verbessert sein Kriterium.
+    /// </summary>
+    [HighsFact]
+    public void Ohne_Nachteil_wird_kein_Kriterium_schlechter()
+    {
+        Staffel staffel = Laden("R16_Bezirksoberliga_Rheinhessen_Nord (1).xml", mitPlan: true);
+        var regel = new Laufzeitregel(TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(4), TimeSpan.FromSeconds(2));
+        IReadOnlyList<Spiel> plan = staffel.BestehenderSpielplan;
+
+        (IReadOnlyList<Spiel> neu, IReadOnlyList<Sternschritt> schritte) = Sternverbesserung.OhneNachteil(staffel, Berechnungsoptionen.Standard, Stufeneinteilung.Standard, plan, [], regel, 2);
+
+        double[] vorher = Stufeneinteilung.Anzahlen(Referenzbewertung.Bewerten(staffel, Berechnungsoptionen.Standard)).Anzahl;
+        double[] nachher = Stufeneinteilung.Anzahlen(Referenzbewertung.Bewerten(staffel with { BestehenderSpielplan = neu }, Berechnungsoptionen.Standard)).Anzahl;
+        Assert.All(Enumerable.Range(0, vorher.Length).Where(i => Stufeneinteilung.HatAnzahl((Kostenkriterium)i)), i => Assert.True(nachher[i] <= vorher[i], $"{(Kostenkriterium)i}: {vorher[i]} → {nachher[i]}"));
+        Assert.All(schritte, x => Assert.True(x.Nachher < x.Vorher));
+        Assert.Equal(schritte.Count == 0, ReferenceEquals(neu, plan));
     }
 
     /// <summary>
@@ -405,6 +482,7 @@ public sealed class LigaschrankeTests
             Kostenkriterium.LetzterSpieltagLaenge => z.LetzterLaenge,
             Kostenkriterium.LetzterSpieltagUeberlappung => z.LetzterUeberlappung,
             Kostenkriterium.Spielverteilung => z.Spielverteilung.Sum(),
+            Kostenkriterium.AbstandHeimAuswaerts => z.HinRueckAusserhalb!.Sum(),
             _ => b.Mannschaften.Sum(m => Math.Max(0, m.JeKostenart[(int)k].Anzahl)),
         });
     }

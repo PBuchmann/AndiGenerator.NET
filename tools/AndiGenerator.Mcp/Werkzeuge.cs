@@ -21,13 +21,13 @@ internal sealed class Werkzeuge
         "AndiGenerator.NET plant Spielpläne für Tischtennis-Staffeln aus click-TT. Ablauf: staffel_oeffnen (XML-Export aus click-TT; zum Ausprobieren beispiel_oeffnen) → "
         + "einrichtung (offene Punkte ansehen, mit einrichtung_waehlen entscheiden) → einrichtung_abschliessen → verfahren_waehlen "
         + "(automodus empfohlen; bei Kompaktspieltagen entfällt das) → starten → warten (wiederholt) und qualitaet bzw. kompakt lesen → "
-        + "bei Bedarf einstufen oder b_variante_festlegen → stoppen → plan_merken → csv_exportieren bzw. drucken. Bei der Kostenoptimierung "
+        + "bei Bedarf einstufen → stoppen → plan_merken → csv_exportieren bzw. drucken. Bei der Kostenoptimierung "
         + "steuert gewichtung_setzen, was wie viel zählt (immer nur eine Gewichtung ändern und rechnen lassen). Spielplandaten (Termine, "
         + "Sperren, spielfreie Tage, Setzliste, 60-km-Regel, festgelegte Begegnungen, Pflichtspieltage) lesen spielplandaten und mannschaft; "
         + "Mannschaften, Spiellokale, Koppeln, Nachbarmannschaften und Heimrecht ändern die Werkzeuge mit diesen Namen. Den Plan zeigen "
         + "terminplan (Wochen mit allen Spielen) und diagramm (Bild mit Kennzahlen). Änderungen gelten sofort, auch für die laufende Generierung. „schritt_fuer_schritt“ nennt den "
         + "nächsten sinnvollen Schritt. Optimiert wird vom Programm (Suche und HiGHS); entscheiden und erklären ist Aufgabe der KI. "
-        + "Vor Änderungen an der Einteilung, Festlegungen und dem Export den Anwender fragen.";
+        + "Vor Änderungen an der Einteilung und dem Export den Anwender fragen.";
 
     private readonly Fernsteuerung s;
 
@@ -142,26 +142,6 @@ internal sealed class Werkzeuge
     [Description("Stuft ein Kriterium im Automodus in A (muss), B (soll) oder C (wird geglättet) ein; gilt sofort, auch während der Generierung. Vorher den Anwender fragen.")]
     public Task<Aktionsergebnis> Einstufen([Description("Name des Kriteriums.")] string kriterium, [Description("„A“, „B“ oder „C“.")] string stufe) =>
         s.EinstufenAsync(kriterium, stufe);
-
-    /// <summary>B-Varianten.</summary>
-    /// <returns>Die Varianten.</returns>
-    [McpServerTool(Name = "b_varianten", ReadOnly = true)]
-    [Description("Die B-Varianten aus HiGHS im Vergleich zum aktuellen Plan (nur solche, die ihn in einem Kriterium verbessern), je Kriterium die Werte.")]
-    public Task<Variantentabelle?> BVarianten() => s.VariantenAsync();
-
-    /// <summary>B-Variante festlegen.</summary>
-    /// <param name="titel">Titel der Variante.</param>
-    /// <returns>Das Ergebnis.</returns>
-    [McpServerTool(Name = "b_variante_festlegen")]
-    [Description("Übernimmt eine B-Variante: Kein A- oder B-Kriterium darf danach mehr Verstöße haben, der Automodus glättet nur noch C. Vorher den Anwender fragen.")]
-    public Task<Aktionsergebnis> BVarianteFestlegen([Description("Titel der Variante wie in „b_varianten“ (ohne die Summen in Klammern).")] string titel) =>
-        s.VarianteFestlegenAsync(titel);
-
-    /// <summary>Festlegung aufheben.</summary>
-    /// <returns>Das Ergebnis.</returns>
-    [McpServerTool(Name = "festlegung_aufheben")]
-    [Description("Hebt die Festlegung von A und B wieder auf.")]
-    public Task<Aktionsergebnis> FestlegungAufheben() => s.FestlegungAufhebenAsync();
 
     /// <summary>Plan merken.</summary>
     /// <param name="name">Name.</param>

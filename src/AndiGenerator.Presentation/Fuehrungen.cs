@@ -120,14 +120,6 @@ public static class Fuehrungen
             Erledigt = h => h.Automodus && h.Anzeige.Titel.Contains("Stufe C", StringComparison.Ordinal),
         },
         new(
-            "B-Varianten prüfen",
-            "Hat HiGHS Varianten für Stufe B gefunden, zeigt die Kachel „B-Varianten wählen“. Im Dialog vergleichen Sie sie mit dem Plan; „Übernehmen“ legt A und B fest, danach glättet der Automodus nur noch C. Ohne Knopf gibt es keine bessere Variante – weiter.",
-            Fuehrungsziel.BVarianten,
-            "5.8")
-        {
-            Erledigt = h => h.Festlegung is not null,
-        },
-        new(
             "C glätten lassen",
             "Nun glättet der Automodus die übrigen Kriterien. Verlauf und Leitstand (Kacheln) zeigen, ob noch etwas vorangeht; werden die Verbesserungen selten, ist der Plan fertig.",
             Fuehrungsziel.KachelVerlauf,

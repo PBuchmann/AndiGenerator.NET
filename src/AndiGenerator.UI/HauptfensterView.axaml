@@ -122,15 +122,6 @@
     <Style Selector="Grid.plaeneinhalt:not(.mithighs) > StackPanel.plaenelinks">
       <Setter Property="Grid.ColumnSpan" Value="3" />
     </Style>
-    <Style Selector="Button.variantenknopf">
-      <Setter Property="Padding" Value="10,3" />
-      <Setter Property="MinHeight" Value="26" />
-      <Setter Property="FontSize" Value="11" />
-      <Setter Property="FontWeight" Value="SemiBold" />
-      <Setter Property="CornerRadius" Value="6" />
-      <Setter Property="Background" Value="{StaticResource AkzentHell}" />
-      <Setter Property="Foreground" Value="{StaticResource AkzentDunkel}" />
-    </Style>
     <Style Selector="TextBlock.klein.highs">
       <Setter Property="Foreground" Value="{StaticResource HighsDunkel}" />
       <Setter Property="FontWeight" Value="SemiBold" />
@@ -471,7 +462,7 @@
         </Button>
         <Button Classes="kartenknopf plaene" ui:Fuehrungsmarke.Ziel="KachelLeitstand" Margin="6" Command="{Binding LeitstandCommand}" ToolTip.Tip="Leitstand öffnen: was die Rechenkerne, Inseln und HiGHS gerade tun">
           <!-- Links die berechneten Pläne und der Prozessor; im Automodus rechts daneben, woran HiGHS rechnet (Untergrenze bzw.
-               Teilneuplanung), mit dem Knopf zu den B-Varianten -->
+               Teilneuplanung) -->
           <Grid ColumnDefinitions="5*,Auto,9*" Classes="plaeneinhalt" Classes.mithighs="{Binding Anzeige.ZeigtHighs}">
             <StackPanel Classes="plaenelinks" Spacing="2">
               <Grid ColumnDefinitions="*,Auto">
@@ -503,14 +494,9 @@
                            Foreground="{StaticResource Tinte}" ToolTip.Tip="{Binding Anzeige.Highs.Schritt, FallbackValue={x:Null}}" />
                 <ProgressBar Minimum="0" Maximum="100" Value="{Binding Anzeige.Highs.Prozent, FallbackValue=0}" Height="6" MinHeight="6" CornerRadius="3" Margin="0,2"
                              Foreground="{StaticResource Highs}" Background="{StaticResource HighsHell}" IsVisible="{Binding Anzeige.Highs.ZeigtAnteil, FallbackValue=False}" />
-                <!-- Zeit bzw. Erfolg, rechts daneben der Knopf zu den B-Varianten (wie in der Kopfzeile der Stufe B der Qualitätsansicht) -->
-                <Grid ColumnDefinitions="*,Auto">
-                  <TextBlock Text="{Binding Anzeige.Highs.Zeit, FallbackValue={x:Null}}" Classes="klein hinweis" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
-                             ToolTip.Tip="{Binding Anzeige.Highs.Zeit, FallbackValue={x:Null}}" />
-                  <Button Grid.Column="1" Classes="variantenknopf" ui:Fuehrungsmarke.Ziel="BVarianten" Content="{Binding Anzeige.Highs.VariantenText, FallbackValue={x:Null}}" Command="{Binding BVariantenCommand}"
-                          IsVisible="{Binding Anzeige.Highs.ZeigtVarianten, FallbackValue=False}" Margin="8,0,0,0"
-                          ToolTip.Tip="B-Varianten aus HiGHS vergleichen und eine wählen (wie in der Kopfzeile der Stufe B der Qualitätsansicht)" />
-                </Grid>
+                <!-- Zeit bzw. Erfolg -->
+                <TextBlock Text="{Binding Anzeige.Highs.Zeit, FallbackValue={x:Null}}" Classes="klein hinweis" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                           ToolTip.Tip="{Binding Anzeige.Highs.Zeit, FallbackValue={x:Null}}" />
                 <!-- Die Schritte als Punkte und der nächste -->
                 <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,2,0,0">
                   <ItemsControl ItemsSource="{Binding Anzeige.Highs.Schritte, FallbackValue={x:Null}}" VerticalAlignment="Center">

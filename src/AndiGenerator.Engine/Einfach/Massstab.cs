@@ -29,13 +29,14 @@ public sealed record Massstab(IReadOnlyList<double> Gewichte, int? Fokus = null,
     /// </summary>
     public static readonly IReadOnlyList<(string Name, IReadOnlyList<Kostenkriterium> Kriterien, double Gewicht, string Hebel)> Gruppen =
     [
-        ("Heim/Auswärts", [Kostenkriterium.UngleichHeimAuswaerts, Kostenkriterium.WechselHeimAuswaerts, Kostenkriterium.AbstandHeimAuswaerts], 3, "Heim/Auswärts-Wechsel verbessern"),
+        ("Heim/Auswärts", [Kostenkriterium.UngleichHeimAuswaerts, Kostenkriterium.WechselFenster, Kostenkriterium.AbstandHeimAuswaerts], 3, "Heim/Auswärts-Wechsel verbessern"),
         ("Abstände", [Kostenkriterium.DreiTageAbstand, Kostenkriterium.ZweiSpieleProWoche], 2, "Weniger kurze Abstände"),
         ("Spielverteilung", [Kostenkriterium.Spielverteilung], 1, "Spiele gleichmäßiger verteilen"),
         ("Spieltage", [Kostenkriterium.Spieltaglaenge, Kostenkriterium.Spieltagueberlappung, Kostenkriterium.LetzterSpieltagLaenge, Kostenkriterium.LetzterSpieltagUeberlappung], 1, "Spieltage nicht so weit auseinanderfächern"),
         ("60-km-Regel", [Kostenkriterium.SechzigKilometerRegel], 1, "60-km-Regel besser einhalten"),
         ("Setzliste", [Kostenkriterium.Setzliste], 1, "Setzliste besser einhalten"),
         ("Gleiche Heimtermine", [Kostenkriterium.GleicheHeimtermine], 1, "Gleiche Heimtermine besser einhalten"),
+        ("Heimkoppel wenn möglich", [Kostenkriterium.HeimkoppelWennMoeglich], 1, "Mehr Heimkoppel „wenn möglich“ erfüllen"),
     ];
 
     /// <summary>Gets den Standard: Gewichte nach Auffälligkeit, ohne Fokus, Bezug die Zahl der Mannschaften.</summary>
@@ -64,6 +65,7 @@ public sealed record Massstab(IReadOnlyList<double> Gewichte, int? Fokus = null,
     {
         Kostenkriterium.UngleichHeimAuswaerts => "Ungleich Heim/Auswärts",
         Kostenkriterium.WechselHeimAuswaerts => "Wechsel Heim/Auswärts",
+        Kostenkriterium.WechselFenster => "Heim-/Auswärtswechsel",
         Kostenkriterium.AbstandHeimAuswaerts => "Abstand Heim/Auswärts",
         Kostenkriterium.DreiTageAbstand => "Drei Tage Abstand",
         Kostenkriterium.ZweiSpieleProWoche => "Zwei Spiele pro Woche",
@@ -76,6 +78,8 @@ public sealed record Massstab(IReadOnlyList<double> Gewichte, int? Fokus = null,
         Kostenkriterium.VereinsinterneSpieleAmAnfang => "Vereinsinterne Spiele am Anfang",
         Kostenkriterium.ParalleleSpiele => "Parallele Spiele",
         Kostenkriterium.Auswaertskoppel => "Auswärtskoppel",
+        Kostenkriterium.Heimkoppel => "Heimkoppel unbedingt",
+        Kostenkriterium.HeimkoppelWennMoeglich => "Heimkoppel wenn möglich",
         _ => k.ToString(),
     };
 

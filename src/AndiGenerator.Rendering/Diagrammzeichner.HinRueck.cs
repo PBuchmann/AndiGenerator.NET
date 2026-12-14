@@ -80,7 +80,7 @@ public sealed partial class Diagrammzeichner
 
         double rechts = Abstandx(bis) + 30;
         Text("Abstand in Spielen", 0, y, Klein, Beschriftung);
-        Text("Abweichung", rechts, y, Klein, Beschriftung);
+        Text("außerhalb", rechts, y, Klein, Beschriftung);
         y += 22;
         double oben = y;
         double breite = rechts + 80;
@@ -102,7 +102,7 @@ public sealed partial class Diagrammzeichner
         x = Legendentext("knapp oder zu lang", x + 18, y);
         f?.Kreis(x + 6, y + 8, 6, Schlecht, null, 0);
         x = Legendentext("viel zu kurz oder viel zu lang (die Hälfte daneben)", x + 18, y);
-        x = Legendentext("Ideal = Spiele je Runde · Abweichung rechts wie in der Qualitätsansicht", x, y);
+        x = Legendentext("Ideal = Spiele je Runde · rechts die Gegner außerhalb des Solls (wie in der Qualitätsansicht)", x, y);
         return new Zeichengroesse(Math.Max(breite, x), y + 26);
     }
 
@@ -141,9 +141,8 @@ public sealed partial class Diagrammzeichner
             hinweise.Add(new Diagrammhinweis(x, mitte, Math.Max(radius, 7), Abstandshinweis(gruppe.Key, ideal, gruppe.ToList())));
         }
 
-        // Rechts wie in der Qualitätsansicht: die größte Abweichung eines Abstands vom Mittel der Mannschaft (gerundet).
-        double mittel = linien.Average(l => l.Abstand);
-        int eigene = linien.Max(l => (int)Math.Floor(Math.Abs(l.Abstand - mittel) + 0.5));
+        // Rechts wie in der Qualitätsansicht (Peter, 28.11.2026): die Gegner außerhalb des grünen Bands.
+        int eigene = linien.Count(l => Bewerten(l.Abstand, l.Ideal) != Abstandsstufe.ImSoll);
         Mannschaftsverstoesse? v = d.Verstoesse?.Von(m.Name);
         string wert = d.Verstoesse is null ? eigene.ToString(CultureInfo.InvariantCulture) : v?.AbstandHinRueck?.ToString(CultureInfo.InvariantCulture) ?? "–";
         bool rot = wert is not ("0" or "–");

@@ -24,6 +24,7 @@ public sealed class KompaktspieltageTests : IDisposable
         Directory.CreateDirectory(ordner);
         o.DateiZumOeffnen = Kompaktklasse.Vorbereiten(ordner);
         hf = new HauptfensterViewModel(o, () => throw new InvalidOperationException("Keine Fenster im Test"), Path.Combine(ordner, "basis"), null);
+        hf.ExpertenmodusFuerDieseSitzung();
     }
 
     public void Dispose()

@@ -393,7 +393,8 @@ public sealed class Generierungsanzeige : ObservableObject
     private string VerstossVeraenderung() => verstoesse switch
     {
         null => "erster Plan wird bewertet …",
-        { Harte: > 0 } jetzt => string.Create(Deutsch, $"Plan hat noch {jetzt.Harte} harte Fehler"),
+        { OhneTermin: > 0 } jetzt => string.Create(Deutsch, $"Plan hat noch {jetzt.OhneTermin} {(jetzt.OhneTermin == 1 ? "Spiel" : "Spiele")} ohne gültigen Termin"),
+        { Ueber: > 0 } jetzt => string.Create(Deutsch, $"Plan hat noch {jetzt.Ueber} {(jetzt.Ueber == 1 ? "Verstoß" : "Verstöße")} über harten Grenzen"),
         _ => string.Empty,
     };
 

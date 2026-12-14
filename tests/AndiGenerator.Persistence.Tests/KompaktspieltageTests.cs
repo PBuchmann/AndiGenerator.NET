@@ -195,6 +195,25 @@ public sealed class KompaktspieltageTests : IDisposable
         sitzung.StandardoptionenFuerDieseSitzung();
 
         Assert.Equal(Rundenplanung.NurVorrunde, sitzung.Optionen.Rundenplanung);
+    }
+
+    /// <summary>
+    /// Planen auf den echten Daten der Jugend-Verbandsoberliga, ohne HiGHS (nur die vollständige 4er-Suche): Der Plan ist nicht
+    /// länger als der von click-TT. Als Messung (Peter, 08.11.2026): Ob die Suche in 20 s einen Plan findet, hängt davon ab,
+    /// welche Teilbäume die Threads bekommen – unter Last im vollen Lauf manchmal keiner. Nur gezielt starten.
+    /// </summary>
+    [Fact]
+    [Trait("Kategorie", "Messung")]
+    public void Plan_der_Jugend_Verbandsoberliga_ist_nicht_laenger_als_der_von_clickTT()
+    {
+        string quelle = Path.Combine(Privat, "jugend", "Jugend_19_Verbandsoberliga_HR.xml");
+        if (!File.Exists(quelle))
+        {
+            return; // Echte Daten liegen nur im privaten Ordner „Referenz“.
+        }
+
+        Plansitzung sitzung = Oeffnen(quelle);
+        Kompaktauswertung a = Kompaktplanung.Auswerten(sitzung.Staffel, sitzung.DatenBearbeiten(), Rundenplanung.Beide, new DateOnly(2026, 7, 1));
 
         Kompaktaufgabe aufgabe = Kompaktplanung.Aufgabe(sitzung.Staffel, sitzung.DatenBearbeiten(), sitzung.Optionen.Rundenplanung, new DateOnly(2026, 7, 1));
         Kompaktergebnis ergebnis = Kompaktplaner.Planen(aufgabe, new Kompaktplanoptionen(TimeSpan.FromSeconds(3), 2, 1, null, TimeSpan.FromSeconds(20)), null, CancellationToken.None);

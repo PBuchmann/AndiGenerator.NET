@@ -132,6 +132,24 @@ public sealed class EinrichtungViewModel : ObservableObject
 
     private int Bearbeitet => Schritte.Count(s => s.Zustand != Schrittzustand.Offen);
 
+    /// <summary>
+    /// Übernimmt alle offenen Entscheidungen mit ihrem Vorschlag (der vorgewählten bzw. ersten Möglichkeit) und schließt ab
+    /// (normaler Modus: keine Einrichtung nach dem Öffnen). Punkte, die eine Eingabe brauchen, bleiben offen.
+    /// </summary>
+    /// <returns>Erledigt nach dem Abschließen.</returns>
+    internal async Task VorschlaegeUebernehmenAsync()
+    {
+        foreach (Einrichtungsschritt schritt in Schritte.Where(s => s.IstEntscheidung && s.Zustand == Schrittzustand.Offen).ToList())
+        {
+            if (await uebernehmen(schritt))
+            {
+                Abhaken(schritt, Schrittzustand.Erledigt);
+            }
+        }
+
+        await abschliessen();
+    }
+
     private void Zeigen(Einrichtungsschritt schritt)
     {
         schritt.IstAktiv = true;

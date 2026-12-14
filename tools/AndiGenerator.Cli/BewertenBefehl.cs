@@ -179,6 +179,7 @@ internal static class BewertenBefehl
         Zeile("  Anzahlen", ergebnisse.Select(e => e.Bewertung.Zusatz is { } z
             ? string.Create(CultureInfo.InvariantCulture, $"{e.Bewertung.VereinsinterneAnzahl}, {z.Spielverteilung.Sum()}, {z.SpieltageLaenge}/{z.SpieltageUeberlappung}, {z.LetzterLaenge}/{z.LetzterUeberlappung}")
             : "–"));
+        Zeile("  H/A-Wechsel 5 Wochen", ergebnisse.Select(e => e.Bewertung.Zusatz?.WechselFenster is { } w ? w.Sum().ToString(CultureInfo.InvariantCulture) : "–"));
         Console.WriteLine();
         Console.WriteLine("Mannschafts-Kostenarten: Verstöße über alle Mannschaften (Kosten)");
         IEnumerable<MannschaftsKostenart> arten = ergebnisse.SelectMany(e => e.Bewertung.SichtbareKostenarten).Distinct().Order();

@@ -94,7 +94,7 @@ public class GewichtungTests
     [Fact]
     public void Qualitaet_zaehlt_Verstoesse_je_Kriterium()
     {
-        Kostenzelle[] Zellen(int sperrAnzahl, int sperrGesamt)
+        static Kostenzelle[] Zellen(int sperrAnzahl, int sperrGesamt)
         {
             var zellen = Enumerable.Repeat(new Kostenzelle(-1, -1, 0), Berechnungsoptionen.AnzahlKostenarten).ToArray();
             zellen[(int)MannschaftsKostenart.Sperrtermine] = new Kostenzelle(sperrAnzahl, sperrGesamt, sperrAnzahl * 100.0);
@@ -161,9 +161,9 @@ public class GewichtungTests
         Assert.Equal(Kostenkriterium.DreiTageAbstand, hoch.B[^1]);
 
         // Ziehen und Ablegen: Das Kriterium übernimmt Stufe und Stelle seines Nachbarn; Spieltage bleiben in C.
-        Stufeneinteilung abgelegt = Stufeneinteilung.Standard.Platzieren(Kostenkriterium.DreiTageAbstand, Kostenkriterium.ParalleleSpiele, davor: false);
+        Stufeneinteilung abgelegt = Stufeneinteilung.Standard.Platzieren(Kostenkriterium.DreiTageAbstand, Kostenkriterium.Hallenbelegung, davor: false);
         Assert.Equal(Stufe.A, abgelegt.StufeVon(Kostenkriterium.DreiTageAbstand));
-        Assert.Equal(abgelegt.Position(Kostenkriterium.ParalleleSpiele) + 1, abgelegt.Position(Kostenkriterium.DreiTageAbstand));
+        Assert.Equal(abgelegt.Position(Kostenkriterium.Hallenbelegung) + 1, abgelegt.Position(Kostenkriterium.DreiTageAbstand));
         Assert.Same(Stufeneinteilung.Standard, Stufeneinteilung.Standard.Platzieren(Kostenkriterium.Spieltaglaenge, Kostenkriterium.Sperrtermine, davor: true));
     }
 }

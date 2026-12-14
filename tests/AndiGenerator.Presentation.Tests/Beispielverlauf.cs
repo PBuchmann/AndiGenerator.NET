@@ -10,7 +10,7 @@ namespace AndiGenerator.Presentation.Tests;
 
 /// <summary>
 /// Ein erfundener Lauf im Automodus für den Verlauf: Basisoptimierung bis 60 s, dann A aus HiGHS bei der Grenze, B aus HiGHS
-/// über der Grenze, danach glätten Inseln und Teilneuplanung C; nach 300 s legt der Staffelleiter eine B-Variante fest.
+/// über der Grenze, danach glätten Inseln und Teilneuplanung C; nach 300 s werden A und B festgelegt (wie im einfachen Modus).
 /// </summary>
 public static class Beispielverlauf
 {

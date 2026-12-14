@@ -199,6 +199,9 @@ internal sealed partial class KernPlan
         StufenAnzahl = new int[D.N * KernDefinition.AnzahlArten];
         KostenAlle = new int[D.N * KernDefinition.AnzahlArten];
         KostenWert = new double[D.N * KernDefinition.AnzahlArten];
+        KoppelHart = new int[D.N];
+        KoppelWeich = new int[D.N];
+        WechselFensterJe = new int[D.N];
     }
 
     public KernDefinition D { get; }
@@ -249,6 +252,15 @@ internal sealed partial class KernPlan
 
     /// <summary>Anzahl je Mannschaft und Kostenart (Index t·16 + Art).</summary>
     public int[] KostenAnzahl { get; }
+
+    /// <summary>Je Mannschaft die verfehlten Heimkoppel „unbedingt“ (mit der Kostenart Heimkoppel gerechnet, siehe <see cref="Koppelstand"/>).</summary>
+    public int[] KoppelHart { get; }
+
+    /// <summary>Je Mannschaft die verfehlten Heimkoppel „wenn möglich“ (mit der Kostenart Heimkoppel gerechnet).</summary>
+    public int[] KoppelWeich { get; }
+
+    /// <summary>Je Mannschaft die Spiele nach dem dritten gleicher Art in Folge (nach <see cref="StufenBewerten"/>).</summary>
+    public int[] WechselFensterJe { get; }
 
     /// <summary>Bezugsgröße je Mannschaft und Kostenart (Original <c>AllCount</c>).</summary>
     public int[] KostenAlle { get; }

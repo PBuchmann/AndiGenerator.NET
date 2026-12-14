@@ -24,6 +24,7 @@ public sealed class FuehrungTests : IDisposable
         File.Copy(Path.Combine(Testdaten.Referenz, "datendialoge", "D01_Allgemein.xml"), datei);
         o.DateiZumOeffnen = datei;
         hf = new HauptfensterViewModel(o, () => throw new InvalidOperationException("Keine Fenster im Test"), Path.Combine(ordner, "basis"), null);
+        hf.ExpertenmodusFuerDieseSitzung();
         hf.ZielHervorheben += (_, ziel) => gezeigt.Add(ziel);
     }
 

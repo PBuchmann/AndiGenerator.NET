@@ -91,7 +91,7 @@ public sealed class KartenbauTests
     [Fact]
     public void Zwei_gleiche_Fahrten_teilen_Linie_und_Ziel()
     {
-        Kartenort Ort(string name, string plz, string ort) => new(name, name, Postleitzahlen.Lage(plz, ort)!.Value, true, false, string.Empty);
+        static Kartenort Ort(string name, string plz, string ort) => new(name, name, Postleitzahlen.Lage(plz, ort)!.Value, true, false, string.Empty);
         Kartenort[] orte = [Ort("TV Dienheim", "55276", "Dienheim"), Ort("TTC Zugbrücke Grenzau", "56203", "Höhr-Grenzhausen")];
         (string, string, bool, bool) fahrt = ("TV Dienheim", "TTC Zugbrücke Grenzau", true, false);
         Messflaeche Zeichnen(params (string, string, bool, bool)[] fahrten)
@@ -115,7 +115,7 @@ public sealed class KartenbauTests
     [Fact]
     public void Fahrten_haben_die_Farbe_ihres_Spieltags()
     {
-        Kartenort Ort(string name, string plz, string ort) => new(name, name, Postleitzahlen.Lage(plz, ort)!.Value, true, false, string.Empty);
+        static Kartenort Ort(string name, string plz, string ort) => new(name, name, Postleitzahlen.Lage(plz, ort)!.Value, true, false, string.Empty);
         Kartenort[] orte = [Ort("TV Dienheim", "55276", "Dienheim"), Ort("TTC Zugbrücke Grenzau", "56203", "Höhr-Grenzhausen")];
         List<Farbe> Farben(int spieltag)
         {

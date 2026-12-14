@@ -49,6 +49,12 @@ public sealed partial class Inseloptimierer : IDisposable
     /// <summary>Reine Rechenzeit ohne Pausen (für den Automodus, der nach Sekunden lenkt).</summary>
     private readonly Stopwatch laufzeit = new();
     private readonly List<Thread> threads = [];
+
+    /// <summary>
+    /// Hält Starten und Stoppen auseinander: Der Suchlauf stoppt am Ende selbst, und Dispose stoppt, falls er nicht rechtzeitig
+    /// endet – gleichzeitig zählte der eine die Threads auf, während der andere sie leerte (Absturz im PR-Build, 14.12.2026).
+    /// </summary>
+    private readonly Lock startStopp = new();
     private Suchplatz[][] kernPlaetze = [];
     private int ruhend;
 
@@ -68,6 +74,7 @@ public sealed partial class Inseloptimierer : IDisposable
 
     /// <summary>Die harten Fehler des besten Plans (zusammen mit <see cref="besteKriterien"/> ermittelt).</summary>
     private int besteHarte;
+    private int besteUeber;
     private int abgleiche;
     private bool spezialLaeuft;
     private int spezialVerwendet;
@@ -239,7 +246,7 @@ public sealed partial class Inseloptimierer : IDisposable
                     stand = stand.Append(StandVon(spezial, spezial: true, laeuft: spezialLaeuft));
                 }
 
-                return new Maschinenraum(kerne, stand.ToArray(), einstellungen.DurchlaeufeVorNeustart, spezialKostenart, spezialVerwendet, BesteKriterien(), planVerbesserungen, Startstatistiken(), besteHarte);
+                return new Maschinenraum(kerne, stand.ToArray(), einstellungen.DurchlaeufeVorNeustart, spezialKostenart, spezialVerwendet, BesteKriterien(), planVerbesserungen, Startstatistiken(), besteHarte, besteUeber);
             }
         }
     }
@@ -387,6 +394,32 @@ public sealed partial class Inseloptimierer : IDisposable
         }
     }
 
+    /// <summary>
+    /// Automodus: die Grenzen des Staffelleiters je Kriterium, wenn möglich einzuhalten (siehe <see cref="Automodus.GrenzenSetzen"/>);
+    /// <c>null</c> oder leer hebt sie auf.
+    /// </summary>
+    /// <param name="grenzen">Je Kriterium die Grenze, oder <c>null</c>.</param>
+    public void GrenzenSetzen(IReadOnlyDictionary<Kostenkriterium, int>? grenzen)
+    {
+        lock (sperre)
+        {
+            auto?.GrenzenSetzen(grenzen, AutoSekunden());
+        }
+    }
+
+    /// <summary>
+    /// Automodus: die weichen Grenzen je Kriterium, einzuhalten ohne Nachteil für A und B (siehe
+    /// <see cref="Automodus.WeicheGrenzenSetzen"/>); <c>null</c> oder leer hebt sie auf.
+    /// </summary>
+    /// <param name="grenzen">Je Kriterium die Grenze, oder <c>null</c>.</param>
+    public void WeicheGrenzenSetzen(IReadOnlyDictionary<Kostenkriterium, int>? grenzen)
+    {
+        lock (sperre)
+        {
+            auto?.WeicheGrenzenSetzen(grenzen, AutoSekunden());
+        }
+    }
+
     /// <summary>Automodus: vergleicht zwei Bewertungen wie bei der Wahl des besten Plans (nach Stufen).</summary>
     /// <param name="neu">Der neue Wert.</param>
     /// <param name="alt">Der bisherige.</param>
@@ -474,57 +507,18 @@ public sealed partial class Inseloptimierer : IDisposable
     /// <summary>Startet die Rechen-Threads und den Koordinator im Hintergrund.</summary>
     public void Starten()
     {
-        if (abbruch is not null)
+        lock (startStopp)
         {
-            throw new InvalidOperationException("Der Optimierer läuft bereits.");
-        }
-
-        abbruch = new CancellationTokenSource();
-        CancellationToken token = abbruch.Token;
-        int kerne = einstellungen.Kerne;
-        var plaetze = new Suchplatz[kerne][];
-        for (int k = 0; k < kerne; k++)
-        {
-            Suchplatz[] eigene = alle.Where((_, index) => index % kerne == k).ToArray();
-            plaetze[k] = eigene;
-            int nummer = k;
-            threads.Add(ThreadStarten(() => Arbeiten(eigene, nummer, token), $"Suche {k + 1}", ThreadPriority.BelowNormal));
-        }
-
-        kernPlaetze = plaetze;
-
-        threads.Add(ThreadStarten(() => Koordinieren(token), "Koordinator", ThreadPriority.Normal));
-        uhr.Restart();
-        if (!Pausiert)
-        {
-            laufzeit.Start();
+            StartenGesperrt();
         }
     }
 
-    /// <summary>Beendet alle Threads und übernimmt die letzten Ergebnisse.</summary>
+    /// <summary>Beendet alle Threads und übernimmt die letzten Ergebnisse (auch aus mehreren Threads zugleich: nur einmal).</summary>
     public void Stoppen()
     {
-        if (abbruch is null)
+        lock (startStopp)
         {
-            return;
-        }
-
-        abbruch.Cancel();
-        laufen.Set();
-        foreach (Thread thread in threads)
-        {
-            thread.Join();
-        }
-
-        threads.Clear();
-        kernPlaetze = [];
-        abbruch.Dispose();
-        abbruch = null;
-        uhr.Stop();
-        laufzeit.Stop();
-        lock (sperre)
-        {
-            Abgleichen(optimiererSchritt: true);
+            StoppenGesperrt();
         }
     }
 
@@ -655,6 +649,61 @@ public sealed partial class Inseloptimierer : IDisposable
         return plan.Kosten();
     }
 
+    private void StartenGesperrt()
+    {
+        if (abbruch is not null)
+        {
+            throw new InvalidOperationException("Der Optimierer läuft bereits.");
+        }
+
+        abbruch = new CancellationTokenSource();
+        CancellationToken token = abbruch.Token;
+        int kerne = einstellungen.Kerne;
+        var plaetze = new Suchplatz[kerne][];
+        for (int k = 0; k < kerne; k++)
+        {
+            Suchplatz[] eigene = alle.Where((_, index) => index % kerne == k).ToArray();
+            plaetze[k] = eigene;
+            int nummer = k;
+            threads.Add(ThreadStarten(() => Arbeiten(eigene, nummer, token), $"Suche {k + 1}", ThreadPriority.BelowNormal));
+        }
+
+        kernPlaetze = plaetze;
+
+        threads.Add(ThreadStarten(() => Koordinieren(token), "Koordinator", ThreadPriority.Normal));
+        uhr.Restart();
+        if (!Pausiert)
+        {
+            laufzeit.Start();
+        }
+    }
+
+    private void StoppenGesperrt()
+    {
+        if (abbruch is null)
+        {
+            return;
+        }
+
+        abbruch.Cancel();
+        laufen.Set();
+        foreach (Thread thread in threads)
+        {
+            thread.Join();
+        }
+
+        threads.Clear();
+        kernPlaetze = [];
+        abbruch.Dispose();
+        abbruch = null;
+        uhr.Stop();
+        laufzeit.Stop();
+        lock (sperre)
+        {
+            Abgleichen(optimiererSchritt: true);
+        }
+    }
+
     /// <summary>
     /// Die drei größten Kostenverursacher des besten Plans einer Insel mit den aktuellen Gewichten (unter der Sperre des
     /// Koordinators; bewertet mit dem gemeinsamen Bewerter).
@@ -721,12 +770,14 @@ public sealed partial class Inseloptimierer : IDisposable
                 not null when besteKosten >= 0 => auto.KriterienVon(beste),
                 _ => KostenDesBesten(),
             };
-            besteHarte = auto switch
+            Stufenwert? wert = auto switch
             {
-                { Grundlauf: false } => auto.BesterWert.Harte,
-                not null when besteKosten >= 0 => auto.NachStufen(beste).Harte,
-                _ => 0,
+                { Grundlauf: false } => auto.BesterWert,
+                not null when besteKosten >= 0 => auto.NachStufen(beste),
+                _ => null,
             };
+            besteHarte = wert?.OhneTermin ?? 0;
+            besteUeber = wert?.Ueber ?? 0;
         }
 
         return besteKriterien;

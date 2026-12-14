@@ -60,6 +60,9 @@ public sealed class LangeNamenTests : IDisposable
         string datei = Vorbereiten("Liga mit Koppelterminen", null);
         var o = new TestOberflaeche { DateiZumOeffnen = datei, Sammeln = true };
         using var modell = new HauptfensterViewModel(o, () => new HostWindow(), Path.Combine(ordner, "basis"), null);
+
+        // Der normale Modus plante nach dem Öffnen sofort; geprüft wird hier der Expertenmodus.
+        modell.ExperteCommand.Execute(null);
         var fenster = new HauptfensterView { DataContext = modell, Width = 1400, Height = 900 };
         fenster.Show();
         try
@@ -101,6 +104,9 @@ public sealed class LangeNamenTests : IDisposable
         string datei = Vorbereiten("Jugend 19 Hessenliga (HR)", "TTC OE Clarity Telefonie-Systeme Bad Homburg e.V.");
         var o = new TestOberflaeche { DateiZumOeffnen = datei, Sammeln = true };
         using var modell = new HauptfensterViewModel(o, () => new HostWindow(), Path.Combine(ordner, "basis"), null);
+
+        // Der normale Modus plante nach dem Öffnen sofort; geprüft wird hier der Expertenmodus.
+        modell.ExperteCommand.Execute(null);
         var fenster = new HauptfensterView { DataContext = modell, Width = 1400, Height = 900 };
         fenster.Show();
         try
