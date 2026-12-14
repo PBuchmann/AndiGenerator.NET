@@ -49,6 +49,12 @@ public sealed partial class Inseloptimierer : IDisposable
     /// <summary>Reine Rechenzeit ohne Pausen (für den Automodus, der nach Sekunden lenkt).</summary>
     private readonly Stopwatch laufzeit = new();
     private readonly List<Thread> threads = [];
+
+    /// <summary>
+    /// Hält Starten und Stoppen auseinander: Der Suchlauf stoppt am Ende selbst, und Dispose stoppt, falls er nicht rechtzeitig
+    /// endet – gleichzeitig zählte der eine die Threads auf, während der andere sie leerte (Absturz im PR-Build, 14.12.2026).
+    /// </summary>
+    private readonly Lock startStopp = new();
     private Suchplatz[][] kernPlaetze = [];
     private int ruhend;
 
@@ -501,57 +507,18 @@ public sealed partial class Inseloptimierer : IDisposable
     /// <summary>Startet die Rechen-Threads und den Koordinator im Hintergrund.</summary>
     public void Starten()
     {
-        if (abbruch is not null)
+        lock (startStopp)
         {
-            throw new InvalidOperationException("Der Optimierer läuft bereits.");
-        }
-
-        abbruch = new CancellationTokenSource();
-        CancellationToken token = abbruch.Token;
-        int kerne = einstellungen.Kerne;
-        var plaetze = new Suchplatz[kerne][];
-        for (int k = 0; k < kerne; k++)
-        {
-            Suchplatz[] eigene = alle.Where((_, index) => index % kerne == k).ToArray();
-            plaetze[k] = eigene;
-            int nummer = k;
-            threads.Add(ThreadStarten(() => Arbeiten(eigene, nummer, token), $"Suche {k + 1}", ThreadPriority.BelowNormal));
-        }
-
-        kernPlaetze = plaetze;
-
-        threads.Add(ThreadStarten(() => Koordinieren(token), "Koordinator", ThreadPriority.Normal));
-        uhr.Restart();
-        if (!Pausiert)
-        {
-            laufzeit.Start();
+            StartenGesperrt();
         }
     }
 
-    /// <summary>Beendet alle Threads und übernimmt die letzten Ergebnisse.</summary>
+    /// <summary>Beendet alle Threads und übernimmt die letzten Ergebnisse (auch aus mehreren Threads zugleich: nur einmal).</summary>
     public void Stoppen()
     {
-        if (abbruch is null)
+        lock (startStopp)
         {
-            return;
-        }
-
-        abbruch.Cancel();
-        laufen.Set();
-        foreach (Thread thread in threads)
-        {
-            thread.Join();
-        }
-
-        threads.Clear();
-        kernPlaetze = [];
-        abbruch.Dispose();
-        abbruch = null;
-        uhr.Stop();
-        laufzeit.Stop();
-        lock (sperre)
-        {
-            Abgleichen(optimiererSchritt: true);
+            StoppenGesperrt();
         }
     }
 
@@ -680,6 +647,61 @@ public sealed partial class Inseloptimierer : IDisposable
         plan.Zuruecksetzen();
         plan.Sortieren();
         return plan.Kosten();
+    }
+
+    private void StartenGesperrt()
+    {
+        if (abbruch is not null)
+        {
+            throw new InvalidOperationException("Der Optimierer läuft bereits.");
+        }
+
+        abbruch = new CancellationTokenSource();
+        CancellationToken token = abbruch.Token;
+        int kerne = einstellungen.Kerne;
+        var plaetze = new Suchplatz[kerne][];
+        for (int k = 0; k < kerne; k++)
+        {
+            Suchplatz[] eigene = alle.Where((_, index) => index % kerne == k).ToArray();
+            plaetze[k] = eigene;
+            int nummer = k;
+            threads.Add(ThreadStarten(() => Arbeiten(eigene, nummer, token), $"Suche {k + 1}", ThreadPriority.BelowNormal));
+        }
+
+        kernPlaetze = plaetze;
+
+        threads.Add(ThreadStarten(() => Koordinieren(token), "Koordinator", ThreadPriority.Normal));
+        uhr.Restart();
+        if (!Pausiert)
+        {
+            laufzeit.Start();
+        }
+    }
+
+    private void StoppenGesperrt()
+    {
+        if (abbruch is null)
+        {
+            return;
+        }
+
+        abbruch.Cancel();
+        laufen.Set();
+        foreach (Thread thread in threads)
+        {
+            thread.Join();
+        }
+
+        threads.Clear();
+        kernPlaetze = [];
+        abbruch.Dispose();
+        abbruch = null;
+        uhr.Stop();
+        laufzeit.Stop();
+        lock (sperre)
+        {
+            Abgleichen(optimiererSchritt: true);
+        }
     }
 
     /// <summary>
