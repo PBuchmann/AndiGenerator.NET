@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Peter Buchmann
 // SPDX-License-Identifier: GPL-3.0-only
 
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using AndiGenerator.Domain.Optionen;
 using AndiGenerator.Domain.Stammdaten;
@@ -311,14 +312,15 @@ public sealed class Variantensuche : IDisposable
         bool mitHighs = Stufenschranke.Verfuegbar && Ligaschranke.Unbekannt(staffel, optionen) is not null;
         if (mitHighs)
         {
-            szenarien.AddRange(basis.B.Where(Stufeneinteilung.HatAnzahl).Select(k => ((Kostenkriterium?)k, basis.Einstufen(k, Stufe.A).Vervollstaendigt(), (Stufe?)null)));
-
-            // Kann-Kriterien so hoch wie möglich (Peter, 15.12.2026): als Pflicht und als Wunsch versuchen.
+            // Kann-Kriterien so hoch wie möglich (Peter, 15.12.2026): als Pflicht und als Wunsch versuchen. Sie kommen vor den
+            // B-Kriterien dran – sonst begannen sie bei wenigen Kernen erst nach HighsHoechstens und endeten sofort ohne Plan.
             foreach (Kostenkriterium k in Hochstufbar.Where(k => basis.StufeVon(k) == Stufe.C))
             {
                 szenarien.Add((k, basis.Einstufen(k, Stufe.A).Vervollstaendigt(), Stufe.A));
                 szenarien.Add((k, basis.Einstufen(k, Stufe.B).Vervollstaendigt(), Stufe.B));
             }
+
+            szenarien.AddRange(basis.B.Where(Stufeneinteilung.HatAnzahl).Select(k => ((Kostenkriterium?)k, basis.Einstufen(k, Stufe.A).Vervollstaendigt(), (Stufe?)null)));
         }
 
         var berichte = new Schrankenbericht?[szenarien.Count];
@@ -334,7 +336,10 @@ public sealed class Variantensuche : IDisposable
             // Feinschliff) und spielt Grenzen und Zwischenpläne sofort ein; die Teilneuplanung wartet, bis Stufe A fertig ist.
             // Die Rechnungen „Muss + Kriterium“ (für Begründung und Stern) laufen daneben, höchstens bis HighsHoechstens.
             haupt.HighsVorrangSetzen(true);
-            Parallel.For(0, szenarien.Count, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Math.Min(szenarien.Count, Environment.ProcessorCount / 2)) }, i =>
+
+            // Der Reihe nach (ohne Puffern): Parallel.For teilt den Bereich in Blöcke, dann begänne ein hinteres Szenario vor einem vorderen.
+            var reihe = Partitioner.Create(Enumerable.Range(0, szenarien.Count), EnumerablePartitionerOptions.NoBuffering);
+            Parallel.ForEach(reihe, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Math.Min(szenarien.Count, Environment.ProcessorCount / 2)) }, i =>
             {
                 if (i == 0)
                 {
