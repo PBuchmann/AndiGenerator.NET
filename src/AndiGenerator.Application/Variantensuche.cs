@@ -177,6 +177,21 @@ public sealed class Variantensuche : IDisposable
     }
 
     /// <summary>
+    /// Spielt einen Plan in den laufenden Hauptlauf ein (Peter, 15.12.2026: nach einem gescheiterten Grenzversuch rechnet die
+    /// Suche vom Plan davor weiter); er gilt, wenn er nach der Einteilung besser ist als der jetzige.
+    /// </summary>
+    /// <param name="plan">Der Plan.</param>
+    /// <param name="herkunft">Woher er kommt (Protokoll).</param>
+    public void PlanEinspielen(IReadOnlyList<Spiel> plan, string herkunft)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        foreach (Suchlauf l in Basislaeufe())
+        {
+            l.PlanEinspielen(plan, herkunft);
+        }
+    }
+
+    /// <summary>
     /// Lässt den Hauptlauf länger rechnen (Peter, 30.11.2026: von allein, solange sich Weiterrechnen lohnt, oder auf Wunsch);
     /// ab jetzt, wenn er schon länger rechnet als geplant.
     /// </summary>
@@ -602,6 +617,11 @@ public sealed class Variantensuche : IDisposable
         /// <summary>Übernimmt geänderte Grenzen je Kriterium ohne Neustart (wie der Automodus des Expertenmodus).</summary>
         /// <param name="neu">Je Kriterium die Grenze.</param>
         public void GrenzenAendern(IReadOnlyDictionary<Kostenkriterium, int> neu) => optimierer.GrenzenSetzen(neu);
+
+        /// <summary>Spielt einen Plan ein (er gilt, wenn er besser ist).</summary>
+        /// <param name="plan">Der Plan.</param>
+        /// <param name="herkunft">Woher er kommt.</param>
+        public void PlanEinspielen(IReadOnlyList<Spiel> plan, string herkunft) => optimierer.PlanEinspielen(plan, herkunft, inselnNachziehen: true);
 
         /// <summary>Legt fest, ob die Teilneuplanung auf HiGHS wartet (bis Stufe A fertig ist).</summary>
         /// <param name="warten">Ob sie wartet.</param>

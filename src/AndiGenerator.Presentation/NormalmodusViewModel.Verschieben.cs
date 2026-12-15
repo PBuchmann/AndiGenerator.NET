@@ -332,51 +332,29 @@ public sealed partial class NormalmodusViewModel
             ergebnis[k] = new Verschiebevorschlag(false, string.Create(Deutsch, $"Zur Pflicht machen: {name} {vorher} → {nachher}, dafür {string.Join(", ", preis)}."));
         }
 
-        HochstufenPruefen(s, ergebnis, aJetzt, bJetzt);
+        HochstufenPruefen(s, ergebnis);
         return ergebnis;
     }
 
     /// <summary>
-    /// Kann-Kriterien so hoch wie möglich (Peter, 15.12.2026; <see cref="Variantensuche.Hochstufbar"/>), nur in einfachen Klassen
-    /// (strenge Wechselregel; schwere Klassen versuchen stattdessen Grenzen, <see cref="GrenzversuchSchritt"/>): erst als Pflicht,
-    /// sonst als Wunsch – wenn der Plan von HiGHS die übrige Pflicht nicht verschlechtert und die Wünsche höchstens um die
-    /// <see cref="Wunschtoleranz"/> steigen. Das Kriterium selbst darf dabei nicht schlechter werden als jetzt.
+    /// Kann-Kriterien so hoch wie möglich, nur in einfachen Klassen (strenge Wechselregel; schwere Klassen versuchen
+    /// stattdessen Grenzen, <see cref="GrenzversuchSchritt"/>): entschieden von <see cref="Hochstufung"/> (Peter, 15.12.2026).
     /// </summary>
-    private void HochstufenPruefen(Plansitzung s, Dictionary<Kostenkriterium, Verschiebevorschlag> ergebnis, int aJetzt, int bJetzt)
+    private void HochstufenPruefen(Plansitzung s, Dictionary<Kostenkriterium, Verschiebevorschlag> ergebnis)
     {
-        static int Summe(IEnumerable<Kostenkriterium> ks, IReadOnlyDictionary<Kostenkriterium, int> w) => ks.Sum(j => w.GetValueOrDefault(j));
         if (Wechselregeln.Wirksam(s.Staffel) != Wechselregel.Streng)
         {
             return;
         }
 
-        int erlaubt = bJetzt + Wunschtoleranz(bJetzt);
         foreach (Kostenkriterium k in Variantensuche.Hochstufbar.Where(k => basisEinteilung.StufeVon(k) == Stufe.C))
         {
-            int vorher = saisonAnzahlen.GetValueOrDefault(k);
-            if (!Bewertet(s, k, Stufe.A, out var a))
+            (IReadOnlyDictionary<Kostenkriterium, int>, int)? a = Bewertet(s, k, Stufe.A, out var wa) ? (wa.Werte, wa.Harte) : null;
+            (IReadOnlyDictionary<Kostenkriterium, int>, int)? b = Bewertet(s, k, Stufe.B, out var wb) ? (wb.Werte, wb.Harte) : null;
+            if (Hochstufung.Pruefen(k, basisEinteilung, saisonAnzahlen, saisonHarte, a, b) is { } h)
             {
-                continue;
-            }
-
-            int nachA = a.Werte.GetValueOrDefault(k);
-            int wuenscheA = Summe(basisEinteilung.B, a.Werte);
-            if (a.Harte <= saisonHarte && Summe(basisEinteilung.A, a.Werte) + a.Harte <= aJetzt && wuenscheA <= erlaubt && nachA <= vorher)
-            {
-                ergebnis[k] = new Verschiebevorschlag(true, string.Create(Deutsch, $"Zur Pflicht machen – {vorher} → {nachA}, Pflicht nicht schlechter, Wünsche {bJetzt} → {wuenscheA}.")) { Ziel = Stufe.A };
-                continue;
-            }
-
-            if (!Bewertet(s, k, Stufe.B, out var b))
-            {
-                continue;
-            }
-
-            int nachB = b.Werte.GetValueOrDefault(k);
-            int wuenscheB = Summe(basisEinteilung.B, b.Werte);
-            if (b.Harte <= saisonHarte && Summe(basisEinteilung.A, b.Werte) + b.Harte <= aJetzt && wuenscheB <= erlaubt && nachB <= vorher)
-            {
-                ergebnis[k] = new Verschiebevorschlag(true, string.Create(Deutsch, $"Zum Wunsch machen – {vorher} → {nachB}, Pflicht nicht schlechter, Wünsche {bJetzt} → {wuenscheB}.")) { Ziel = Stufe.B };
+                string was = h.Ziel == Stufe.A ? "Zur Pflicht machen" : "Zum Wunsch machen";
+                ergebnis[k] = new Verschiebevorschlag(true, string.Create(Deutsch, $"{was} – {h.Vorher} → {h.Nachher}, Pflicht nicht schlechter, Wünsche {h.WuenscheVorher} → {h.WuenscheNachher}.")) { Ziel = h.Ziel };
             }
         }
     }
