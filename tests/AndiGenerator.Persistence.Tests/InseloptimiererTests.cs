@@ -289,7 +289,8 @@ public class InseloptimiererTests
         Assert.Null(Stufeneinteilung.Lesen("X:Hallenbelegung"));
         Assert.Null(Stufeneinteilung.Lesen("A:Spieltaglaenge"));
         Assert.Null(Stufeneinteilung.Lesen("A:Hallenbelegung;B:Hallenbelegung"));
-        Assert.Equal(Stufe.B, Stufeneinteilung.Standard.AlsFeld()[(int)Kostenkriterium.Sperrtermine]);
+        Assert.Equal(Stufe.A, Stufeneinteilung.Standard.AlsFeld()[(int)Kostenkriterium.Sperrtermine]); // Peter, 15.12.2026
+        Assert.Equal(Stufe.B, Stufeneinteilung.Standard.AlsFeld()[(int)Kostenkriterium.SperrtermineViele]);
     }
 
     [Fact]

@@ -164,9 +164,9 @@ public sealed class FernsteuerungTests : IDisposable
         Assert.False((await w.Einstufen("Sperrtermine", "A")).Erfolg);
         Assert.True((await w.VerfahrenWaehlen("automodus")).Erfolg);
         Assert.False((await w.Einstufen("Sperrtermine", "X")).Erfolg);
-        Aktionsergebnis eingestuft = await w.Einstufen("Sperrtermine", "A");
+        Aktionsergebnis eingestuft = await w.Einstufen("Sperrtermine", "B"); // Standard A seit 15.12.2026
         Assert.True(eingestuft.Erfolg, eingestuft.Text);
-        Assert.StartsWith("A", (await w.Qualitaet())!.Kriterien.Single(k => k.Kriterium == "Sperrtermine").Stufe, StringComparison.Ordinal);
+        Assert.StartsWith("B", (await w.Qualitaet())!.Kriterien.Single(k => k.Kriterium == "Sperrtermine").Stufe, StringComparison.Ordinal);
 
         Assert.True((await w.Stoppen()).Erfolg);
         Assert.False((await w.PlanMerken(" ")).Erfolg);

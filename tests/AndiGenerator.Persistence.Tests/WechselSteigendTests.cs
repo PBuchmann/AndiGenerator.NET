@@ -82,13 +82,31 @@ public sealed class WechselSteigendTests
         Assert.Equal(0, Fenster(Folge("HH", 35)));
     }
 
+    /// <summary>
+    /// Der Serienzuschlag (Peter, 15.12.2026): ab der vierten reinen Heim- oder Auswärtswoche in Folge zählt jede ihre Länge minus
+    /// drei – auch wenn so viel Zeit dazwischen liegt, dass kein Fenster die Serie sieht (Winterpause).
+    /// </summary>
+    [Fact]
+    public void Lange_Serien_zaehlen_auch_ueber_spielfreie_Wochen()
+    {
+        static List<(DateOnly, int)> Folge(string art, int abstand) =>
+            [.. art.Select((c, i) => (new DateOnly(2026, 9, 5).AddDays(i * abstand), c == 'H' ? 1 : -1))];
+
+        Assert.Equal(0, Fenster(Folge("HHH", 35)));
+        Assert.Equal(1, Fenster(Folge("HHHH", 35)));
+        Assert.Equal(6, Fenster(Folge("AAAAAA", 35)));
+        Assert.Equal(2, Fenster(Folge("HHHHAAAA", 35)));
+        Assert.Equal(7, Fenster(Folge("HHHH", 7))); // Fenster 0 + 1 + 2 + 3, dazu 1
+        Assert.Equal(0, Fenster(Folge("HHHAHHH", 35)));
+    }
+
     [Fact]
     public void Gespeicherte_Einteilungen_mit_der_Bilanz_und_dem_Wechsel_bleiben_lesbar()
     {
         Stufeneinteilung gelesen = Stufeneinteilung.AusText("A:Hallenbelegung;B:Sperrtermine,HeimAuswaertsBilanz;C:WechselHeimAuswaerts");
 
         Assert.Equal([Kostenkriterium.Hallenbelegung], gelesen.A);
-        Assert.Equal([Kostenkriterium.Sperrtermine], gelesen.B);
+        Assert.Equal([Kostenkriterium.Sperrtermine, Kostenkriterium.SperrtermineViele], gelesen.B); // viele seit 15.12.2026
         Assert.Equal(Kostenkriterium.WechselFenster, gelesen.C[0]);
         Assert.Equal([Kostenkriterium.WechselFenster], Stufeneinteilung.AusText("A:Hallenbelegung;B:LangeSerie").B); // „Serie über 3“ vom 30.11.2026
         Assert.Equal(0, Kriteriengrenzen.Lesen("LangeSerie=0")[Kostenkriterium.WechselFenster]);
@@ -157,6 +175,16 @@ public sealed class WechselSteigendTests
             }
 
             verstoesse += (wochen[w].Heim > 0 ? heimUeber : 0) + (wochen[w].Auswaerts > 0 ? auswaertsUeber : 0);
+        }
+
+        // Serienzuschlag über die Wochen mit Spiel: ab der vierten reinen Woche einer Art in Folge.
+        int heimFolge = 0;
+        int auswaertsFolge = 0;
+        foreach ((_, int heim, int auswaerts) in wochen)
+        {
+            heimFolge = auswaerts > 0 ? 0 : heimFolge + 1;
+            auswaertsFolge = heim > 0 ? 0 : auswaertsFolge + 1;
+            verstoesse += Math.Max(0, heimFolge - 3) + Math.Max(0, auswaertsFolge - 3);
         }
 
         return verstoesse;

@@ -29,7 +29,9 @@ public static class Kriteriumserklaerung
         Kostenkriterium.GleicheHeimtermine =>
             "Zwei Mannschaften eines Vereins wünschen ihre Heimspiele an denselben Tagen (synchrone Heimspiele), haben sie aber nicht zusammen.",
         Kostenkriterium.Sperrtermine =>
-            "Ein Spiel liegt auf einem Termin, an dem eine der beiden Mannschaften gemeldet hat, dass sie nicht kann (Sperrtermin). Das Spiel muss dann meist verlegt werden.",
+            "Ein Spiel liegt auf einem Termin, an dem eine der beiden Mannschaften gemeldet hat, dass sie nicht kann (Sperrtermin). Das Spiel muss dann meist verlegt werden. Hier zählen Mannschaften mit wenigen Sperrterminen – ihre Sperrtermine gelten wie bei Meinl als Pflicht.",
+        Kostenkriterium.SperrtermineViele =>
+            "Ein Spiel liegt auf einem Sperrtermin einer Mannschaft, die mehr als ein Viertel der möglichen Spieltage der Staffel gesperrt hat. So viele Sperrtermine lassen sich nicht alle einhalten – sie zählen deshalb als Wunsch.",
         Kostenkriterium.Ausweichtermine =>
             "Ein Heimspiel liegt auf einem Ausweichtermin – einem Termin, den der Verein nur im Notfall angeboten hat.",
         Kostenkriterium.SechzigKilometerRegel =>
@@ -51,7 +53,7 @@ public static class Kriteriumserklaerung
         Kostenkriterium.WechselHeimAuswaerts =>
             "Eine Mannschaft spielt mehrmals hintereinander zu Hause oder auswärts; drei in Folge zählen mehr als zwei. Ideal wechseln sich Heim und Auswärts ab – wie ein Schachbrett im Diagramm. Ganz ohne Doppel geht es bei gerader Mannschaftszahl nicht.",
         Kostenkriterium.WechselFenster =>
-            "Heim- und Auswärtsspiele sollen sich abwechseln. Je nach Klasse zählt das Programm streng – jedes zweite Heim- oder Auswärtsspiel in Folge zählt, drei in Folge 3 (1 + 2) – oder, bei vielen Koppelterminen, im Fenster: Innerhalb von fünf Kalenderwochen darf eine Mannschaft höchstens einen Termin mehr von einer Art haben. Gekoppelte Spiele zählen als ein Termin. Ganz ohne Doppel geht es bei gerader Mannschaftszahl nicht.",
+            "Heim- und Auswärtsspiele sollen sich abwechseln. Je nach Klasse zählt das Programm streng – jedes zweite Heim- oder Auswärtsspiel in Folge zählt, drei in Folge 3 (1 + 2) – oder, bei vielen Koppelterminen, im Fenster: Innerhalb von fünf Kalenderwochen darf eine Mannschaft höchstens einen Termin mehr von einer Art haben, und ab der vierten Woche nur mit Heim- oder nur mit Auswärtsterminen in Folge zählt jede weitere – auch über spielfreie Wochen und die Winterpause hinweg. Gekoppelte Spiele zählen als ein Termin. Ganz ohne Doppel geht es bei gerader Mannschaftszahl nicht.",
         Kostenkriterium.AbstandHeimAuswaerts =>
             "Hin- und Rückspiel gegen einen Gegner liegen weiter oder weniger weit auseinander als bei den übrigen Gegnern der Mannschaft. Ideal ist überall derselbe Abstand – die Rückrunde bringt die Gegner in derselben Reihenfolge wie die Vorrunde. Gezählt wird je Mannschaft die größte Abweichung in Spielen.",
         Kostenkriterium.Setzliste =>
@@ -82,6 +84,7 @@ public static class Kriteriumserklaerung
         Kostenkriterium.ParalleleSpiele => "Weniger parallele Spiele",
         Kostenkriterium.GleicheHeimtermine => "Mehr gemeinsame Heimtermine",
         Kostenkriterium.Sperrtermine => "Weniger Spiele an Sperrterminen",
+        Kostenkriterium.SperrtermineViele => "Weniger Spiele an Sperrterminen (viele)",
         Kostenkriterium.Ausweichtermine => "Weniger Spiele an Ausweichterminen",
         Kostenkriterium.SechzigKilometerRegel => "Weniger weite Fahrten unter der Woche",
         Kostenkriterium.DreiTageAbstand => "Weniger Spiele mit nur 3 Tagen Abstand",
@@ -117,7 +120,7 @@ public static class Kriteriumserklaerung
             Kostenkriterium.Hallenbelegung => "Halle überbelegt",
             Kostenkriterium.ParalleleSpiele => "Nachbarmannschaften eines Vereins am selben Tag",
             Kostenkriterium.GleicheHeimtermine => "gewünschte gemeinsame Heimtermine getrennt",
-            Kostenkriterium.Sperrtermine => "Spiel auf einem Sperrtermin",
+            Kostenkriterium.Sperrtermine or Kostenkriterium.SperrtermineViele => "Spiel auf einem Sperrtermin",
             Kostenkriterium.Ausweichtermine => "Heimspiel auf einem Ausweichtermin",
             Kostenkriterium.SechzigKilometerRegel => "weite Fahrt (über 60 km) unter der Woche",
             Kostenkriterium.DreiTageAbstand => "zwei Spiele innerhalb von drei Tagen",
@@ -149,7 +152,7 @@ public static class Kriteriumserklaerung
         Kostenkriterium.Hallenbelegung => "Alle Hallen passen",
         Kostenkriterium.ParalleleSpiele => "Keine Nachbarmannschaften eines Vereins am selben Tag",
         Kostenkriterium.GleicheHeimtermine => "Gewünschte gemeinsame Heimtermine eingehalten",
-        Kostenkriterium.Sperrtermine => "Kein Spiel auf einem Sperrtermin",
+        Kostenkriterium.Sperrtermine or Kostenkriterium.SperrtermineViele => "Kein Spiel auf einem Sperrtermin",
         Kostenkriterium.Ausweichtermine => "Kein Heimspiel auf einem Ausweichtermin",
         Kostenkriterium.SechzigKilometerRegel => "Weite Fahrten nur am Wochenende",
         Kostenkriterium.DreiTageAbstand => "Nie zwei Spiele innerhalb von drei Tagen",
@@ -193,6 +196,7 @@ public static class Kriteriumserklaerung
         Kostenkriterium.ParalleleSpiele => "Mannschaften eines Vereins nicht am selben Tag",
         Kostenkriterium.GleicheHeimtermine => "Gemeinsame Heimtermine, wo gewünscht",
         Kostenkriterium.Sperrtermine => "Keine Spiele an gesperrten Terminen",
+        Kostenkriterium.SperrtermineViele => "Keine Spiele an gesperrten Terminen (viele)",
         Kostenkriterium.Ausweichtermine => "Heimspiele an Wunschterminen statt Ausweichterminen",
         Kostenkriterium.SechzigKilometerRegel => "Weite Fahrten nur am Wochenende",
         Kostenkriterium.DreiTageAbstand => "Nicht zwei Spiele kurz nacheinander",

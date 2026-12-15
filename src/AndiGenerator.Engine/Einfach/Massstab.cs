@@ -80,6 +80,7 @@ public sealed record Massstab(IReadOnlyList<double> Gewichte, int? Fokus = null,
         Kostenkriterium.Auswaertskoppel => "Auswärtskoppel",
         Kostenkriterium.Heimkoppel => "Heimkoppel unbedingt",
         Kostenkriterium.HeimkoppelWennMoeglich => "Heimkoppel wenn möglich",
+        Kostenkriterium.SperrtermineViele => "Sperrtermine (viele)",
         _ => k.ToString(),
     };
 

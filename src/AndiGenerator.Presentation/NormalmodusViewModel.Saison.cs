@@ -23,6 +23,7 @@ public sealed partial class NormalmodusViewModel
     private IReadOnlyList<Spiel>? saisonPlan;
     private IReadOnlyList<Fundstelle> saisonFundstellen = [];
     private IReadOnlyList<IReadOnlyList<(double Start, double Ende)>>? saisonPausen;
+    private IReadOnlyList<bool>? saisonViele;
     private IReadOnlyDictionary<Kostenkriterium, int> saisonAnzahlen = new Dictionary<Kostenkriterium, int>();
     private IReadOnlyList<string> saisonNamen = [];
     private int saisonHarte;
@@ -169,6 +170,7 @@ public sealed partial class NormalmodusViewModel
         saisonPlan = plan;
         saisonFundstellen = s.Fundstellen(plan);
         saisonPausen = bewertung.Zusatz?.Pausen;
+        saisonViele = bewertung.Zusatz?.VieleSperrtermine;
         saisonAnzahlen = Zaehlen(bewertung);
         saisonNamen = [.. bewertung.Mannschaften.Select(m => m.Name)];
         saisonHarte = HarteFehler(bewertung);
@@ -186,7 +188,7 @@ public sealed partial class NormalmodusViewModel
         }
 
         Dictionary<Kostenkriterium, Verschiebevorschlag> vorschlaege = Vorschlaege();
-        Saisonmatrix m = Saisonmatrixbau.Bauen(saisonPlan, saisonNamen, saisonFundstellen, saisonPausen, basisEinteilung, saisonAnzahlen, ausgeblendet, vorher, vorschlaege);
+        Saisonmatrix m = Saisonmatrixbau.Bauen(saisonPlan, saisonNamen, saisonFundstellen, saisonPausen, basisEinteilung, saisonAnzahlen, ausgeblendet, vorher, vorschlaege, saisonViele);
         Saison = m;
         bool gefiltert = ausgeblendet.Count > 0;
         Saisongruppen =

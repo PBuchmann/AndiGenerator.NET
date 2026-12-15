@@ -137,7 +137,7 @@ public static class Normalurteil
                 lage.ABest,
                 null,
                 lage.SummeA,
-                Stufenerklaerung("Hallen, Koppeln, Pflichtspieltage.", lage.UntenA, lage.HighsFertig)),
+                Stufenerklaerung("Hallen, Koppeln, Pflichtspieltage, Sperrtermine.", lage.UntenA, lage.HighsFertig)),
             new(
                 "Soll-Kriterien",
                 (lage.ABest && lage.BBest) || weiter,
@@ -145,7 +145,7 @@ public static class Normalurteil
                 lage.ABest && lage.BBest,
                 null,
                 lage.SummeB,
-                Stufenerklaerung("Sperrtermine, Ausweichtermine, Nachbarmannschaften – ohne Nachteil bei den Muss-Kriterien.", lage.UntenB, lage.HighsFertig)),
+                Stufenerklaerung("Viele Sperrtermine einer Mannschaft, Ausweichtermine, Nachbarmannschaften – ohne Nachteil bei den Muss-Kriterien.", lage.UntenB, lage.HighsFertig)),
         };
         if (kette.Count == 0)
         {

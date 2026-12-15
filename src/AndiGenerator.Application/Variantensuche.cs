@@ -20,6 +20,12 @@ namespace AndiGenerator.Application;
 /// </summary>
 public sealed class Variantensuche : IDisposable
 {
+    /// <summary>
+    /// Kann-Kriterien, die so hoch wie möglich stehen sollen (Peter, 15.12.2026): HiGHS rechnet für sie in Phase 1 zusätzlich
+    /// „Pflicht + Kriterium“ und „Wunsch + Kriterium“; der normale Modus stuft sie danach hoch, wenn es ohne Nachteil geht.
+    /// </summary>
+    public static readonly IReadOnlyList<Kostenkriterium> Hochstufbar = [Kostenkriterium.DreiTageAbstand, Kostenkriterium.ZweiSpieleProWoche];
+
     private readonly Staffel staffel;
     private readonly Berechnungsoptionen optionen;
     private readonly Variantenzeiten zeiten;
@@ -301,17 +307,24 @@ public sealed class Variantensuche : IDisposable
         }
 
         // Phase 1: HiGHS für die Basis und je B-Kriterium „A + Kriterium“, gleichzeitig.
-        var szenarien = new List<(Kostenkriterium? K, Stufeneinteilung E)> { (null, basis) };
+        var szenarien = new List<(Kostenkriterium? K, Stufeneinteilung E, Stufe? Hoch)> { (null, basis, null) };
         bool mitHighs = Stufenschranke.Verfuegbar && Ligaschranke.Unbekannt(staffel, optionen) is not null;
         if (mitHighs)
         {
-            szenarien.AddRange(basis.B.Where(Stufeneinteilung.HatAnzahl).Select(k => ((Kostenkriterium?)k, basis.Einstufen(k, Stufe.A).Vervollstaendigt())));
+            szenarien.AddRange(basis.B.Where(Stufeneinteilung.HatAnzahl).Select(k => ((Kostenkriterium?)k, basis.Einstufen(k, Stufe.A).Vervollstaendigt(), (Stufe?)null)));
+
+            // Kann-Kriterien so hoch wie möglich (Peter, 15.12.2026): als Pflicht und als Wunsch versuchen.
+            foreach (Kostenkriterium k in Hochstufbar.Where(k => basis.StufeVon(k) == Stufe.C))
+            {
+                szenarien.Add((k, basis.Einstufen(k, Stufe.A).Vervollstaendigt(), Stufe.A));
+                szenarien.Add((k, basis.Einstufen(k, Stufe.B).Vervollstaendigt(), Stufe.B));
+            }
         }
 
         var berichte = new Schrankenbericht?[szenarien.Count];
         if (mitHighs)
         {
-            Highsrechnung[] rechnungen = [.. szenarien.Select(x => new Highsrechnung(x.K))];
+            Highsrechnung[] rechnungen = [.. szenarien.Select(x => new Highsrechnung(x.K, x.Hoch))];
             lock (sperre)
             {
                 highs.AddRange(rechnungen);
@@ -372,7 +385,7 @@ public sealed class Variantensuche : IDisposable
             Stufenwert w0 = Zaehlen(basis, basisplan);
             for (int i = 1; i < szenarien.Count; i++)
             {
-                if (szenarien[i].K is not Kostenkriterium k || berichte[i] is not { Plan.Count: > 0 } bi)
+                if (szenarien[i].K is not Kostenkriterium k || szenarien[i].Hoch is not null || berichte[i] is not { Plan.Count: > 0 } bi)
                 {
                     continue;
                 }
@@ -405,7 +418,8 @@ public sealed class Variantensuche : IDisposable
 
     /// <summary>Eine Rechnung von HiGHS in Phase 1 (Fortschritt und Zwischenpläne für die Anzeige).</summary>
     /// <param name="kriterium">Das B-Kriterium „als Pflicht“, oder <c>null</c> für die Basis.</param>
-    private sealed class Highsrechnung(Kostenkriterium? kriterium)
+    /// <param name="hoch">Bei einem Kann-Kriterium, das hochgestuft werden soll, die Stufe des Versuchs; sonst <c>null</c>.</param>
+    private sealed class Highsrechnung(Kostenkriterium? kriterium, Stufe? hoch)
     {
         private readonly Lock sperre = new();
         private string schritt = "beginnt";
@@ -452,7 +466,7 @@ public sealed class Variantensuche : IDisposable
         {
             lock (sperre)
             {
-                return new Highsstand(kriterium, schritt, anteil, fertig, a, b, plan);
+                return new Highsstand(kriterium, schritt, anteil, fertig, a, b, plan) { Hoch = hoch };
             }
         }
     }

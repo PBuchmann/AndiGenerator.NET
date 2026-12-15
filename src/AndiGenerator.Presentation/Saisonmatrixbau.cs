@@ -35,6 +35,7 @@ public static class Saisonmatrixbau
             [Kostenkriterium.ParalleleSpiele] = Saisonzeichen.Rahmen,
             [Kostenkriterium.GleicheHeimtermine] = Saisonzeichen.Rahmen,
             [Kostenkriterium.Sperrtermine] = Saisonzeichen.Rahmen,
+            [Kostenkriterium.SperrtermineViele] = Saisonzeichen.Rahmen,
             [Kostenkriterium.Ausweichtermine] = Saisonzeichen.Rahmen,
             [Kostenkriterium.SechzigKilometerRegel] = Saisonzeichen.Rahmen,
             [Kostenkriterium.Setzliste] = Saisonzeichen.Rahmen,
@@ -57,6 +58,7 @@ public static class Saisonmatrixbau
     /// <param name="ausgeblendet">Arten, die die Matrix nicht zeigen soll.</param>
     /// <param name="vorher">Die Matrix des vorigen Plans (für das grüne Aufblitzen), oder <c>null</c>.</param>
     /// <param name="vorschlaege">Je Kriterium ein Vorschlag, es wichtiger zu machen (Pfeile), oder <c>null</c>.</param>
+    /// <param name="vieleSperrtermine">Je Mannschaft, ob ihre Sperrtermine als Wunsch zählen (<see cref="Sperrterminregel"/>), oder <c>null</c>.</param>
     /// <returns>Die Matrix; leer, wenn kein Spiel einen Termin hat.</returns>
     public static Saisonmatrix Bauen(
         IReadOnlyList<Spiel> plan,
@@ -67,7 +69,8 @@ public static class Saisonmatrixbau
         IReadOnlyDictionary<Kostenkriterium, int> anzahlen,
         IReadOnlySet<Kostenkriterium> ausgeblendet,
         Saisonmatrix? vorher,
-        IReadOnlyDictionary<Kostenkriterium, Verschiebevorschlag>? vorschlaege = null)
+        IReadOnlyDictionary<Kostenkriterium, Verschiebevorschlag>? vorschlaege = null,
+        IReadOnlyList<bool>? vieleSperrtermine = null)
     {
         ArgumentNullException.ThrowIfNull(plan);
         ArgumentNullException.ThrowIfNull(mannschaften);
@@ -98,6 +101,12 @@ public static class Saisonmatrixbau
         foreach (Fundstelle f in fundstellen)
         {
             Kostenkriterium k = Kriterium(f);
+            int t = mannschaften.ToList().IndexOf(f.Mannschaft);
+            if (k == Kostenkriterium.Sperrtermine && vieleSperrtermine is not null && t >= 0 && t < vieleSperrtermine.Count && vieleSperrtermine[t])
+            {
+                k = Kostenkriterium.SperrtermineViele;
+            }
+
             if (eingeteilt.Contains(k) && MitTermin.TryGetValue(k, out Saisonzeichen zeichen))
             {
                 alle.Add((f.Mannschaft, new Saisonmarke(k, einteilung.StufeVon(k), zeichen, f.Text), DateOnly.FromDateTime(f.Von), DateOnly.FromDateTime(f.Bis)));

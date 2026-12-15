@@ -202,6 +202,7 @@ internal sealed partial class KernPlan
         KoppelHart = new int[D.N];
         KoppelWeich = new int[D.N];
         WechselFensterJe = new int[D.N];
+        SperrVieleJe = new int[D.N];
     }
 
     public KernDefinition D { get; }
@@ -261,6 +262,12 @@ internal sealed partial class KernPlan
 
     /// <summary>Je Mannschaft die Spiele nach dem dritten gleicher Art in Folge (nach <see cref="StufenBewerten"/>).</summary>
     public int[] WechselFensterJe { get; }
+
+    /// <summary>
+    /// Je Mannschaft mit vielen Sperrterminen ihre verletzten Sperrtermine (nach <see cref="StufenBewerten"/>; in
+    /// <see cref="StufenAnzahl"/> steht für sie dann 0, Peter, 15.12.2026).
+    /// </summary>
+    public int[] SperrVieleJe { get; }
 
     /// <summary>Bezugsgröße je Mannschaft und Kostenart (Original <c>AllCount</c>).</summary>
     public int[] KostenAlle { get; }

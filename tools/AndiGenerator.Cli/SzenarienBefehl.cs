@@ -463,6 +463,7 @@ internal static class SzenarienBefehl
         Kostenkriterium.Heimkoppel => "HKopp",
         Kostenkriterium.HeimkoppelWennMoeglich => "HKwm",
         Kostenkriterium.Sperrtermine => "Sperr",
+        Kostenkriterium.SperrtermineViele => "SperrV",
         Kostenkriterium.Ausweichtermine => "Ausw",
         Kostenkriterium.DreiTageAbstand => "3Tage",
         Kostenkriterium.ZweiSpieleProWoche => "2Woche",

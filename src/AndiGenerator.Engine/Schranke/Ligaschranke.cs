@@ -293,6 +293,7 @@ public sealed partial class Ligaschranke
         Kostenkriterium.Auswaertskoppel => "Auswärtskoppel",
         Kostenkriterium.Heimkoppel => "Heimkoppel unbedingt",
         Kostenkriterium.HeimkoppelWennMoeglich => "Heimkoppel wenn möglich",
+        Kostenkriterium.SperrtermineViele => "Sperrtermine (viele)",
         _ => k.ToString(),
     };
 
@@ -1350,7 +1351,8 @@ public sealed partial class Ligaschranke
         Kostenkriterium.Pflichtspieltage => Pflichtspieltage(),
         Kostenkriterium.VereinsinterneSpieleAmAnfang when d.Optionen.VereinsinterneSpieleAmAnfang == Gewichtung.NichtBeruecksichtigen => [],
         Kostenkriterium.VereinsinterneSpieleAmAnfang => VereinsinterneAmAnfang(),
-        Kostenkriterium.Sperrtermine => Sperrtermine(),
+        Kostenkriterium.Sperrtermine => Sperrtermine(viele: false),
+        Kostenkriterium.SperrtermineViele => Sperrtermine(viele: true),
         Kostenkriterium.Ausweichtermine => Ausweichtermine(),
         Kostenkriterium.Heimkoppel => Heimkoppel(hart: true),
         Kostenkriterium.HeimkoppelWennMoeglich => Heimkoppel(hart: false),
@@ -1539,7 +1541,9 @@ public sealed partial class Ligaschranke
     /// (spielt an einem Tag zu Hause bzw. auswärts, ohne das zweite Spiel eines gekoppelten Paars über zwei Tage), die Zwischensumme
     /// Q = Σ (H − A) und je Fenster aus bis zu <c>KernPlan.FensterWochen</c> Wochen, das mit einer Woche mit Heimtermin endet:
     /// e ≥ Q(Ende) − Q(davor) − 1 − M·(1 − „Heimtermin in der Woche“), ebenso für Auswärtstermine. Wochen statt Tage halten das
-    /// Modell klein (Kreisklassen spielen auch unter der Woche).
+    /// Modell klein (Kreisklassen spielen auch unter der Woche). Der Serienzuschlag (Peter, 15.12.2026) zählt je Woche die Länge F
+    /// der laufenden reinen Heimserie (reine Heimwoche +1, Woche mit Auswärtstermin 0, Woche ohne Spiel unverändert) und kostet in
+    /// einer reinen Heimwoche F − <c>KernPlan.SerieFrei</c>; ebenso auswärts.
     /// </summary>
     private List<(int Spalte, double Faktor)> WechselFenster()
     {
@@ -1558,6 +1562,8 @@ public sealed partial class Ligaschranke
             int[] q = new int[wochen.Count];
             int[] heimWoche = new int[wochen.Count];
             int[] auswaertsWoche = new int[wochen.Count];
+            int heimFolge = -1;
+            int auswaertsFolge = -1;
             for (int w = 0; w < wochen.Count; w++)
             {
                 woche[w] = wochen[w].Key;
@@ -1566,6 +1572,8 @@ public sealed partial class Ligaschranke
                 heimWoche[w] = modell.Spalte(0);
                 auswaertsWoche[w] = modell.Spalte(0);
                 List<(int Spalte, double Faktor)> schritt = [(q[w], 1.0)];
+                List<(int Spalte, double Faktor)> heimTermine = [];
+                List<(int Spalte, double Faktor)> auswaertsTermine = [];
                 if (w > 0)
                 {
                     schritt.Add((q[w - 1], -1.0));
@@ -1583,6 +1591,8 @@ public sealed partial class Ligaschranke
                     List<(int Spalte, double Faktor)> auswaerts = [(a, 1.0), .. endet.Where(p => !heimPaare.Contains(p)).Select(p => (p, -1.0))];
                     schritt.AddRange(heim.Select(e => (e.Spalte, -e.Faktor)));
                     schritt.AddRange(auswaerts);
+                    heimTermine.AddRange(heim);
+                    auswaertsTermine.AddRange(auswaerts);
 
                     // „Heimtermin in der Woche“ ≥ jeder Heimtermin der Woche (ebenso auswärts).
                     modell.Zeile([(heimWoche[w], 1.0), .. heim.Select(e => (e.Spalte, -e.Faktor))], 0, double.PositiveInfinity);
@@ -1592,6 +1602,12 @@ public sealed partial class Ligaschranke
                 // Q(w) = Q(w − 1) + Σ (H − A) der Woche; vor der ersten Woche ist Q = K (damit Q nicht negativ wird).
                 double rest = w > 0 ? 0 : versatz;
                 modell.Zeile(Zusammenfassen(schritt), rest, rest);
+
+                // Ohne Termin der Art auch kein „Termin in der Woche“ – sonst beendete ein vorgetäuschter Termin die Serie.
+                modell.Zeile([(heimWoche[w], 1.0), .. heimTermine.Select(e => (e.Spalte, -e.Faktor))], double.NegativeInfinity, 0);
+                modell.Zeile([(auswaertsWoche[w], 1.0), .. auswaertsTermine.Select(e => (e.Spalte, -e.Faktor))], double.NegativeInfinity, 0);
+                heimFolge = Serie(heimWoche[w], auswaertsWoche[w], heimFolge, wochen.Count, ziel);
+                auswaertsFolge = Serie(auswaertsWoche[w], heimWoche[w], auswaertsFolge, wochen.Count, ziel);
             }
 
             for (int w = 0; w < wochen.Count; w++)
@@ -1633,6 +1649,34 @@ public sealed partial class Ligaschranke
         }
 
         return ziel;
+    }
+
+    /// <summary>
+    /// Eine Woche des Serienzuschlags (siehe <see cref="WechselFenster"/>): reine Woche R ≥ D − X („diese Art“ ohne „die andere“),
+    /// F ≥ F(vorher) + R − m·X und Kosten ≥ F − frei − m·(1 − R).
+    /// </summary>
+    /// <param name="diese">„Termin dieser Art in der Woche“.</param>
+    /// <param name="andere">„Termin der anderen Art in der Woche“.</param>
+    /// <param name="vorher">Die Folge der Woche davor (−1 vor der ersten).</param>
+    /// <param name="m">Obergrenze der Folge (Anzahl Wochen).</param>
+    /// <param name="ziel">Das Ziel, dem die Kosten zugefügt werden.</param>
+    /// <returns>Die Spalte der Folge F.</returns>
+    private int Serie(int diese, int andere, int vorher, int m, List<(int Spalte, double Faktor)> ziel)
+    {
+        int rein = modell.Spalte(0);
+        modell.Zeile([(rein, 1.0), (diese, -1.0), (andere, 1.0)], 0, double.PositiveInfinity);
+        int f = modell.Zahl(0, m);
+        List<(int Spalte, double Faktor)> folge = [(f, 1.0), (rein, -1.0), (andere, m)];
+        if (vorher >= 0)
+        {
+            folge.Add((vorher, -1.0));
+        }
+
+        modell.Zeile(folge, 0, double.PositiveInfinity);
+        int kosten = modell.Zahl(0, m);
+        modell.Zeile([(kosten, 1.0), (f, -1.0), (rein, -m)], -KernPlan.SerieFrei - m, double.PositiveInfinity);
+        ziel.Add((kosten, 1));
+        return f;
     }
 
     /// <summary>
@@ -1811,13 +1855,16 @@ public sealed partial class Ligaschranke
         return istHeim == zielHeim ? 0 : 1;
     }
 
-    /// <summary>Wie <c>KernPlan.SperrtermineKosten</c>: je Mannschaft jedes Spiel (Heim oder Gast) an einem ihrer Sperrtage.</summary>
-    private List<(int Spalte, double Faktor)> Sperrtermine() =>
+    /// <summary>
+    /// Wie <c>KernPlan.SperrtermineKosten</c>: je Mannschaft jedes Spiel (Heim oder Gast) an einem ihrer Sperrtage – nur die
+    /// Mannschaften mit vielen bzw. wenigen Sperrterminen (<see cref="Sperrterminregel"/>, Peter, 15.12.2026).
+    /// </summary>
+    private List<(int Spalte, double Faktor)> Sperrtermine(bool viele) =>
         termine
             .Select(e =>
             {
                 int tag = d.WunschTag[e.Wunsch];
-                bool Gesperrt(int t) => d.IstInZuPlanenderRunde(tag) && Array.BinarySearch(d.Sperrtage[t], (double)tag) >= 0;
+                bool Gesperrt(int t) => d.VieleSperrtermine[t] == viele && d.IstInZuPlanenderRunde(tag) && Array.BinarySearch(d.Sperrtage[t], (double)tag) >= 0;
                 return (e.Spalte, (double)((Gesperrt(d.SpielHeim[e.Spiel]) ? 1 : 0) + (Gesperrt(d.SpielGast[e.Spiel]) ? 1 : 0)));
             })
             .Where(e => e.Item2 > 0)

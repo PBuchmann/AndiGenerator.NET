@@ -127,9 +127,9 @@ public class GewichtungTests
         Assert.False(ungueltig.Erfuellt);
         Assert.True(ungueltig.IstPflicht);
 
-        // Standard: B = Auswärtskoppel, Heimkoppel, Sperrtermine, Ausweichtermine.
+        // Standard: Sperrtermine (von Mannschaften mit wenigen) in A (Peter, 15.12.2026).
         Qualitaetskriterium sperr = kriterien.Single(k => k.Kriterium == Kostenkriterium.Sperrtermine);
-        Assert.Equal("B3", sperr.Stufe);
+        Assert.Equal("A6", sperr.Stufe);
         Assert.Equal(3, sperr.Anzahl);
         Assert.Equal(15, sperr.Gesamtzahl);
         Assert.Equal(300.0, sperr.Kosten);
@@ -139,7 +139,7 @@ public class GewichtungTests
         Qualitaetskriterium halle = kriterien.Single(k => k.Stufe == "A3");
         Assert.Equal(Kostenkriterium.Hallenbelegung, halle.Kriterium);
         Assert.True(halle.Erfuellt);
-        Assert.Null(kriterien.Single(k => k.Stufe == "B4").Anzahl);
+        Assert.Null(kriterien.Single(k => k.Stufe == "B3").Anzahl); // Ausweichtermine; „Sperrtermine (viele)“ fehlt ohne solche Mannschaften
         Assert.DoesNotContain(kriterien, k => k.Stufe.StartsWith('C') && k.Name == "Sperrtermine");
 
         // Eigene Einteilung des Staffelleiters: Sperrtermine als erstes A-Kriterium (nach den harten Fehlern A1).

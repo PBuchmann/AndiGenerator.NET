@@ -113,6 +113,13 @@ public static class Planprobleme
             return bewertung.Zusatz?.WechselFenster is { } serien && t < serien.Count ? serien[t] : 0;
         }
 
+        // Sperrtermine je nachdem, ob die Mannschaft viele hat (Peter, 15.12.2026).
+        if (k is Kostenkriterium.Sperrtermine or Kostenkriterium.SperrtermineViele)
+        {
+            bool viele = bewertung.Zusatz?.VieleSperrtermine is { } v && t < v.Count && v[t];
+            return viele == (k == Kostenkriterium.SperrtermineViele) ? Math.Max(0, m.JeKostenart[(int)Kostenkriterium.Sperrtermine].Anzahl) : 0;
+        }
+
         if (k >= Kostenkriterium.VereinsinterneSpieleAmAnfang)
         {
             return 0;
@@ -138,6 +145,7 @@ public static class Planprobleme
         Kostenkriterium.Pflichtspieltage => $"{Zahl(n, "Pflichtspieltag", "Pflichtspieltage")} nicht eingehalten",
         Kostenkriterium.VereinsinterneSpieleAmAnfang => $"{Zahl(n, "vereinsinternes Spiel liegt", "vereinsinterne Spiele liegen")} nicht am Anfang der Runde",
         Kostenkriterium.Sperrtermine => $"{Zahl(n, "Spiel", "Spiele")} auf Sperrterminen",
+        Kostenkriterium.SperrtermineViele => $"{Zahl(n, "Spiel", "Spiele")} auf Sperrterminen (Mannschaft mit vielen Sperrterminen)",
         Kostenkriterium.Ausweichtermine => $"{Zahl(n, "Spiel", "Spiele")} auf Ausweichterminen",
         Kostenkriterium.Heimkoppel => $"{n}× Heimkoppel „unbedingt“ nicht erfüllt (zwei Heimspiele am selben Termin)",
         Kostenkriterium.HeimkoppelWennMoeglich => $"{n}× Heimkoppel „wenn möglich“ nicht erfüllt",
@@ -165,6 +173,7 @@ public static class Planprobleme
         Kostenkriterium.ParalleleSpiele => $"Viele Mannschaften spielen zur selben Zeit wie eine Nachbarmannschaft ({n}×)",
         Kostenkriterium.Pflichtspieltage => $"Viele Mannschaften verfehlen ihre Pflichtspieltage ({n}×)",
         Kostenkriterium.Sperrtermine => $"Viele Mannschaften haben Spiele auf Sperrterminen ({n} Spiele)",
+        Kostenkriterium.SperrtermineViele => $"Mannschaften mit vielen Sperrterminen haben Spiele auf Sperrterminen ({n} Spiele)",
         Kostenkriterium.Ausweichtermine => $"Viele Mannschaften haben Spiele auf Ausweichterminen ({n} Spiele)",
         Kostenkriterium.Heimkoppel => $"Bei vielen Mannschaften sind Heimkoppel „unbedingt“ nicht erfüllt ({n}×)",
         Kostenkriterium.HeimkoppelWennMoeglich => $"Bei vielen Mannschaften sind Heimkoppel „wenn möglich“ nicht erfüllt ({n}×)",

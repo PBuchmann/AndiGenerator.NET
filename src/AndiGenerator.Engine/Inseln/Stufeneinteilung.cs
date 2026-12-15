@@ -36,14 +36,15 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
 
     /// <summary>
     /// Gets die Standard-Einteilung (vereinsinterne Spiele am Anfang zuerst – die Wettspielordnung setzt sie voraus): A
-    /// vereinsinterne Spiele am Anfang, Hallenbelegung, Pflichtspieltage, Auswärtskoppel;
-    /// B parallele Spiele, Heimkoppel (unbedingt), Sperr- und Ausweichtermine; C nach Wichtigkeit: Heim/Auswärts-Wechsel
+    /// vereinsinterne Spiele am Anfang, Hallenbelegung, Pflichtspieltage, Auswärtskoppel, Sperrtermine (von Mannschaften mit
+    /// wenigen, Peter, 15.12.2026: Meinl sieht sie als Pflicht); B parallele Spiele, Heimkoppel (unbedingt), Sperrtermine von
+    /// Mannschaften mit vielen (<see cref="Sperrterminregel"/>), Ausweichtermine; C nach Wichtigkeit: Heim/Auswärts-Wechsel
     /// im Fenster, Heim/Auswärts ausgeglichen, Abstände, Spielverteilung, übrige (Heimkoppel „wenn möglich“ nach den gleichen Heimterminen), zuletzt die
     /// Spieltage. Vorgabe Peter: Auswärtskoppel nach A, parallele Spiele nach B, Heimkoppel „wenn möglich“ nach C.
     /// </summary>
     public static Stufeneinteilung Standard { get; } = new(
-        [Kostenkriterium.VereinsinterneSpieleAmAnfang, Kostenkriterium.Hallenbelegung, Kostenkriterium.Pflichtspieltage, Kostenkriterium.Auswaertskoppel],
-        [Kostenkriterium.ParalleleSpiele, Kostenkriterium.Heimkoppel, Kostenkriterium.Sperrtermine, Kostenkriterium.Ausweichtermine],
+        [Kostenkriterium.VereinsinterneSpieleAmAnfang, Kostenkriterium.Hallenbelegung, Kostenkriterium.Pflichtspieltage, Kostenkriterium.Auswaertskoppel, Kostenkriterium.Sperrtermine],
+        [Kostenkriterium.ParalleleSpiele, Kostenkriterium.Heimkoppel, Kostenkriterium.SperrtermineViele, Kostenkriterium.Ausweichtermine],
         [
             Kostenkriterium.WechselFenster, Kostenkriterium.UngleichHeimAuswaerts, Kostenkriterium.DreiTageAbstand,
             Kostenkriterium.ZweiSpieleProWoche, Kostenkriterium.Spielverteilung, Kostenkriterium.AbstandHeimAuswaerts,
@@ -121,6 +122,21 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
                 {
                     return null;
                 }
+            }
+        }
+
+        // Gespeicherte Einteilungen vor dem 15.12.2026 kennen die vielen Sperrtermine nicht: Sie kommen in die Stufe der
+        // Sperrtermine, höchstens nach B (als Wunsch), in C direkt dahinter.
+        if (!listen.Any(l => l.Contains(Kostenkriterium.SperrtermineViele)))
+        {
+            int stufe = Array.FindIndex(listen, l => l.Contains(Kostenkriterium.Sperrtermine));
+            if (stufe is 0 or 1)
+            {
+                listen[1].Add(Kostenkriterium.SperrtermineViele);
+            }
+            else if (stufe == 2)
+            {
+                listen[2].Insert(listen[2].IndexOf(Kostenkriterium.Sperrtermine) + 1, Kostenkriterium.SperrtermineViele);
             }
         }
 
@@ -210,6 +226,23 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
             {
                 anzahl[(int)Kostenkriterium.Heimkoppel] = koppeln.Sum(x => x.Hart);
                 anzahl[(int)Kostenkriterium.HeimkoppelWennMoeglich] = koppeln.Sum(x => x.Weich);
+            }
+
+            // Sperrtermine von Mannschaften mit vielen als Wunsch für sich (Peter, 15.12.2026).
+            if (z.VieleSperrtermine is { } viele)
+            {
+                int s = (int)Kostenkriterium.Sperrtermine;
+                for (int t = 0; t < bewertung.Mannschaften.Count && t < viele.Count; t++)
+                {
+                    if (viele[t])
+                    {
+                        Kostenzelle zelle = bewertung.Mannschaften[t].JeKostenart[s];
+                        anzahl[s] -= Math.Max(0, zelle.Anzahl);
+                        kosten[s] -= zelle.Kosten;
+                        anzahl[(int)Kostenkriterium.SperrtermineViele] += Math.Max(0, zelle.Anzahl);
+                        kosten[(int)Kostenkriterium.SperrtermineViele] += zelle.Kosten;
+                    }
+                }
             }
         }
 

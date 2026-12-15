@@ -64,7 +64,7 @@ public sealed class LigaschrankeTests
 
         Schrankenbericht bericht = Ligaschranke.Berechnen(staffel, Berechnungsoptionen.Standard, new Highsbruecke(), Kette, zeitStufeC: TimeSpan.FromSeconds(1), laufzeit: regel);
 
-        Assert.Equal(["A1", "A2", "A3", "A4", "A5", "B1", "B2", "B3", "B4"], bericht.Stufen.Where(s => s.Stufe[0] != 'C').Select(s => s.Stufe));
+        Assert.Equal(["A1", "A2", "A3", "A4", "A5", "A6", "B1", "B2", "B3", "B4"], bericht.Stufen.Where(s => s.Stufe[0] != 'C').Select(s => s.Stufe));
         Assert.All(bericht.Stufen.Where(s => s.Stufe[0] != 'C'), s => Assert.True(s.Bewiesen));
     }
 
@@ -80,14 +80,14 @@ public sealed class LigaschrankeTests
         Schrankenbericht bericht = Ligaschranke.Berechnen(staffel, Berechnungsoptionen.Standard, new Highsbruecke(), Kette, zeitStufeC: StufeC);
 
         Assert.All(bericht.Hinweise, h => Assert.True(h.StartsWith("Feinschliff", StringComparison.Ordinal) || h.StartsWith("Startplan", StringComparison.Ordinal), h));
-        Assert.Equal(["A1", "A2", "A3", "A4", "A5", "B1", "B2", "B3", "B4"], bericht.Stufen.Where(s => s.Stufe[0] != 'C').Select(s => s.Stufe));
+        Assert.Equal(["A1", "A2", "A3", "A4", "A5", "A6", "B1", "B2", "B3", "B4"], bericht.Stufen.Where(s => s.Stufe[0] != 'C').Select(s => s.Stufe));
         Assert.All(bericht.Stufen.Where(s => s.Stufe[0] != 'C'), s => Assert.True(s.Bewiesen));
 
         // Stufe C (bei bestmöglichem A und B): alles 0, Wechsel H/A ist nicht dabei. Ob HiGHS C in den 5 s beweist, hängt von der
         // Last des Rechners ab (im vollen Testlauf oder neben einer laufenden Generierung oft nicht) – geprüft wird es nicht.
         Assert.All(bericht.Stufen.Where(s => s.Stufe[0] == 'C'), s => Assert.Equal(0, s.Schranke));
         Assert.DoesNotContain(bericht.Stufen, s => s.Kriterium == Kostenkriterium.WechselHeimAuswaerts);
-        Assert.Equal([0, 0, 0, 0, 0, 2, 0, 0, 0], bericht.Stufen.Where(s => s.Stufe[0] != 'C').Select(s => s.Schranke));
+        Assert.Equal([0, 0, 0, 0, 0, 0, 2, 0, 0, 0], bericht.Stufen.Where(s => s.Stufe[0] != 'C').Select(s => s.Schranke));
         Assert.Equal((0, 2), (bericht.SchrankeA, bericht.SchrankeB));
 
         Planbewertung b = Referenzbewertung.Bewerten(staffel with { BestehenderSpielplan = bericht.Plan }, Berechnungsoptionen.Standard);
@@ -139,7 +139,7 @@ public sealed class LigaschrankeTests
         Schrankenbericht bericht = Ligaschranke.Berechnen(staffel, optionen, new Highsbruecke(), Kette, zeitStufeC: StufeC);
 
         // Allein ist jedes A-Kriterium vermeidbar, zusammen ist ein Verstoß unvermeidbar; bei bestem A bleibt ein paralleles Spiel (B1).
-        Assert.Equal([0, 0, 0, 0, 0, 1, 0, 0, 0], bericht.Stufen.Where(s => s.Stufe[0] != 'C').Select(s => s.Schranke));
+        Assert.Equal([0, 0, 0, 0, 0, 0, 1, 0, 0, 0], bericht.Stufen.Where(s => s.Stufe[0] != 'C').Select(s => s.Schranke));
         Assert.Equal((1, 1), (bericht.SchrankeA, bericht.SchrankeB));
         Planbewertung b = Referenzbewertung.Bewerten(staffel with { BestehenderSpielplan = bericht.Plan }, optionen);
         Assert.Equal(0, b.NichtTerminiert + b.UngueltigeSpiele);
@@ -156,7 +156,7 @@ public sealed class LigaschrankeTests
 
         Schrankenbericht bericht = Ligaschranke.Berechnen(staffel, optionen, new Highsbruecke(), Kette, zeitStufeC: StufeC);
 
-        Assert.Equal([0, 0, 0, 0, 0, 2, 0, 0, 0], bericht.Stufen.Where(s => s.Stufe[0] != 'C').Select(s => s.Schranke));
+        Assert.Equal([0, 0, 0, 0, 0, 0, 2, 0, 0, 0], bericht.Stufen.Where(s => s.Stufe[0] != 'C').Select(s => s.Schranke));
         Assert.Equal(72, bericht.Plan.Count);
         Assert.All(bericht.Plan, s => Assert.Contains(staffel.BestehenderSpielplan, v => (v.Heim == s.Gast && v.Gast == s.Heim) || (v.Heim == s.Heim && v.Gast == s.Gast && v.Zeitpunkt == s.Zeitpunkt)));
         Planbewertung b = Referenzbewertung.Bewerten(staffel with { BestehenderSpielplan = bericht.Plan }, optionen);
@@ -273,6 +273,23 @@ public sealed class LigaschrankeTests
         Assert.NotNull(modell);
         Assert.Equal(b.Zusatz!.WechselFenster!.Sum(), echt);
         Assert.Equal(echt - weniger, modell[Kostenkriterium.WechselFenster]);
+    }
+
+    /// <summary>
+    /// Sperrtermine je Mannschaft als Pflicht oder Wunsch (Peter, 15.12.2026): Das Modell zählt beide Teile wie die Bewertung.
+    /// </summary>
+    [HighsFact]
+    public void Sperrtermine_wenige_und_viele_im_Modell_wie_in_der_Bewertung()
+    {
+        Staffel staffel = Laden("R21_Verbandsoberliga (1).xml", mitPlan: true);
+        double[] echt = Stufeneinteilung.Anzahlen(Referenzbewertung.Bewerten(staffel, Berechnungsoptionen.Standard)).Anzahl;
+        Kostenkriterium[] kriterien = [Kostenkriterium.Sperrtermine, Kostenkriterium.SperrtermineViele];
+
+        Dictionary<Kostenkriterium, int>? modell = Ligaschranke.ImModellZaehlen(staffel, staffel.BestehenderSpielplan, Berechnungsoptionen.Standard, new Highsbruecke(), kriterien);
+
+        Assert.NotNull(modell);
+        Assert.True(echt[(int)Kostenkriterium.SperrtermineViele] > 0);
+        Assert.Equal(kriterien.Select(k => (int)echt[(int)k]), kriterien.Select(k => modell.GetValueOrDefault(k, -1)));
     }
 
     /// <summary>

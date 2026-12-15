@@ -39,6 +39,10 @@ namespace AndiGenerator.Engine.Referenz;
 /// Überschuss über 1 im schlechtesten Fenster von höchstens fünf Kalenderwochen, das mit ihr endet; gekoppelte Spiele zählen wie beim
 /// Wechsel H/A als ein Termin); <c>null</c> = nicht ermittelt.
 /// </param>
+/// <param name="VieleSperrtermine">
+/// Je Mannschaft, ob ihre Sperrtermine als Wunsch zählen (<see cref="Inseln.Sperrterminregel"/>, Peter, 15.12.2026);
+/// <c>null</c> = nicht ermittelt (dann zählen alle als <see cref="Inseln.Kostenkriterium.Sperrtermine"/>).
+/// </param>
 public sealed record Zusatzverstoesse(
     IReadOnlyList<int> Spielverteilung,
     int SpieltageLaenge,
@@ -54,4 +58,5 @@ public sealed record Zusatzverstoesse(
     IReadOnlyList<int>? Wechselzuschlag = null,
     IReadOnlyList<Koppelstand>? Koppeln = null,
     IReadOnlyList<int>? HinRueckAusserhalb = null,
-    IReadOnlyList<int>? WechselFenster = null);
+    IReadOnlyList<int>? WechselFenster = null,
+    IReadOnlyList<bool>? VieleSperrtermine = null);

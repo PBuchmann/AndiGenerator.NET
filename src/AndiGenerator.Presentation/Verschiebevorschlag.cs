@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Peter Buchmann
 // SPDX-License-Identifier: GPL-3.0-only
 
+using AndiGenerator.Engine.Inseln;
+
 namespace AndiGenerator.Presentation;
 
 /// <summary>
@@ -10,4 +12,8 @@ namespace AndiGenerator.Presentation;
 /// </summary>
 /// <param name="OhneNachteil">Ob es ohne Nachteil geht (grüner Pfeil; das Programm verschiebt dann selbst).</param>
 /// <param name="Text">Was es bringt und kostet, z. B. „Sperrtermine 18 → 8, dafür 12 parallele Spiele mehr“.</param>
-public sealed record Verschiebevorschlag(bool OhneNachteil, string Text);
+public sealed record Verschiebevorschlag(bool OhneNachteil, string Text)
+{
+    /// <summary>Gets die Stufe, in die das Kriterium kommen soll (Pflicht; Kann-Kriterien auch Wunsch, Peter, 15.12.2026).</summary>
+    public Stufe Ziel { get; init; } = Stufe.A;
+}

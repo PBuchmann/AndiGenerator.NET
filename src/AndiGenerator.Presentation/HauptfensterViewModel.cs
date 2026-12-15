@@ -930,16 +930,26 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
                 .ToList();
         }
 
+        // Sperrtermine je nachdem, ob die Mannschaft viele hat (Peter, 15.12.2026).
+        bool vieleGewaehlt = kriterium == Kostenkriterium.SperrtermineViele;
+        if (vieleGewaehlt)
+        {
+            kriterium = Kostenkriterium.Sperrtermine;
+        }
+
         if (kriterium is not Kostenkriterium k || k > Kostenkriterium.VereinsinterneSpieleAmAnfang)
         {
             return [];
         }
 
+        IReadOnlyList<bool>? viele = angezeigt.Bewertung.Zusatz?.VieleSperrtermine;
+        bool Passt(int t) => k != Kostenkriterium.Sperrtermine || (viele is not null && t < viele.Count && viele[t]) == vieleGewaehlt;
         var art = (MannschaftsKostenart)(int)k;
         Dictionary<string, IReadOnlyList<string>> texte = s.MeldungenJeMannschaft(angezeigt.Spiele, art)
             .GroupBy(m => m.Mannschaft, StringComparer.Ordinal)
             .ToDictionary(g => g.Key, g => g.First().Meldungen, StringComparer.Ordinal);
         return angezeigt.Bewertung.Mannschaften
+            .Where((_, t) => Passt(t))
             .Select(m => (m.Name, Zelle: m.JeKostenart[(int)art], Texte: texte.GetValueOrDefault(m.Name) ?? []))
             .Where(x => x.Zelle.Anzahl > 0 || x.Texte.Count > 0 || (x.Zelle.Anzahl < 0 && x.Zelle.Kosten > 0))
             .OrderByDescending(x => Math.Max(x.Zelle.Anzahl, x.Texte.Count))

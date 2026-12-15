@@ -15,4 +15,11 @@ namespace AndiGenerator.Application;
 /// <param name="SchrankeA">Bewiesene Untergrenze der Pflicht, oder <c>null</c>.</param>
 /// <param name="SchrankeB">Bewiesene Untergrenze der Wünsche, oder <c>null</c>.</param>
 /// <param name="Plan">Der letzte Plan von HiGHS (leer, solange keiner).</param>
-public sealed record Highsstand(Kostenkriterium? Kriterium, string Schritt, double Anteil, bool Fertig, int? SchrankeA, int? SchrankeB, IReadOnlyList<Spiel> Plan);
+public sealed record Highsstand(Kostenkriterium? Kriterium, string Schritt, double Anteil, bool Fertig, int? SchrankeA, int? SchrankeB, IReadOnlyList<Spiel> Plan)
+{
+    /// <summary>
+    /// Gets bei einem Kann-Kriterium, das so hoch wie möglich stehen soll (<see cref="Variantensuche.Hochstufbar"/>), die Stufe
+    /// des Versuchs (A oder B); <c>null</c> bei den übrigen Rechnungen.
+    /// </summary>
+    public Stufe? Hoch { get; init; }
+}

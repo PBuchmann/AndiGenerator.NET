@@ -44,6 +44,14 @@ internal sealed partial class KernPlan
             // Der Wechsel im Fenster ersetzt den Wechsel H/A (Peter, 30.11. und 01.12.2026), mit seinem Gewicht.
             StufenAnzahl[(t * KernDefinition.AnzahlArten) + (int)MannschaftsKostenart.WechselHeimAuswaerts] = 0;
             WechselFensterJe[t] = optionen.Fuer(MannschaftsKostenart.WechselHeimAuswaerts) == Gewichtung.NichtBeruecksichtigen ? 0 : zusatz.WechselFenster![t];
+
+            // Sperrtermine von Mannschaften mit vielen zählen als eigenes Kriterium (Peter, 15.12.2026).
+            int sperr = (t * KernDefinition.AnzahlArten) + (int)MannschaftsKostenart.Sperrtermine;
+            SperrVieleJe[t] = D.VieleSperrtermine[t] && optionen.Fuer(MannschaftsKostenart.Sperrtermine) != Gewichtung.NichtBeruecksichtigen ? Math.Max(0, StufenAnzahl[sperr]) : 0;
+            if (D.VieleSperrtermine[t])
+            {
+                StufenAnzahl[sperr] = 0;
+            }
         }
 
         foreach (MannschaftsKostenart art in Enum.GetValues<MannschaftsKostenart>())
@@ -57,7 +65,8 @@ internal sealed partial class KernPlan
             {
                 int k = (t * KernDefinition.AnzahlArten) + (int)art;
                 anzahl[(int)art] += Math.Max(0, StufenAnzahl[k]);
-                kosten[(int)art] += KostenWert[k];
+                bool viele = art == MannschaftsKostenart.Sperrtermine && D.VieleSperrtermine[t];
+                kosten[viele ? (int)Kostenkriterium.SperrtermineViele : (int)art] += KostenWert[k];
             }
         }
 
@@ -85,6 +94,8 @@ internal sealed partial class KernPlan
         {
             anzahl[(int)Kostenkriterium.HeimkoppelWennMoeglich] = KoppelWeich.Sum();
         }
+
+        anzahl[(int)Kostenkriterium.SperrtermineViele] = SperrVieleJe.Sum();
 
         // Die Kosten des ersetzten Wechsels H/A trägt der Wechsel im Fenster (wie Stufeneinteilung.Anzahlen).
         anzahl[(int)Kostenkriterium.WechselFenster] = WechselFensterJe.Sum();

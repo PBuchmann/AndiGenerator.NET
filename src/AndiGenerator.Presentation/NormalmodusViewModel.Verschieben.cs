@@ -23,6 +23,8 @@ public sealed partial class NormalmodusViewModel
     private readonly Dictionary<Kostenkriterium, IReadOnlyList<Spiel>> highsJeKriterium = [];
     private readonly Dictionary<Kostenkriterium, (IReadOnlyList<Spiel> Plan, Dictionary<Kostenkriterium, int> Werte, int Harte)> highsBewertet = [];
     private readonly HashSet<Kostenkriterium> automatischVerschoben = [];
+    private readonly Dictionary<(Kostenkriterium K, Stufe Ziel), IReadOnlyList<Spiel>> highsHoch = [];
+    private readonly Dictionary<IReadOnlyList<Spiel>, (Dictionary<Kostenkriterium, int> Werte, int Harte)> hochBewertet = new(ReferenceEqualityComparer.Instance);
     private readonly HashSet<Kostenkriterium> vonHandZurueck = [];
     private Stufeneinteilung? eigeneEinteilung;
     private string verschiebeMeldung = string.Empty;
@@ -212,6 +214,11 @@ public sealed partial class NormalmodusViewModel
         // Wird ein Wunsch Pflicht, bekommt der Automodus den Plan von HiGHS „Pflicht + Wunsch“ dazu. Die Suche stellt sich im
         // Hintergrund um (Peter, 29.11.2026: die Anzeige sofort, auch wenn das Umstellen etwas dauert), der Reihe nach.
         IReadOnlyList<Spiel>? plan = stufe == Stufe.A && highsJeKriterium.TryGetValue(k, out IReadOnlyList<Spiel>? p) ? p : null;
+        if (highsHoch.TryGetValue((k, stufe), out IReadOnlyList<Spiel>? hoch))
+        {
+            plan = hoch;
+        }
+
         if (suche is { } laufend)
         {
             einteilungsauftrag = einteilungsauftrag.ContinueWith(_ => laufend.EinteilungAendern(neu, plan), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
@@ -220,9 +227,10 @@ public sealed partial class NormalmodusViewModel
 
         string name = Planqualitaet.Name(k);
         string wohin = Kriteriumserklaerung.Stufenwort(stufe);
+        string was = stufe == Stufe.A ? "Pflicht" : "Wunsch";
         VerschiebeMeldung = vonHand
             ? $"„{name}“ zählt jetzt als {wohin}."
-            : $"„{name}“ ist jetzt Pflicht – das geht ohne Nachteil (nach der Rechnung von HiGHS). Mit ▶ zurück.";
+            : $"„{name}“ ist jetzt {was} – das geht ohne Nachteil (nach der Rechnung von HiGHS). Mit ▶ zurück.";
 
         if (Seite == Normalseite.Ergebnis && hauptfenster.Sitzung is Plansitzung s && saisonPlan is { } bewertet)
         {
@@ -324,7 +332,63 @@ public sealed partial class NormalmodusViewModel
             ergebnis[k] = new Verschiebevorschlag(false, string.Create(Deutsch, $"Zur Pflicht machen: {name} {vorher} → {nachher}, dafür {string.Join(", ", preis)}."));
         }
 
+        HochstufenPruefen(s, ergebnis, aJetzt, bJetzt);
         return ergebnis;
+    }
+
+    /// <summary>
+    /// Kann-Kriterien so hoch wie möglich (Peter, 15.12.2026; <see cref="Variantensuche.Hochstufbar"/>): erst als Pflicht – wenn
+    /// HiGHS „Pflicht + Kriterium“ die übrige Pflicht nicht verschlechtert –, sonst als Wunsch, wenn „Wunsch + Kriterium“ Pflicht
+    /// und übrige Wünsche nicht verschlechtert. Das Kriterium selbst darf dabei nicht schlechter werden als jetzt.
+    /// </summary>
+    private void HochstufenPruefen(Plansitzung s, Dictionary<Kostenkriterium, Verschiebevorschlag> ergebnis, int aJetzt, int bJetzt)
+    {
+        static int Summe(IEnumerable<Kostenkriterium> ks, IReadOnlyDictionary<Kostenkriterium, int> w) => ks.Sum(j => w.GetValueOrDefault(j));
+        foreach (Kostenkriterium k in Variantensuche.Hochstufbar.Where(k => basisEinteilung.StufeVon(k) == Stufe.C))
+        {
+            int vorher = saisonAnzahlen.GetValueOrDefault(k);
+            if (!Bewertet(s, k, Stufe.A, out var a))
+            {
+                continue;
+            }
+
+            int nachA = a.Werte.GetValueOrDefault(k);
+            if (a.Harte <= saisonHarte && Summe(basisEinteilung.A, a.Werte) + a.Harte <= aJetzt && nachA <= vorher)
+            {
+                ergebnis[k] = new Verschiebevorschlag(true, string.Create(Deutsch, $"Zur Pflicht machen – geht ohne Nachteil bei der Pflicht: {vorher} → {nachA}.")) { Ziel = Stufe.A };
+                continue;
+            }
+
+            if (!Bewertet(s, k, Stufe.B, out var b))
+            {
+                continue;
+            }
+
+            int nachB = b.Werte.GetValueOrDefault(k);
+            if (b.Harte <= saisonHarte && Summe(basisEinteilung.A, b.Werte) + b.Harte <= aJetzt && Summe(basisEinteilung.B, b.Werte) <= bJetzt && nachB <= vorher)
+            {
+                ergebnis[k] = new Verschiebevorschlag(true, string.Create(Deutsch, $"Zum Wunsch machen – geht ohne Nachteil bei Pflicht und Wünschen: {vorher} → {nachB}.")) { Ziel = Stufe.B };
+            }
+        }
+    }
+
+    /// <summary>Die Verstöße des Plans von HiGHS für einen Versuch, ein Kann-Kriterium hochzustufen (einmal je Plan gezählt).</summary>
+    private bool Bewertet(Plansitzung s, Kostenkriterium k, Stufe ziel, out (Dictionary<Kostenkriterium, int> Werte, int Harte) wert)
+    {
+        wert = default;
+        if (!highsHoch.TryGetValue((k, ziel), out IReadOnlyList<Spiel>? plan) || plan.Any(x => x.Zeitpunkt is null))
+        {
+            return false;
+        }
+
+        if (!hochBewertet.TryGetValue(plan, out wert))
+        {
+            Planbewertung b = s.Bewerten(plan);
+            wert = (Zaehlen(b), HarteFehler(b));
+            hochBewertet[plan] = wert;
+        }
+
+        return true;
     }
 
     /// <summary>Beim Rechnen: Wünsche, die ohne Nachteil Pflicht werden können, verschiebt das Programm selbst (einmal je Wunsch).</summary>
@@ -342,7 +406,7 @@ public sealed partial class NormalmodusViewModel
         if (k is Kostenkriterium wahl)
         {
             automatischVerschoben.Add(wahl);
-            Verschieben(wahl, Stufe.A, vonHand: false);
+            Verschieben(wahl, vorschlaege[wahl].Ziel, vonHand: false);
         }
     }
 }

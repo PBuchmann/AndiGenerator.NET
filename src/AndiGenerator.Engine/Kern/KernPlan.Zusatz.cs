@@ -37,6 +37,13 @@ internal sealed partial class KernPlan
     /// </summary>
     internal const int FensterUeberhang = 1;
 
+    /// <summary>
+    /// So viele Wochen derselben Art in Folge sind frei, bevor der Serienzuschlag der Fensterregel zählt (Peter, 15.12.2026):
+    /// Wochen der Mannschaft mit Spiel, unabhängig vom Kalender – auch über die Winterpause. Die Fenster sahen lange Serien
+    /// mit spielfreien Wochen dazwischen kaum (Verbandsoberliga: sechs Auswärtswochenenden in Folge).
+    /// </summary>
+    internal const int SerieFrei = 3;
+
     /// <summary>Zählt die Verstöße der Kriterien ohne Anzahl im Original.</summary>
     /// <param name="meldungen">Auch die Meldungen dazu (für die Qualitätsansicht).</param>
     /// <returns>Die Anzahlen (und Meldungen).</returns>
@@ -89,7 +96,8 @@ internal sealed partial class KernPlan
             zuschlag,
             koppeln,
             hinRueck,
-            serien);
+            serien,
+            D.VieleSperrtermine);
     }
 
     /// <summary>Je Mannschaft die Heimkoppel getrennt nach „unbedingt“ und „wenn möglich“ (leer, wenn die Kostenart nicht zählt).</summary>
@@ -277,7 +285,10 @@ internal sealed partial class KernPlan
     /// Termin, wie beim Wechsel H/A). Für jede Woche mit Heimtermin zählt der größte Heimüberschuss über <see cref="FensterUeberhang"/>
     /// (1) in einem Fenster aus dieser und bis zu <see cref="FensterWochen"/> − 1 Wochen davor, ebenso für Auswärtstermine. Bei
     /// wöchentlichen Spielen: H A H A zählt 0, H H 1, H H H 3 (1 + 2), H H A A 2; H, drei Wochen spielfrei, H zählt 1. Wochen statt
-    /// Tage, damit HiGHS es genau so rechnen kann (Kreisklassen spielen auch unter der Woche).
+    /// Tage, damit HiGHS es genau so rechnen kann (Kreisklassen spielen auch unter der Woche). Dazu der Serienzuschlag: In der
+    /// Folge ihrer Wochen mit Spiel (spielfreie Wochen zählen nicht, eine Woche mit Heim- und Auswärtstermin beendet jede Serie)
+    /// kostet jede reine Heim- bzw. Auswärtswoche ab der <see cref="SerieFrei"/> + 1. in Folge ihre Länge minus
+    /// <see cref="SerieFrei"/>: vier in Folge 1, fünf 3 (1 + 2), sechs 6.
     /// </summary>
     /// <param name="t">Die Mannschaft.</param>
     /// <returns>Die Verstöße.</returns>
@@ -332,7 +343,7 @@ internal sealed partial class KernPlan
             verstoesse += (heim[w] > 0 ? heimUeber : 0) + (auswaerts[w] > 0 ? auswaertsUeber : 0);
         }
 
-        return verstoesse;
+        return verstoesse + Serienzuschlag(heim[..n], auswaerts[..n]);
     }
 
     /// <summary>
@@ -354,6 +365,25 @@ internal sealed partial class KernPlan
         }
 
         return summe;
+    }
+
+    /// <summary>Der Serienzuschlag der Fensterregel (siehe <see cref="WechselImFenster"/>) aus den Terminen je Woche mit Spiel.</summary>
+    /// <param name="heim">Die Heimtermine je Woche.</param>
+    /// <param name="auswaerts">Die Auswärtstermine je Woche.</param>
+    /// <returns>Der Zuschlag.</returns>
+    private static int Serienzuschlag(ReadOnlySpan<int> heim, ReadOnlySpan<int> auswaerts)
+    {
+        int zuschlag = 0;
+        int heimFolge = 0;
+        int auswaertsFolge = 0;
+        for (int w = 0; w < heim.Length; w++)
+        {
+            heimFolge = auswaerts[w] > 0 ? 0 : heimFolge + 1;
+            auswaertsFolge = heim[w] > 0 ? 0 : auswaertsFolge + 1;
+            zuschlag += Math.Max(0, heimFolge - SerieFrei) + Math.Max(0, auswaertsFolge - SerieFrei);
+        }
+
+        return zuschlag;
     }
 
     /// <summary>

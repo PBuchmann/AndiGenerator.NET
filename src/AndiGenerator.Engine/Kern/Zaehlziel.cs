@@ -121,6 +121,25 @@ internal sealed class Zaehlziel
                     summe += plan.HinRueckAusserhalb(t);
                 }
             }
+            else if (art == (int)MannschaftsKostenart.Sperrtermine)
+            {
+                // Mannschaften mit vielen Sperrterminen zählen in ihrer eigenen Stufe (Peter, 15.12.2026).
+                int viele = 0;
+                for (int t = 0; t < plan.D.N; t++)
+                {
+                    int n = Math.Max(0, plan.KostenAnzahl[(t * KernDefinition.AnzahlArten) + art]);
+                    if (plan.D.VieleSperrtermine[t])
+                    {
+                        viele += n;
+                    }
+                    else
+                    {
+                        summe += n;
+                    }
+                }
+
+                Zuordnen(Kostenkriterium.SperrtermineViele, viele, ref a, ref b, ref c);
+            }
             else
             {
                 for (int t = 0; t < plan.D.N; t++)

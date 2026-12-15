@@ -295,6 +295,17 @@ public sealed partial class NormalmodusViewModel
         highsPlaene.Clear();
         foreach (Highsstand h in st.Highs.Where(h => h.Kriterium is not null))
         {
+            // Versuche, ein Kann-Kriterium hochzustufen, zählen für sich (Peter, 15.12.2026).
+            if (h.Hoch is Stufe hoch)
+            {
+                if (h.Fertig && h.Plan.Count > 0)
+                {
+                    highsHoch[(h.Kriterium!.Value, hoch)] = h.Plan;
+                }
+
+                continue;
+            }
+
             if (h.SchrankeA is int a)
             {
                 untenMitMuss[h.Kriterium!.Value] = a;

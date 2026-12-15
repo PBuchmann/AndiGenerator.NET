@@ -8,7 +8,7 @@ namespace AndiGenerator.Engine.Inseln;
 /// Kriterium des Automodus (MIGRATIONSPLAN Abschnitt 11): die 16 Mannschafts-Kostenarten in derselben Reihenfolge
 /// wie <see cref="Domain.Optionen.MannschaftsKostenart"/>, dazu die Kostenarten des ganzen Plans. Zuletzt
 /// <see cref="HeimkoppelWennMoeglich"/>: Die Kostenart Heimkoppel teilt sich im Automodus in „unbedingt“
-/// (<see cref="Heimkoppel"/>) und „wenn möglich“ (Peter, 12.11.2026); dann <see cref="WechselFenster"/> (Peter, 01.12.2026).
+/// (<see cref="Heimkoppel"/>) und „wenn möglich“ (Peter, 12.11.2026); dann <see cref="WechselFenster"/> (Peter, 01.12.2026) und <see cref="SperrtermineViele"/> (Peter, 15.12.2026).
 /// </summary>
 public enum Kostenkriterium
 {
@@ -21,7 +21,7 @@ public enum Kostenkriterium
     /// <summary>Gleiche Heimtermine erzwingen.</summary>
     GleicheHeimtermine,
 
-    /// <summary>Sperrtermine.</summary>
+    /// <summary>Sperrtermine (seit 15.12.2026 nur von Mannschaften mit wenigen, <see cref="Sperrterminregel"/>).</summary>
     Sperrtermine,
 
     /// <summary>Ausweichtermine.</summary>
@@ -92,4 +92,11 @@ public enum Kostenkriterium
     /// streng 1:1 (wie der Wechsel H/A, steigend), sonst im Fenster.
     /// </summary>
     WechselFenster,
+
+    /// <summary>
+    /// Sperrtermine von Mannschaften mit vielen Sperrterminen (Peter, 15.12.2026, <see cref="Sperrterminregel"/>): Sie zählen als
+    /// Wunsch (Standard B), die übrigen als Pflicht (<see cref="Sperrtermine"/>, Standard A); gesteuert über das Gewicht der
+    /// Kostenart Sperrtermine.
+    /// </summary>
+    SperrtermineViele,
 }

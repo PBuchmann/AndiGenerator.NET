@@ -105,7 +105,8 @@ public sealed class NormalplanungTests : IDisposable
     public void Stufen_der_Kriterien_im_normalen_Modus()
     {
         Assert.Equal(Stufe.A, Planprobleme.StufeVon(Kostenkriterium.Pflichtspieltage));
-        Assert.Equal(Stufe.B, Planprobleme.StufeVon(Kostenkriterium.Sperrtermine));
+        Assert.Equal(Stufe.A, Planprobleme.StufeVon(Kostenkriterium.Sperrtermine)); // Peter, 15.12.2026
+        Assert.Equal(Stufe.B, Planprobleme.StufeVon(Kostenkriterium.SperrtermineViele));
         Assert.Equal(Stufe.C, Planprobleme.StufeVon(Kostenkriterium.WechselHeimAuswaerts));
     }
 

@@ -63,6 +63,7 @@ public static class Planqualitaet
         Kostenkriterium.LetzterSpieltagUeberlappung => "Überlappung letzter Spieltag",
         Kostenkriterium.Heimkoppel => "Heimkoppel unbedingt",
         Kostenkriterium.HeimkoppelWennMoeglich => "Heimkoppel wenn möglich",
+        Kostenkriterium.SperrtermineViele => "Sperrtermine (viele)",
         _ => Gewichtungsanzeige.Name((MannschaftsKostenart)(int)k),
     };
 
@@ -90,6 +91,13 @@ public static class Planqualitaet
                 continue;
             }
 
+            // Sperrtermine von Mannschaften mit vielen nur, wenn es solche Mannschaften gibt (Peter, 15.12.2026).
+            if (k == Kostenkriterium.SperrtermineViele
+                && (!bewertung.SichtbareKostenarten.Contains(MannschaftsKostenart.Sperrtermine) || bewertung.Zusatz?.VieleSperrtermine?.Any(v => v) != true))
+            {
+                continue;
+            }
+
             yield return Kriterium(bewertung, string.Create(CultureInfo.InvariantCulture, $"{stufe}{nummer++}"), k);
         }
     }
@@ -111,6 +119,7 @@ public static class Planqualitaet
             : Kostenart(bewertung, stufe, MannschaftsKostenart.AbstandHeimAuswaerts) with { Kriterium = k },
         Kostenkriterium.Heimkoppel or Kostenkriterium.HeimkoppelWennMoeglich => Koppel(bewertung, stufe, k),
         Kostenkriterium.WechselFenster => Fenster(bewertung, stufe),
+        Kostenkriterium.Sperrtermine or Kostenkriterium.SperrtermineViele => Kostenart(bewertung, stufe, MannschaftsKostenart.Sperrtermine, t => Viele(bewertung, t) == (k == Kostenkriterium.SperrtermineViele)) with { Kriterium = k, Name = Name(k) },
         _ => Kostenart(bewertung, stufe, (MannschaftsKostenart)(int)k) with { Kriterium = k },
     };
 
@@ -158,14 +167,17 @@ public static class Planqualitaet
     private static Qualitaetskriterium HarterFehler(string name, double kosten) =>
         new("A1", name, (int)Math.Round(kosten / KostenJeHartemFehler), null, kosten);
 
-    private static Qualitaetskriterium Kostenart(Planbewertung bewertung, string stufe, MannschaftsKostenart art)
+    /// <summary>Ob die Sperrtermine einer Mannschaft als Wunsch zählen (<see cref="Sperrterminregel"/>).</summary>
+    private static bool Viele(Planbewertung bewertung, int t) => bewertung.Zusatz?.VieleSperrtermine is { } v && t < v.Count && v[t];
+
+    private static Qualitaetskriterium Kostenart(Planbewertung bewertung, string stufe, MannschaftsKostenart art, Func<int, bool>? mannschaft = null)
     {
         int anzahl = 0;
         int gesamtzahl = 0;
         bool mitAnzahl = false;
         bool mitGesamtzahl = false;
         double kosten = 0;
-        foreach (Kostenzelle zelle in bewertung.Mannschaften.Select(m => m.JeKostenart[(int)art]))
+        foreach (Kostenzelle zelle in bewertung.Mannschaften.Where((_, t) => mannschaft?.Invoke(t) != false).Select(m => m.JeKostenart[(int)art]))
         {
             if (zelle.Anzahl >= 0)
             {
