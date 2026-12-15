@@ -246,6 +246,12 @@ public sealed partial class Ligaschranke
             m.Preis(c, f);
         }
 
+        // Höchstens so viele Rechnungen gleichzeitig, wie der Rechner trägt (Rechnerausstattung); abgebrochen beim Warten: nichts bewiesen.
+        if (!Highsauslastung.PlatzNehmen(aufhoeren))
+        {
+            return (0, null, null, false);
+        }
+
         Highsauslastung.Beginnt();
         Schrankenloesung l;
         try
@@ -255,6 +261,7 @@ public sealed partial class Ligaschranke
         finally
         {
             Highsauslastung.Endet();
+            Highsauslastung.Freigeben();
         }
 
         int schranke = double.IsFinite(l.Schranke) ? Math.Max(0, (int)Math.Ceiling(l.Schranke - 1e-6)) : 0;
@@ -289,12 +296,15 @@ public sealed partial class Ligaschranke
         _ => k.ToString(),
     };
 
-    /// <summary>Löst mehrere Ziele gleichzeitig, jedes auf seiner Kopie des Modells (HiGHS rechnet je Lauf auf einem Kern).</summary>
-    private static (int Schranke, int? Gefunden, double[]? Werte, bool Unloesbar)[] Parallel(Ganzzahlmodell[] kopien, List<List<(int Spalte, double Faktor)>> ziele, ISchrankenloeser loeser, TimeSpan zeit, Func<bool>? aufhoeren = null, double[]? start = null, Laufzeitregel? regel = null)
+    /// <summary>
+    /// Löst mehrere Ziele gleichzeitig, jedes auf seiner Kopie des Modells (HiGHS rechnet je Lauf auf einem Kern). Die Kopie entsteht
+    /// erst, wenn ihr Lauf beginnt (Peter, 15.12.2026: neun Kopien auf einmal hielten bei R07 rund 250 MB, obwohl nur zwei rechneten).
+    /// </summary>
+    private static (int Schranke, int? Gefunden, double[]? Werte, bool Unloesbar)[] Parallel(Func<int, Ganzzahlmodell> kopie, List<List<(int Spalte, double Faktor)>> ziele, ISchrankenloeser loeser, TimeSpan zeit, Func<bool>? aufhoeren = null, double[]? start = null, Laufzeitregel? regel = null)
     {
         var ergebnis = new (int Schranke, int? Gefunden, double[]? Werte, bool Unloesbar)[ziele.Count];
-        var optionen = new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount - 1) };
-        System.Threading.Tasks.Parallel.For(0, ziele.Count, optionen, i => ergebnis[i] = Minimieren(kopien[i], ziele[i], loeser, zeit, start, aufhoeren, regel));
+        var optionen = new ParallelOptions { MaxDegreeOfParallelism = Rechnerausstattung.HighsGleichzeitig };
+        System.Threading.Tasks.Parallel.For(0, ziele.Count, optionen, i => ergebnis[i] = Minimieren(kopie(i), ziele[i], loeser, zeit, start, aufhoeren, regel));
         return ergebnis;
     }
 
@@ -515,7 +525,7 @@ public sealed partial class Ligaschranke
             // und fand in der Zeit oft nur schlechte Pläne (Verbandsoberliga: A 72 statt 10, nicht bewiesen).
             double[]? vomPlan = VomPlan();
             double[]? stufenstart = new[] { vomPlan, beste }.OfType<double[]>().Where(w => w.Length == modell.Spalten).MinBy(w => Wert(ziel, w));
-            if (stufe == "B" && ziel.Count > 0 && Environment.ProcessorCount >= FruehAb && aufhoeren?.Invoke() != true)
+            if (stufe == "B" && ziel.Count > 0 && Rechnerausstattung.HighsGleichzeitig >= FruehAb - 1 && aufhoeren?.Invoke() != true)
             {
                 Ganzzahlmodell frueh = modell.Kopie();
                 List<(int Spalte, double Faktor)> zielB = ziel;
@@ -534,7 +544,7 @@ public sealed partial class Ligaschranke
                 int[] index = Enumerable.Range(0, einzelne.Count).Where(i => einzelne[i].Stufe[0] == stufe[0]).ToArray();
                 List<List<(int Spalte, double Faktor)>> alleine = index.Select(i => Zusammenfassen(einzelne[i].Ziel)).ToList();
                 Ganzzahlmodell? leicht = stufe[0] == 'B' ? Leicht() : null;
-                Ganzzahlmodell[] kopien = index.Select(i => leicht is not null && !Schwer(einzelne[i].Kriterium!.Value) ? leicht.Kopie() : modell.Kopie()).ToArray();
+                Ganzzahlmodell Kopie(int j) => leicht is not null && !Schwer(einzelne[index[j]].Kriterium!.Value) ? leicht.Kopie() : modell.Kopie();
                 if (stufe[0] == 'B')
                 {
                     mitA = modell.Kopie();
@@ -556,7 +566,7 @@ public sealed partial class Ligaschranke
                     }
                 }
 
-                (int Schranke, int? Gefunden, double[]? Werte, bool Unloesbar)[] gerechnet = Parallel([.. offen.Select(j => kopien[j])], [.. offen.Select(j => alleine[j])], loeser, zeit, aufhoeren, stufenstart, laufzeit);
+                (int Schranke, int? Gefunden, double[]? Werte, bool Unloesbar)[] gerechnet = Parallel(o => Kopie(offen[o]), [.. offen.Select(j => alleine[j])], loeser, zeit, aufhoeren, stufenstart, laufzeit);
                 for (int j = 0; j < offen.Count; j++)
                 {
                     ergebnisse[offen[j]] = gerechnet[j];
@@ -601,7 +611,7 @@ public sealed partial class Ligaschranke
                     double[]? leichtSumme = Minimieren(mitALeicht, summeLeicht, loeser, zeit, leichtStart, aufhoeren, laufzeit).Werte ?? leichtStart;
                     List<double[]> leichtePlaene = [.. leichtAlternativen.Select(e => e.Werte), .. leichtSumme is null ? Array.Empty<double[]>() : [leichtSumme]];
                     var ergaenzt = new double[]?[leichtePlaene.Count];
-                    var optionen = new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount - 1) };
+                    var optionen = new ParallelOptions { MaxDegreeOfParallelism = Rechnerausstattung.HighsGleichzeitig };
                     System.Threading.Tasks.Parallel.For(0, ergaenzt.Length, optionen, j => ergaenzt[j] = Ergaenzen(leichtePlaene[j]));
                     for (int j = 0; j < leichtAlternativen.Count; j++)
                     {
@@ -976,7 +986,7 @@ public sealed partial class Ligaschranke
         }
 
         var ergebnis = new (int Schranke, int? Gefunden, double[]? Werte, bool Unloesbar)[kandidaten.Count];
-        var optionen = new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount - 1) };
+        var optionen = new ParallelOptions { MaxDegreeOfParallelism = Rechnerausstattung.HighsGleichzeitig };
         System.Threading.Tasks.Parallel.For(0, kandidaten.Count, optionen, j =>
             ergebnis[j] = Minimieren(kandidaten[j].Modell, summe, loeser, zeit, kandidaten[j].Start, aufhoeren, laufzeit));
         return kandidaten.Select((k, j) => (k.Index, ergebnis[j].Werte ?? k.Start)).ToList();
@@ -1024,8 +1034,7 @@ public sealed partial class Ligaschranke
         }
 
         var mitVerstoss = ziele.Where(z => Wert(z.Ziel, start) > 0.5).ToList();
-        Ganzzahlmodell[] kopien = [.. mitVerstoss.Select(_ => modell.Kopie())];
-        (int Schranke, int? Gefunden, double[]? Werte, bool Unloesbar)[] ergebnisse = Parallel(kopien, [.. mitVerstoss.Select(z => z.Ziel)], loeser, zeit, aufhoeren, start);
+        (int Schranke, int? Gefunden, double[]? Werte, bool Unloesbar)[] ergebnisse = Parallel(_ => modell.Kopie(), [.. mitVerstoss.Select(z => z.Ziel)], loeser, zeit, aufhoeren, start);
         return [.. mitVerstoss.Select((z, i) => new Kriteriumsprobe(
             z.Kriterium,
             (int)Math.Round(Wert(z.Ziel, start)),
@@ -1066,13 +1075,12 @@ public sealed partial class Ligaschranke
             gewicht = Math.Max(1, gewicht / 2);
         }
 
-        Ganzzahlmodell[] kopien = c.Select(_ => modell.Kopie()).ToArray();
         Ganzzahlmodell feinModell = modell.Kopie();
         var uhr = Stopwatch.StartNew();
         double[] plan = beste;
         (int Schranke, int? Gefunden, double[]? Werte, bool Unloesbar)[] werte = [];
         System.Threading.Tasks.Parallel.Invoke(
-            () => werte = Parallel(kopien, c.Select(e => e.Ziel).ToList(), loeser, zeit, aufhoeren),
+            () => werte = Parallel(_ => modell.Kopie(), c.Select(e => e.Ziel).ToList(), loeser, zeit, aufhoeren),
             () => plan = Feinschliff(feinModell, Zusammenfassen(fein), beste, loeser, zeit));
         hinweise.Add("Startplan zusätzlich verbessert in: " + string.Join(", ", c.Select(e => e.Kriterium).Where(k => k is not (Kostenkriterium.AbstandHeimAuswaerts or Kostenkriterium.Setzliste))) + ".");
         List<Schrankenstufe> stufen = c.Select((e, i) => new Schrankenstufe(
