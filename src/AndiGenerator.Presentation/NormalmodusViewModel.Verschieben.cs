@@ -337,13 +337,20 @@ public sealed partial class NormalmodusViewModel
     }
 
     /// <summary>
-    /// Kann-Kriterien so hoch wie möglich (Peter, 15.12.2026; <see cref="Variantensuche.Hochstufbar"/>): erst als Pflicht – wenn
-    /// HiGHS „Pflicht + Kriterium“ die übrige Pflicht nicht verschlechtert –, sonst als Wunsch, wenn „Wunsch + Kriterium“ Pflicht
-    /// und übrige Wünsche nicht verschlechtert. Das Kriterium selbst darf dabei nicht schlechter werden als jetzt.
+    /// Kann-Kriterien so hoch wie möglich (Peter, 15.12.2026; <see cref="Variantensuche.Hochstufbar"/>), nur in einfachen Klassen
+    /// (strenge Wechselregel; schwere Klassen versuchen stattdessen Grenzen, <see cref="GrenzversuchSchritt"/>): erst als Pflicht,
+    /// sonst als Wunsch – wenn der Plan von HiGHS die übrige Pflicht nicht verschlechtert und die Wünsche höchstens um die
+    /// <see cref="Wunschtoleranz"/> steigen. Das Kriterium selbst darf dabei nicht schlechter werden als jetzt.
     /// </summary>
     private void HochstufenPruefen(Plansitzung s, Dictionary<Kostenkriterium, Verschiebevorschlag> ergebnis, int aJetzt, int bJetzt)
     {
         static int Summe(IEnumerable<Kostenkriterium> ks, IReadOnlyDictionary<Kostenkriterium, int> w) => ks.Sum(j => w.GetValueOrDefault(j));
+        if (Wechselregeln.Wirksam(s.Staffel) != Wechselregel.Streng)
+        {
+            return;
+        }
+
+        int erlaubt = bJetzt + Wunschtoleranz(bJetzt);
         foreach (Kostenkriterium k in Variantensuche.Hochstufbar.Where(k => basisEinteilung.StufeVon(k) == Stufe.C))
         {
             int vorher = saisonAnzahlen.GetValueOrDefault(k);
@@ -353,9 +360,10 @@ public sealed partial class NormalmodusViewModel
             }
 
             int nachA = a.Werte.GetValueOrDefault(k);
-            if (a.Harte <= saisonHarte && Summe(basisEinteilung.A, a.Werte) + a.Harte <= aJetzt && nachA <= vorher)
+            int wuenscheA = Summe(basisEinteilung.B, a.Werte);
+            if (a.Harte <= saisonHarte && Summe(basisEinteilung.A, a.Werte) + a.Harte <= aJetzt && wuenscheA <= erlaubt && nachA <= vorher)
             {
-                ergebnis[k] = new Verschiebevorschlag(true, string.Create(Deutsch, $"Zur Pflicht machen – geht ohne Nachteil bei der Pflicht: {vorher} → {nachA}.")) { Ziel = Stufe.A };
+                ergebnis[k] = new Verschiebevorschlag(true, string.Create(Deutsch, $"Zur Pflicht machen – {vorher} → {nachA}, Pflicht nicht schlechter, Wünsche {bJetzt} → {wuenscheA}.")) { Ziel = Stufe.A };
                 continue;
             }
 
@@ -365,9 +373,10 @@ public sealed partial class NormalmodusViewModel
             }
 
             int nachB = b.Werte.GetValueOrDefault(k);
-            if (b.Harte <= saisonHarte && Summe(basisEinteilung.A, b.Werte) + b.Harte <= aJetzt && Summe(basisEinteilung.B, b.Werte) <= bJetzt && nachB <= vorher)
+            int wuenscheB = Summe(basisEinteilung.B, b.Werte);
+            if (b.Harte <= saisonHarte && Summe(basisEinteilung.A, b.Werte) + b.Harte <= aJetzt && wuenscheB <= erlaubt && nachB <= vorher)
             {
-                ergebnis[k] = new Verschiebevorschlag(true, string.Create(Deutsch, $"Zum Wunsch machen – geht ohne Nachteil bei Pflicht und Wünschen: {vorher} → {nachB}.")) { Ziel = Stufe.B };
+                ergebnis[k] = new Verschiebevorschlag(true, string.Create(Deutsch, $"Zum Wunsch machen – {vorher} → {nachB}, Pflicht nicht schlechter, Wünsche {bJetzt} → {wuenscheB}.")) { Ziel = Stufe.B };
             }
         }
     }

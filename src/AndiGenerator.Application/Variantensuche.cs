@@ -314,7 +314,8 @@ public sealed class Variantensuche : IDisposable
         {
             // Kann-Kriterien so hoch wie möglich (Peter, 15.12.2026): als Pflicht und als Wunsch versuchen. Sie kommen vor den
             // B-Kriterien dran – sonst begannen sie bei wenigen Kernen erst nach HighsHoechstens und endeten sofort ohne Plan.
-            foreach (Kostenkriterium k in Hochstufbar.Where(k => basis.StufeVon(k) == Stufe.C))
+            // Nur in einfachen Klassen (strenge Wechselregel); schwere versuchen im normalen Modus Grenzen.
+            foreach (Kostenkriterium k in Hochstufbar.Where(k => basis.StufeVon(k) == Stufe.C && Wechselregeln.Wirksam(staffel) == Wechselregel.Streng))
             {
                 szenarien.Add((k, basis.Einstufen(k, Stufe.A).Vervollstaendigt(), Stufe.A));
                 szenarien.Add((k, basis.Einstufen(k, Stufe.B).Vervollstaendigt(), Stufe.B));

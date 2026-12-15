@@ -408,6 +408,7 @@ public sealed partial class NormalmodusViewModel
             automatischVerschoben.Clear();
             highsHoch.Clear();
             hochBewertet.Clear();
+            GrenzversuchVergessen(beenden: false);
             schranke = (null, null, string.Empty);
         }
 
@@ -555,6 +556,7 @@ public sealed partial class NormalmodusViewModel
             VariantenBilden(s, st);
         }
 
+        GrenzversuchSchritt(s, st);
         VonAlleinVerlaengern(laufend, st);
         if (fertig)
         {

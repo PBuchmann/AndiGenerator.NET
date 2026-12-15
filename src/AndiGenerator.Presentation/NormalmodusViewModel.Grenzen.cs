@@ -53,6 +53,8 @@ public sealed partial class NormalmodusViewModel
     {
         if (gewaehlteArt is Kostenkriterium k)
         {
+            // Eine Grenze von Hand beendet den Grenzversuch des Programms (Peter, 15.12.2026).
+            grenzversuchFertig = true;
             GrenzeSetzen(k, int.TryParse(GrenzeEingabe.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out int wert) ? wert : null);
         }
     });
