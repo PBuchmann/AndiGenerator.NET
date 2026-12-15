@@ -217,10 +217,11 @@ public sealed partial class NormalmodusViewModel
     /// <summary>Holt einen Wert, der angibt, ob es schon Varianten gibt.</summary>
     public bool HatVarianten => Varianten.Count > 0;
 
-    /// <summary>Die Einteilung einer Staffel im normalen Modus: die gespeicherte, ohne sie die des normalen Modus.</summary>
-    private static Stufeneinteilung Normaleinteilung(Staffel staffel) => string.IsNullOrWhiteSpace(staffel.Kriterienstufen)
-        ? Stufeneinteilung.Normalmodus.Vervollstaendigt()
-        : Stufeneinteilung.AusText(staffel.Kriterienstufen).Vervollstaendigt();
+    /// <summary>
+    /// Die Einteilung einer Staffel im normalen Modus: die gespeicherte, ohne sie die des normalen Modus mit dem Heim/Auswärts-Wechsel
+    /// dort, wo ihn die Wechselregel der Klasse hinstellt (<see cref="Stufeneinteilung.FuerStaffel"/>).
+    /// </summary>
+    private static Stufeneinteilung Normaleinteilung(Staffel staffel) => Stufeneinteilung.FuerStaffel(staffel);
 
     private static bool Besser((int Harte, int A, int B, int C) a, (int Harte, int A, int B, int C) b) => a.CompareTo(b) < 0;
 

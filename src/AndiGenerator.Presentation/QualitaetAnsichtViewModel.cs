@@ -165,6 +165,39 @@ public sealed class QualitaetAnsichtViewModel : AnsichtViewModel
     /// <summary>Holt einen Wert, der angibt, ob ein Grund für die fehlende Spalte „Bestmöglich“ gezeigt wird.</summary>
     public bool HatSchrankeHinweis => SchrankeHinweis.Length > 0;
 
+    /// <summary>Holt oder setzt die Wechselregel als Index (0 automatisch, 1 streng, 2 im Fenster); gespeichert mit der Einteilung.</summary>
+    public int WechselregelIndex
+    {
+        get => (int)Hauptfenster.Einteilung.Wechsel;
+        set
+        {
+            if (value is >= 0 and <= 2 && value != (int)Hauptfenster.Einteilung.Wechsel)
+            {
+                _ = Hauptfenster.WechselregelSetzenAsync((Wechselregel)value);
+            }
+        }
+    }
+
+    /// <summary>Holt, welche Regel gilt und warum, z. B. „Es gilt streng 1:1 – keine Mannschaft hat Koppeltermine.“.</summary>
+    public string WechselregelText
+    {
+        get
+        {
+            if (Hauptfenster.Sitzung is not Plansitzung s)
+            {
+                return string.Empty;
+            }
+
+            (Wechselregel klasse, string grund) = Wechselregeln.NachKlasse(s.Staffel);
+            Wechselregel regel = Wechselregeln.Wirksam(s.Staffel);
+            string wie = regel == Wechselregel.Streng ? "streng 1:1" : "im Fenster";
+            string vorschlag = klasse == Wechselregel.Streng ? "streng" : "im Fenster";
+            return Hauptfenster.Einteilung.Wechsel == Wechselregel.Automatisch
+                ? $"Es gilt {wie} – {grund}."
+                : $"Es gilt {wie} (gewählt; nach der Klasse wäre es „{vorschlag}“ – {grund}).";
+        }
+    }
+
     /// <summary>
     /// Holt die gezogene Zeile, wie sie am Mauszeiger hängt (mit der Stufe, die sie beim Ablegen bekäme); <c>null</c>,
     /// solange nicht gezogen wird. In der Tabelle steht an ihrer Stelle eine Lücke.
@@ -273,6 +306,8 @@ public sealed class QualitaetAnsichtViewModel : AnsichtViewModel
         letzter = stand;
         ZeigtKosten = !Hauptfenster.Automodus;
         Bearbeitbar = Hauptfenster.Automodus;
+        OnPropertyChanged(nameof(WechselregelIndex));
+        OnPropertyChanged(nameof(WechselregelText));
         if (stand is null)
         {
             Zeilen = [];

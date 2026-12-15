@@ -266,6 +266,9 @@ public sealed partial class NormalmodusViewModel
         OnPropertyChanged(nameof(ArtwahlErklaerung));
         OnPropertyChanged(nameof(HatArtwahlErklaerung));
         OnPropertyChanged(nameof(VerringernHinweis));
+        OnPropertyChanged(nameof(IstWechselGewaehlt));
+        OnPropertyChanged(nameof(WechselregelIndex));
+        OnPropertyChanged(nameof(WechselregelText));
     }
 
     /// <summary>

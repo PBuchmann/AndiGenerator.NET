@@ -27,6 +27,9 @@ internal sealed partial class RefPlan
 
     public string Name { get; private set; } = string.Empty;
 
+    /// <summary>Gets die wirksame Wechselregel der Staffel (<see cref="Inseln.Wechselregeln.Wirksam"/>; Peter, 14.12.2026).</summary>
+    public Inseln.Wechselregel Wechselregel { get; private set; } = Inseln.Wechselregel.Fenster;
+
     public double Beginn { get; private set; }
 
     public double Ende { get; private set; }
@@ -225,6 +228,7 @@ internal sealed partial class RefPlan
         Beginn = staffel.Beginn is DateOnly von ? DelphiDatum.Wert(von) : 0;
         Ende = staffel.Ende is DateOnly bis ? DelphiDatum.Wert(bis) : 0;
         Name = staffel.Name;
+        Wechselregel = Inseln.Wechselregeln.Wirksam(staffel);
 
         foreach (Mannschaft quelle in staffel.Mannschaften)
         {

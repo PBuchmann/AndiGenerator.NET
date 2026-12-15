@@ -173,7 +173,7 @@ public static class Planprobleme
         Kostenkriterium.SechzigKilometerRegel => $"Bei vielen Mannschaften verstößt ein Spiel gegen die 60-km-Regel ({n}×)",
         Kostenkriterium.UngleichHeimAuswaerts => "Viele Mannschaften haben ungleich viele Heim- und Auswärtsspiele",
         Kostenkriterium.WechselHeimAuswaerts => "Bei vielen Mannschaften wechseln Heim- und Auswärtsspiele unregelmäßig (mehrmals hintereinander zu Hause oder auswärts)",
-        Kostenkriterium.WechselFenster => $"Bei vielen Mannschaften wechseln Heim und Auswärts unregelmäßig ({n} Verstöße in fünf Wochen)",
+        Kostenkriterium.WechselFenster => $"Bei vielen Mannschaften wechseln Heim und Auswärts unregelmäßig ({n} Verstöße)",
         Kostenkriterium.AbstandHeimAuswaerts => $"Bei vielen Mannschaften liegen Hin- und Rückspiel ungleich weit auseinander ({n}×)",
         Kostenkriterium.DreiTageAbstand => $"Viele Mannschaften spielen zweimal innerhalb von drei Tagen ({n}×)",
         Kostenkriterium.ZweiSpieleProWoche => $"Viele Mannschaften spielen zweimal in einer Woche ({n}×)",

@@ -248,18 +248,23 @@ public sealed class LigaschrankeTests
     }
 
     /// <summary>
-    /// Heim/Auswärts-Wechsel im Fenster (Peter, 01.12.2026): Das Modell zählt ihn genau wie die Bewertung (Überschuss über 1 im
-    /// Fenster von fünf Kalenderwochen, gekoppelte Spiele als ein Termin) – höchstens weniger, sonst wäre die Grenze von HiGHS falsch. Die
-    /// Verbandsoberliga hat ein Koppelwochenende mit vier Heimspielen, dort zählt das Modell eins weniger (wie beim Wechsel H/A).
+    /// Heim/Auswärts-Wechsel nach beiden Regeln (Peter, 01. und 14.12.2026): Das Modell zählt ihn genau wie die Bewertung (streng
+    /// steigend, im Fenster der Überschuss über 1 in fünf Kalenderwochen; gekoppelte Spiele als ein Termin) – höchstens weniger, sonst
+    /// wäre die Grenze von HiGHS falsch. Die Verbandsoberliga hat ein Koppelwochenende mit vier Heimspielen, dort zählt das Modell
+    /// nach beiden Regeln eins weniger.
     /// </summary>
     /// <param name="datei">Die Staffel mit Plan.</param>
+    /// <param name="regel">Die Wechselregel (Peter, 14.12.2026: streng oder im Fenster).</param>
     /// <param name="weniger">So viel zählt das Modell weniger.</param>
     [HighsTheory]
-    [InlineData("R16_Bezirksoberliga_Rheinhessen_Nord (1).xml", 0)]
-    [InlineData("R21_Verbandsoberliga (1).xml", 1)]
-    public void Wechsel_im_Fenster_im_Modell_wie_in_der_Bewertung(string datei, int weniger)
+    [InlineData("R16_Bezirksoberliga_Rheinhessen_Nord (1).xml", Wechselregel.Fenster, 0)]
+    [InlineData("R21_Verbandsoberliga (1).xml", Wechselregel.Fenster, 1)]
+    [InlineData("R16_Bezirksoberliga_Rheinhessen_Nord (1).xml", Wechselregel.Streng, 0)]
+    [InlineData("R21_Verbandsoberliga (1).xml", Wechselregel.Streng, 1)]
+    public void Wechsel_im_Fenster_im_Modell_wie_in_der_Bewertung(string datei, Wechselregel regel, int weniger)
     {
         Staffel staffel = Laden(datei, mitPlan: true);
+        staffel = staffel with { Kriterienstufen = (Stufeneinteilung.AusText(staffel.Kriterienstufen) with { Wechsel = regel }).Text() };
         Planbewertung b = Referenzbewertung.Bewerten(staffel, Berechnungsoptionen.Standard);
         int echt = (int)Stufeneinteilung.Anzahlen(b).Anzahl[(int)Kostenkriterium.WechselFenster];
 

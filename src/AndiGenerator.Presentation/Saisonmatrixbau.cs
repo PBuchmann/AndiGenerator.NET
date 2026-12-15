@@ -197,7 +197,8 @@ public static class Saisonmatrixbau
 
     /// <summary>
     /// Das Kriterium einer Fundstelle: Die Doppel des Wechsels H/A (ersetzt, Peter, 30.11. und 01.12.2026) zählen als
-    /// <see cref="Kostenkriterium.WechselFenster"/> – jedes Doppel ist ein Verstoß im Fenster (außer nach vier Wochen Pause und mehr).
+    /// <see cref="Kostenkriterium.WechselFenster"/> – jedes Doppel ist ein Verstoß, streng wie im Fenster (dort außer nach vier
+    /// Wochen Pause und mehr).
     /// </summary>
     private static Kostenkriterium Kriterium(Fundstelle f) => f.Art == Domain.Optionen.MannschaftsKostenart.WechselHeimAuswaerts
         ? Kostenkriterium.WechselFenster

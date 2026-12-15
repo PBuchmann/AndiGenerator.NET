@@ -88,7 +88,8 @@ public enum Kostenkriterium
     /// Heim/Auswärts-Wechsel im Fenster (nur Automodus, Peter, 01.12.2026; ersetzt in den Stufen den Wechsel H/A und die
     /// „Serie über 3“ vom 30.11.2026, gespeichert noch als <c>LangeSerie</c> lesbar): Heimtermine +1, Auswärtstermine −1, je Woche
     /// der Überschuss über 1 im schlechtesten Fenster von höchstens fünf Kalenderwochen, das mit ihr endet (<c>KernPlan.WechselFenster</c>);
-    /// gesteuert über das Gewicht von Wechsel H/A.
+    /// gesteuert über das Gewicht von Wechsel H/A. Seit 14.12.2026 zählt es nach der <see cref="Wechselregel"/>: in einfachen Klassen
+    /// streng 1:1 (wie der Wechsel H/A, steigend), sonst im Fenster.
     /// </summary>
     WechselFenster,
 }

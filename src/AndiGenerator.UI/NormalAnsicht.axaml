@@ -440,6 +440,17 @@
               <Button Content="Alle zeigen" Command="{Binding Normal.ArtSchliessenCommand}" />
             </StackPanel>
             <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Margin="0,6,0,0" Spacing="4">
+              <!-- Wechselregel (Peter, 14.12.2026): streng 1:1 oder im Fenster, automatisch nach der Klasse -->
+              <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding Normal.IstWechselGewaehlt}">
+                <TextBlock Text="Regel" FontSize="13" VerticalAlignment="Center" />
+                <ComboBox SelectedIndex="{Binding Normal.WechselregelIndex}" MinWidth="170" VerticalAlignment="Center"
+                          ToolTip.Tip="Streng: Heim und Auswärts wechseln 1:1. Im Fenster: für Klassen mit vielen Koppelterminen. Automatisch wählt nach der Klasse. Die Wahl wird mit der Staffel gespeichert; beim Rechnen beginnt die Planung neu.">
+                  <ComboBoxItem Content="Automatisch" />
+                  <ComboBoxItem Content="Streng (1:1)" />
+                  <ComboBoxItem Content="Im Fenster" />
+                </ComboBox>
+              </StackPanel>
+              <TextBlock Text="{Binding Normal.WechselregelText}" FontSize="13" Foreground="{StaticResource Tinte2}" TextWrapping="Wrap" IsVisible="{Binding Normal.IstWechselGewaehlt}" />
               <TextBlock Text="{Binding Normal.GrenzeMeldung}" FontSize="13" Foreground="{StaticResource Tinte2}" TextWrapping="Wrap" IsVisible="{Binding Normal.HatGrenzeMeldung}" />
               <TextBlock Text="{Binding Normal.ArtwahlErklaerung}" FontSize="13" Foreground="{StaticResource Tinte2}"
                          TextWrapping="Wrap" IsVisible="{Binding Normal.HatArtwahlErklaerung}" />

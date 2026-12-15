@@ -208,6 +208,17 @@
                    Foreground="{Binding PflichtErfuellt, Converter={x:Static ui:Konverter.PflichtFarbe}}" />
       </StackPanel>
     </Border>
+    <!-- Automodus: die Wechselregel (Peter, 14.12.2026) – streng 1:1 oder im Fenster, automatisch nach der Klasse -->
+    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="2,0,0,10" IsVisible="{Binding Bearbeitbar}">
+      <TextBlock Text="Heim-/Auswärtswechsel:" FontSize="12" VerticalAlignment="Center" />
+      <ComboBox SelectedIndex="{Binding WechselregelIndex}" MinWidth="160" VerticalAlignment="Center"
+                ToolTip.Tip="Streng: Heim und Auswärts wechseln 1:1. Im Fenster: höchstens ein Termin mehr von einer Art in fünf Wochen – für Klassen mit vielen Koppelterminen. Automatisch wählt nach der Klasse.">
+        <ComboBoxItem Content="Automatisch" />
+        <ComboBoxItem Content="Streng (1:1)" />
+        <ComboBoxItem Content="Im Fenster" />
+      </ComboBox>
+      <TextBlock Text="{Binding WechselregelText}" FontSize="11" Foreground="{StaticResource Tinte2}" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="640" />
+    </StackPanel>
     <!-- Automodus: warum es keine Spalte „Bestmöglich“ gibt (z. B. nur Rückrunde geplant) -->
     <TextBlock DockPanel.Dock="Top" Text="{Binding SchrankeHinweis}" IsVisible="{Binding HatSchrankeHinweis}" Classes="klein" FontSize="11"
                Foreground="{StaticResource Tinte2}" TextWrapping="Wrap" Margin="2,0,0,10" />

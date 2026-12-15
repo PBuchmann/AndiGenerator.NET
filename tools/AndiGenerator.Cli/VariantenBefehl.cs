@@ -211,7 +211,7 @@ internal static class VariantenBefehl
         }
 
         Planbewertung bewertung = Referenzbewertung.Bewerten(staffel with { BestehenderSpielplan = spiele }, optionen);
-        Stufenwert stufen = Stufeneinteilung.AusText(staffel.Kriterienstufen).Zaehlen(bewertung);
+        Stufenwert stufen = Stufeneinteilung.FuerStaffel(staffel).Zaehlen(bewertung);
         string gesamt = bewertung.Gesamtkosten.ToString(CultureInfo.InvariantCulture);
         double sekundenGesamt = uhr.Elapsed.TotalSeconds;
 

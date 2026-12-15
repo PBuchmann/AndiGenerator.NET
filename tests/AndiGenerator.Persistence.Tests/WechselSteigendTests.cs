@@ -56,7 +56,11 @@ public sealed class WechselSteigendTests
         Assert.Equal(steigend - einfach, b.Zusatz!.Wechselzuschlag!.Sum());
         (double[] anzahl, _) = Stufeneinteilung.Anzahlen(b);
         Assert.Equal(0, anzahl[(int)Kostenkriterium.WechselHeimAuswaerts]);
-        Assert.Equal(fenster, anzahl[(int)Kostenkriterium.WechselFenster]);
+        Assert.Equal(Wechselregel.Streng, Wechselregeln.Wirksam(staffel)); // keine Koppeltermine: streng (Peter, 14.12.2026)
+        Assert.Equal(steigend, anzahl[(int)Kostenkriterium.WechselFenster]);
+        Staffel imFenster = staffel with { Kriterienstufen = (Stufeneinteilung.Standard with { Wechsel = Wechselregel.Fenster }).Text() };
+        (double[] fensterAnzahl, _) = Stufeneinteilung.Anzahlen(Referenzbewertung.Bewerten(imFenster, Berechnungsoptionen.Standard));
+        Assert.Equal(fenster, fensterAnzahl[(int)Kostenkriterium.WechselFenster]);
     }
 
     /// <summary>Die Fensterzählung nachgerechnet (ohne Koppeln): je Kalenderwoche der Überschuss über 1 in ihrer Richtung, Fenster fünf Wochen.</summary>
@@ -92,6 +96,45 @@ public sealed class WechselSteigendTests
         Assert.Same(gelesen, gelesen.Einstufen(Kostenkriterium.WechselHeimAuswaerts, Stufe.A));
         Assert.DoesNotContain("WechselHeimAuswaerts", Stufeneinteilung.Standard.Vervollstaendigt().Text(), StringComparison.Ordinal);
         Assert.DoesNotContain("Bilanz", Stufeneinteilung.Standard.Text(), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Die Wechselregel nach der Klasse (Peter, 14.12.2026): streng, solange höchstens ein Viertel der Mannschaften Koppeltermine
+    /// hat, sonst im Fenster; der Heim/Auswärts-Wechsel steht in beiden Fällen vorn in C.
+    /// </summary>
+    /// <param name="datei">Die Staffel.</param>
+    /// <param name="regel">Die erwartete Regel.</param>
+    [Theory]
+    [InlineData("R04_1__Kreisklasse_Gruppe_A (1).xml", Wechselregel.Streng)]
+    [InlineData("R22_Verbandsliga_Rheinland_Süd-West.xml", Wechselregel.Streng)]
+    [InlineData("R21_Verbandsoberliga (1).xml", Wechselregel.Fenster)]
+    public void Die_Klasse_bestimmt_die_Wechselregel_und_ihren_Platz(string datei, Wechselregel regel)
+    {
+        Staffel staffel = Laden(datei) with { Kriterienstufen = string.Empty };
+
+        Assert.Equal(regel, Wechselregeln.Wirksam(staffel));
+        Stufeneinteilung e = Stufeneinteilung.FuerStaffel(staffel);
+        Assert.Equal(Kostenkriterium.WechselFenster, e.C[0]);
+
+        // Gewählt schlägt die Klasse.
+        Wechselregel andere = regel == Wechselregel.Streng ? Wechselregel.Fenster : Wechselregel.Streng;
+        Assert.Equal(andere, Wechselregeln.Wirksam(staffel with { Kriterienstufen = (e with { Wechsel = andere }).Text() }));
+    }
+
+    [Fact]
+    public void Die_Wechselregel_wird_mit_der_Einteilung_gespeichert()
+    {
+        Stufeneinteilung fenster = Stufeneinteilung.Standard with { Wechsel = Wechselregel.Fenster };
+
+        Assert.EndsWith(";W:Fenster", fenster.Text(), StringComparison.Ordinal);
+        Stufeneinteilung gelesen = Stufeneinteilung.AusText(fenster.Text());
+        Assert.Equal(Wechselregel.Fenster, gelesen.Wechsel);
+        Assert.Equal(fenster.Text(), gelesen.Text());
+        Assert.Equal(Wechselregel.Fenster, gelesen.Einstufen(Kostenkriterium.Sperrtermine, Stufe.A).Wechsel);
+
+        Assert.Equal(Wechselregel.Streng, Stufeneinteilung.AusText((gelesen with { Wechsel = Wechselregel.Streng }).Text()).Wechsel);
+        Assert.DoesNotContain(";W:", Stufeneinteilung.Standard.Text(), StringComparison.Ordinal);
+        Assert.Null(Stufeneinteilung.Lesen("A:Hallenbelegung;W:Quatsch"));
     }
 
     private static int Fenster(List<(DateOnly Tag, int Richtung)> termine)

@@ -51,7 +51,7 @@ public static class Kriteriumserklaerung
         Kostenkriterium.WechselHeimAuswaerts =>
             "Eine Mannschaft spielt mehrmals hintereinander zu Hause oder auswärts; drei in Folge zählen mehr als zwei. Ideal wechseln sich Heim und Auswärts ab – wie ein Schachbrett im Diagramm. Ganz ohne Doppel geht es bei gerader Mannschaftszahl nicht.",
         Kostenkriterium.WechselFenster =>
-            "Heim- und Auswärtsspiele sollen sich abwechseln. Innerhalb von fünf Kalenderwochen darf eine Mannschaft höchstens ein Heim- oder Auswärtsspiel mehr haben als von der anderen Art. Zwei Heimspiele hintereinander zählen 1, drei 3 (1 + 2), auch über eine Pause von drei Wochen hinweg; ein Doppelspieltag zählt als ein Termin. Ganz ohne Doppel geht es bei gerader Mannschaftszahl nicht.",
+            "Heim- und Auswärtsspiele sollen sich abwechseln. Je nach Klasse zählt das Programm streng – jedes zweite Heim- oder Auswärtsspiel in Folge zählt, drei in Folge 3 (1 + 2) – oder, bei vielen Koppelterminen, im Fenster: Innerhalb von fünf Kalenderwochen darf eine Mannschaft höchstens einen Termin mehr von einer Art haben. Gekoppelte Spiele zählen als ein Termin. Ganz ohne Doppel geht es bei gerader Mannschaftszahl nicht.",
         Kostenkriterium.AbstandHeimAuswaerts =>
             "Hin- und Rückspiel gegen einen Gegner liegen weiter oder weniger weit auseinander als bei den übrigen Gegnern der Mannschaft. Ideal ist überall derselbe Abstand – die Rückrunde bringt die Gegner in derselben Reihenfolge wie die Vorrunde. Gezählt wird je Mannschaft die größte Abweichung in Spielen.",
         Kostenkriterium.Setzliste =>

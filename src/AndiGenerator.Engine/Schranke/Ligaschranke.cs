@@ -301,6 +301,12 @@ public sealed partial class Ligaschranke
     private static List<(int Spalte, double Faktor)> Zusammenfassen(IEnumerable<(int Spalte, double Faktor)> eintraege) =>
         eintraege.GroupBy(e => e.Spalte).Select(g => (g.Key, g.Sum(e => e.Faktor))).Where(e => e.Item2 != 0).ToList();
 
+    /// <summary>
+    /// Ob HiGHS ein Kriterium der Stufe C in Proben und Feinschliff auslässt: der strenge Heim/Auswärts-Wechsel (Zustände je
+    /// Spieltag; in 20 s keine Verbesserung, viel Speicher) – ihn glättet der Automodus. Seine Grenze und B bleiben unberührt.
+    /// </summary>
+    private bool ZuSchwerInC(Kostenkriterium k) => k == Kostenkriterium.WechselFenster && d.Wechselregel == Wechselregel.Streng;
+
     /// <summary>Die Kriterien mit Anzahl, die das Modell nicht kennt (legt dabei ihre Hilfsspalten an).</summary>
     private List<Kostenkriterium> Unbekannt() =>
         Enum.GetValues<Kostenkriterium>().Where(k => Stufeneinteilung.HatAnzahl(k) && Ziel(k) is null).ToList();
@@ -988,7 +994,7 @@ public sealed partial class Ligaschranke
         }
 
         var ziele = einteilung.C
-            .Where(Stufeneinteilung.HatAnzahl)
+            .Where(k => Stufeneinteilung.HatAnzahl(k) && !ZuSchwerInC(k))
             .Select(k => (Kriterium: k, Ziel: Ziel(k)))
             .Where(e => e.Ziel is { Count: > 0 })
             .Select(e => (e.Kriterium, Ziel: Zusammenfassen(e.Ziel!)))
@@ -1034,11 +1040,11 @@ public sealed partial class Ligaschranke
     /// </summary>
     private (List<Schrankenstufe> Stufen, double[] Plan) StufeC(Stufeneinteilung einteilung, double[] beste, ISchrankenloeser loeser, TimeSpan zeit)
     {
-        // Der Heim/Auswärts-Wechsel im Fenster ist ohne Zustände je Spieltag leicht genug (Peter, 01.12.2026; der frühere Wechsel H/A
-        // brachte in 20 s keine Verbesserung). Abstand H/A und Setzliste (genau): Ihre Grenzen werden berechnet, der Feinschliff
-        // lässt sie aus.
+        // Der Heim/Auswärts-Wechsel im Fenster ist ohne Zustände je Spieltag leicht genug (Peter, 01.12.2026); der strenge
+        // Wechsel brachte in 20 s keine Verbesserung und bleibt dem Automodus (ZuSchwerInC). Abstand H/A und Setzliste (genau):
+        // Ihre Grenzen werden berechnet, der Feinschliff lässt sie aus.
         var c = einteilung.C
-            .Select((k, i) => (Kriterium: k, Stufe: "C" + (i + 1).ToString(CultureInfo.InvariantCulture), Ziel: Ziel(k)))
+            .Select((k, i) => (Kriterium: k, Stufe: "C" + (i + 1).ToString(CultureInfo.InvariantCulture), Ziel: ZuSchwerInC(k) ? null : Ziel(k)))
             .Where(e => e.Ziel is { Count: > 0 })
             .Select(e => (e.Kriterium, e.Stufe, Ziel: Zusammenfassen(e.Ziel!)))
             .ToList();
@@ -1347,7 +1353,7 @@ public sealed partial class Ligaschranke
         Kostenkriterium.UngleichHeimAuswaerts => UngleichHeimAuswaerts(),
         Kostenkriterium.WechselHeimAuswaerts => [],
         Kostenkriterium.WechselFenster when d.Optionen.Fuer(MannschaftsKostenart.WechselHeimAuswaerts) == Gewichtung.NichtBeruecksichtigen => [],
-        Kostenkriterium.WechselFenster => WechselFenster(),
+        Kostenkriterium.WechselFenster => d.Wechselregel == Wechselregel.Streng ? StrengerWechsel() : WechselFenster(),
         _ => null,
     };
 
@@ -1607,12 +1613,95 @@ public sealed partial class Ligaschranke
                         vorher = 0;
                     }
 
-                    // Heimüberschuss: e ≥ Σ − 1 − m·(1 − H) ⇔ e − Σ − m·H ≥ −1 − m (− K, wenn das Fenster mit der ersten Woche beginnt).
-                    modell.Zeile([(eh, 1.0), .. summe.Select(e => (e.Spalte, -e.Faktor)), (heimWoche[w], -m)], -1 - m - vorher, double.PositiveInfinity);
+                    // Heimüberschuss über das Erlaubte (KernPlan.FensterUeberhang): e ≥ Σ − u − m·(1 − H) ⇔ e − Σ − m·H ≥ −u − m
+                    // (− K, wenn das Fenster mit der ersten Woche beginnt).
+                    int u = KernPlan.FensterUeberhang;
+                    modell.Zeile([(eh, 1.0), .. summe.Select(e => (e.Spalte, -e.Faktor)), (heimWoche[w], -m)], -u - m - vorher, double.PositiveInfinity);
 
-                    // Auswärtsüberschuss: e ≥ −Σ − 1 − m·(1 − A).
-                    modell.Zeile([(ea, 1.0), .. summe, (auswaertsWoche[w], -m)], -1 - m + vorher, double.PositiveInfinity);
+                    // Auswärtsüberschuss: e ≥ −Σ − u − m·(1 − A).
+                    modell.Zeile([(ea, 1.0), .. summe, (auswaertsWoche[w], -m)], -u - m + vorher, double.PositiveInfinity);
                 }
+            }
+        }
+
+        return ziel;
+    }
+
+    /// <summary>
+    /// Wie <c>KernPlan.WechselHeimAuswaerts</c> (Anzahl) mit dem Zuschlag der Bewertung (<see cref="Zusatzverstoesse.Wechselzuschlag"/>):
+    /// aufeinanderfolgende Spiele derselben Art (heim–heim, auswärts–auswärts), die nicht gekoppelt sind – das k-te solche Spiel
+    /// einer Folge zählt k. Je Spieltag der Mannschaft: heim h, auswärts a, „schon gespielt“ G, „letztes Spiel heim“ L und die
+    /// Länge F der laufenden Folge (gekoppelte Spiele und Tage ohne Spiel lassen sie stehen, ein Wechsel setzt sie auf 0).
+    /// Die strenge Wechselregel (<c>KernPlan.StrengerWechsel</c>, Peter, 14.12.2026).
+    /// </summary>
+    private List<(int Spalte, double Faktor)> StrengerWechsel()
+    {
+        var ziel = new List<(int Spalte, double Faktor)>();
+        for (int t = 0; t < d.N; t++)
+        {
+            List<(int Spalte, int Tag1, int Tag2)> paare = KoppelPaare(t);
+            int vorG = -1;
+            int vorL = -1;
+            int vorF = -1;
+            var tage = jeMannschaft[t].GroupBy(i => d.WunschTag[termine[i].Wunsch]).OrderBy(g => g.Key).ToList();
+            int m = Math.Max(1, tage.Count);
+            foreach (IGrouping<int, int> tag in tage)
+            {
+                int h = Tagesart(tag.Where(i => d.SpielHeim[termine[i].Spiel] == t));
+                int a = Tagesart(tag.Where(i => d.SpielGast[termine[i].Spiel] == t));
+                int g = modell.Spalte(0);
+                int l = modell.Spalte(0);
+
+                // G: schon gespielt; L: letztes Spiel war ein Heimspiel (bis einschließlich heute).
+                modell.Zeile([(g, 1.0), (h, -1.0)], 0, double.PositiveInfinity);
+                modell.Zeile([(g, 1.0), (a, -1.0)], 0, double.PositiveInfinity);
+                modell.Zeile([(l, 1.0), (h, -1.0)], 0, double.PositiveInfinity);
+                modell.Zeile([(l, 1.0), (a, 1.0)], double.NegativeInfinity, 1);
+                if (vorG < 0)
+                {
+                    modell.Zeile([(g, 1.0), (h, -1.0), (a, -1.0)], double.NegativeInfinity, 0);
+                    modell.Zeile([(l, 1.0), (h, -1.0)], double.NegativeInfinity, 0);
+                }
+                else
+                {
+                    modell.Zeile([(g, 1.0), (vorG, -1.0)], 0, double.PositiveInfinity);
+                    modell.Zeile([(g, 1.0), (vorG, -1.0), (h, -1.0), (a, -1.0)], double.NegativeInfinity, 0);
+                    modell.Zeile([(l, 1.0), (vorL, -1.0), (a, 1.0)], 0, double.PositiveInfinity);
+                    modell.Zeile([(l, 1.0), (vorL, -1.0), (h, -1.0)], double.NegativeInfinity, 0);
+
+                    // Gleiche Art wie das letzte Spiel, abzüglich gekoppelter Paare, die heute enden.
+                    List<(int Spalte, double Faktor)> gekoppelt = paare.Where(p => p.Tag2 == tag.Key && p.Tag1 < p.Tag2).Select(p => (p.Spalte, 1.0)).ToList();
+                    int sh = modell.Spalte(0);
+                    modell.Zeile([(sh, 1.0), (h, -1.0), (vorL, -1.0), .. gekoppelt], -1, double.PositiveInfinity);
+                    int sa = modell.Spalte(0);
+                    modell.Zeile([(sa, 1.0), (a, -1.0), (vorG, -1.0), (vorL, 1.0), .. gekoppelt], -1, double.PositiveInfinity);
+
+                    // Die Folge beginnt nur nach einem Wechsel neu: heute heim nach auswärts (w1) oder auswärts nach heim (w2).
+                    int w1 = modell.Spalte(0);
+                    modell.Zeile([(w1, 1.0), (h, -1.0)], double.NegativeInfinity, 0);
+                    modell.Zeile([(w1, 1.0), (vorL, 1.0)], double.NegativeInfinity, 1);
+                    int w2 = modell.Spalte(0);
+                    modell.Zeile([(w2, 1.0), (a, -1.0)], double.NegativeInfinity, 0);
+                    modell.Zeile([(w2, 1.0), (vorL, -1.0)], double.NegativeInfinity, 0);
+
+                    // F ≥ F(vorher) + sh + sa − m·(w1 + w2); das Spiel kostet F, wenn es eins derselben Art ist.
+                    int f = modell.Zahl(0, m);
+                    List<(int Spalte, double Faktor)> folge = [(f, 1.0), (sh, -1.0), (sa, -1.0), (w1, m), (w2, m)];
+                    if (vorF >= 0)
+                    {
+                        folge.Add((vorF, -1.0));
+                    }
+
+                    modell.Zeile(folge, 0, double.PositiveInfinity);
+                    int kosten = modell.Zahl(0, m);
+                    modell.Zeile([(kosten, 1.0), (f, -1.0), (sh, -m), (sa, -m)], -m, double.PositiveInfinity);
+                    ziel.Add((kosten, 1));
+
+                    vorF = f;
+                }
+
+                vorG = g;
+                vorL = l;
             }
         }
 

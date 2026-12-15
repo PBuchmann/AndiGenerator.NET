@@ -284,7 +284,7 @@ public sealed class Variantensuche : IDisposable
 
     private void SuchenIntern()
     {
-        Stufeneinteilung basis = Stufeneinteilung.AusText(staffel.Kriterienstufen).Vervollstaendigt();
+        Stufeneinteilung basis = Stufeneinteilung.FuerStaffel(staffel);
         IReadOnlyDictionary<Kostenkriterium, int> grenzen = Kriteriengrenzen.Lesen(staffel.Kriteriengrenzen);
 
         // Der Hauptlauf ist der Automodus mit HiGHS wie im Expertenmodus (Peter, 26.11.2026: gleich lang gemessen war er bei den

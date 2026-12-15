@@ -335,7 +335,7 @@ public sealed class Optimierungsdienst : IDisposable
         Optimierungseinstellungen e = einstellungen with
         {
             Automodus = automodus,
-            AutoStufen = Stufeneinteilung.AusText(staffel.Kriterienstufen),
+            AutoStufen = Stufeneinteilung.FuerStaffel(staffel),
             AutoOhneGrundlauf = ohneGrundlauf,
             Fadenstart = Rechenfaeden.SucheBeginnt,
         };

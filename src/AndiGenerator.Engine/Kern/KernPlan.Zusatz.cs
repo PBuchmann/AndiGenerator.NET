@@ -31,6 +31,12 @@ internal sealed partial class KernPlan
     /// </summary>
     internal const int FensterWochen = 5;
 
+    /// <summary>
+    /// So viele Termine Überhang einer Art im Fenster sind frei: 1 – jedes Doppel zählt. (Peter, 14.12.2026: Mit 2, als Wunsch in
+    /// B, kostete die Regel Sperrtermine und verhinderte kaum Serien.)
+    /// </summary>
+    internal const int FensterUeberhang = 1;
+
     /// <summary>Zählt die Verstöße der Kriterien ohne Anzahl im Original.</summary>
     /// <param name="meldungen">Auch die Meldungen dazu (für die Qualitätsansicht).</param>
     /// <returns>Die Anzahlen (und Meldungen).</returns>
@@ -226,16 +232,56 @@ internal sealed partial class KernPlan
     }
 
     /// <summary>
-    /// Der Heim/Auswärts-Wechsel einer Mannschaft im Fenster (Peter, 01.12.2026, <see cref="Zusatzverstoesse.WechselFenster"/>):
-    /// je Kalenderwoche (Montag bis Sonntag) ihre Heimtermine minus Auswärtstermine (aktive Spiele; gekoppelte Spiele sind ein
-    /// Termin, wie beim Wechsel H/A). Für jede Woche mit Heimtermin zählt der größte Heimüberschuss über 1 in einem Fenster aus
-    /// dieser und bis zu <see cref="FensterWochen"/> − 1 Wochen davor, ebenso für Auswärtstermine. Bei wöchentlichen Spielen: H A H A
-    /// zählt 0, H H 1, H H H 3 (1 + 2), H H A A 2; H, drei Wochen spielfrei, H zählt 1. Wochen statt Tage, damit HiGHS es genau so
-    /// rechnen kann (Kreisklassen spielen auch unter der Woche).
+    /// Der strenge Heim/Auswärts-Wechsel einer Mannschaft (Peter, 14.12.2026): wie der Wechsel H/A mit seinem Zuschlag – jedes
+    /// weitere Spiel derselben Art in Folge zählt die Länge der Folge bis dahin (H H 1, H H H 3, H H H H 6); gekoppelte Spiele
+    /// zählen nicht und unterbrechen die Folge nicht, ebenso wenig Spieltage ohne Spiel.
     /// </summary>
     /// <param name="t">Die Mannschaft.</param>
     /// <returns>Die Verstöße.</returns>
-    public int WechselFenster(int t)
+    public int StrengerWechsel(int t)
+    {
+        int gleich = 0;
+        int summe = 0;
+        bool letztesHeim = false;
+        int[] liste = Spiele[t];
+        for (int i = 0; i < SpieleAnzahl[t]; i++)
+        {
+            if (!Aktiv(liste[i]))
+            {
+                continue;
+            }
+
+            bool heim = Heim[liste[i]] == t;
+            if (i != 0)
+            {
+                if (heim != letztesHeim)
+                {
+                    gleich = 0;
+                }
+                else if (liste[i - 1] != Gekoppelt(t, i))
+                {
+                    gleich++;
+                    summe += gleich;
+                }
+            }
+
+            letztesHeim = heim;
+        }
+
+        return summe;
+    }
+
+    /// <summary>
+    /// Der Heim/Auswärts-Wechsel einer Mannschaft im Fenster (Peter, 01.12.2026, <see cref="Zusatzverstoesse.WechselFenster"/>):
+    /// je Kalenderwoche (Montag bis Sonntag) ihre Heimtermine minus Auswärtstermine (aktive Spiele; gekoppelte Spiele sind ein
+    /// Termin, wie beim Wechsel H/A). Für jede Woche mit Heimtermin zählt der größte Heimüberschuss über <see cref="FensterUeberhang"/>
+    /// (1) in einem Fenster aus dieser und bis zu <see cref="FensterWochen"/> − 1 Wochen davor, ebenso für Auswärtstermine. Bei
+    /// wöchentlichen Spielen: H A H A zählt 0, H H 1, H H H 3 (1 + 2), H H A A 2; H, drei Wochen spielfrei, H zählt 1. Wochen statt
+    /// Tage, damit HiGHS es genau so rechnen kann (Kreisklassen spielen auch unter der Woche).
+    /// </summary>
+    /// <param name="t">Die Mannschaft.</param>
+    /// <returns>Die Verstöße.</returns>
+    public int WechselImFenster(int t)
     {
         int[] liste = Spiele[t];
         int anzahl = SpieleAnzahl[t];
@@ -279,8 +325,8 @@ internal sealed partial class KernPlan
             for (int w1 = w; w1 >= 0 && wochen[w] - wochen[w1] < FensterWochen; w1--)
             {
                 summe += heim[w1] - auswaerts[w1];
-                heimUeber = Math.Max(heimUeber, summe - 1);
-                auswaertsUeber = Math.Max(auswaertsUeber, -summe - 1);
+                heimUeber = Math.Max(heimUeber, summe - FensterUeberhang);
+                auswaertsUeber = Math.Max(auswaertsUeber, -summe - FensterUeberhang);
             }
 
             verstoesse += (heim[w] > 0 ? heimUeber : 0) + (auswaerts[w] > 0 ? auswaertsUeber : 0);
@@ -288,6 +334,14 @@ internal sealed partial class KernPlan
 
         return verstoesse;
     }
+
+    /// <summary>
+    /// Der Heim/Auswärts-Wechsel einer Mannschaft nach der wirksamen Wechselregel (Peter, 14.12.2026,
+    /// <see cref="KernDefinition.Wechselregel"/>): streng 1:1 (<see cref="StrengerWechsel"/>) oder im Fenster (<see cref="WechselImFenster"/>).
+    /// </summary>
+    /// <param name="t">Die Mannschaft.</param>
+    /// <returns>Die Verstöße.</returns>
+    public int WechselFenster(int t) => D.Wechselregel == Inseln.Wechselregel.Streng ? StrengerWechsel(t) : WechselImFenster(t);
 
     /// <summary>Summe von <see cref="WechselFenster(int)"/> über alle Mannschaften.</summary>
     /// <returns>Die Verstöße.</returns>

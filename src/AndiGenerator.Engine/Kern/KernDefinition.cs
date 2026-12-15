@@ -179,6 +179,7 @@ internal sealed class KernDefinition
 
         HatKoppeltermine = plan.HatKoppeltermine();
         HatAuswaertsKoppeltermine = plan.HatAuswaertsKoppeltermine();
+        Wechselregel = plan.Wechselregel;
         HatSechzigKilometer = plan.HatSechzigKilometerWerte();
         HatAusweichtermine = plan.HatAusweichtermine();
         AnzahlWunschtage = plan.AnzahlWunschtage();
@@ -381,6 +382,9 @@ internal sealed class KernDefinition
     public bool HatKoppeltermine { get; }
 
     public bool HatAuswaertsKoppeltermine { get; }
+
+    /// <summary>Gets die wirksame Wechselregel: streng 1:1 oder im Fenster (<see cref="Inseln.Wechselregeln"/>).</summary>
+    public Inseln.Wechselregel Wechselregel { get; }
 
     public bool HatSechzigKilometer { get; }
 

@@ -587,7 +587,7 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
     public IRelayCommand AutomodusCommand { get; }
 
     /// <summary>Holt die Einteilung der Kriterien in die Stufen A, B und C der geöffneten Staffel (sonst den Standard).</summary>
-    internal Stufeneinteilung Einteilung => Stufeneinteilung.AusText(sitzung?.Staffel.Kriterienstufen);
+    internal Stufeneinteilung Einteilung => sitzung is { } s ? Stufeneinteilung.FuerStaffel(s.Staffel) : Stufeneinteilung.Standard;
 
     /// <summary>Holt die Grenzen des Staffelleiters je Kriterium (leer: keine).</summary>
     internal IReadOnlyDictionary<Kostenkriterium, int> Grenzen => Kriteriengrenzen.Lesen(sitzung?.Staffel.Kriteriengrenzen);
@@ -735,6 +735,15 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
     }
 
     /// <summary>
+    /// Wählt die Wechselregel (Peter, 14.12.2026) und speichert sie mit der Einteilung; der Heim/Auswärts-Wechsel bleibt, wo er steht.
+    /// </summary>
+    /// <param name="regel">Die Regel, <see cref="Wechselregel.Automatisch"/> = nach der Klasse.</param>
+    /// <returns>Erledigt nach dem Speichern.</returns>
+    internal Task WechselregelSetzenAsync(Wechselregel regel) => sitzung is null
+        ? Task.CompletedTask
+        : EinteilungAendernAsync(e => (e with { Wechsel = regel }).Vervollstaendigt());
+
+    /// <summary>
     /// Ändert die Einteilung der Kriterien (Qualitätsansicht) und speichert sie mit den Spielplandaten; eine laufende
     /// Generierung übernimmt sie wie jede Datenänderung – der Automodus lenkt danach nach den neuen Stufen.
     /// </summary>
@@ -767,8 +776,17 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
         }
 
         // Die Kosten ändern sich nicht: Der laufende Automodus übernimmt die Einteilung ohne Neustart und macht beim
-        // wichtigsten geänderten Kriterium weiter.
-        dienst.EinteilungAendern(neu);
+        // wichtigsten geänderten Kriterium weiter. Eine andere Wechselregel zählt anders – dann rechnet er mit den neuen Daten
+        // weiter (der beste Plan bleibt Ausgangspunkt).
+        if (neu.Wechsel != bisher.Wechsel)
+        {
+            dienst.DatenAendern(s.Staffel, s.Optionen);
+        }
+        else
+        {
+            dienst.EinteilungAendern(neu);
+        }
+
         HighsEinspielen();
         AlleAnsichtenAktualisieren();
         if (laufenderStand is Planstand stand)

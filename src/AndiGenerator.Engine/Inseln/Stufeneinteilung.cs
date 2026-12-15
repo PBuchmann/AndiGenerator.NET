@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 using AndiGenerator.Domain.Optionen;
+using AndiGenerator.Domain.Stammdaten;
 using AndiGenerator.Engine.Referenz;
 
 namespace AndiGenerator.Engine.Inseln;
@@ -52,10 +53,30 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
         ]);
 
     /// <summary>
-    /// Gets die Einteilung des normalen Modus: wie <see cref="Standard"/> (Peter, 01.12.2026: der Heim/Auswärts-Wechsel im Fenster
-    /// vorn im Feinschliff – bei gerader Mannschaftszahl hat jede Runde unvermeidbare Doppel, als Wunsch würde er nie erfüllt).
+    /// Gets die Einteilung des normalen Modus: wie <see cref="Standard"/>, der Heim/Auswärts-Wechsel vorn in C nach beiden
+    /// Wechselregeln (<see cref="Wechsel"/>).
     /// </summary>
     public static Stufeneinteilung Normalmodus => Standard;
+
+    /// <summary>
+    /// Gets die gewählte Wechselregel (Peter, 14.12.2026): <see cref="Wechselregel.Automatisch"/> wählt nach der Klasse
+    /// (<see cref="Wechselregeln.Wirksam"/>). Gespeichert als <c>W:Streng</c> bzw. <c>W:Fenster</c> am Ende des Texts.
+    /// </summary>
+    public Wechselregel Wechsel { get; init; }
+
+    /// <summary>
+    /// Die Einteilung einer Staffel: die gespeicherte, sonst der <see cref="Standard"/>. Der Heim/Auswärts-Wechsel steht nach beiden
+    /// Wechselregeln vorn in C (Peter, 14.12.2026: als Wunsch in B tauschte die Suche Sperrtermine gegen Wechsel).
+    /// </summary>
+    /// <param name="staffel">Die Staffel.</param>
+    /// <returns>Die vollständige Einteilung.</returns>
+    public static Stufeneinteilung FuerStaffel(Staffel staffel)
+    {
+        ArgumentNullException.ThrowIfNull(staffel);
+        return string.IsNullOrWhiteSpace(staffel.Kriterienstufen)
+            ? Standard.Vervollstaendigt()
+            : AusText(staffel.Kriterienstufen).Vervollstaendigt();
+    }
 
     /// <summary>Liest eine Einteilung wie <c>A:Hallenbelegung,ParalleleSpiele;B:Sperrtermine;C:DreiTageAbstand,Spielverteilung</c>.</summary>
     /// <param name="text">Der Text; nicht genannte Kriterien gehören zu C.</param>
@@ -63,9 +84,20 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
     public static Stufeneinteilung? Lesen(string text)
     {
         var listen = new List<Kostenkriterium>[] { [], [], [] };
+        Wechselregel wechsel = Wechselregel.Automatisch;
         foreach (string teil in text.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             string[] paar = teil.Split(':', 2);
+            if (paar.Length == 2 && paar[0].Trim().Equals("W", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!Enum.TryParse(paar[1].Trim(), true, out wechsel) || !Enum.IsDefined(wechsel))
+                {
+                    return null;
+                }
+
+                continue;
+            }
+
             if (paar.Length != 2 || !Enum.TryParse(paar[0].Trim(), true, out Stufe stufe) || !Enum.IsDefined(stufe))
             {
                 return null;
@@ -92,7 +124,7 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
             }
         }
 
-        return new Stufeneinteilung(listen[0], listen[1], listen[2]).Vervollstaendigt();
+        return new Stufeneinteilung(listen[0], listen[1], listen[2]) { Wechsel = wechsel }.Vervollstaendigt();
     }
 
     /// <summary>Liest den Namen eines Kriteriums, auch einen umbenannten (die „Serie über 3“ als <c>LangeSerie</c>).</summary>
@@ -191,7 +223,8 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
 
     /// <summary>Text zum Speichern, z. B. <c>A:Hallenbelegung,ParalleleSpiele;B:Sperrtermine;C:…</c>; mit <see cref="Lesen"/> lesbar.</summary>
     /// <returns>Der Text.</returns>
-    public string Text() => $"A:{string.Join(',', A)};B:{string.Join(',', B)};C:{string.Join(',', Vervollstaendigt().C)}";
+    public string Text() =>
+        $"A:{string.Join(',', A)};B:{string.Join(',', B)};C:{string.Join(',', Vervollstaendigt().C)}" + (Wechsel == Wechselregel.Automatisch ? string.Empty : $";W:{Wechsel}");
 
     /// <summary>Stufe eines Kriteriums.</summary>
     /// <param name="k">Das Kriterium.</param>
@@ -223,7 +256,7 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
         bool nachUnten = stufe > StufeVon(k);
         var listen = new[] { A.Where(x => x != k).ToList(), B.Where(x => x != k).ToList(), Vervollstaendigt().C.Where(x => x != k).ToList() };
         listen[(int)stufe].Insert(nachUnten ? 0 : listen[(int)stufe].Count, k);
-        return new Stufeneinteilung(listen[0], listen[1], listen[2]);
+        return Neu(listen[0], listen[1], listen[2]);
     }
 
     /// <summary>
@@ -247,7 +280,7 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
         List<Kostenkriterium> liste = listen[(int)ziel];
         int index = liste.IndexOf(nachbar);
         liste.Insert(davor ? index : index + 1, k);
-        return new Stufeneinteilung(listen[0], listen[1], listen[2]);
+        return Neu(listen[0], listen[1], listen[2]);
     }
 
     /// <summary>Position eines Kriteriums innerhalb seiner Stufe (0 = wichtigstes).</summary>
@@ -281,7 +314,7 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
         }
 
         (liste[alt], liste[neu]) = (liste[neu], liste[alt]);
-        return new Stufeneinteilung(listen[0], listen[1], listen[2]);
+        return Neu(listen[0], listen[1], listen[2]);
     }
 
     /// <summary>Die Stufe jedes Kriteriums als Feld.</summary>
@@ -338,4 +371,7 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
         List<Kostenkriterium> c = C.Concat(rest).Distinct().Where(k => !Ersetzt(k) && !A.Contains(k) && !B.Contains(k)).ToList();
         return this with { C = c };
     }
+
+    /// <summary>Eine neue Einteilung mit denselben Einstellungen (Wechselregel).</summary>
+    private Stufeneinteilung Neu(IReadOnlyList<Kostenkriterium> a, IReadOnlyList<Kostenkriterium> b, IReadOnlyList<Kostenkriterium> c) => this with { A = a, B = b, C = c };
 }

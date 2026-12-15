@@ -137,7 +137,7 @@ internal static class SzenarienBefehl
         Staffel staffel = OptimierenBefehl.StaffelLaden(datei, leer: true);
         (Berechnungsoptionen optionen, string herkunft) = OptimierenBefehl.OptionenLaden(a.Optionen, staffel);
         staffel = staffel with { BestehenderSpielplan = Vorrunde.Festhalten(OptimierenBefehl.StaffelLaden(datei, leer: false), optionen, null) };
-        Stufeneinteilung basis = Stufeneinteilung.AusText(staffel.Kriterienstufen).Vervollstaendigt();
+        Stufeneinteilung basis = Stufeneinteilung.FuerStaffel(staffel);
         var ctx = new Kontext(a, datei, staffel, optionen, basis, ordner);
         Console.WriteLine($"Staffel:      {staffel.Name} ({staffel.Mannschaften.Count} Mannschaften, {staffel.VorgegebeneSpiele.Count} Vorgabespiele)");
         Console.WriteLine($"Optionen:     {herkunft}");
