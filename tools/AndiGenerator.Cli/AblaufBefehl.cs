@@ -29,8 +29,12 @@ internal static class AblaufBefehl
           --gespeichert ja    die in der Datei gespeicherte Einteilung nehmen (Standard: die Voreinstellung)
           --ausgabe DATEI     Bildschirmausgabe zusätzlich in diese Datei schreiben
         Statt Dateien geht auch ein Ordner (alle .xml darin).
-        Varianten schwerer Klassen (Wechselregel im Fenster): ohne, hoch, danach, sofortA (dazu auf Wunsch viertel, haelfte, frueh, viertel20).
-        Varianten einfacher Klassen (strenge Wechselregel): ohne, hoch, sofortA.
+        Varianten schwerer Klassen (Wechselregel im Fenster): standard, serieB, wechselB.
+        Varianten einfacher Klassen (strenge Wechselregel): standard, wechselB.
+        Auf Wunsch außerdem: ohne, hoch, danach, sofortA, viertel, haelfte, frueh, viertel20.
+          standard   wie im Programm: Einteilung voreingestellt, Hochstufen von 3-Tage-Abstand und 2 Spiele pro Woche
+          serieB     wie standard, aber lange Heim-/Auswärtsserien als Wunsch (B), der übrige Wechsel in C
+          wechselB   wie standard, aber Heim-/Auswärtswechsel und lange Serien als Wunsch (B)
           ohne       wie bisher: keine Grenzen, kein Hochstufen
           viertel    Grenzversuch wie im Programm: je Schritt ein Viertel weniger, Wünsche höchstens 10 % mehr
           danach     erst die volle Rechenzeit ohne Eingriff, dann 2 Minuten Grenzversuch (ein Viertel, 10 %) mit dem Plan
@@ -47,12 +51,12 @@ internal static class AblaufBefehl
 
     private static readonly CultureInfo Deutsch = CultureInfo.GetCultureInfo("de-DE");
 
-    private static readonly string[] Schwer = ["ohne", "hoch", "danach", "sofortA"];
+    private static readonly string[] Schwer = ["standard", "serieB", "wechselB"];
 
     /// <summary>So lange rechnet „danach“ nach der eigentlichen Rechenzeit weiter.</summary>
     private static readonly TimeSpan Nachlauf = TimeSpan.FromMinutes(2);
 
-    private static readonly string[] Einfach = ["ohne", "hoch", "sofortA"];
+    private static readonly string[] Einfach = ["standard", "wechselB"];
 
     /// <summary>Führt den Vergleich aus.</summary>
     /// <param name="args">Die Argumente nach dem Befehl.</param>
@@ -128,7 +132,7 @@ internal static class AblaufBefehl
                 plaene.Add((name, staffel, variante));
             }
 
-            Console.WriteLine($"{name}: {(schwer ? "schwere Klasse (Grenzversuch)" : "einfache Klasse (Hochstufen)")}, Einteilung {Stufeneinteilung.FuerStaffel(staffel).Text()}");
+            Console.WriteLine($"{name}: {(schwer ? "schwere Klasse (Wechsel im Fenster)" : "einfache Klasse (strenger Wechsel)")}, Einteilung {Stufeneinteilung.FuerStaffel(staffel).Text()}");
         }
 
         TimeSpan gesamt = TimeSpan.FromMinutes(minuten * plaene.Count * wiederholungen);
@@ -148,7 +152,7 @@ internal static class AblaufBefehl
                 Ergebnis e = Rechnen(name, staffel, variante, w, TimeSpan.FromMinutes(minuten), ziel);
                 zeilen.Add(e);
                 File.AppendAllText(csv, e.Zeile() + Environment.NewLine, Encoding.UTF8);
-                Console.WriteLine($"  → Pflicht {e.Pflicht} · Wünsche {e.Wuensche} · 3 Tage {e.DreiTage} · 2/Woche {e.ZweiSpiele} · Ungleich {e.Ungleich} · H/A {e.Wechsel} · {e.Notiz}");
+                Console.WriteLine($"  → Pflicht {e.Pflicht} · Wünsche {e.Wuensche} · 3 Tage {e.DreiTage} · 2/Woche {e.ZweiSpiele} · Ungleich {e.Ungleich} · H/A {e.Wechsel} · Serien {e.Serie} · {e.Notiz}");
             }
         }
 
@@ -163,9 +167,13 @@ internal static class AblaufBefehl
     {
         Berechnungsoptionen optionen = Berechnungsoptionen.Standard;
         Stufeneinteilung bezug = Stufeneinteilung.FuerStaffel(staffel);
-        Stufeneinteilung einteilung = variante == "sofortA"
-            ? Variantensuche.Hochstufbar.Aggregate(bezug, (e, k) => e.Einstufen(k, Stufe.A)).Vervollstaendigt()
-            : bezug;
+        Stufeneinteilung einteilung = variante switch
+        {
+            "sofortA" => Variantensuche.Hochstufbar.Aggregate(bezug, (e, k) => e.Einstufen(k, Stufe.A)).Vervollstaendigt(),
+            "serieB" => bezug.Einstufen(Kostenkriterium.WechselSerie, Stufe.B).Vervollstaendigt(),
+            "wechselB" => bezug.Einstufen(Kostenkriterium.WechselFenster, Stufe.B).Einstufen(Kostenkriterium.WechselSerie, Stufe.B).Vervollstaendigt(),
+            _ => bezug,
+        };
         Staffel s = staffel with { Kriterienstufen = einteilung.Text() };
         Grenzversuch? grenzversuch = variante switch
         {
@@ -176,7 +184,7 @@ internal static class AblaufBefehl
             "viertel20" => new Grenzversuch(Grenzeinstellungen.Standard with { Toleranz = 0.2 }),
             _ => null,
         };
-        bool hoch = variante == "hoch";
+        bool hoch = variante is "hoch" or "standard" or "serieB" or "wechselB";
         var notizen = new List<string>();
         var bewertet = new Dictionary<IReadOnlyList<Spiel>, (Dictionary<Kostenkriterium, int> Werte, int Harte, Planbewertung B)>(ReferenceEqualityComparer.Instance);
         (Dictionary<Kostenkriterium, int> Werte, int Harte, Planbewertung B) Bewerten(IReadOnlyList<Spiel> plan)
@@ -296,6 +304,7 @@ internal static class AblaufBefehl
             werte.GetValueOrDefault(Kostenkriterium.ZweiSpieleProWoche),
             werte.GetValueOrDefault(Kostenkriterium.UngleichHeimAuswaerts),
             werte.GetValueOrDefault(Kostenkriterium.WechselFenster),
+            werte.GetValueOrDefault(Kostenkriterium.WechselSerie),
             werte.GetValueOrDefault(Kostenkriterium.ParalleleSpiele),
             werte.GetValueOrDefault(Kostenkriterium.Sperrtermine) + werte.GetValueOrDefault(Kostenkriterium.SperrtermineViele),
             werte.GetValueOrDefault(Kostenkriterium.Auswaertskoppel),
@@ -334,12 +343,12 @@ internal static class AblaufBefehl
         {
             sb.AppendLine();
             sb.AppendLine(staffel.Key);
-            sb.AppendLine(Deutsch, $"  {"Variante",-10} {"Pflicht",-14} {"Wünsche",-14} {"3 Tage",-14} {"2/Woche",-14} {"Ungleich",-14} {"H/A-Wechsel",-16} {"C gesamt",-16}");
+            sb.AppendLine(Deutsch, $"  {"Variante",-10} {"Pflicht",-14} {"Wünsche",-14} {"Parallele",-14} {"3 Tage",-14} {"2/Woche",-14} {"Ungleich",-14} {"H/A-Wechsel",-16} {"Serien",-14} {"C gesamt",-16}");
             foreach (IGrouping<string, Ergebnis> v in staffel.GroupBy(z => z.Variante))
             {
                 string Spalte(Func<Ergebnis, int> f, int breite) =>
                     string.Create(Deutsch, $"{v.Average(f):0.0} [{v.Min(f)}…{v.Max(f)}]").PadRight(breite);
-                sb.AppendLine(Deutsch, $"  {v.Key,-10} {Spalte(e => e.Pflicht, 14)} {Spalte(e => e.Wuensche, 14)} {Spalte(e => e.DreiTage, 14)} {Spalte(e => e.ZweiSpiele, 14)} {Spalte(e => e.Ungleich, 14)} {Spalte(e => e.Wechsel, 16)} {Spalte(e => e.C, 16)}");
+                sb.AppendLine(Deutsch, $"  {v.Key,-10} {Spalte(e => e.Pflicht, 14)} {Spalte(e => e.Wuensche, 14)} {Spalte(e => e.Parallele, 14)} {Spalte(e => e.DreiTage, 14)} {Spalte(e => e.ZweiSpiele, 14)} {Spalte(e => e.Ungleich, 14)} {Spalte(e => e.Wechsel, 16)} {Spalte(e => e.Serie, 14)} {Spalte(e => e.C, 16)}");
             }
         }
 
@@ -347,10 +356,10 @@ internal static class AblaufBefehl
     }
 
     /// <summary>Ein Lauf.</summary>
-    private sealed record Ergebnis(string Staffel, string Variante, int Lauf, int Pflicht, int Wuensche, int DreiTage, int ZweiSpiele, int Ungleich, int Wechsel, int Parallele, int Sperr, int Auswaertskoppel, int C, double Kosten, string Notiz, string Verlauf)
+    private sealed record Ergebnis(string Staffel, string Variante, int Lauf, int Pflicht, int Wuensche, int DreiTage, int ZweiSpiele, int Ungleich, int Wechsel, int Serie, int Parallele, int Sperr, int Auswaertskoppel, int C, double Kosten, string Notiz, string Verlauf)
     {
-        public const string Kopf = "Staffel;Variante;Lauf;Pflicht;Wünsche;DreiTage;ZweiSpiele;Ungleich;Wechsel;Parallele;Sperrtermine;Auswärtskoppel;C;Kosten;Ergebnis;Verlauf";
+        public const string Kopf = "Staffel;Variante;Lauf;Pflicht;Wünsche;DreiTage;ZweiSpiele;Ungleich;Wechsel;Serien;Parallele;Sperrtermine;Auswärtskoppel;C;Kosten;Ergebnis;Verlauf";
 
-        public string Zeile() => string.Join(';', Staffel, Variante, Lauf, Pflicht, Wuensche, DreiTage, ZweiSpiele, Ungleich, Wechsel, Parallele, Sperr, Auswaertskoppel, C, Kosten.ToString("0", CultureInfo.InvariantCulture), Notiz.Replace(';', ','), Verlauf.Replace(';', ','));
+        public string Zeile() => string.Join(';', Staffel, Variante, Lauf, Pflicht, Wuensche, DreiTage, ZweiSpiele, Ungleich, Wechsel, Serie, Parallele, Sperr, Auswaertskoppel, C, Kosten.ToString("0", CultureInfo.InvariantCulture), Notiz.Replace(';', ','), Verlauf.Replace(';', ','));
     }
 }

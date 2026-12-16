@@ -55,7 +55,7 @@ public sealed partial class Ligaschranke
     {
         ArgumentNullException.ThrowIfNull(einteilung);
         Stufeneinteilung voll = einteilung.Vervollstaendigt();
-        static bool JeMannschaft(Kostenkriterium k) => (int)k < Berechnungsoptionen.AnzahlKostenarten || k is Kostenkriterium.HeimkoppelWennMoeglich or Kostenkriterium.WechselFenster or Kostenkriterium.SperrtermineViele;
+        static bool JeMannschaft(Kostenkriterium k) => (int)k < Berechnungsoptionen.AnzahlKostenarten || k is Kostenkriterium.HeimkoppelWennMoeglich or Kostenkriterium.WechselFenster or Kostenkriterium.SperrtermineViele or Kostenkriterium.WechselSerie;
         Kostenkriterium[] b = [.. voll.B.Where(JeMannschaft)];
         Kostenkriterium[] c = [.. voll.C.Where(JeMannschaft)];
         var sperre = new Lock();
@@ -83,6 +83,7 @@ public sealed partial class Ligaschranke
                 (Kostenkriterium.HeimkoppelWennMoeglich, _) => 0,
                 (Kostenkriterium.AbstandHeimAuswaerts, _) => bewertung.AbstandAnzahl(t),
                 (Kostenkriterium.WechselFenster, _) => bewertung.Zusatz?.WechselFenster is { } serien && t < serien.Count ? serien[t] : 0,
+                (Kostenkriterium.WechselSerie, _) => bewertung.Zusatz?.WechselSerie is { } lang && t < lang.Count ? lang[t] : 0,
                 (Kostenkriterium.Sperrtermine, _) when Viele(t) => 0,
                 (Kostenkriterium.SperrtermineViele, _) => Viele(t) ? Math.Max(0, m.JeKostenart[(int)Kostenkriterium.Sperrtermine].Anzahl) : 0,
                 _ => Math.Max(0, m.JeKostenart[(int)k].Anzahl),

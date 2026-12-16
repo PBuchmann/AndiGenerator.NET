@@ -29,7 +29,7 @@ public sealed record Massstab(IReadOnlyList<double> Gewichte, int? Fokus = null,
     /// </summary>
     public static readonly IReadOnlyList<(string Name, IReadOnlyList<Kostenkriterium> Kriterien, double Gewicht, string Hebel)> Gruppen =
     [
-        ("Heim/Auswärts", [Kostenkriterium.UngleichHeimAuswaerts, Kostenkriterium.WechselFenster, Kostenkriterium.AbstandHeimAuswaerts], 3, "Heim/Auswärts-Wechsel verbessern"),
+        ("Heim/Auswärts", [Kostenkriterium.UngleichHeimAuswaerts, Kostenkriterium.WechselFenster, Kostenkriterium.WechselSerie, Kostenkriterium.AbstandHeimAuswaerts], 3, "Heim/Auswärts-Wechsel verbessern"),
         ("Abstände", [Kostenkriterium.DreiTageAbstand, Kostenkriterium.ZweiSpieleProWoche], 2, "Weniger kurze Abstände"),
         ("Spielverteilung", [Kostenkriterium.Spielverteilung], 1, "Spiele gleichmäßiger verteilen"),
         ("Spieltage", [Kostenkriterium.Spieltaglaenge, Kostenkriterium.Spieltagueberlappung, Kostenkriterium.LetzterSpieltagLaenge, Kostenkriterium.LetzterSpieltagUeberlappung], 1, "Spieltage nicht so weit auseinanderfächern"),
@@ -81,6 +81,7 @@ public sealed record Massstab(IReadOnlyList<double> Gewichte, int? Fokus = null,
         Kostenkriterium.Heimkoppel => "Heimkoppel unbedingt",
         Kostenkriterium.HeimkoppelWennMoeglich => "Heimkoppel wenn möglich",
         Kostenkriterium.SperrtermineViele => "Sperrtermine (viele)",
+        Kostenkriterium.WechselSerie => "Lange Heim-/Auswärtsserien",
         _ => k.ToString(),
     };
 

@@ -99,4 +99,12 @@ public enum Kostenkriterium
     /// Kostenart Sperrtermine.
     /// </summary>
     SperrtermineViele,
+
+    /// <summary>
+    /// Lange Heim- oder Auswärtsserien (Peter, 16.12.2026): der Serienzuschlag der Fensterregel als eigenes Kriterium – in der
+    /// Folge der Wochen mit Spiel kostet jede reine Heim- bzw. Auswärtswoche ab der vierten in Folge ihre Länge minus 3
+    /// (<c>KernPlan.WechselSerie</c>). So kann es höher stehen als der übrige <see cref="WechselFenster"/> (Standard: direkt
+    /// dahinter); gesteuert über das Gewicht von Wechsel H/A. Bei der strengen <see cref="Wechselregel"/> immer 0.
+    /// </summary>
+    WechselSerie,
 }

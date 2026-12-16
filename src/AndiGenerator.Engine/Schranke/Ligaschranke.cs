@@ -71,6 +71,9 @@ public sealed partial class Ligaschranke
     /// <summary>Feste Spiele außerhalb der geplanten Runde (nur Rückrunde: die Vorrunde aus dem bestehenden Plan).</summary>
     private readonly FesterTermin[] feste;
 
+    /// <summary>Die Ziele des Wechsels im Fenster und der langen Serien (einmal je Modell gebaut, sie teilen die Wochenspalten).</summary>
+    private (List<(int Spalte, double Faktor)> Fenster, List<(int Spalte, double Faktor)> Serie)? fensterziele;
+
     /// <summary>Bricht die Rechnung ab (auch mitten in einem Lauf von HiGHS), oder <c>null</c>.</summary>
     private Func<bool>? aufhoeren;
 
@@ -294,6 +297,7 @@ public sealed partial class Ligaschranke
         Kostenkriterium.Heimkoppel => "Heimkoppel unbedingt",
         Kostenkriterium.HeimkoppelWennMoeglich => "Heimkoppel wenn möglich",
         Kostenkriterium.SperrtermineViele => "Sperrtermine (viele)",
+        Kostenkriterium.WechselSerie => "Lange Serien",
         _ => k.ToString(),
     };
 
@@ -1363,7 +1367,9 @@ public sealed partial class Ligaschranke
         Kostenkriterium.UngleichHeimAuswaerts => UngleichHeimAuswaerts(),
         Kostenkriterium.WechselHeimAuswaerts => [],
         Kostenkriterium.WechselFenster when d.Optionen.Fuer(MannschaftsKostenart.WechselHeimAuswaerts) == Gewichtung.NichtBeruecksichtigen => [],
-        Kostenkriterium.WechselFenster => d.Wechselregel == Wechselregel.Streng ? StrengerWechsel() : WechselFenster(),
+        Kostenkriterium.WechselFenster => d.Wechselregel == Wechselregel.Streng ? StrengerWechsel() : [.. (fensterziele ??= WechselFenster()).Fenster],
+        Kostenkriterium.WechselSerie when d.Wechselregel == Wechselregel.Streng || d.Optionen.Fuer(MannschaftsKostenart.WechselHeimAuswaerts) == Gewichtung.NichtBeruecksichtigen => [],
+        Kostenkriterium.WechselSerie => [.. (fensterziele ??= WechselFenster()).Serie],
         _ => null,
     };
 
@@ -1543,11 +1549,13 @@ public sealed partial class Ligaschranke
     /// e ≥ Q(Ende) − Q(davor) − 1 − M·(1 − „Heimtermin in der Woche“), ebenso für Auswärtstermine. Wochen statt Tage halten das
     /// Modell klein (Kreisklassen spielen auch unter der Woche). Der Serienzuschlag (Peter, 15.12.2026) zählt je Woche die Länge F
     /// der laufenden reinen Heimserie (reine Heimwoche +1, Woche mit Auswärtstermin 0, Woche ohne Spiel unverändert) und kostet in
-    /// einer reinen Heimwoche F − <c>KernPlan.SerieFrei</c>; ebenso auswärts.
+    /// einer reinen Heimwoche F − <c>KernPlan.SerieFrei</c>; ebenso auswärts. Seit 16.12.2026 ist er ein eigenes Ziel
+    /// (<see cref="Kostenkriterium.WechselSerie"/>).
     /// </summary>
-    private List<(int Spalte, double Faktor)> WechselFenster()
+    private (List<(int Spalte, double Faktor)> Fenster, List<(int Spalte, double Faktor)> Serie) WechselFenster()
     {
         var ziel = new List<(int Spalte, double Faktor)>();
+        var serien = new List<(int Spalte, double Faktor)>();
         for (int t = 0; t < d.N; t++)
         {
             List<(int Spalte, int Tag1, int Tag2)> paare = KoppelPaare(t);
@@ -1606,8 +1614,8 @@ public sealed partial class Ligaschranke
                 // Ohne Termin der Art auch kein „Termin in der Woche“ – sonst beendete ein vorgetäuschter Termin die Serie.
                 modell.Zeile([(heimWoche[w], 1.0), .. heimTermine.Select(e => (e.Spalte, -e.Faktor))], double.NegativeInfinity, 0);
                 modell.Zeile([(auswaertsWoche[w], 1.0), .. auswaertsTermine.Select(e => (e.Spalte, -e.Faktor))], double.NegativeInfinity, 0);
-                heimFolge = Serie(heimWoche[w], auswaertsWoche[w], heimFolge, wochen.Count, ziel);
-                auswaertsFolge = Serie(auswaertsWoche[w], heimWoche[w], auswaertsFolge, wochen.Count, ziel);
+                heimFolge = Serie(heimWoche[w], auswaertsWoche[w], heimFolge, wochen.Count, serien);
+                auswaertsFolge = Serie(auswaertsWoche[w], heimWoche[w], auswaertsFolge, wochen.Count, serien);
             }
 
             for (int w = 0; w < wochen.Count; w++)
@@ -1648,7 +1656,7 @@ public sealed partial class Ligaschranke
             }
         }
 
-        return ziel;
+        return (ziel, serien);
     }
 
     /// <summary>

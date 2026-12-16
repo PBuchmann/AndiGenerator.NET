@@ -71,6 +71,7 @@ internal sealed class Automodus
     private static readonly int Weich = (int)Kostenkriterium.HeimkoppelWennMoeglich;
     private static readonly int Serie = (int)Kostenkriterium.WechselFenster;
     private static readonly int Viele = (int)Kostenkriterium.SperrtermineViele;
+    private static readonly int Lang = (int)Kostenkriterium.WechselSerie;
 
     private readonly KernPlan bewerter;
     private readonly string[] ids;
@@ -183,7 +184,10 @@ internal sealed class Automodus
         maxGrundlauf = einstellungen.AutoMaxGrundlauf;
         original = referenz.Optionen;
         Optionen = referenz.Optionen;
-        basisMannschaft = new int[(ids.Length * KernDefinition.AnzahlArten) + (2 * ids.Length)];
+
+        // Je Mannschaft die Kostenarten, dazu Heimkoppel „wenn möglich“, Wechsel im Fenster, viele Sperrtermine und lange Serien
+        // (siehe Stelle; vorher fehlten die letzten beiden).
+        basisMannschaft = new int[ids.Length * (KernDefinition.AnzahlArten + 4)];
         Beste = new Loesung(bewerter.AnzahlErlaubt);
         basisLoesung = new Loesung(bewerter.AnzahlErlaubt);
     }
@@ -790,7 +794,7 @@ internal sealed class Automodus
     private static int Gesamtschluessel(int kriterium) => -Art(kriterium) - 1;
 
     /// <summary>Gibt an, ob ein Kriterium je Mannschaft zählt und gewichtet wird (die Kostenarten und Heimkoppel „wenn möglich“).</summary>
-    private static bool JeMannschaft(int kriterium) => kriterium < KernDefinition.AnzahlArten || kriterium == Weich || kriterium == Serie || kriterium == Viele;
+    private static bool JeMannschaft(int kriterium) => kriterium < KernDefinition.AnzahlArten || kriterium == Weich || kriterium == Serie || kriterium == Viele || kriterium == Lang;
 
     /// <summary>
     /// Die Kostenart, deren Gewicht ein Kriterium steuert (Heimkoppel „wenn möglich“: Heimkoppel; Wechsel im Fenster: Wechsel H/A).
@@ -798,7 +802,7 @@ internal sealed class Automodus
     private static int Art(int kriterium) => kriterium switch
     {
         _ when kriterium == Weich => (int)Kostenkriterium.Heimkoppel,
-        _ when kriterium == Serie => (int)Kostenkriterium.WechselHeimAuswaerts,
+        _ when kriterium == Serie || kriterium == Lang => (int)Kostenkriterium.WechselHeimAuswaerts,
         _ when kriterium == Viele => (int)Kostenkriterium.Sperrtermine,
         _ => kriterium,
     };
@@ -862,7 +866,7 @@ internal sealed class Automodus
     private Gewichtsanhebung[] Anhebungsliste()
     {
         var liste = new List<Gewichtsanhebung>();
-        foreach (Kostenkriterium k in Enum.GetValues<Kostenkriterium>().Where(k => (int)k != Weich && (int)k != Serie && (int)k != Viele))
+        foreach (Kostenkriterium k in Enum.GetValues<Kostenkriterium>().Where(k => (int)k != Weich && (int)k != Serie && (int)k != Viele && (int)k != Lang))
         {
             Vergleichen(liste, k, null, Gesamtschluessel((int)k));
             if (Stufeneinteilung.HatAnzahl(k) && (int)k < KernDefinition.AnzahlArten)
@@ -1393,7 +1397,7 @@ internal sealed class Automodus
         double[] anzahl = new double[Stufeneinteilung.AnzahlKriterien];
         double[] kosten = new double[Stufeneinteilung.AnzahlKriterien];
         Stufenwert wert = bewerter.StufenBewerten(stufen, anzahl, kosten);
-        var plan = new Auswertung(wert, gesamt, anzahl, kosten, [.. bewerter.StufenAnzahl, .. bewerter.KoppelWeich, .. bewerter.WechselFensterJe, .. bewerter.SperrVieleJe]);
+        var plan = new Auswertung(wert, gesamt, anzahl, kosten, [.. bewerter.StufenAnzahl, .. bewerter.KoppelWeich, .. bewerter.WechselFensterJe, .. bewerter.SperrVieleJe, .. bewerter.WechselSerieJe]);
         if (Grundlauf)
         {
             int ueberGrund = Ueberschreitung(anzahl);
@@ -1421,6 +1425,7 @@ internal sealed class Automodus
         _ when kriterium == Weich => (ids.Length * KernDefinition.AnzahlArten) + mannschaft,
         _ when kriterium == Serie => (ids.Length * (KernDefinition.AnzahlArten + 1)) + mannschaft,
         _ when kriterium == Viele => (ids.Length * (KernDefinition.AnzahlArten + 2)) + mannschaft,
+        _ when kriterium == Lang => (ids.Length * (KernDefinition.AnzahlArten + 3)) + mannschaft,
         _ => (mannschaft * KernDefinition.AnzahlArten) + kriterium,
     };
 

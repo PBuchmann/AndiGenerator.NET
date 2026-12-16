@@ -174,7 +174,9 @@ internal sealed class Zaehlziel
         Zuordnen(Kostenkriterium.Spieltagueberlappung, optionen.SpieltagUeberlappung != Gewichtung.NichtBeruecksichtigen ? ueberlappung : 0, ref a, ref b, ref c);
         Zuordnen(Kostenkriterium.LetzterSpieltagLaenge, optionen.LetzterSpieltag != Gewichtung.NichtBeruecksichtigen && letzteLaenge ? 1 : 0, ref a, ref b, ref c);
         Zuordnen(Kostenkriterium.LetzterSpieltagUeberlappung, optionen.LetzterSpieltagUeberlappung != Gewichtung.NichtBeruecksichtigen && letzteUeberlappung ? 1 : 0, ref a, ref b, ref c);
-        Zuordnen(Kostenkriterium.WechselFenster, optionen.Fuer(MannschaftsKostenart.WechselHeimAuswaerts) != Gewichtung.NichtBeruecksichtigen ? plan.WechselFenster() : 0, ref a, ref b, ref c);
+        bool wechsel = optionen.Fuer(MannschaftsKostenart.WechselHeimAuswaerts) != Gewichtung.NichtBeruecksichtigen;
+        Zuordnen(Kostenkriterium.WechselFenster, wechsel ? plan.WechselFenster() : 0, ref a, ref b, ref c);
+        Zuordnen(Kostenkriterium.WechselSerie, wechsel ? plan.WechselSerie() : 0, ref a, ref b, ref c);
 
         double wert = (Hart * harte) + (JeA * a) + (JeB * b) + c + Math.Min(0.49, kosten * Gleichstand);
         return Grenze is { } g && (harte, a, b).CompareTo(g) > 0 ? Strafe + wert : wert;

@@ -64,6 +64,7 @@ public static class Planqualitaet
         Kostenkriterium.Heimkoppel => "Heimkoppel unbedingt",
         Kostenkriterium.HeimkoppelWennMoeglich => "Heimkoppel wenn möglich",
         Kostenkriterium.SperrtermineViele => "Sperrtermine (viele)",
+        Kostenkriterium.WechselSerie => "Lange Heim-/Auswärtsserien",
         _ => Gewichtungsanzeige.Name((MannschaftsKostenart)(int)k),
     };
 
@@ -79,7 +80,7 @@ public static class Planqualitaet
             }
 
             // Der Wechsel im Fenster wie der Wechsel H/A, dessen Gewicht ihn steuert (Peter, 01.12.2026).
-            if (stufe == "C" && k == Kostenkriterium.WechselFenster && !bewertung.SichtbareKostenarten.Contains(MannschaftsKostenart.WechselHeimAuswaerts))
+            if (stufe == "C" && k is Kostenkriterium.WechselFenster or Kostenkriterium.WechselSerie && !bewertung.SichtbareKostenarten.Contains(MannschaftsKostenart.WechselHeimAuswaerts))
             {
                 continue;
             }
@@ -119,6 +120,7 @@ public static class Planqualitaet
             : Kostenart(bewertung, stufe, MannschaftsKostenart.AbstandHeimAuswaerts) with { Kriterium = k },
         Kostenkriterium.Heimkoppel or Kostenkriterium.HeimkoppelWennMoeglich => Koppel(bewertung, stufe, k),
         Kostenkriterium.WechselFenster => Fenster(bewertung, stufe),
+        Kostenkriterium.WechselSerie => new(stufe, Name(k), bewertung.SichtbareKostenarten.Contains(MannschaftsKostenart.WechselHeimAuswaerts) ? bewertung.Zusatz?.WechselSerie?.Sum() ?? 0 : 0, null, 0, k),
         Kostenkriterium.Sperrtermine or Kostenkriterium.SperrtermineViele => Kostenart(bewertung, stufe, MannschaftsKostenart.Sperrtermine, t => Viele(bewertung, t) == (k == Kostenkriterium.SperrtermineViele)) with { Kriterium = k, Name = Name(k) },
         _ => Kostenart(bewertung, stufe, (MannschaftsKostenart)(int)k) with { Kriterium = k },
     };

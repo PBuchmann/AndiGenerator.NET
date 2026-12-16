@@ -43,7 +43,9 @@ internal sealed partial class KernPlan
 
             // Der Wechsel im Fenster ersetzt den Wechsel H/A (Peter, 30.11. und 01.12.2026), mit seinem Gewicht.
             StufenAnzahl[(t * KernDefinition.AnzahlArten) + (int)MannschaftsKostenart.WechselHeimAuswaerts] = 0;
-            WechselFensterJe[t] = optionen.Fuer(MannschaftsKostenart.WechselHeimAuswaerts) == Gewichtung.NichtBeruecksichtigen ? 0 : zusatz.WechselFenster![t];
+            bool wechsel = optionen.Fuer(MannschaftsKostenart.WechselHeimAuswaerts) != Gewichtung.NichtBeruecksichtigen;
+            WechselFensterJe[t] = wechsel ? zusatz.WechselFenster![t] : 0;
+            WechselSerieJe[t] = wechsel ? zusatz.WechselSerie![t] : 0;
 
             // Sperrtermine von Mannschaften mit vielen zählen als eigenes Kriterium (Peter, 15.12.2026).
             int sperr = (t * KernDefinition.AnzahlArten) + (int)MannschaftsKostenart.Sperrtermine;
@@ -99,12 +101,16 @@ internal sealed partial class KernPlan
 
         // Die Kosten des ersetzten Wechsels H/A trägt der Wechsel im Fenster (wie Stufeneinteilung.Anzahlen).
         anzahl[(int)Kostenkriterium.WechselFenster] = WechselFensterJe.Sum();
+        anzahl[(int)Kostenkriterium.WechselSerie] = WechselSerieJe.Sum();
         if (optionen.Fuer(MannschaftsKostenart.WechselHeimAuswaerts) != Gewichtung.NichtBeruecksichtigen)
         {
+            double wechselKosten = 0;
             for (int t = 0; t < D.N; t++)
             {
-                kosten[(int)Kostenkriterium.WechselFenster] += KostenWert[(t * KernDefinition.AnzahlArten) + (int)MannschaftsKostenart.WechselHeimAuswaerts];
+                wechselKosten += KostenWert[(t * KernDefinition.AnzahlArten) + (int)MannschaftsKostenart.WechselHeimAuswaerts];
             }
+
+            Stufeneinteilung.WechselkostenTeilen(wechselKosten, anzahl, kosten);
         }
 
         double[] jeStufe = new double[3];

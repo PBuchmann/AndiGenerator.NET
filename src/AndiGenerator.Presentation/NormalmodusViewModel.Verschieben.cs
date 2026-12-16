@@ -171,8 +171,11 @@ public sealed partial class NormalmodusViewModel
         ? $"Weniger „{Planqualitaet.Name(k)}“: Das Programm versucht Schritt für Schritt weniger Verstöße – bisher {schritte}."
         : $"„{Planqualitaet.Name(k)}“ zählt beim Ausgleich jetzt doppelt – das Programm drückt es zuerst.";
 
-    /// <summary>Der Stand des Ausgleichs in Worten.</summary>
-    private static string AusgleichBeschreiben(Ausgleichsstand? a)
+    /// <summary>
+    /// Der Stand des Ausgleichs in Worten. Die Grenze einer Runde bleibt beim Wert zu ihrem Beginn, auch wenn der Plan schon
+    /// besser ist (Peter, 16.12.2026: „auf 23 drücken“ bei 18 verwirrte) – dann nennt der Text den jetzigen Wert.
+    /// </summary>
+    private static string AusgleichBeschreiben(Ausgleichsstand? a, IReadOnlyDictionary<Kostenkriterium, int> jetzt)
     {
         if (a is not { Begonnen: true })
         {
@@ -183,6 +186,7 @@ public sealed partial class NormalmodusViewModel
         string text = a switch
         {
             { Fertig: true } => "Ausgewogen: Kein Kriterium lässt sich mehr verbessern, ohne dass ein anderes dafür schlechter dasteht.",
+            { Aktuell: Kostenkriterium k, Grenze: int g } when jetzt.TryGetValue(k, out int n) && g >= n => string.Create(Deutsch, $"Ausgleich: Das Programm drückt gerade „{Planqualitaet.Name(k)}“ (jetzt {n}) – immer das Kriterium, das am schlechtesten dasteht, ohne dass ein anderes darüber steigt."),
             { Aktuell: Kostenkriterium k, Grenze: int g } => string.Create(Deutsch, $"Ausgleich: Das Programm drückt gerade „{Planqualitaet.Name(k)}“ auf höchstens {g} – immer das Kriterium, das am schlechtesten dasteht, ohne dass ein anderes darüber steigt."),
             _ => "Ausgleich: Das Programm sucht einen ausgewogenen Plan.",
         };
@@ -263,7 +267,7 @@ public sealed partial class NormalmodusViewModel
     /// <summary>Beim Rechnen: den Stand des Verringerns aus dem Hauptlauf zeigen.</summary>
     private void VerringernVerfolgen(Suchstand st)
     {
-        AusgleichText = AusgleichBeschreiben(st.Laeufe.FirstOrDefault(l => l.Art == Laufart.Basis)?.Ausgleich);
+        AusgleichText = AusgleichBeschreiben(st.Laeufe.FirstOrDefault(l => l.Art == Laufart.Basis)?.Ausgleich, saisonAnzahlen);
         if (VerringernMeldung.Length > 0 && st.Laeufe.FirstOrDefault(l => l.Art == Laufart.Basis) is { Auftrag.Weniger: Kostenkriterium k } l)
         {
             VerringernMeldung = VerringernText(k, l.Schritte);

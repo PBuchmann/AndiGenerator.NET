@@ -113,6 +113,11 @@ public static class Planprobleme
             return bewertung.Zusatz?.WechselFenster is { } serien && t < serien.Count ? serien[t] : 0;
         }
 
+        if (k == Kostenkriterium.WechselSerie)
+        {
+            return bewertung.Zusatz?.WechselSerie is { } lang && t < lang.Count ? lang[t] : 0;
+        }
+
         // Sperrtermine je nachdem, ob die Mannschaft viele hat (Peter, 15.12.2026).
         if (k is Kostenkriterium.Sperrtermine or Kostenkriterium.SperrtermineViele)
         {
@@ -155,6 +160,7 @@ public static class Planprobleme
         Kostenkriterium.UngleichHeimAuswaerts => "ungleich viele Heim- und Auswärtsspiele",
         Kostenkriterium.WechselHeimAuswaerts => "spielen zu oft mehrmals hintereinander zu Hause oder auswärts",
         Kostenkriterium.WechselFenster => $"{Zahl(n, "Mal", "Mal")} kein Wechsel von Heim und Auswärts",
+        Kostenkriterium.WechselSerie => $"Lange Serien nur zu Hause oder nur auswärts (Zuschlag {n})",
         Kostenkriterium.AbstandHeimAuswaerts => $"{n}× Hin- und Rückspiel ungleich weit auseinander",
         Kostenkriterium.DreiTageAbstand => $"{n}× zwei Spiele innerhalb von drei Tagen",
         Kostenkriterium.ZweiSpieleProWoche => $"{n}× zwei Spiele in einer Woche",
@@ -183,6 +189,7 @@ public static class Planprobleme
         Kostenkriterium.UngleichHeimAuswaerts => "Viele Mannschaften haben ungleich viele Heim- und Auswärtsspiele",
         Kostenkriterium.WechselHeimAuswaerts => "Bei vielen Mannschaften wechseln Heim- und Auswärtsspiele unregelmäßig (mehrmals hintereinander zu Hause oder auswärts)",
         Kostenkriterium.WechselFenster => $"Bei vielen Mannschaften wechseln Heim und Auswärts unregelmäßig ({n} Verstöße)",
+        Kostenkriterium.WechselSerie => $"Viele Mannschaften spielen lange nur zu Hause oder nur auswärts (Zuschlag {n})",
         Kostenkriterium.AbstandHeimAuswaerts => $"Bei vielen Mannschaften liegen Hin- und Rückspiel ungleich weit auseinander ({n}×)",
         Kostenkriterium.DreiTageAbstand => $"Viele Mannschaften spielen zweimal innerhalb von drei Tagen ({n}×)",
         Kostenkriterium.ZweiSpieleProWoche => $"Viele Mannschaften spielen zweimal in einer Woche ({n}×)",

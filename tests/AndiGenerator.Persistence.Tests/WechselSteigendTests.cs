@@ -60,7 +60,7 @@ public sealed class WechselSteigendTests
         Assert.Equal(steigend, anzahl[(int)Kostenkriterium.WechselFenster]);
         Staffel imFenster = staffel with { Kriterienstufen = (Stufeneinteilung.Standard with { Wechsel = Wechselregel.Fenster }).Text() };
         (double[] fensterAnzahl, _) = Stufeneinteilung.Anzahlen(Referenzbewertung.Bewerten(imFenster, Berechnungsoptionen.Standard));
-        Assert.Equal(fenster, fensterAnzahl[(int)Kostenkriterium.WechselFenster]);
+        Assert.Equal(fenster, fensterAnzahl[(int)Kostenkriterium.WechselFenster] + fensterAnzahl[(int)Kostenkriterium.WechselSerie]); // Serien für sich seit 16.12.2026
     }
 
     /// <summary>Die Fensterzählung nachgerechnet (ohne Koppeln): je Kalenderwoche der Überschuss über 1 in ihrer Richtung, Fenster fünf Wochen.</summary>
@@ -108,7 +108,7 @@ public sealed class WechselSteigendTests
         Assert.Equal([Kostenkriterium.Hallenbelegung], gelesen.A);
         Assert.Equal([Kostenkriterium.Sperrtermine, Kostenkriterium.SperrtermineViele], gelesen.B); // viele seit 15.12.2026
         Assert.Equal(Kostenkriterium.WechselFenster, gelesen.C[0]);
-        Assert.Equal([Kostenkriterium.WechselFenster], Stufeneinteilung.AusText("A:Hallenbelegung;B:LangeSerie").B); // „Serie über 3“ vom 30.11.2026
+        Assert.Equal([Kostenkriterium.WechselFenster, Kostenkriterium.WechselSerie], Stufeneinteilung.AusText("A:Hallenbelegung;B:LangeSerie").B); // „Serie über 3“ vom 30.11.2026, lange Serien dahinter (16.12.2026)
         Assert.Equal(0, Kriteriengrenzen.Lesen("LangeSerie=0")[Kostenkriterium.WechselFenster]);
         Assert.DoesNotContain(Kostenkriterium.WechselHeimAuswaerts, gelesen.C);
         Assert.Same(gelesen, gelesen.Einstufen(Kostenkriterium.WechselHeimAuswaerts, Stufe.A));

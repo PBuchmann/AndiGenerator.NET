@@ -46,7 +46,7 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
         [Kostenkriterium.VereinsinterneSpieleAmAnfang, Kostenkriterium.Hallenbelegung, Kostenkriterium.Pflichtspieltage, Kostenkriterium.Auswaertskoppel, Kostenkriterium.Sperrtermine],
         [Kostenkriterium.ParalleleSpiele, Kostenkriterium.Heimkoppel, Kostenkriterium.SperrtermineViele, Kostenkriterium.Ausweichtermine],
         [
-            Kostenkriterium.WechselFenster, Kostenkriterium.UngleichHeimAuswaerts, Kostenkriterium.DreiTageAbstand,
+            Kostenkriterium.WechselFenster, Kostenkriterium.WechselSerie, Kostenkriterium.UngleichHeimAuswaerts, Kostenkriterium.DreiTageAbstand,
             Kostenkriterium.ZweiSpieleProWoche, Kostenkriterium.Spielverteilung, Kostenkriterium.AbstandHeimAuswaerts,
             Kostenkriterium.GleicheHeimtermine, Kostenkriterium.HeimkoppelWennMoeglich,
             Kostenkriterium.SechzigKilometerRegel, Kostenkriterium.Setzliste, Kostenkriterium.Spieltaglaenge,
@@ -140,6 +140,12 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
             }
         }
 
+        // Vor dem 16.12.2026 zählten lange Serien im Heim/Auswärts-Wechsel: Sie kommen direkt dahinter.
+        if (!listen.Any(l => l.Contains(Kostenkriterium.WechselSerie)) && Array.FindIndex(listen, l => l.Contains(Kostenkriterium.WechselFenster)) is int w and >= 0)
+        {
+            listen[w].Insert(listen[w].IndexOf(Kostenkriterium.WechselFenster) + 1, Kostenkriterium.WechselSerie);
+        }
+
         return new Stufeneinteilung(listen[0], listen[1], listen[2]) { Wechsel = wechsel }.Vervollstaendigt();
     }
 
@@ -213,6 +219,7 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
             if (z.WechselFenster is { } serien && bewertung.SichtbareKostenarten.Contains(MannschaftsKostenart.WechselHeimAuswaerts))
             {
                 anzahl[(int)Kostenkriterium.WechselFenster] = serien.Sum();
+                anzahl[(int)Kostenkriterium.WechselSerie] = z.WechselSerie?.Sum() ?? 0;
             }
 
             // Abstand H/A: Gegner außerhalb des Solls statt der größten Abweichung (Peter, 28.11.2026).
@@ -248,7 +255,7 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
 
         // Der Wechsel H/A ist durch den Wechsel im Fenster ersetzt (Peter, 30.11. und 01.12.2026); seine Kosten wie im Original
         // trägt jetzt dieser (sein Gewicht steuert ihn, und der Ausgleich misst an den Kosten).
-        kosten[(int)Kostenkriterium.WechselFenster] = kosten[(int)Kostenkriterium.WechselHeimAuswaerts];
+        WechselkostenTeilen(kosten[(int)Kostenkriterium.WechselHeimAuswaerts], anzahl, kosten);
         anzahl[(int)Kostenkriterium.WechselHeimAuswaerts] = 0;
         kosten[(int)Kostenkriterium.WechselHeimAuswaerts] = 0;
         return (anzahl, kosten);
@@ -403,6 +410,22 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
         IEnumerable<Kostenkriterium> rest = Standard.C.Concat(Standard.A).Concat(Standard.B).Concat(Enum.GetValues<Kostenkriterium>());
         List<Kostenkriterium> c = C.Concat(rest).Distinct().Where(k => !Ersetzt(k) && !A.Contains(k) && !B.Contains(k)).ToList();
         return this with { C = c };
+    }
+
+    /// <summary>
+    /// Verteilt die Kosten des Wechsels H/A wie im Original auf den Wechsel im Fenster und die langen Serien, im Verhältnis ihrer
+    /// Verstöße (Peter, 16.12.2026: so kostet ein Verstoß bei beiden gleich viel, zusammen wie vorher).
+    /// </summary>
+    /// <param name="wechselKosten">Die Kosten des Wechsels H/A.</param>
+    /// <param name="anzahl">Die Verstöße je Kriterium (Fenster und Serien schon gezählt).</param>
+    /// <param name="kosten">Die Kosten je Kriterium; Fenster und Serien werden gesetzt.</param>
+    internal static void WechselkostenTeilen(double wechselKosten, double[] anzahl, double[] kosten)
+    {
+        double fenster = anzahl[(int)Kostenkriterium.WechselFenster];
+        double serie = anzahl[(int)Kostenkriterium.WechselSerie];
+        double anteil = fenster + serie > 0 ? serie / (fenster + serie) : 0;
+        kosten[(int)Kostenkriterium.WechselSerie] = wechselKosten * anteil;
+        kosten[(int)Kostenkriterium.WechselFenster] = wechselKosten - kosten[(int)Kostenkriterium.WechselSerie];
     }
 
     /// <summary>Eine neue Einteilung mit denselben Einstellungen (Wechselregel).</summary>

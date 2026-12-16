@@ -42,8 +42,8 @@ public sealed class SchnellplanerTests
         Assert.True(m.IstBesser(gut with { Anzahl = mehrAbstand }, gut with { A = 1 }));
         Assert.True(m.IstBesser(gut with { Anzahl = mehrAbstand }, gut with { Wuensche = 2 }));
 
-        // Ohne Fokus zählt die Güte: Heim/Auswärts wiegt 3 (geteilt durch drei Kriterien), Abstände 2 (durch zwei).
-        Assert.Equal(3 * 15 / 3.0 / 10, m.Guete(gut with { Anzahl = mehrWechsel }), 9);
+        // Ohne Fokus zählt die Güte: Heim/Auswärts wiegt 3 (geteilt durch vier Kriterien, mit den langen Serien), Abstände 2 (durch zwei).
+        Assert.Equal(3 * 15 / 4.0 / 10, m.Guete(gut with { Anzahl = mehrWechsel }), 9);
         Assert.Equal(2 * 20 / 2.0 / 10, m.Guete(gut with { Anzahl = mehrAbstand }), 9);
         Assert.True(m.IstBesser(gut with { Anzahl = mehrWechsel }, gut with { Anzahl = mehrAbstand }));
 
@@ -57,7 +57,7 @@ public sealed class SchnellplanerTests
         // Bezug: Jedes Kriterium zählt relativ zu seinem Wert im Grundplan (mindestens die Zahl der Mannschaften).
         int[] bezug = [.. wenig];
         bezug[(int)Kostenkriterium.WechselFenster] = 40;
-        Assert.Equal(15 / 40.0 / 3, (m with { Bezug = bezug }).Gruppe(gut with { Anzahl = mehrWechsel }, 0), 9);
+        Assert.Equal(15 / 40.0 / 4, (m with { Bezug = bezug }).Gruppe(gut with { Anzahl = mehrWechsel }, 0), 9);
     }
 
     [Fact]

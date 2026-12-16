@@ -72,11 +72,13 @@ internal sealed partial class KernPlan
         int[] zuschlag = new int[D.N];
         int[] hinRueck = new int[D.N];
         int[] serien = new int[D.N];
+        int[] lang = new int[D.N];
         for (int t = 0; t < D.N; t++)
         {
             zuschlag[t] = Wechselzuschlag(t);
             hinRueck[t] = HinRueckAusserhalb(t);
             serien[t] = WechselFenster(t);
+            lang[t] = WechselSerie(t);
         }
 
         (int laenge, int ueberlappung, bool letzteLaenge, bool letzteUeberlappung, List<string> spieltage, List<string> letzter, List<int> zuLang, List<int> ueberlappend) = Spieltage(meldungen);
@@ -97,7 +99,8 @@ internal sealed partial class KernPlan
             koppeln,
             hinRueck,
             serien,
-            D.VieleSperrtermine);
+            D.VieleSperrtermine,
+            lang);
     }
 
     /// <summary>Je Mannschaft die Heimkoppel getrennt nach „unbedingt“ und „wenn möglich“ (leer, wenn die Kostenart nicht zählt).</summary>
@@ -285,14 +288,78 @@ internal sealed partial class KernPlan
     /// Termin, wie beim Wechsel H/A). Für jede Woche mit Heimtermin zählt der größte Heimüberschuss über <see cref="FensterUeberhang"/>
     /// (1) in einem Fenster aus dieser und bis zu <see cref="FensterWochen"/> − 1 Wochen davor, ebenso für Auswärtstermine. Bei
     /// wöchentlichen Spielen: H A H A zählt 0, H H 1, H H H 3 (1 + 2), H H A A 2; H, drei Wochen spielfrei, H zählt 1. Wochen statt
-    /// Tage, damit HiGHS es genau so rechnen kann (Kreisklassen spielen auch unter der Woche). Dazu der Serienzuschlag: In der
-    /// Folge ihrer Wochen mit Spiel (spielfreie Wochen zählen nicht, eine Woche mit Heim- und Auswärtstermin beendet jede Serie)
-    /// kostet jede reine Heim- bzw. Auswärtswoche ab der <see cref="SerieFrei"/> + 1. in Folge ihre Länge minus
-    /// <see cref="SerieFrei"/>: vier in Folge 1, fünf 3 (1 + 2), sechs 6.
+    /// Tage, damit HiGHS es genau so rechnen kann (Kreisklassen spielen auch unter der Woche). Den Serienzuschlag zählt seit
+    /// 16.12.2026 <see cref="WechselSerie(int)"/> für sich.
     /// </summary>
     /// <param name="t">Die Mannschaft.</param>
     /// <returns>Die Verstöße.</returns>
-    public int WechselImFenster(int t)
+    public int WechselImFenster(int t) => FensterUndSerie(t).Fenster;
+
+    /// <summary>
+    /// Der Serienzuschlag einer Mannschaft (Peter, 15. und 16.12.2026, <see cref="Inseln.Kostenkriterium.WechselSerie"/>): In der
+    /// Folge ihrer Wochen mit Spiel (spielfreie Wochen zählen nicht, eine Woche mit Heim- und Auswärtstermin beendet jede Serie)
+    /// kostet jede reine Heim- bzw. Auswärtswoche ab der <see cref="SerieFrei"/> + 1. in Folge ihre Länge minus
+    /// <see cref="SerieFrei"/>: vier in Folge 1, fünf 3 (1 + 2), sechs 6. Bei der strengen Wechselregel 0.
+    /// </summary>
+    /// <param name="t">Die Mannschaft.</param>
+    /// <returns>Der Zuschlag.</returns>
+    public int WechselSerie(int t) => D.Wechselregel == Inseln.Wechselregel.Streng ? 0 : FensterUndSerie(t).Serie;
+
+    /// <summary>Summe von <see cref="WechselSerie(int)"/> über alle Mannschaften.</summary>
+    /// <returns>Der Zuschlag.</returns>
+    public int WechselSerie()
+    {
+        int summe = 0;
+        for (int t = 0; t < D.N; t++)
+        {
+            summe += WechselSerie(t);
+        }
+
+        return summe;
+    }
+
+    /// <summary>
+    /// Der Heim/Auswärts-Wechsel einer Mannschaft nach der wirksamen Wechselregel (Peter, 14.12.2026,
+    /// <see cref="KernDefinition.Wechselregel"/>): streng 1:1 (<see cref="StrengerWechsel"/>) oder im Fenster (<see cref="WechselImFenster"/>).
+    /// </summary>
+    /// <param name="t">Die Mannschaft.</param>
+    /// <returns>Die Verstöße.</returns>
+    public int WechselFenster(int t) => D.Wechselregel == Inseln.Wechselregel.Streng ? StrengerWechsel(t) : WechselImFenster(t);
+
+    /// <summary>Summe von <see cref="WechselFenster(int)"/> über alle Mannschaften.</summary>
+    /// <returns>Die Verstöße.</returns>
+    public int WechselFenster()
+    {
+        int summe = 0;
+        for (int t = 0; t < D.N; t++)
+        {
+            summe += WechselFenster(t);
+        }
+
+        return summe;
+    }
+
+    /// <summary>Der Serienzuschlag der Fensterregel (siehe <see cref="WechselImFenster"/>) aus den Terminen je Woche mit Spiel.</summary>
+    /// <param name="heim">Die Heimtermine je Woche.</param>
+    /// <param name="auswaerts">Die Auswärtstermine je Woche.</param>
+    /// <returns>Der Zuschlag.</returns>
+    private static int Serienzuschlag(ReadOnlySpan<int> heim, ReadOnlySpan<int> auswaerts)
+    {
+        int zuschlag = 0;
+        int heimFolge = 0;
+        int auswaertsFolge = 0;
+        for (int w = 0; w < heim.Length; w++)
+        {
+            heimFolge = auswaerts[w] > 0 ? 0 : heimFolge + 1;
+            auswaertsFolge = heim[w] > 0 ? 0 : auswaertsFolge + 1;
+            zuschlag += Math.Max(0, heimFolge - SerieFrei) + Math.Max(0, auswaertsFolge - SerieFrei);
+        }
+
+        return zuschlag;
+    }
+
+    /// <summary>Fensterverstöße und Serienzuschlag einer Mannschaft (siehe <see cref="WechselImFenster"/>).</summary>
+    private (int Fenster, int Serie) FensterUndSerie(int t)
     {
         int[] liste = Spiele[t];
         int anzahl = SpieleAnzahl[t];
@@ -343,47 +410,7 @@ internal sealed partial class KernPlan
             verstoesse += (heim[w] > 0 ? heimUeber : 0) + (auswaerts[w] > 0 ? auswaertsUeber : 0);
         }
 
-        return verstoesse + Serienzuschlag(heim[..n], auswaerts[..n]);
-    }
-
-    /// <summary>
-    /// Der Heim/Auswärts-Wechsel einer Mannschaft nach der wirksamen Wechselregel (Peter, 14.12.2026,
-    /// <see cref="KernDefinition.Wechselregel"/>): streng 1:1 (<see cref="StrengerWechsel"/>) oder im Fenster (<see cref="WechselImFenster"/>).
-    /// </summary>
-    /// <param name="t">Die Mannschaft.</param>
-    /// <returns>Die Verstöße.</returns>
-    public int WechselFenster(int t) => D.Wechselregel == Inseln.Wechselregel.Streng ? StrengerWechsel(t) : WechselImFenster(t);
-
-    /// <summary>Summe von <see cref="WechselFenster(int)"/> über alle Mannschaften.</summary>
-    /// <returns>Die Verstöße.</returns>
-    public int WechselFenster()
-    {
-        int summe = 0;
-        for (int t = 0; t < D.N; t++)
-        {
-            summe += WechselFenster(t);
-        }
-
-        return summe;
-    }
-
-    /// <summary>Der Serienzuschlag der Fensterregel (siehe <see cref="WechselImFenster"/>) aus den Terminen je Woche mit Spiel.</summary>
-    /// <param name="heim">Die Heimtermine je Woche.</param>
-    /// <param name="auswaerts">Die Auswärtstermine je Woche.</param>
-    /// <returns>Der Zuschlag.</returns>
-    private static int Serienzuschlag(ReadOnlySpan<int> heim, ReadOnlySpan<int> auswaerts)
-    {
-        int zuschlag = 0;
-        int heimFolge = 0;
-        int auswaertsFolge = 0;
-        for (int w = 0; w < heim.Length; w++)
-        {
-            heimFolge = auswaerts[w] > 0 ? 0 : heimFolge + 1;
-            auswaertsFolge = heim[w] > 0 ? 0 : auswaertsFolge + 1;
-            zuschlag += Math.Max(0, heimFolge - SerieFrei) + Math.Max(0, auswaertsFolge - SerieFrei);
-        }
-
-        return zuschlag;
+        return (verstoesse, Serienzuschlag(heim[..n], auswaerts[..n]));
     }
 
     /// <summary>

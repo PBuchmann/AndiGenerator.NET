@@ -251,7 +251,7 @@ public sealed class LigaschrankeTests
     /// Heim/Auswärts-Wechsel nach beiden Regeln (Peter, 01. und 14.12.2026): Das Modell zählt ihn genau wie die Bewertung (streng
     /// steigend, im Fenster der Überschuss über 1 in fünf Kalenderwochen; gekoppelte Spiele als ein Termin) – höchstens weniger, sonst
     /// wäre die Grenze von HiGHS falsch. Die Verbandsoberliga hat ein Koppelwochenende mit vier Heimspielen, dort zählt das Modell
-    /// nach beiden Regeln eins weniger.
+    /// nach beiden Regeln eins weniger. Die langen Serien (Peter, 16.12.2026) zählt es genau wie die Bewertung.
     /// </summary>
     /// <param name="datei">Die Staffel mit Plan.</param>
     /// <param name="regel">Die Wechselregel (Peter, 14.12.2026: streng oder im Fenster).</param>
@@ -268,11 +268,15 @@ public sealed class LigaschrankeTests
         Planbewertung b = Referenzbewertung.Bewerten(staffel, Berechnungsoptionen.Standard);
         int echt = (int)Stufeneinteilung.Anzahlen(b).Anzahl[(int)Kostenkriterium.WechselFenster];
 
-        Dictionary<Kostenkriterium, int>? modell = Ligaschranke.ImModellZaehlen(staffel, staffel.BestehenderSpielplan, Berechnungsoptionen.Standard, new Highsbruecke(), [Kostenkriterium.WechselFenster]);
+        int serien = (int)Stufeneinteilung.Anzahlen(b).Anzahl[(int)Kostenkriterium.WechselSerie];
+
+        Dictionary<Kostenkriterium, int>? modell = Ligaschranke.ImModellZaehlen(staffel, staffel.BestehenderSpielplan, Berechnungsoptionen.Standard, new Highsbruecke(), [Kostenkriterium.WechselFenster, Kostenkriterium.WechselSerie]);
 
         Assert.NotNull(modell);
         Assert.Equal(b.Zusatz!.WechselFenster!.Sum(), echt);
         Assert.Equal(echt - weniger, modell[Kostenkriterium.WechselFenster]);
+        Assert.Equal(regel == Wechselregel.Streng ? 0 : b.Zusatz.WechselSerie!.Sum(), serien);
+        Assert.Equal(serien, modell[Kostenkriterium.WechselSerie]);
     }
 
     /// <summary>

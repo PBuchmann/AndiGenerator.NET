@@ -15,7 +15,7 @@ namespace AndiGenerator.Presentation;
 public sealed partial class NormalmodusViewModel
 {
     /// <summary>Holt einen Wert, der angibt, ob der Heim-/Auswärtswechsel gewählt ist (dann steht in der Leiste die Wechselregel).</summary>
-    public bool IstWechselGewaehlt => gewaehlteArt == Kostenkriterium.WechselFenster;
+    public bool IstWechselGewaehlt => gewaehlteArt is Kostenkriterium.WechselFenster or Kostenkriterium.WechselSerie;
 
     /// <summary>Holt oder setzt die gewählte Wechselregel als Index (0 automatisch, 1 streng, 2 im Fenster) für die Auswahlliste.</summary>
     public int WechselregelIndex

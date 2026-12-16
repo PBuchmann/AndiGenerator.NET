@@ -54,6 +54,8 @@ public static class Kriteriumserklaerung
             "Eine Mannschaft spielt mehrmals hintereinander zu Hause oder auswärts; drei in Folge zählen mehr als zwei. Ideal wechseln sich Heim und Auswärts ab – wie ein Schachbrett im Diagramm. Ganz ohne Doppel geht es bei gerader Mannschaftszahl nicht.",
         Kostenkriterium.WechselFenster =>
             "Heim- und Auswärtsspiele sollen sich abwechseln. Je nach Klasse zählt das Programm streng – jedes zweite Heim- oder Auswärtsspiel in Folge zählt, drei in Folge 3 (1 + 2) – oder, bei vielen Koppelterminen, im Fenster: Innerhalb von fünf Kalenderwochen darf eine Mannschaft höchstens einen Termin mehr von einer Art haben, und ab der vierten Woche nur mit Heim- oder nur mit Auswärtsterminen in Folge zählt jede weitere – auch über spielfreie Wochen und die Winterpause hinweg. Gekoppelte Spiele zählen als ein Termin. Ganz ohne Doppel geht es bei gerader Mannschaftszahl nicht.",
+        Kostenkriterium.WechselSerie =>
+            "Eine Mannschaft spielt viele Wochen hintereinander nur zu Hause oder nur auswärts. Gezählt werden die Wochen mit Spiel (spielfreie Wochen und die Winterpause unterbrechen nicht, eine Woche mit Heim- und Auswärtsspiel beendet die Serie): Ab der vierten Woche in Folge kostet jede weitere ihre Länge minus 3 – vier in Folge 1, fünf 3, sechs 6. Nur bei der Wechselregel im Fenster; bei der strengen zählt der Heim-/Auswärtswechsel solche Serien schon selbst.",
         Kostenkriterium.AbstandHeimAuswaerts =>
             "Hin- und Rückspiel gegen einen Gegner liegen weiter oder weniger weit auseinander als bei den übrigen Gegnern der Mannschaft. Ideal ist überall derselbe Abstand – die Rückrunde bringt die Gegner in derselben Reihenfolge wie die Vorrunde. Gezählt wird je Mannschaft die größte Abweichung in Spielen.",
         Kostenkriterium.Setzliste =>
@@ -96,6 +98,7 @@ public static class Kriteriumserklaerung
         Kostenkriterium.UngleichHeimAuswaerts => "Ausgeglichenere Halbrunden",
         Kostenkriterium.WechselHeimAuswaerts => "Weniger Wechselverletzungen",
         Kostenkriterium.WechselFenster => "Heim und Auswärts öfter im Wechsel",
+        Kostenkriterium.WechselSerie => "Kürzere Heim- und Auswärtsserien",
         Kostenkriterium.AbstandHeimAuswaerts => "Gleichmäßiger Abstand zwischen Hin- und Rückspiel",
         Kostenkriterium.Setzliste => "Spitzenspiele später",
         Kostenkriterium.Pflichtspieltage => "Pflichtspieltage besser einhalten",
@@ -132,6 +135,7 @@ public static class Kriteriumserklaerung
             Kostenkriterium.UngleichHeimAuswaerts => "ungleich viele Heimspiele in Vor- und Rückrunde",
             Kostenkriterium.WechselHeimAuswaerts => "kein Wechsel von Heim- und Auswärtsspiel",
             Kostenkriterium.WechselFenster => "Heim- oder Auswärtsspiel ohne Wechsel",
+            Kostenkriterium.WechselSerie => "lange Serie nur zu Hause oder nur auswärts",
             Kostenkriterium.AbstandHeimAuswaerts => "Hin- und Rückspiel ungleich weit auseinander",
             Kostenkriterium.Setzliste => "starke Mannschaften zu früh gegeneinander",
             Kostenkriterium.Pflichtspieltage => "zu wenige Spiele in einem vorgeschriebenen Zeitraum",
@@ -164,6 +168,7 @@ public static class Kriteriumserklaerung
         Kostenkriterium.UngleichHeimAuswaerts => "Heimspiele in Vor- und Rückrunde gleich verteilt",
         Kostenkriterium.WechselHeimAuswaerts => "Heim- und Auswärtsspiele wechseln sich immer ab",
         Kostenkriterium.WechselFenster => "Heim und Auswärts wechseln sich überall ab",
+        Kostenkriterium.WechselSerie => "Keine langen Heim- oder Auswärtsserien",
         Kostenkriterium.AbstandHeimAuswaerts => "Hin- und Rückspiele gut verteilt",
         Kostenkriterium.Setzliste => "Starke Mannschaften treffen sich erst spät",
         Kostenkriterium.Pflichtspieltage => "Vorgeschriebene Spiele je Zeitraum eingehalten",
@@ -208,6 +213,7 @@ public static class Kriteriumserklaerung
         Kostenkriterium.UngleichHeimAuswaerts => "Heimspiele gerecht auf Vor- und Rückrunde",
         Kostenkriterium.WechselHeimAuswaerts => "Heim und Auswärts im Wechsel",
         Kostenkriterium.WechselFenster => "Heim und Auswärts im Wechsel",
+        Kostenkriterium.WechselSerie => "Keine langen Serien zu Hause oder auswärts",
         Kostenkriterium.AbstandHeimAuswaerts => "Hin- und Rückspiel gleich weit auseinander",
         Kostenkriterium.Setzliste => "Spitzenspiele am Ende",
         Kostenkriterium.Pflichtspieltage => "Vorgeschriebene Spiele je Zeitraum",
@@ -230,7 +236,7 @@ public static class Kriteriumserklaerung
     /// <returns>Der Teil der Diagramme oder <c>null</c>.</returns>
     public static Diagrammteil? Diagramm(Kostenkriterium k) => k switch
     {
-        Kostenkriterium.WechselHeimAuswaerts or Kostenkriterium.UngleichHeimAuswaerts or Kostenkriterium.WechselFenster => Diagrammteil.WechselHeimAuswaerts,
+        Kostenkriterium.WechselHeimAuswaerts or Kostenkriterium.UngleichHeimAuswaerts or Kostenkriterium.WechselFenster or Kostenkriterium.WechselSerie => Diagrammteil.WechselHeimAuswaerts,
         Kostenkriterium.AbstandHeimAuswaerts => Diagrammteil.AbstandHeimAuswaerts,
         Kostenkriterium.Spielverteilung or Kostenkriterium.DreiTageAbstand => Diagrammteil.Spielverteilung,
         Kostenkriterium.ZweiSpieleProWoche or Kostenkriterium.Pflichtspieltage => Diagrammteil.SpieleProWoche,
@@ -245,7 +251,7 @@ public static class Kriteriumserklaerung
     /// <returns>Ein Satz, leer ohne Diagramm.</returns>
     public static string Lesehilfe(Kostenkriterium k) => k switch
     {
-        Kostenkriterium.WechselHeimAuswaerts or Kostenkriterium.UngleichHeimAuswaerts or Kostenkriterium.WechselFenster =>
+        Kostenkriterium.WechselHeimAuswaerts or Kostenkriterium.UngleichHeimAuswaerts or Kostenkriterium.WechselFenster or Kostenkriterium.WechselSerie =>
             "Je Mannschaft eine Zeile, je Spiel eine Kachel (H = Heim, A = Auswärts). Rot unterstrichen sind Serien ab drei gleichen.",
         Kostenkriterium.AbstandHeimAuswaerts =>
             "Je Mannschaft und Gegner der Abstand zwischen Hin- und Rückspiel; grün ist der gewünschte Abstand.",

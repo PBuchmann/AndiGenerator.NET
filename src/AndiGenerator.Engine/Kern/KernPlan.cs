@@ -203,6 +203,7 @@ internal sealed partial class KernPlan
         KoppelWeich = new int[D.N];
         WechselFensterJe = new int[D.N];
         SperrVieleJe = new int[D.N];
+        WechselSerieJe = new int[D.N];
     }
 
     public KernDefinition D { get; }
@@ -268,6 +269,9 @@ internal sealed partial class KernPlan
     /// <see cref="StufenAnzahl"/> steht für sie dann 0, Peter, 15.12.2026).
     /// </summary>
     public int[] SperrVieleJe { get; }
+
+    /// <summary>Je Mannschaft der Serienzuschlag (nach <see cref="StufenBewerten"/>, Peter, 16.12.2026).</summary>
+    public int[] WechselSerieJe { get; }
 
     /// <summary>Bezugsgröße je Mannschaft und Kostenart (Original <c>AllCount</c>).</summary>
     public int[] KostenAlle { get; }
