@@ -23,9 +23,10 @@ internal static class SchwerpunkteBefehl
           --wiederholungen N  Läufe je Staffel (Standard 2)
           --ziel ORDNER       Ausgabe (Standard: Unterordner „schwerpunkte“ neben der ersten Datei)
           --ausgabe DATEI     Bildschirmausgabe zusätzlich in diese Datei schreiben
-        Je Staffel rechnen alle Schwerpunkte gleichzeitig: Wünsche der Vereine zuerst, wenige Doppelbelastungen, ausgewogen,
+        Je Staffel erst der Grundplan (Einteilung der Staffel, alle Kerne), dann von ihm aus alle Schwerpunkte gleichzeitig
+        (Pflicht des Grundplans als Grenze): Wünsche der Vereine zuerst, wenige Doppelbelastungen, ausgewogen,
         keine langen Serien (nur Wechsel im Fenster), Heim und Auswärts im Wechsel. Ein Schwerpunkt endet, wenn ein anderer Plan
-        eine Minute lang alles erreicht (frühestens nach 3 Minuten) oder wenn er 2 Minuten nicht besser wurde. Kennzahlen nach
+        eine Minute lang alles erreicht (frühestens 2 Minuten nach dem Grundplan) oder wenn er 2 Minuten nicht besser wurde. Kennzahlen nach
         der voreingestellten Einteilung: Pflicht, Wünsche, Wechsel (mit langen Serien), Doppelbelastungen (3 Tage + 2/Woche).
         Ergebnis: schwerpunkte.csv (je Lauf und Schwerpunkt eine Zeile), zusammenfassung.txt und je Plan eine CSV.
         """;

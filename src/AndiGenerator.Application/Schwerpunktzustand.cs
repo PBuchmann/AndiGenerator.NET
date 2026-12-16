@@ -7,6 +7,9 @@ namespace AndiGenerator.Application;
 /// <summary>Wie weit ein Schwerpunkt der <see cref="Schwerpunktsuche"/> ist.</summary>
 public enum Schwerpunktzustand
 {
+    /// <summary>Er wartet auf den Grundplan (Pflicht und Wünsche der Einteilung der Staffel), von dem alle Schwerpunkte ausgehen.</summary>
+    Wartet,
+
     /// <summary>Er rechnet noch.</summary>
     Rechnet,
 

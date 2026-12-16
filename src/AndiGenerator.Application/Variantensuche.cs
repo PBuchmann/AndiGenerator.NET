@@ -122,8 +122,10 @@ public sealed class Variantensuche : IDisposable
     /// <param name="auftrag">Was der Lauf tun soll.</param>
     /// <param name="zeiten">Die Zeiten, oder <c>null</c> für <see cref="Variantenzeiten.Standard"/>.</param>
     /// <param name="art">Die Art des Laufs (<see cref="Laufart.Basis"/>: Einteilung änderbar wie beim Hauptlauf).</param>
+    /// <param name="kerne">So viele Kerne, oder <c>null</c> für alle bis auf einen.</param>
+    /// <param name="ohneEnde">Ob der Lauf erst nach der Dauer endet (sonst früher, wenn Ausgleich oder „weniger“ nichts mehr finden).</param>
     /// <returns>Die laufende Suche mit einem Lauf.</returns>
-    public static Variantensuche Weiterrechnen(Staffel staffel, Berechnungsoptionen optionen, Suchauftrag auftrag, Variantenzeiten? zeiten = null, Laufart art = Laufart.Auftrag)
+    public static Variantensuche Weiterrechnen(Staffel staffel, Berechnungsoptionen optionen, Suchauftrag auftrag, Variantenzeiten? zeiten = null, Laufart art = Laufart.Auftrag, int? kerne = null, bool ohneEnde = false)
     {
         ArgumentNullException.ThrowIfNull(staffel);
         ArgumentNullException.ThrowIfNull(optionen);
@@ -133,7 +135,7 @@ public sealed class Variantensuche : IDisposable
         {
             suche.phase = 1;
             suche.gesamt = auftrag.Dauer;
-            suche.laeufe.Add(new Suchlauf(suche.staffel, optionen, auftrag, Math.Max(1, Environment.ProcessorCount - 1), Stufenschranke.Linien, suche.zeiten, ende: auftrag.Weniger is not null || auftrag.Ausgleich) { Art = art });
+            suche.laeufe.Add(new Suchlauf(suche.staffel, optionen, auftrag, Math.Max(1, kerne ?? (Environment.ProcessorCount - 1)), Stufenschranke.Linien, suche.zeiten, ende: !ohneEnde && (auftrag.Weniger is not null || auftrag.Ausgleich)) { Art = art });
         }
 
         return suche;

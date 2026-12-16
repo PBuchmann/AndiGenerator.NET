@@ -13,12 +13,19 @@ namespace AndiGenerator.Application;
 
 /// <summary>
 /// Die Suche des normalen Modus nach Plänen zur Wahl (Peter, 16.12.2026: „verschiedene Optimierungsziele – der Klassenleiter
-/// soll wählen, das Frontend einfach“): je <see cref="Schwerpunkt"/> eine <see cref="Variantensuche"/> mit ihrer Einteilung, alle
-/// gleichzeitig (die Kerne geteilt, HiGHS nur für die Einteilung selbst). Alle zwei Sekunden zählt sie die besten Pläne nach der
-/// Einteilung der Staffel (<see cref="Planmerkmale"/>) und wählt aus (<see cref="Planauswahl"/>). Ein Schwerpunkt endet, wenn ein
-/// anderer Plan eine Weile alles erreicht, was er erreicht (die Kachel fällt weg), oder wenn er ausgereizt ist (nicht mehr besser
-/// und HiGHS fertig) – frühestens nach <see cref="Schwerpunktzeiten.Mindestens"/>. Nach <see cref="Schwerpunktzeiten.Rueckfrage"/>
-/// hält sie an, bis der Klassenleiter wählt oder weiterrechnen lässt.
+/// soll wählen, das Frontend einfach“), in zwei Abschnitten:
+/// <list type="number">
+/// <item>Der <b>Grundplan</b>: die Einteilung der Staffel mit allen Kernen und HiGHS, bis HiGHS fertig ist und der Plan eine
+/// Weile nicht besser wird (höchstens <see cref="Schwerpunktzeiten.GrundHoechstens"/>). Er ist die Kachel „Wünsche der Vereine
+/// zuerst“, die übrigen warten.</item>
+/// <item>Die <b>Schwerpunkte</b>: je <see cref="Schwerpunkt"/> ein Lauf mit seiner Einteilung, alle vom Grundplan aus und
+/// gleichzeitig (Kerne geteilt). Die Pflicht des Grundplans ist dabei je Kriterium eine Grenze – sonst tauschte ein Schwerpunkt,
+/// der den Wechsel oder die Doppelbelastungen zur Pflicht macht, Auswärtskoppeln gegen sie (erster Test: Pflicht 8–17 statt 1).</item>
+/// </list>
+/// Alle zwei Sekunden zählt sie die besten Pläne nach der Einteilung der Staffel (<see cref="Planmerkmale"/>) und wählt aus
+/// (<see cref="Planauswahl"/>). Ein Schwerpunkt endet, wenn ein anderer Plan eine Weile alles erreicht, was er erreicht (die
+/// Kachel fällt weg), oder wenn er ausgereizt ist – frühestens <see cref="Schwerpunktzeiten.Mindestens"/> nach dem Grundplan.
+/// Nach <see cref="Schwerpunktzeiten.Rueckfrage"/> hält sie an, bis der Klassenleiter wählt oder weiterrechnen lässt.
 /// </summary>
 public sealed class Schwerpunktsuche : IDisposable
 {
@@ -32,11 +39,13 @@ public sealed class Schwerpunktsuche : IDisposable
     private readonly Lock sperre = new();
     private readonly List<Eintrag> eintraege = [];
     private readonly List<Thread> enden = [];
+    private readonly List<Variantensuche> alle = [];
     private readonly Stopwatch uhr = new();
     private readonly Thread faden;
     private readonly ManualResetEventSlim aufwachen = new();
     private IReadOnlyList<Planwahl> auswahl = [];
     private TimeSpan rueckfrage;
+    private TimeSpan? schwerpunkteAb;
     private bool angehalten;
     private bool fertig;
     private volatile bool beendet;
@@ -49,13 +58,20 @@ public sealed class Schwerpunktsuche : IDisposable
         rueckfrage = zeiten.Rueckfrage;
         massstab = Stufeneinteilung.FuerStaffel(staffel);
         mannschaften = staffel.Mannschaften.Count;
-        int kerne = Math.Max(1, Environment.ProcessorCount / Math.Max(1, schwerpunkte.Count));
-        Variantenzeiten lang = Variantenzeiten.Standard with { Gesamt = TimeSpan.FromHours(4), Nachlauf = TimeSpan.Zero };
         foreach (Schwerpunkt s in schwerpunkte)
         {
-            Stufeneinteilung e = Schwerpunkte.Einteilung(s, massstab);
-            Variantensuche suche = Variantensuche.Starten(staffel with { Kriterienstufen = e.Text() }, optionen, lang, loeser, ausgleich: true, kerne, nurBasis: true);
-            eintraege.Add(new Eintrag(s, e, suche));
+            eintraege.Add(new Eintrag(s, Schwerpunkte.Einteilung(s, massstab)));
+        }
+
+        // Der Grundplan ist die Kachel „Wünsche der Vereine zuerst“ (oder die erste, wenn es sie nicht gibt).
+        Variantenzeiten lang = Variantenzeiten.Standard with { Gesamt = TimeSpan.FromHours(4), Nachlauf = TimeSpan.Zero };
+        Eintrag grund = eintraege.FirstOrDefault(e => e.Schwerpunkt == Schwerpunkt.Wuensche) ?? eintraege[0];
+        grund.Suche = Variantensuche.Starten(staffel with { Kriterienstufen = grund.Einteilung.Text() }, optionen, lang, loeser, ausgleich: true, nurBasis: true);
+        alle.Add(grund.Suche);
+        grund.Zustand = Schwerpunktzustand.Rechnet;
+        foreach (Eintrag e in eintraege.Where(e => e != grund))
+        {
+            e.Zustand = Schwerpunktzustand.Wartet;
         }
 
         uhr.Start();
@@ -74,7 +90,13 @@ public sealed class Schwerpunktsuche : IDisposable
     {
         ArgumentNullException.ThrowIfNull(staffel);
         ArgumentNullException.ThrowIfNull(optionen);
-        return new Schwerpunktsuche(staffel, optionen, zeiten ?? Schwerpunktzeiten.Standard, nur ?? Schwerpunkte.FuerStaffel(staffel), loeser);
+        IReadOnlyList<Schwerpunkt> liste = nur ?? Schwerpunkte.FuerStaffel(staffel);
+        if (liste.Count == 0)
+        {
+            throw new ArgumentException("Mindestens ein Schwerpunkt.", nameof(nur));
+        }
+
+        return new Schwerpunktsuche(staffel, optionen, zeiten ?? Schwerpunktzeiten.Standard, liste, loeser);
     }
 
     /// <summary>Der Stand: je Schwerpunkt Plan, Kennzahlen und Verlauf, dazu die Auswahl.</summary>
@@ -111,9 +133,9 @@ public sealed class Schwerpunktsuche : IDisposable
             }
 
             angehalten = false;
-            foreach (Eintrag e in eintraege.Where(e => e.Zustand == Schwerpunktzustand.Rechnet))
+            foreach (Eintrag e in eintraege.Where(e => e.Zustand == Schwerpunktzustand.Rechnet && e.Suche is not null))
             {
-                e.Suche.Pausiert = false;
+                e.Suche!.Pausiert = false;
             }
 
             uhr.Start();
@@ -129,15 +151,17 @@ public sealed class Schwerpunktsuche : IDisposable
         aufwachen.Set();
         faden.Join(TimeSpan.FromSeconds(30));
         Thread[] warten;
+        Variantensuche[] suchen;
         lock (sperre)
         {
-            foreach (Eintrag e in eintraege)
-            {
-                e.Suche.Beenden();
-            }
-
             warten = [.. enden];
+            suchen = [.. alle];
             fertig = true;
+        }
+
+        foreach (Variantensuche s in suchen)
+        {
+            s.Beenden();
         }
 
         foreach (Thread t in warten)
@@ -150,9 +174,9 @@ public sealed class Schwerpunktsuche : IDisposable
     public void Dispose()
     {
         Beenden();
-        foreach (Eintrag e in eintraege)
+        foreach (Variantensuche s in alle)
         {
-            e.Suche.Dispose();
+            s.Dispose();
         }
 
         aufwachen.Dispose();
@@ -182,83 +206,41 @@ public sealed class Schwerpunktsuche : IDisposable
         }
     }
 
-    /// <summary>Ein Takt: Pläne zählen, auswählen, Schwerpunkte beenden, nach der Rechenzeit anhalten.</summary>
+    /// <summary>Ein Takt: Pläne zählen, nach dem Grundplan die Schwerpunkte starten, auswählen, beenden, anhalten.</summary>
     /// <returns><c>true</c>, wenn alle Schwerpunkte zu Ende sind.</returns>
     private bool Schritt()
     {
         // Zählen außerhalb der Sperre (eine Bewertung dauert).
-        var neu = new List<(Eintrag E, Suchstand St, IReadOnlyList<Spiel>? Plan, Planmerkmale? M, Stufenwert? W)>();
+        var neu = new List<(Eintrag E, Suchstand St, IReadOnlyList<Spiel>? Plan, Planbewertung? B)>();
         Eintrag[] rechnende;
         lock (sperre)
         {
-            rechnende = [.. eintraege.Where(e => e.Zustand == Schwerpunktzustand.Rechnet)];
+            rechnende = [.. eintraege.Where(e => e.Zustand == Schwerpunktzustand.Rechnet && e.Suche is not null)];
         }
 
         foreach (Eintrag e in rechnende)
         {
-            Suchstand st = e.Suche.Stand();
+            Suchstand st = e.Suche!.Stand();
             IReadOnlyList<Spiel>? plan = st.Laeufe.FirstOrDefault(l => l.Art == Laufart.Basis)?.Plan;
-            if (plan is not { Count: > 0 } || ReferenceEquals(plan, e.Plan) || plan.Any(x => x.Zeitpunkt is null))
-            {
-                neu.Add((e, st, null, null, null));
-                continue;
-            }
-
-            Planbewertung b = Referenzbewertung.Bewerten(staffel with { BestehenderSpielplan = plan }, optionen);
-            neu.Add((e, st, plan, Planmerkmale.Aus(b, massstab), e.Einteilung.Zaehlen(b)));
+            bool zaehlen = plan is { Count: > 0 } && !ReferenceEquals(plan, e.Plan) && plan.All(x => x.Zeitpunkt is not null);
+            neu.Add((e, st, zaehlen ? plan : null, zaehlen ? Referenzbewertung.Bewerten(staffel with { BestehenderSpielplan = plan! }, optionen) : null));
         }
 
         lock (sperre)
         {
             TimeSpan jetzt = uhr.Elapsed;
-            foreach ((Eintrag e, Suchstand st, IReadOnlyList<Spiel>? plan, Planmerkmale? m, Stufenwert? w) in neu)
+            foreach ((Eintrag e, Suchstand st, IReadOnlyList<Spiel>? plan, Planbewertung? b) in neu)
             {
-                e.SchrankeA = st.SchrankeA ?? e.SchrankeA;
-                e.SchrankeB = st.SchrankeB ?? e.SchrankeB;
-                e.HighsFertig = st.Phase >= 1;
-                if (plan is not null && m is not null && w is { } wert)
-                {
-                    bool besser = e.Wert is not { } alt || (wert.Harte, wert.A, wert.B, wert.CAnzahl).CompareTo((alt.Harte, alt.A, alt.B, alt.CAnzahl)) < 0;
-                    e.Plan = plan;
-                    e.Merkmale = m;
-                    e.Wert = wert;
-                    if (besser || e.Verlauf.Count == 0)
-                    {
-                        e.Verbessert = jetzt;
-                        e.Verlauf.Add((jetzt, m));
-                    }
-                }
-
-                if (st.Fertig)
-                {
-                    e.Zustand = Schwerpunktzustand.Beendet;
-                }
+                Aktualisieren(e, st, plan, b, jetzt);
             }
 
-            auswahl = Planauswahl.Auswaehlen([.. eintraege.Where(e => e.Merkmale is not null && e.Zustand != Schwerpunktzustand.Ueberholt).Select(e => (e.Schwerpunkt, e.Merkmale!))], mannschaften);
-            foreach (Eintrag e in eintraege.Where(e => e.Zustand == Schwerpunktzustand.Rechnet))
+            if (schwerpunkteAb is null)
             {
-                Planwahl? wahl = auswahl.FirstOrDefault(w => w.Schwerpunkt == e.Schwerpunkt);
-                e.UeberholtSeit = wahl is { Bleibt: false } ? e.UeberholtSeit ?? jetzt : null;
-                if (jetzt < zeiten.Mindestens)
-                {
-                    continue;
-                }
-
-                if (e.UeberholtSeit is TimeSpan seit && jetzt - seit >= zeiten.Ueberholt)
-                {
-                    e.Zustand = Schwerpunktzustand.Ueberholt;
-                    e.WieBei = wahl?.WieBei;
-                    Abschliessen(e);
-                }
-                else if (e.HighsFertig && jetzt - e.Verbessert >= zeiten.Ruhe)
-                {
-                    e.Zustand = Schwerpunktzustand.Ausgereizt;
-                    Abschliessen(e);
-                }
+                GrundplanPruefen(jetzt);
             }
 
-            if (eintraege.All(e => e.Zustand != Schwerpunktzustand.Rechnet))
+            Auswaehlen(jetzt);
+            if (eintraege.All(e => e.Zustand is not (Schwerpunktzustand.Rechnet or Schwerpunktzustand.Wartet)))
             {
                 fertig = true;
                 return true;
@@ -268,9 +250,9 @@ public sealed class Schwerpunktsuche : IDisposable
             {
                 angehalten = true;
                 uhr.Stop();
-                foreach (Eintrag e in eintraege.Where(e => e.Zustand == Schwerpunktzustand.Rechnet))
+                foreach (Eintrag e in eintraege.Where(e => e.Zustand == Schwerpunktzustand.Rechnet && e.Suche is not null))
                 {
-                    e.Suche.Pausiert = true;
+                    e.Suche!.Pausiert = true;
                 }
             }
 
@@ -278,22 +260,117 @@ public sealed class Schwerpunktsuche : IDisposable
         }
     }
 
-    /// <summary>Beendet die Suche eines Schwerpunkts im Hintergrund (das dauert ein paar Sekunden).</summary>
-    private void Abschliessen(Eintrag e)
+    private void Aktualisieren(Eintrag e, Suchstand st, IReadOnlyList<Spiel>? plan, Planbewertung? b, TimeSpan jetzt)
     {
-        var t = new Thread(e.Suche.Beenden) { IsBackground = true, Name = "Schwerpunkt beenden" };
+        e.SchrankeA = st.SchrankeA ?? e.SchrankeA;
+        e.SchrankeB = st.SchrankeB ?? e.SchrankeB;
+        e.HighsFertig = st.Phase >= 1;
+        if (plan is not null && b is not null)
+        {
+            Stufenwert wert = e.Einteilung.Zaehlen(b);
+            bool besser = e.Wert is not { } alt || (wert.Harte, wert.A, wert.B, wert.CAnzahl).CompareTo((alt.Harte, alt.A, alt.B, alt.CAnzahl)) < 0;
+            Planmerkmale m = Planmerkmale.Aus(b, massstab);
+            e.Plan = plan;
+            e.Merkmale = m;
+            e.Wert = wert;
+            if (besser || e.Verlauf.Count == 0)
+            {
+                e.Verbessert = jetzt;
+                e.Verlauf.Add((jetzt, m));
+            }
+        }
+
+        if (st.Fertig && e.Zustand == Schwerpunktzustand.Rechnet)
+        {
+            e.Zustand = Schwerpunktzustand.Ausgereizt;
+        }
+    }
+
+    /// <summary>Ist der Grundplan fertig, beginnen alle Schwerpunkte von ihm aus (die Pflicht als Grenze).</summary>
+    private void GrundplanPruefen(TimeSpan jetzt)
+    {
+        Eintrag grund = eintraege.First(e => e.Suche is not null);
+        bool bereit = grund.Plan.Count > 0 && grund.Merkmale is not null
+            && (jetzt >= zeiten.GrundHoechstens || (grund.HighsFertig && jetzt - grund.Verbessert >= zeiten.GrundRuhe) || grund.Zustand != Schwerpunktzustand.Rechnet);
+        if (!bereit)
+        {
+            return;
+        }
+
+        schwerpunkteAb = jetzt;
+        IReadOnlyList<Spiel> start = grund.Plan;
+        IReadOnlyDictionary<Kostenkriterium, int> anzahl = grund.Merkmale!.Anzahl;
+        var grenzen = new Dictionary<Kostenkriterium, int>(Kriteriengrenzen.Lesen(staffel.Kriteriengrenzen));
+        foreach (Kostenkriterium k in massstab.A.Where(Stufeneinteilung.HatAnzahl))
+        {
+            int n = anzahl.GetValueOrDefault(k);
+            grenzen[k] = grenzen.TryGetValue(k, out int g) ? Math.Min(g, n) : n;
+        }
+
+        // Der Grundplan endet; jeder Schwerpunkt (auch „Wünsche zuerst“) rechnet von ihm aus mit seinem Teil der Kerne weiter.
+        Abschliessen(grund.Suche!);
+        int kerne = Math.Max(1, Environment.ProcessorCount / eintraege.Count);
+        Variantenzeiten lang = Variantenzeiten.Standard with { Gesamt = TimeSpan.FromHours(4), Nachlauf = TimeSpan.Zero };
+        foreach (Eintrag e in eintraege)
+        {
+            var auftrag = new Suchauftrag(e.Einteilung, grenzen, null, start, grund.SchrankeA, null, TimeSpan.FromHours(4)) { Ausgleich = true };
+            e.Suche = Variantensuche.Weiterrechnen(staffel with { Kriterienstufen = e.Einteilung.Text() }, optionen, auftrag, lang, Laufart.Basis, kerne, ohneEnde: true);
+            e.Suche.Pausiert = angehalten;
+            alle.Add(e.Suche);
+            e.Zustand = Schwerpunktzustand.Rechnet;
+            e.Verbessert = jetzt;
+            e.Wert = null;
+        }
+    }
+
+    /// <summary>Wählt aus und beendet überholte und ausgereizte Schwerpunkte (frühestens die Mindestzeit nach dem Grundplan).</summary>
+    private void Auswaehlen(TimeSpan jetzt)
+    {
+        auswahl = Planauswahl.Auswaehlen([.. eintraege.Where(e => e.Merkmale is not null && e.Zustand != Schwerpunktzustand.Ueberholt).Select(e => (e.Schwerpunkt, e.Merkmale!))], mannschaften);
+        if (schwerpunkteAb is not TimeSpan ab)
+        {
+            return;
+        }
+
+        foreach (Eintrag e in eintraege.Where(e => e.Zustand == Schwerpunktzustand.Rechnet))
+        {
+            Planwahl? wahl = auswahl.FirstOrDefault(w => w.Schwerpunkt == e.Schwerpunkt);
+            e.UeberholtSeit = wahl is { Bleibt: false } ? e.UeberholtSeit ?? jetzt : null;
+            if (jetzt - ab < zeiten.Mindestens)
+            {
+                continue;
+            }
+
+            if (e.UeberholtSeit is TimeSpan seit && jetzt - seit >= zeiten.Ueberholt)
+            {
+                e.Zustand = Schwerpunktzustand.Ueberholt;
+                e.WieBei = wahl?.WieBei;
+                Abschliessen(e.Suche!);
+            }
+            else if (jetzt - e.Verbessert >= zeiten.Ruhe)
+            {
+                e.Zustand = Schwerpunktzustand.Ausgereizt;
+                Abschliessen(e.Suche!);
+            }
+        }
+    }
+
+    /// <summary>Beendet eine Suche im Hintergrund (das dauert ein paar Sekunden).</summary>
+    private void Abschliessen(Variantensuche suche)
+    {
+        var t = new Thread(suche.Beenden) { IsBackground = true, Name = "Schwerpunkt beenden" };
         enden.Add(t);
         t.Start();
     }
 
     /// <summary>Ein Schwerpunkt mit seiner Suche.</summary>
-    private sealed class Eintrag(Schwerpunkt schwerpunkt, Stufeneinteilung einteilung, Variantensuche suche)
+    private sealed class Eintrag(Schwerpunkt schwerpunkt, Stufeneinteilung einteilung)
     {
         public Schwerpunkt Schwerpunkt { get; } = schwerpunkt;
 
         public Stufeneinteilung Einteilung { get; } = einteilung;
 
-        public Variantensuche Suche { get; } = suche;
+        public Variantensuche? Suche { get; set; }
 
         public IReadOnlyList<Spiel> Plan { get; set; } = [];
 
