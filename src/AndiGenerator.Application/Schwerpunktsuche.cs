@@ -269,6 +269,8 @@ public sealed class Schwerpunktsuche : IDisposable
         {
             Stufenwert wert = e.Einteilung.Zaehlen(b);
             bool besser = e.Wert is not { } alt || (wert.Harte, wert.A, wert.B, wert.CAnzahl).CompareTo((alt.Harte, alt.A, alt.B, alt.CAnzahl)) < 0;
+            e.StartWert ??= wert;
+            e.Bewegt |= (wert.Harte, wert.A, wert.B).CompareTo((e.StartWert.Value.Harte, e.StartWert.Value.A, e.StartWert.Value.B)) < 0;
             Planmerkmale m = Planmerkmale.Aus(b, massstab);
             e.Plan = plan;
             e.Merkmale = m;
@@ -301,11 +303,19 @@ public sealed class Schwerpunktsuche : IDisposable
         IReadOnlyList<Spiel> start = grund.Plan;
         IReadOnlyDictionary<Kostenkriterium, int> grenzen = Kriteriengrenzen.Lesen(staffel.Kriteriengrenzen);
 
-        // Der Grundplan endet; jeder Schwerpunkt (auch „Wünsche zuerst“) rechnet von ihm aus mit seinem Teil der Kerne weiter.
+        // Der Grundplan endet. Ist er ausgereizt, bleibt er die Kachel „Wünsche zuerst“; sonst rechnet auch sie weiter. Die übrigen
+        // rechnen von ihm aus, die Kerne geteilt (zweiter Test: der Grundplan rechnete sonst mit einem Fünftel nur nach).
+        bool grundAusgereizt = grund.HighsFertig && jetzt - grund.Verbessert >= zeiten.GrundRuhe;
         Abschliessen(grund.Suche!);
-        int kerne = Math.Max(1, Environment.ProcessorCount / eintraege.Count);
+        if (grundAusgereizt)
+        {
+            grund.Zustand = Schwerpunktzustand.Ausgereizt;
+        }
+
+        Eintrag[] weiter = [.. eintraege.Where(e => e != grund || !grundAusgereizt)];
+        int kerne = Math.Max(1, Environment.ProcessorCount / Math.Max(1, weiter.Length));
         Variantenzeiten lang = Variantenzeiten.Standard with { Gesamt = TimeSpan.FromHours(4), Nachlauf = TimeSpan.Zero };
-        foreach (Eintrag e in eintraege)
+        foreach (Eintrag e in weiter)
         {
             var auftrag = new Suchauftrag(e.Einteilung, grenzen, null, start, grund.SchrankeA, null, TimeSpan.FromHours(4)) { Ausgleich = true };
             e.Suche = Variantensuche.Weiterrechnen(staffel with { Kriterienstufen = e.Einteilung.Text() }, optionen, auftrag, lang, Laufart.Basis, kerne, ohneEnde: true);
@@ -314,6 +324,7 @@ public sealed class Schwerpunktsuche : IDisposable
             e.Zustand = Schwerpunktzustand.Rechnet;
             e.Verbessert = jetzt;
             e.Wert = null;
+            e.StartWert = null;
         }
     }
 
@@ -330,7 +341,10 @@ public sealed class Schwerpunktsuche : IDisposable
         {
             Planwahl? wahl = auswahl.FirstOrDefault(w => w.Schwerpunkt == e.Schwerpunkt);
             e.UeberholtSeit = wahl is { Bleibt: false } ? e.UeberholtSeit ?? jetzt : null;
-            if (jetzt - ab < zeiten.Mindestens)
+
+            // Erst urteilen, wenn er sich vom Grundplan wegbewegt hat (in Stufe A oder B besser) – in großen Klassen dauert das mit
+            // einem Teil der Kerne länger (zweiter Test: in der Verbandsoberliga fielen alle nach zwei Minuten unverändert weg).
+            if (jetzt - ab < zeiten.Mindestens || (!e.Bewegt && jetzt - ab < zeiten.Spaetestens))
             {
                 continue;
             }
@@ -387,5 +401,9 @@ public sealed class Schwerpunktsuche : IDisposable
         public int? SchrankeB { get; set; }
 
         public bool HighsFertig { get; set; }
+
+        public Stufenwert? StartWert { get; set; }
+
+        public bool Bewegt { get; set; }
     }
 }

@@ -11,7 +11,11 @@ namespace AndiGenerator.Application;
 /// <param name="Ueberholt">So lange muss ein anderer Plan alles erreichen, bevor ein Schwerpunkt endet.</param>
 /// <param name="GrundHoechstens">So lange rechnet der Grundplan höchstens (mit allen Kernen).</param>
 /// <param name="GrundRuhe">Ist HiGHS fertig und wird der Grundplan so lange nicht besser, beginnen die Schwerpunkte.</param>
-public sealed record Schwerpunktzeiten(TimeSpan Rueckfrage, TimeSpan Mindestens, TimeSpan Ruhe, TimeSpan Ueberholt, TimeSpan GrundHoechstens, TimeSpan GrundRuhe)
+/// <param name="Spaetestens">
+/// Ein Schwerpunkt, der sich noch nicht vom Grundplan wegbewegt hat (Stufe A oder B nicht besser), wird erst so lange nach dem
+/// Grundplan beurteilt.
+/// </param>
+public sealed record Schwerpunktzeiten(TimeSpan Rueckfrage, TimeSpan Mindestens, TimeSpan Ruhe, TimeSpan Ueberholt, TimeSpan GrundHoechstens, TimeSpan GrundRuhe, TimeSpan Spaetestens)
 {
     /// <summary>Holt die Zeiten des normalen Modus.</summary>
     public static Schwerpunktzeiten Standard { get; } = new(
@@ -20,5 +24,6 @@ public sealed record Schwerpunktzeiten(TimeSpan Rueckfrage, TimeSpan Mindestens,
         TimeSpan.FromMinutes(2),
         TimeSpan.FromMinutes(1),
         TimeSpan.FromMinutes(4),
-        TimeSpan.FromSeconds(45));
+        TimeSpan.FromSeconds(45),
+        TimeSpan.FromMinutes(4));
 }

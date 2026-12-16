@@ -2,154 +2,158 @@
 Änderungen:   C:\Users\peter\source\repos\Andigenerator\AndiGenerator.NET\Referenz\ablauf\Verbandsoberliga.modifications
 6 Läufe, je höchstens 10 min (oft früher fertig). Ausgabe: C:\Users\peter\source\repos\Andigenerator\AndiGenerator.NET\Referenz\ablauf\schwerpunkte
 
-[1/6] 19:59 Kreisklasse_R07 · Lauf 1 · Wünsche der Vereine zuerst, Wenige Doppelbelastungen, Ausgewogen, Heim und Auswärts im Wechsel
+[1/6] 21:17 Kreisklasse_R07 · Lauf 1 · Wünsche der Vereine zuerst, Wenige Doppelbelastungen, Ausgewogen, Heim und Auswärts im Wechsel
   0 min: Wünsche der Vereine zuerst noch kein Plan
-  1 min: Wünsche der Vereine zuerst P 0 · W 0 · H/A 81 · D 53
-  2 min: Wünsche der Vereine zuerst P 0 · W 0 · H/A 27 · D 4
-  3 min: Wünsche der Vereine zuerst P 0 · W 0 · H/A 27 · D 4 | Wenige Doppelbelastungen P 0 · W 1 · H/A 53 · D 3 | Ausgewogen P 0 · W 6 · H/A 13 · D 4 | Heim und Auswärts im Wechsel P 0 · W 0 · H/A 27 · D 4
-  4 min: Wünsche der Vereine zuerst P 0 · W 0 · H/A 27 · D 4 | Wenige Doppelbelastungen P 0 · W 0 · H/A 124 · D 0 | Ausgewogen P 0 · W 4 · H/A 13 · D 4 | Heim und Auswärts im Wechsel P 0 · W 0 · H/A 27 · D 4
-  281s Wünsche der Vereine zuerst: Ausgereizt – P 0 · W 0 · H/A 27 · D 4
-  281s Heim und Auswärts im Wechsel: Ueberholt (wie „Wünsche der Vereine zuerst“) – P 0 · W 0 · H/A 27 · D 4
-  5 min: Wenige Doppelbelastungen P 0 · W 0 · H/A 45 · D 0 | Ausgewogen P 0 · W 4 · H/A 10 · D 5
-  6 min: Wenige Doppelbelastungen P 0 · W 0 · H/A 45 · D 0 | Ausgewogen P 0 · W 4 · H/A 8 · D 4
-  7 min: Wenige Doppelbelastungen P 0 · W 0 · H/A 45 · D 0 | Ausgewogen P 0 · W 4 · H/A 8 · D 4
-  458s Ausgewogen: Ausgereizt – P 0 · W 4 · H/A 8 · D 4
-  8 min: Wenige Doppelbelastungen P 0 · W 0 · H/A 45 · D 0
-  530s Wenige Doppelbelastungen: Ausgereizt – P 0 · W 0 · H/A 45 · D 0
-  Ende nach 8,9 min (alle fertig); zur Wahl: Wünsche der Vereine zuerst, Wenige Doppelbelastungen, Ausgewogen
-  ✓ Wünsche der Vereine zuerst     P 0 · W 0 · H/A 27 · D 4
-  ✓ Wenige Doppelbelastungen       P 0 · W 0 · H/A 45 · D 0
-  ✓ Ausgewogen                     P 0 · W 4 · H/A 8 · D 4
-    Heim und Auswärts im Wechsel   P 0 · W 0 · H/A 27 · D 4 · wie „Wünsche der Vereine zuerst“
+  1 min: Wünsche der Vereine zuerst P 0 · W 0 · H/A 75 · D 38
+  2 min: Wünsche der Vereine zuerst P 0 · W 0 · H/A 52 · D 41
+  3 min: Wünsche der Vereine zuerst P 0 · W 0 · H/A 33 · D 12
+  4 min: Wünsche der Vereine zuerst P 0 · W 0 · H/A 27 · D 8
+  5 min: Wünsche der Vereine zuerst P 0 · W 0 · H/A 27 · D 8 | Wenige Doppelbelastungen P 0 · W 16 · H/A 72 · D 0 | Ausgewogen P 0 · W 1 · H/A 22 · D 8 | Heim und Auswärts im Wechsel P 0 · W 1 · H/A 25 · D 8
+  6 min: Wünsche der Vereine zuerst P 0 · W 0 · H/A 27 · D 8 | Wenige Doppelbelastungen P 0 · W 15 · H/A 46 · D 0 | Ausgewogen P 0 · W 3 · H/A 15 · D 6 | Heim und Auswärts im Wechsel P 0 · W 2 · H/A 23 · D 8
+  367s Heim und Auswärts im Wechsel: Ueberholt (wie „Ausgewogen“) – P 0 · W 3 · H/A 21 · D 9
+  369s Wünsche der Vereine zuerst: Ausgereizt – P 0 · W 0 · H/A 27 · D 8
+  7 min: Wenige Doppelbelastungen P 0 · W 11 · H/A 27 · D 0 | Ausgewogen P 0 · W 2 · H/A 15 · D 4
+  8 min: Wenige Doppelbelastungen P 0 · W 8 · H/A 25 · D 0 | Ausgewogen P 0 · W 2 · H/A 15 · D 4
+  496s Ausgewogen: Ausgereizt – P 0 · W 2 · H/A 15 · D 4
+  9 min: Wenige Doppelbelastungen P 0 · W 8 · H/A 25 · D 0
+  582s Wenige Doppelbelastungen: Ausgereizt – P 0 · W 8 · H/A 25 · D 0
+  Ende nach 9,7 min (alle fertig); zur Wahl: Wenige Doppelbelastungen, Ausgewogen
+    Wünsche der Vereine zuerst     P 0 · W 0 · H/A 27 · D 8 · wie „Ausgewogen“
+  ✓ Wenige Doppelbelastungen       P 0 · W 8 · H/A 25 · D 0
+  ✓ Ausgewogen                     P 0 · W 2 · H/A 15 · D 4
+    Heim und Auswärts im Wechsel   P 0 · W 3 · H/A 21 · D 9 · wie „Ausgewogen“
 
-[2/6] 20:08 Verbandsliga_Sued-West · Lauf 1 · Wünsche der Vereine zuerst, Wenige Doppelbelastungen, Ausgewogen, Keine langen Serien, Heim und Auswärts im Wechsel
-  0 min: Wünsche der Vereine zuerst noch kein Plan
-  1 min: Wünsche der Vereine zuerst P 1 · W 47 · H/A 61 · D 10
-  2 min: Wünsche der Vereine zuerst P 1 · W 47 · H/A 45 · D 8
-  3 min: Wünsche der Vereine zuerst P 1 · W 47 · H/A 45 · D 8 | Wenige Doppelbelastungen P 1 · W 47 · H/A 45 · D 8 | Ausgewogen P 1 · W 48 · H/A 42 · D 8 | Keine langen Serien P 1 · W 47 · H/A 45 · D 8 | Heim und Auswärts im Wechsel P 1 · W 47 · H/A 45 · D 8
-  4 min: Wünsche der Vereine zuerst P 1 · W 47 · H/A 45 · D 8 | Wenige Doppelbelastungen P 1 · W 53 · H/A 133 · D 0 | Ausgewogen P 1 · W 54 · H/A 32 · D 6 | Keine langen Serien P 1 · W 48 · H/A 44 · D 6 | Heim und Auswärts im Wechsel P 1 · W 47 · H/A 45 · D 8
-  297s Keine langen Serien: Ueberholt (wie „Wünsche der Vereine zuerst“) – P 1 · W 48 · H/A 44 · D 6
-  297s Heim und Auswärts im Wechsel: Ueberholt (wie „Wünsche der Vereine zuerst“) – P 1 · W 47 · H/A 45 · D 8
-  299s Wünsche der Vereine zuerst: Ausgereizt – P 1 · W 47 · H/A 45 · D 8
-  5 min: Wenige Doppelbelastungen P 1 · W 48 · H/A 79 · D 0 | Ausgewogen P 1 · W 54 · H/A 32 · D 6
-  6 min: Wenige Doppelbelastungen P 1 · W 48 · H/A 58 · D 0 | Ausgewogen P 1 · W 55 · H/A 29 · D 4
-  7 min: Wenige Doppelbelastungen P 1 · W 48 · H/A 58 · D 0 | Ausgewogen P 1 · W 56 · H/A 27 · D 4
-  8 min: Wenige Doppelbelastungen P 1 · W 48 · H/A 58 · D 0 | Ausgewogen P 1 · W 55 · H/A 26 · D 4
-  9 min: Wenige Doppelbelastungen P 1 · W 48 · H/A 58 · D 0 | Ausgewogen P 1 · W 55 · H/A 26 · D 4
-  544s Ausgewogen: Ausgereizt – P 1 · W 55 · H/A 26 · D 4
-  598s Wenige Doppelbelastungen: Ausgereizt – P 1 · W 48 · H/A 58 · D 0
-  Ende nach 10,0 min (alle fertig); zur Wahl: Wünsche der Vereine zuerst, Wenige Doppelbelastungen, Ausgewogen
-  ✓ Wünsche der Vereine zuerst     P 1 · W 47 · H/A 45 · D 8
-  ✓ Wenige Doppelbelastungen       P 1 · W 48 · H/A 58 · D 0
-  ✓ Ausgewogen                     P 1 · W 55 · H/A 26 · D 4
-    Keine langen Serien            P 1 · W 48 · H/A 44 · D 6 · wie „Wünsche der Vereine zuerst“
-    Heim und Auswärts im Wechsel   P 1 · W 47 · H/A 45 · D 8 · wie „Wünsche der Vereine zuerst“
-
-[3/6] 20:18 Verbandsoberliga · Lauf 1 · Wünsche der Vereine zuerst, Wenige Doppelbelastungen, Ausgewogen, Keine langen Serien, Heim und Auswärts im Wechsel
-  0 min: Wünsche der Vereine zuerst noch kein Plan
-  1 min: Wünsche der Vereine zuerst P 4 · W 68 · H/A 113 · D 12
-  2 min: Wünsche der Vereine zuerst P 1 · W 63 · H/A 130 · D 18
-  3 min: Wünsche der Vereine zuerst P 2 · W 60 · H/A 128 · D 22
-  4 min: Wünsche der Vereine zuerst P 2 · W 59 · H/A 133 · D 24
-  5 min: Wünsche der Vereine zuerst P 2 · W 59 · H/A 133 · D 24 | Wenige Doppelbelastungen P 2 · W 59 · H/A 131 · D 24 | Ausgewogen P 2 · W 59 · H/A 131 · D 24 | Keine langen Serien P 2 · W 59 · H/A 133 · D 24 | Heim und Auswärts im Wechsel P 2 · W 59 · H/A 133 · D 24
-  6 min: Wünsche der Vereine zuerst P 2 · W 59 · H/A 133 · D 24 | Wenige Doppelbelastungen P 2 · W 59 · H/A 131 · D 24 | Ausgewogen P 2 · W 59 · H/A 131 · D 24 | Keine langen Serien P 2 · W 59 · H/A 133 · D 24 | Heim und Auswärts im Wechsel P 2 · W 59 · H/A 133 · D 24
-  364s Wenige Doppelbelastungen: Ueberholt (wie „Wünsche der Vereine zuerst“) – P 2 · W 59 · H/A 131 · D 24
-  364s Ausgewogen: Ueberholt (wie „Wünsche der Vereine zuerst“) – P 2 · W 59 · H/A 131 · D 24
-  364s Keine langen Serien: Ueberholt (wie „Wünsche der Vereine zuerst“) – P 2 · W 59 · H/A 133 · D 24
-  364s Heim und Auswärts im Wechsel: Ueberholt (wie „Wünsche der Vereine zuerst“) – P 2 · W 59 · H/A 133 · D 24
-  366s Wünsche der Vereine zuerst: Ausgereizt – P 2 · W 59 · H/A 133 · D 24
-  Ende nach 6,1 min (alle fertig); zur Wahl: Wünsche der Vereine zuerst
-  ✓ Wünsche der Vereine zuerst     P 2 · W 59 · H/A 133 · D 24
-    Wenige Doppelbelastungen       P 2 · W 59 · H/A 131 · D 24 · wie „Wünsche der Vereine zuerst“
-    Ausgewogen                     P 2 · W 59 · H/A 131 · D 24 · wie „Wünsche der Vereine zuerst“
-    Keine langen Serien            P 2 · W 59 · H/A 133 · D 24 · wie „Wünsche der Vereine zuerst“
-    Heim und Auswärts im Wechsel   P 2 · W 59 · H/A 133 · D 24 · wie „Wünsche der Vereine zuerst“
-
-[4/6] 20:24 Kreisklasse_R07 · Lauf 2 · Wünsche der Vereine zuerst, Wenige Doppelbelastungen, Ausgewogen, Heim und Auswärts im Wechsel
-  0 min: Wünsche der Vereine zuerst noch kein Plan
-  1 min: Wünsche der Vereine zuerst P 0 · W 0 · H/A 34 · D 30
-  2 min: Wünsche der Vereine zuerst P 0 · W 0 · H/A 27 · D 11
-  3 min: Wünsche der Vereine zuerst P 0 · W 0 · H/A 27 · D 10
-  4 min: Wünsche der Vereine zuerst P 0 · W 0 · H/A 30 · D 9 | Wenige Doppelbelastungen P 0 · W 0 · H/A 123 · D 0 | Ausgewogen P 0 · W 1 · H/A 18 · D 13 | Heim und Auswärts im Wechsel P 0 · W 0 · H/A 27 · D 10
-  5 min: Wünsche der Vereine zuerst P 0 · W 0 · H/A 30 · D 9 | Wenige Doppelbelastungen P 0 · W 0 · H/A 59 · D 0 | Ausgewogen P 0 · W 3 · H/A 15 · D 8 | Heim und Auswärts im Wechsel P 0 · W 0 · H/A 27 · D 10
-  312s Heim und Auswärts im Wechsel: Ueberholt (wie „Wünsche der Vereine zuerst“) – P 0 · W 0 · H/A 27 · D 10
-  314s Wünsche der Vereine zuerst: Ausgereizt – P 0 · W 0 · H/A 30 · D 9
-  6 min: Wenige Doppelbelastungen P 0 · W 0 · H/A 34 · D 0 | Ausgewogen P 0 · W 2 · H/A 16 · D 6
-  7 min: Wenige Doppelbelastungen P 0 · W 0 · H/A 31 · D 0 | Ausgewogen P 0 · W 2 · H/A 16 · D 6
-  462s Ausgewogen: Ausgereizt – P 0 · W 2 · H/A 16 · D 6
-  8 min: Wenige Doppelbelastungen P 0 · W 0 · H/A 31 · D 0
-  492s Wenige Doppelbelastungen: Ausgereizt – P 0 · W 0 · H/A 31 · D 0
-  Ende nach 8,2 min (alle fertig); zur Wahl: Wenige Doppelbelastungen, Ausgewogen
-    Wünsche der Vereine zuerst     P 0 · W 0 · H/A 30 · D 9 · wie „Wenige Doppelbelastungen“
-  ✓ Wenige Doppelbelastungen       P 0 · W 0 · H/A 31 · D 0
-  ✓ Ausgewogen                     P 0 · W 2 · H/A 16 · D 6
-    Heim und Auswärts im Wechsel   P 0 · W 0 · H/A 27 · D 10 · wie „Wünsche der Vereine zuerst“
-
-[5/6] 20:32 Verbandsliga_Sued-West · Lauf 2 · Wünsche der Vereine zuerst, Wenige Doppelbelastungen, Ausgewogen, Keine langen Serien, Heim und Auswärts im Wechsel
+[2/6] 21:27 Verbandsliga_Sued-West · Lauf 1 · Wünsche der Vereine zuerst, Wenige Doppelbelastungen, Ausgewogen, Keine langen Serien, Heim und Auswärts im Wechsel
   0 min: Wünsche der Vereine zuerst noch kein Plan
   1 min: Wünsche der Vereine zuerst P 1 · W 47 · H/A 54 · D 8
-  2 min: Wünsche der Vereine zuerst P 1 · W 47 · H/A 54 · D 8
-  3 min: Wünsche der Vereine zuerst P 1 · W 47 · H/A 49 · D 8
-  4 min: Wünsche der Vereine zuerst P 1 · W 47 · H/A 49 · D 8 | Wenige Doppelbelastungen P 1 · W 53 · H/A 133 · D 0 | Ausgewogen P 1 · W 53 · H/A 35 · D 6 | Keine langen Serien P 1 · W 48 · H/A 48 · D 6 | Heim und Auswärts im Wechsel P 1 · W 47 · H/A 49 · D 8
-  5 min: Wünsche der Vereine zuerst P 1 · W 47 · H/A 49 · D 8 | Wenige Doppelbelastungen P 1 · W 48 · H/A 120 · D 0 | Ausgewogen P 1 · W 54 · H/A 30 · D 6 | Keine langen Serien P 1 · W 49 · H/A 47 · D 6 | Heim und Auswärts im Wechsel P 1 · W 47 · H/A 49 · D 8
-  308s Keine langen Serien: Ueberholt (wie „Wünsche der Vereine zuerst“) – P 1 · W 49 · H/A 47 · D 6
-  308s Heim und Auswärts im Wechsel: Ueberholt (wie „Wünsche der Vereine zuerst“) – P 1 · W 47 · H/A 49 · D 8
-  310s Wünsche der Vereine zuerst: Ausgereizt – P 1 · W 47 · H/A 49 · D 8
-  6 min: Wenige Doppelbelastungen P 1 · W 48 · H/A 59 · D 0 | Ausgewogen P 1 · W 54 · H/A 30 · D 6
-  7 min: Wenige Doppelbelastungen P 1 · W 48 · H/A 60 · D 0 | Ausgewogen P 1 · W 55 · H/A 28 · D 6
-  8 min: Wenige Doppelbelastungen P 1 · W 48 · H/A 60 · D 0 | Ausgewogen P 1 · W 54 · H/A 27 · D 8
-  495s Wenige Doppelbelastungen: Ausgereizt – P 1 · W 48 · H/A 60 · D 0
-  9 min: Ausgewogen P 1 · W 54 · H/A 26 · D 4
-  10 min: 
-  Ende nach 10,0 min (alle fertig); zur Wahl: Wünsche der Vereine zuerst, Wenige Doppelbelastungen, Ausgewogen
-  ✓ Wünsche der Vereine zuerst     P 1 · W 47 · H/A 49 · D 8
-  ✓ Wenige Doppelbelastungen       P 1 · W 48 · H/A 60 · D 0
-  ✓ Ausgewogen                     P 1 · W 54 · H/A 25 · D 2
-    Keine langen Serien            P 1 · W 49 · H/A 47 · D 6 · wie „Wünsche der Vereine zuerst“
-    Heim und Auswärts im Wechsel   P 1 · W 47 · H/A 49 · D 8 · wie „Wünsche der Vereine zuerst“
+  2 min: Wünsche der Vereine zuerst P 1 · W 47 · H/A 48 · D 10
+  3 min: Wünsche der Vereine zuerst P 1 · W 47 · H/A 48 · D 10 | Wenige Doppelbelastungen P 1 · W 53 · H/A 68 · D 2 | Ausgewogen P 1 · W 52 · H/A 40 · D 8 | Keine langen Serien P 1 · W 47 · H/A 48 · D 10 | Heim und Auswärts im Wechsel P 1 · W 55 · H/A 40 · D 10
+  4 min: Wünsche der Vereine zuerst P 1 · W 47 · H/A 48 · D 10 | Wenige Doppelbelastungen P 1 · W 66 · H/A 46 · D 2 | Ausgewogen P 1 · W 53 · H/A 37 · D 4 | Keine langen Serien P 1 · W 48 · H/A 47 · D 10 | Heim und Auswärts im Wechsel P 1 · W 55 · H/A 34 · D 10
+  286s Keine langen Serien: Ueberholt (wie „Wünsche der Vereine zuerst“) – P 1 · W 48 · H/A 49 · D 8
+  288s Wünsche der Vereine zuerst: Ausgereizt – P 1 · W 47 · H/A 48 · D 10
+  5 min: Wenige Doppelbelastungen P 1 · W 63 · H/A 45 · D 0 | Ausgewogen P 1 · W 55 · H/A 30 · D 4 | Heim und Auswärts im Wechsel P 1 · W 57 · H/A 27 · D 6
+  6 min: Wenige Doppelbelastungen P 1 · W 63 · H/A 43 · D 0 | Ausgewogen P 1 · W 55 · H/A 30 · D 4 | Heim und Auswärts im Wechsel P 1 · W 59 · H/A 26 · D 6
+  380s Ausgewogen: Ueberholt (wie „Heim und Auswärts im Wechsel“) – P 1 · W 55 · H/A 30 · D 4
+  402s Wenige Doppelbelastungen: Ausgereizt – P 1 · W 63 · H/A 43 · D 0
+  7 min: Heim und Auswärts im Wechsel P 1 · W 59 · H/A 27 · D 4
+  8 min: Heim und Auswärts im Wechsel P 1 · W 76 · H/A 23 · D 0
+  9 min: Heim und Auswärts im Wechsel P 1 · W 75 · H/A 23 · D 0
+  10 min: Heim und Auswärts im Wechsel P 1 · W 75 · H/A 23 · D 0
+  Ende nach 10,0 min (alle fertig); zur Wahl: Wünsche der Vereine zuerst, Wenige Doppelbelastungen, Heim und Auswärts im Wechsel
+  ✓ Wünsche der Vereine zuerst     P 1 · W 47 · H/A 48 · D 10
+  ✓ Wenige Doppelbelastungen       P 1 · W 63 · H/A 43 · D 0
+    Ausgewogen                     P 1 · W 55 · H/A 30 · D 4 · wie „Heim und Auswärts im Wechsel“
+    Keine langen Serien            P 1 · W 48 · H/A 49 · D 8 · wie „Wünsche der Vereine zuerst“
+  ✓ Heim und Auswärts im Wechsel   P 1 · W 75 · H/A 23 · D 0
 
-[6/6] 20:42 Verbandsoberliga · Lauf 2 · Wünsche der Vereine zuerst, Wenige Doppelbelastungen, Ausgewogen, Keine langen Serien, Heim und Auswärts im Wechsel
+[3/6] 21:37 Verbandsoberliga · Lauf 1 · Wünsche der Vereine zuerst, Wenige Doppelbelastungen, Ausgewogen, Keine langen Serien, Heim und Auswärts im Wechsel
   0 min: Wünsche der Vereine zuerst noch kein Plan
-  1 min: Wünsche der Vereine zuerst P 2 · W 59 · H/A 120 · D 14
-  2 min: Wünsche der Vereine zuerst P 1 · W 54 · H/A 127 · D 22
-  3 min: Wünsche der Vereine zuerst P 1 · W 42 · H/A 115 · D 32
-  4 min: Wünsche der Vereine zuerst P 1 · W 33 · H/A 107 · D 36
-  5 min: Wünsche der Vereine zuerst P 1 · W 33 · H/A 107 · D 36 | Wenige Doppelbelastungen P 1 · W 33 · H/A 107 · D 36 | Ausgewogen P 1 · W 33 · H/A 107 · D 36 | Keine langen Serien P 1 · W 33 · H/A 107 · D 36 | Heim und Auswärts im Wechsel P 1 · W 33 · H/A 107 · D 36
-  6 min: Wünsche der Vereine zuerst P 1 · W 33 · H/A 107 · D 36 | Wenige Doppelbelastungen P 1 · W 33 · H/A 107 · D 36 | Ausgewogen P 1 · W 33 · H/A 107 · D 36 | Keine langen Serien P 1 · W 33 · H/A 107 · D 36 | Heim und Auswärts im Wechsel P 1 · W 33 · H/A 107 · D 36
-  365s Wenige Doppelbelastungen: Ueberholt (wie „Wünsche der Vereine zuerst“) – P 1 · W 33 · H/A 107 · D 36
-  365s Ausgewogen: Ueberholt (wie „Wünsche der Vereine zuerst“) – P 1 · W 33 · H/A 107 · D 36
-  365s Keine langen Serien: Ueberholt (wie „Wünsche der Vereine zuerst“) – P 1 · W 33 · H/A 107 · D 36
-  365s Heim und Auswärts im Wechsel: Ueberholt (wie „Wünsche der Vereine zuerst“) – P 1 · W 33 · H/A 107 · D 36
-  367s Wünsche der Vereine zuerst: Ausgereizt – P 1 · W 33 · H/A 107 · D 36
-  Ende nach 6,1 min (alle fertig); zur Wahl: Wünsche der Vereine zuerst
-  ✓ Wünsche der Vereine zuerst     P 1 · W 33 · H/A 107 · D 36
-    Wenige Doppelbelastungen       P 1 · W 33 · H/A 107 · D 36 · wie „Wünsche der Vereine zuerst“
-    Ausgewogen                     P 1 · W 33 · H/A 107 · D 36 · wie „Wünsche der Vereine zuerst“
-    Keine langen Serien            P 1 · W 33 · H/A 107 · D 36 · wie „Wünsche der Vereine zuerst“
-    Heim und Auswärts im Wechsel   P 1 · W 33 · H/A 107 · D 36 · wie „Wünsche der Vereine zuerst“
+  1 min: Wünsche der Vereine zuerst P 1 · W 31 · H/A 155 · D 44
+  2 min: Wünsche der Vereine zuerst P 1 · W 70 · H/A 131 · D 12
+  3 min: Wünsche der Vereine zuerst P 1 · W 65 · H/A 131 · D 18
+  4 min: Wünsche der Vereine zuerst P 1 · W 65 · H/A 131 · D 18 | Wenige Doppelbelastungen P 1 · W 74 · H/A 121 · D 18 | Ausgewogen P 1 · W 67 · H/A 123 · D 18 | Keine langen Serien P 1 · W 65 · H/A 131 · D 18 | Heim und Auswärts im Wechsel P 1 · W 65 · H/A 131 · D 18
+  5 min: Wünsche der Vereine zuerst P 1 · W 65 · H/A 131 · D 18 | Wenige Doppelbelastungen P 1 · W 74 · H/A 121 · D 18 | Ausgewogen P 1 · W 67 · H/A 123 · D 18 | Keine langen Serien P 1 · W 66 · H/A 124 · D 20 | Heim und Auswärts im Wechsel P 1 · W 65 · H/A 131 · D 18
+  313s Wenige Doppelbelastungen: Ueberholt (wie „Wünsche der Vereine zuerst“) – P 1 · W 74 · H/A 121 · D 18
+  313s Ausgewogen: Ueberholt (wie „Wenige Doppelbelastungen“) – P 1 · W 70 · H/A 116 · D 18
+  313s Keine langen Serien: Ueberholt (wie „Wünsche der Vereine zuerst“) – P 1 · W 66 · H/A 124 · D 20
+  313s Heim und Auswärts im Wechsel: Ueberholt (wie „Wünsche der Vereine zuerst“) – P 1 · W 65 · H/A 131 · D 18
+  315s Wünsche der Vereine zuerst: Ausgereizt – P 1 · W 65 · H/A 131 · D 18
+  Ende nach 5,3 min (alle fertig); zur Wahl: Wünsche der Vereine zuerst
+  ✓ Wünsche der Vereine zuerst     P 1 · W 65 · H/A 131 · D 18
+    Wenige Doppelbelastungen       P 1 · W 74 · H/A 121 · D 18 · wie „Wünsche der Vereine zuerst“
+    Ausgewogen                     P 1 · W 70 · H/A 116 · D 18 · wie „Wenige Doppelbelastungen“
+    Keine langen Serien            P 1 · W 66 · H/A 124 · D 20 · wie „Wünsche der Vereine zuerst“
+    Heim und Auswärts im Wechsel   P 1 · W 65 · H/A 131 · D 18 · wie „Wünsche der Vereine zuerst“
+
+[4/6] 21:42 Kreisklasse_R07 · Lauf 2 · Wünsche der Vereine zuerst, Wenige Doppelbelastungen, Ausgewogen, Heim und Auswärts im Wechsel
+  0 min: Wünsche der Vereine zuerst noch kein Plan
+  1 min: Wünsche der Vereine zuerst P 0 · W 0 · H/A 33 · D 20
+  2 min: Wünsche der Vereine zuerst P 0 · W 0 · H/A 20 · D 10
+  3 min: Wünsche der Vereine zuerst P 0 · W 0 · H/A 20 · D 10 | Wenige Doppelbelastungen P 0 · W 6 · H/A 69 · D 2 | Ausgewogen P 0 · W 2 · H/A 12 · D 12 | Heim und Auswärts im Wechsel P 0 · W 3 · H/A 16 · D 9
+  4 min: Wünsche der Vereine zuerst P 0 · W 0 · H/A 20 · D 10 | Wenige Doppelbelastungen P 0 · W 24 · H/A 114 · D 0 | Ausgewogen P 0 · W 3 · H/A 12 · D 11 | Heim und Auswärts im Wechsel P 0 · W 7 · H/A 14 · D 9
+  283s Wünsche der Vereine zuerst: Ausgereizt – P 0 · W 0 · H/A 20 · D 10
+  5 min: Wenige Doppelbelastungen P 0 · W 17 · H/A 55 · D 0 | Ausgewogen P 0 · W 4 · H/A 12 · D 8 | Heim und Auswärts im Wechsel P 0 · W 5 · H/A 14 · D 8
+  321s Heim und Auswärts im Wechsel: Ueberholt (wie „Ausgewogen“) – P 0 · W 5 · H/A 14 · D 8
+  6 min: Wenige Doppelbelastungen P 0 · W 14 · H/A 30 · D 0 | Ausgewogen P 0 · W 4 · H/A 10 · D 8
+  7 min: Wenige Doppelbelastungen P 0 · W 12 · H/A 28 · D 0 | Ausgewogen P 0 · W 4 · H/A 10 · D 6
+  8 min: Wenige Doppelbelastungen P 0 · W 9 · H/A 30 · D 0 | Ausgewogen P 0 · W 4 · H/A 10 · D 6
+  530s Ausgewogen: Ausgereizt – P 0 · W 4 · H/A 10 · D 6
+  9 min: Wenige Doppelbelastungen P 0 · W 9 · H/A 28 · D 0
+  10 min: Wenige Doppelbelastungen P 0 · W 10 · H/A 28 · D 0
+  Ende nach 10,0 min (alle fertig); zur Wahl: Wünsche der Vereine zuerst, Wenige Doppelbelastungen, Ausgewogen
+  ✓ Wünsche der Vereine zuerst     P 0 · W 0 · H/A 20 · D 10
+  ✓ Wenige Doppelbelastungen       P 0 · W 10 · H/A 28 · D 0
+  ✓ Ausgewogen                     P 0 · W 4 · H/A 10 · D 6
+    Heim und Auswärts im Wechsel   P 0 · W 5 · H/A 14 · D 8 · wie „Ausgewogen“
+
+[5/6] 21:52 Verbandsliga_Sued-West · Lauf 2 · Wünsche der Vereine zuerst, Wenige Doppelbelastungen, Ausgewogen, Keine langen Serien, Heim und Auswärts im Wechsel
+  0 min: Wünsche der Vereine zuerst noch kein Plan
+  1 min: Wünsche der Vereine zuerst P 1 · W 47 · H/A 54 · D 10
+  2 min: Wünsche der Vereine zuerst P 1 · W 47 · H/A 46 · D 10
+  3 min: Wünsche der Vereine zuerst P 1 · W 47 · H/A 46 · D 10 | Wenige Doppelbelastungen P 1 · W 65 · H/A 48 · D 0 | Ausgewogen P 1 · W 49 · H/A 41 · D 10 | Keine langen Serien P 1 · W 47 · H/A 46 · D 10 | Heim und Auswärts im Wechsel P 1 · W 51 · H/A 41 · D 10
+  4 min: Wünsche der Vereine zuerst P 1 · W 47 · H/A 46 · D 10 | Wenige Doppelbelastungen P 1 · W 61 · H/A 44 · D 0 | Ausgewogen P 1 · W 53 · H/A 37 · D 4 | Keine langen Serien P 1 · W 48 · H/A 45 · D 8 | Heim und Auswärts im Wechsel P 1 · W 55 · H/A 42 · D 6
+  288s Keine langen Serien: Ueberholt (wie „Wünsche der Vereine zuerst“) – P 1 · W 48 · H/A 45 · D 8
+  290s Wünsche der Vereine zuerst: Ausgereizt – P 1 · W 47 · H/A 46 · D 10
+  5 min: Wenige Doppelbelastungen P 1 · W 62 · H/A 45 · D 0 | Ausgewogen P 1 · W 53 · H/A 37 · D 4 | Heim und Auswärts im Wechsel P 1 · W 62 · H/A 28 · D 6
+  6 min: Wenige Doppelbelastungen P 1 · W 62 · H/A 45 · D 0 | Ausgewogen P 1 · W 54 · H/A 36 · D 4 | Heim und Auswärts im Wechsel P 1 · W 68 · H/A 25 · D 6
+  382s Wenige Doppelbelastungen: Ausgereizt – P 1 · W 62 · H/A 45 · D 0
+  7 min: Ausgewogen P 1 · W 53 · H/A 27 · D 8 | Heim und Auswärts im Wechsel P 1 · W 68 · H/A 24 · D 6
+  481s Heim und Auswärts im Wechsel: Ueberholt (wie „Ausgewogen“) – P 1 · W 68 · H/A 24 · D 6
+  8 min: Ausgewogen P 1 · W 52 · H/A 27 · D 8
+  9 min: Ausgewogen P 1 · W 54 · H/A 27 · D 4
+  10 min: Ausgewogen P 1 · W 53 · H/A 28 · D 2
+  Ende nach 10,0 min (alle fertig); zur Wahl: Wünsche der Vereine zuerst, Ausgewogen
+  ✓ Wünsche der Vereine zuerst     P 1 · W 47 · H/A 46 · D 10
+    Wenige Doppelbelastungen       P 1 · W 62 · H/A 45 · D 0 · wie „Ausgewogen“
+  ✓ Ausgewogen                     P 1 · W 53 · H/A 28 · D 2
+    Keine langen Serien            P 1 · W 48 · H/A 45 · D 8 · wie „Wünsche der Vereine zuerst“
+    Heim und Auswärts im Wechsel   P 1 · W 68 · H/A 24 · D 6 · wie „Ausgewogen“
+
+[6/6] 22:02 Verbandsoberliga · Lauf 2 · Wünsche der Vereine zuerst, Wenige Doppelbelastungen, Ausgewogen, Keine langen Serien, Heim und Auswärts im Wechsel
+  0 min: Wünsche der Vereine zuerst noch kein Plan
+  1 min: Wünsche der Vereine zuerst P 1 · W 31 · H/A 155 · D 44
+  2 min: Wünsche der Vereine zuerst P 2 · W 59 · H/A 99 · D 12
+  3 min: Wünsche der Vereine zuerst P 2 · W 49 · H/A 100 · D 34
+  4 min: Wünsche der Vereine zuerst P 2 · W 43 · H/A 113 · D 32
+  5 min: Wünsche der Vereine zuerst P 2 · W 43 · H/A 113 · D 32 | Wenige Doppelbelastungen P 2 · W 44 · H/A 112 · D 30 | Ausgewogen P 2 · W 43 · H/A 113 · D 32 | Keine langen Serien P 2 · W 43 · H/A 113 · D 32 | Heim und Auswärts im Wechsel P 2 · W 43 · H/A 113 · D 32
+  6 min: Wünsche der Vereine zuerst P 2 · W 43 · H/A 113 · D 32 | Wenige Doppelbelastungen P 2 · W 50 · H/A 110 · D 20 | Ausgewogen P 2 · W 43 · H/A 113 · D 32 | Keine langen Serien P 2 · W 43 · H/A 113 · D 32 | Heim und Auswärts im Wechsel P 2 · W 43 · H/A 113 · D 32
+  366s Ausgewogen: Ueberholt (wie „Wünsche der Vereine zuerst“) – P 2 · W 43 · H/A 113 · D 32
+  366s Keine langen Serien: Ueberholt (wie „Wünsche der Vereine zuerst“) – P 2 · W 43 · H/A 113 · D 32
+  366s Heim und Auswärts im Wechsel: Ueberholt (wie „Wünsche der Vereine zuerst“) – P 2 · W 43 · H/A 113 · D 32
+  378s Wünsche der Vereine zuerst: Ausgereizt – P 2 · W 43 · H/A 113 · D 32
+  7 min: Wenige Doppelbelastungen P 2 · W 50 · H/A 110 · D 20
+  8 min: Wenige Doppelbelastungen P 2 · W 51 · H/A 106 · D 18
+  9 min: Wenige Doppelbelastungen P 2 · W 55 · H/A 111 · D 14
+  10 min: 
+  Ende nach 10,0 min (alle fertig); zur Wahl: Wünsche der Vereine zuerst, Wenige Doppelbelastungen
+  ✓ Wünsche der Vereine zuerst     P 2 · W 43 · H/A 113 · D 32
+  ✓ Wenige Doppelbelastungen       P 2 · W 69 · H/A 113 · D 8
+    Ausgewogen                     P 2 · W 43 · H/A 113 · D 32 · wie „Wünsche der Vereine zuerst“
+    Keine langen Serien            P 2 · W 43 · H/A 113 · D 32 · wie „Wünsche der Vereine zuerst“
+    Heim und Auswärts im Wechsel   P 2 · W 43 · H/A 113 · D 32 · wie „Wünsche der Vereine zuerst“
 
 Je Staffel und Schwerpunkt: Mittel [bester … schlechtester Lauf], „zur Wahl“: wie oft er am Ende angeboten wurde.
 
 Kreisklasse_R07
   Schwerpunkt                    zur Wahl  Pflicht       Wünsche         H/A-Wechsel      Serien        Doppelbel.    Ungleich      Ende (min)  
-  Wünsche der Vereine zuerst     1/2       0,0 [0…0]     0,0 [0…0]       28,5 [27…30]     0,0 [0…0]     6,5 [4…9]     0,0 [0…0]     5,0
-  Wenige Doppelbelastungen       2/2       0,0 [0…0]     0,0 [0…0]       38,0 [31…45]     0,0 [0…0]     0,0 [0…0]     0,0 [0…0]     8,5
-  Ausgewogen                     2/2       0,0 [0…0]     3,0 [2…4]       12,0 [8…16]      0,0 [0…0]     5,0 [4…6]     0,0 [0…0]     7,7
-  Heim und Auswärts im Wechsel   0/2       0,0 [0…0]     0,0 [0…0]       27,0 [27…27]     0,0 [0…0]     7,0 [4…10]    0,0 [0…0]     4,9
+  Wünsche der Vereine zuerst     1/2       0,0 [0…0]     0,0 [0…0]       23,5 [20…27]     0,0 [0…0]     9,0 [8…10]    0,0 [0…0]     5,4
+  Wenige Doppelbelastungen       2/2       0,0 [0…0]     9,0 [8…10]      26,5 [25…28]     0,0 [0…0]     0,0 [0…0]     1,0 [0…2]     9,9
+  Ausgewogen                     2/2       0,0 [0…0]     3,0 [2…4]       12,5 [10…15]     0,0 [0…0]     5,0 [4…6]     0,0 [0…0]     8,5
+  Heim und Auswärts im Wechsel   0/2       0,0 [0…0]     4,0 [3…5]       17,5 [14…21]     0,0 [0…0]     8,5 [8…9]     0,0 [0…0]     5,7
 
 Verbandsliga_Sued-West
   Schwerpunkt                    zur Wahl  Pflicht       Wünsche         H/A-Wechsel      Serien        Doppelbel.    Ungleich      Ende (min)  
-  Wünsche der Vereine zuerst     2/2       1,0 [1…1]     47,0 [47…47]    47,0 [45…49]     3,0 [3…3]     8,0 [8…8]     16,0 [16…16]  5,1
-  Wenige Doppelbelastungen       2/2       1,0 [1…1]     48,0 [48…48]    59,0 [58…60]     6,5 [6…7]     0,0 [0…0]     12,0 [10…14]  9,1
-  Ausgewogen                     2/2       1,0 [1…1]     54,5 [54…55]    25,5 [25…26]     0,5 [0…1]     3,0 [2…4]     7,0 [6…8]     9,5
-  Keine langen Serien            0/2       1,0 [1…1]     48,5 [48…49]    45,5 [44…47]     1,5 [1…2]     6,0 [6…6]     15,0 [14…16]  5,0
-  Heim und Auswärts im Wechsel   0/2       1,0 [1…1]     47,0 [47…47]    47,0 [45…49]     3,0 [3…3]     8,0 [8…8]     16,0 [16…16]  5,0
+  Wünsche der Vereine zuerst     2/2       1,0 [1…1]     47,0 [47…47]    47,0 [46…48]     3,5 [3…4]     10,0 [10…10]  16,0 [16…16]  4,8
+  Wenige Doppelbelastungen       1/2       1,0 [1…1]     62,5 [62…63]    44,0 [43…45]     1,0 [0…2]     0,0 [0…0]     7,0 [6…8]     6,5
+  Ausgewogen                     1/2       1,0 [1…1]     54,0 [53…55]    29,0 [28…30]     0,0 [0…0]     3,0 [2…4]     7,0 [6…8]     8,2
+  Keine langen Serien            0/2       1,0 [1…1]     48,0 [48…48]    47,0 [45…49]     1,5 [1…2]     8,0 [8…8]     16,0 [16…16]  4,8
+  Heim und Auswärts im Wechsel   1/2       1,0 [1…1]     71,5 [68…75]    23,5 [23…24]     0,0 [0…0]     3,0 [0…6]     6,0 [6…6]     9,0
 
 Verbandsoberliga
   Schwerpunkt                    zur Wahl  Pflicht       Wünsche         H/A-Wechsel      Serien        Doppelbel.    Ungleich      Ende (min)  
-  Wünsche der Vereine zuerst     2/2       1,5 [1…2]     46,0 [33…59]    120,0 [107…133]  6,0 [6…6]     30,0 [24…36]  8,0 [8…8]     6,1
-  Wenige Doppelbelastungen       0/2       1,5 [1…2]     46,0 [33…59]    119,0 [107…131]  6,0 [6…6]     30,0 [24…36]  8,0 [8…8]     6,1
-  Ausgewogen                     0/2       1,5 [1…2]     46,0 [33…59]    119,0 [107…131]  6,0 [6…6]     30,0 [24…36]  8,0 [8…8]     6,1
-  Keine langen Serien            0/2       1,5 [1…2]     46,0 [33…59]    120,0 [107…133]  6,0 [6…6]     30,0 [24…36]  8,0 [8…8]     6,1
-  Heim und Auswärts im Wechsel   0/2       1,5 [1…2]     46,0 [33…59]    120,0 [107…133]  6,0 [6…6]     30,0 [24…36]  8,0 [8…8]     6,1
+  Wünsche der Vereine zuerst     2/2       1,5 [1…2]     54,0 [43…65]    122,0 [113…131]  9,5 [8…11]    25,0 [18…32]  4,0 [4…4]     5,8
+  Wenige Doppelbelastungen       1/2       1,5 [1…2]     71,5 [69…74]    117,0 [113…121]  6,0 [4…8]     13,0 [8…18]   4,0 [4…4]     7,6
+  Ausgewogen                     0/2       1,5 [1…2]     56,5 [43…70]    114,5 [113…116]  9,0 [7…11]    25,0 [18…32]  4,0 [4…4]     5,7
+  Keine langen Serien            0/2       1,5 [1…2]     54,5 [43…66]    118,5 [113…124]  9,0 [7…11]    26,0 [20…32]  4,0 [4…4]     5,7
+  Heim und Auswärts im Wechsel   0/2       1,5 [1…2]     54,0 [43…65]    122,0 [113…131]  9,5 [8…11]    25,0 [18…32]  4,0 [4…4]     5,7
 
