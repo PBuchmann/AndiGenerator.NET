@@ -40,6 +40,7 @@ public sealed class Variantensuche : IDisposable
     private readonly bool mitAusgleich;
     private readonly int kerne = Environment.ProcessorCount;
     private readonly bool nurBasis;
+    private readonly IReadOnlyList<Spiel>? start;
     private int phase;
     private int? schrankeA;
     private int? schrankeB;
@@ -61,9 +62,10 @@ public sealed class Variantensuche : IDisposable
         uhr.Start();
     }
 
-    private Variantensuche(Staffel staffel, Berechnungsoptionen optionen, Variantenzeiten zeiten, Func<ISchrankenloeser>? loeser, bool mitSuche, bool ausgleich = false, int? kerne = null, bool nurBasis = false)
+    private Variantensuche(Staffel staffel, Berechnungsoptionen optionen, Variantenzeiten zeiten, Func<ISchrankenloeser>? loeser, bool mitSuche, bool ausgleich = false, int? kerne = null, bool nurBasis = false, IReadOnlyList<Spiel>? start = null)
         : this(staffel, optionen, zeiten, loeser)
     {
+        this.start = start is { Count: > 0 } ? start : null;
         mitAusgleich = ausgleich;
         this.kerne = Math.Max(1, kerne ?? Environment.ProcessorCount);
         this.nurBasis = nurBasis;
@@ -109,11 +111,12 @@ public sealed class Variantensuche : IDisposable
     /// <param name="ausgleich">Ob der Hauptlauf nach Pflicht und Wünschen einen ausgewogenen Plan sucht (<see cref="Ausgleich"/>).</param>
     /// <param name="kerne">So viele Kerne für den Hauptlauf, oder <c>null</c> für alle (<see cref="Schwerpunktsuche"/>: ein Teil je Schwerpunkt).</param>
     /// <param name="nurBasis">Ob HiGHS nur die Einteilung der Staffel rechnet (ohne „Muss + Kriterium“ und Hochstufen).</param>
-    public static Variantensuche Starten(Staffel staffel, Berechnungsoptionen optionen, Variantenzeiten? zeiten = null, Func<ISchrankenloeser>? loeser = null, bool ausgleich = false, int? kerne = null, bool nurBasis = false)
+    /// <param name="start">Ein Startplan für den Hauptlauf und HiGHS (<see cref="Schwerpunktsuche"/>: der Grundplan), oder <c>null</c>.</param>
+    public static Variantensuche Starten(Staffel staffel, Berechnungsoptionen optionen, Variantenzeiten? zeiten = null, Func<ISchrankenloeser>? loeser = null, bool ausgleich = false, int? kerne = null, bool nurBasis = false, IReadOnlyList<Spiel>? start = null)
     {
         ArgumentNullException.ThrowIfNull(staffel);
         ArgumentNullException.ThrowIfNull(optionen);
-        return new Variantensuche(staffel, optionen, zeiten ?? Variantenzeiten.Standard, loeser, mitSuche: true, ausgleich, kerne, nurBasis);
+        return new Variantensuche(staffel, optionen, zeiten ?? Variantenzeiten.Standard, loeser, mitSuche: true, ausgleich, kerne, nurBasis, start);
     }
 
     /// <summary>Rechnet von einem Plan aus mit einem Lauf weiter (alle Kerne).</summary>
@@ -326,7 +329,7 @@ public sealed class Variantensuche : IDisposable
         lock (sperre)
         {
             Abbrechen();
-            haupt = new Suchlauf(staffel, optionen, new Suchauftrag(basis, grenzen, null, null, null, null, zeiten.Gesamt) { Ausgleich = mitAusgleich }, kerne, Stufenschranke.Linien, zeiten, ende: false) { Art = Laufart.Basis };
+            haupt = new Suchlauf(staffel, optionen, new Suchauftrag(basis, grenzen, null, start, null, null, zeiten.Gesamt) { Ausgleich = mitAusgleich }, kerne, Stufenschranke.Linien, zeiten, ende: false) { Art = Laufart.Basis };
             haupt.Anhalten(pausiert);
             laeufe.Add(haupt);
         }

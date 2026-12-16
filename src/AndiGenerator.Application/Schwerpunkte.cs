@@ -10,14 +10,16 @@ namespace AndiGenerator.Application;
 /// <summary>Einteilung, Name und Beschreibung der <see cref="Schwerpunkt"/>e.</summary>
 public static class Schwerpunkte
 {
-    /// <summary>Die Schwerpunkte, die für eine Staffel gerechnet werden (lange Serien nur bei der Wechselregel im Fenster).</summary>
+    /// <summary>
+    /// Die Schwerpunkte, die für eine Staffel gerechnet werden. „Keine langen Serien“ nicht mehr (Peter, 16.12.2026: in drei Tests
+    /// fiel er jedes Mal weg – der Grundplan hat kaum lange Serien –, und die Kerne fehlten den übrigen).
+    /// </summary>
     /// <param name="staffel">Die Staffel.</param>
     /// <returns>Die Schwerpunkte in der Reihenfolge des Vorrangs.</returns>
     public static IReadOnlyList<Schwerpunkt> FuerStaffel(Staffel staffel)
     {
         ArgumentNullException.ThrowIfNull(staffel);
-        bool streng = Wechselregeln.Wirksam(staffel) == Wechselregel.Streng;
-        return [.. Enum.GetValues<Schwerpunkt>().Where(s => !(streng && s == Schwerpunkt.KeineLangenSerien))];
+        return [.. Enum.GetValues<Schwerpunkt>().Where(s => s != Schwerpunkt.KeineLangenSerien)];
     }
 
     /// <summary>Die Einteilung eines Schwerpunkts, ausgehend von der Einteilung der Staffel.</summary>

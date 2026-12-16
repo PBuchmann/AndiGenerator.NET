@@ -24,6 +24,6 @@ public sealed record Schwerpunktzeiten(TimeSpan Rueckfrage, TimeSpan Mindestens,
         TimeSpan.FromMinutes(2),
         TimeSpan.FromMinutes(1),
         TimeSpan.FromMinutes(4),
-        TimeSpan.FromSeconds(45),
+        TimeSpan.FromSeconds(60),
         TimeSpan.FromMinutes(4));
 }

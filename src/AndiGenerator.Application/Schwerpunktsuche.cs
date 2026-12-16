@@ -34,6 +34,7 @@ public sealed class Schwerpunktsuche : IDisposable
     private readonly Staffel staffel;
     private readonly Berechnungsoptionen optionen;
     private readonly Schwerpunktzeiten zeiten;
+    private readonly Func<ISchrankenloeser>? loeser;
     private readonly Stufeneinteilung massstab;
     private readonly int mannschaften;
     private readonly Lock sperre = new();
@@ -53,6 +54,7 @@ public sealed class Schwerpunktsuche : IDisposable
     private Schwerpunktsuche(Staffel staffel, Berechnungsoptionen optionen, Schwerpunktzeiten zeiten, IReadOnlyList<Schwerpunkt> schwerpunkte, Func<ISchrankenloeser>? loeser)
     {
         this.staffel = staffel;
+        this.loeser = loeser;
         this.optionen = optionen;
         this.zeiten = zeiten;
         rueckfrage = zeiten.Rueckfrage;
@@ -317,8 +319,9 @@ public sealed class Schwerpunktsuche : IDisposable
         Variantenzeiten lang = Variantenzeiten.Standard with { Gesamt = TimeSpan.FromHours(4), Nachlauf = TimeSpan.Zero };
         foreach (Eintrag e in weiter)
         {
-            var auftrag = new Suchauftrag(e.Einteilung, grenzen, null, start, grund.SchrankeA, null, TimeSpan.FromHours(4)) { Ausgleich = true };
-            e.Suche = Variantensuche.Weiterrechnen(staffel with { Kriterienstufen = e.Einteilung.Text() }, optionen, auftrag, lang, Laufart.Basis, kerne, ohneEnde: true);
+            // Mit eigenem HiGHS für seine Einteilung, vom Grundplan aus (dritter Test: ohne HiGHS kamen die Schwerpunkte in der
+            // Verbandsoberliga mit einem Teil der Kerne in vier Minuten nicht vom Grundplan weg).
+            e.Suche = Variantensuche.Starten(staffel with { Kriterienstufen = e.Einteilung.Text(), Kriteriengrenzen = Kriteriengrenzen.Text(grenzen) }, optionen, lang, loeser, ausgleich: true, kerne, nurBasis: true, start);
             e.Suche.Pausiert = angehalten;
             alle.Add(e.Suche);
             e.Zustand = Schwerpunktzustand.Rechnet;

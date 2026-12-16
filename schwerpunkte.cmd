@@ -1,7 +1,7 @@
 @echo off
 rem Plaene zur Wahl wie im kuenftigen normalen Modus (andigen schwerpunkte, Peter 16.12.2026): je Staffel alle Schwerpunkte
-rem gleichzeitig, hoechstens 10 Minuten (oft frueher fertig), 2 Laeufe. Ohne Angabe: alle XML-Dateien in Referenz\ablauf.
-rem Dauer bei drei Staffeln hoechstens 1 Stunde.
+rem gleichzeitig, diesmal hoechstens 15 Minuten (zeigt, was nach 10 Minuten noch kommt), 1 Lauf. Ohne Angabe: alle XML-Dateien
+rem in Referenz\ablauf. Dauer bei drei Staffeln hoechstens 45 Minuten.
 rem Ergebnis: Referenz\ablauf\schwerpunkte (schwerpunkte.csv, zusammenfassung.txt, Plaene), Bildschirmausgabe zusaetzlich in
 rem schwerpunkte-log.txt (wird von Claude gelesen). Vorher bauen.cmd ausfuehren.
 chcp 65001 >nul
@@ -13,7 +13,7 @@ if not exist "%EXE%" (
   exit /b 1
 )
 if "%~1"=="" (
-  "%EXE%" schwerpunkte "%~dp0Referenz\ablauf" --ziel "%~dp0Referenz\ablauf\schwerpunkte" --ausgabe "%~dp0schwerpunkte-log.txt"
+  "%EXE%" schwerpunkte "%~dp0Referenz\ablauf" --ziel "%~dp0Referenz\ablauf\schwerpunkte" --minuten 15 --wiederholungen 1 --ausgabe "%~dp0schwerpunkte-log.txt"
 ) else (
   "%EXE%" schwerpunkte %* --ausgabe "%~dp0schwerpunkte-log.txt"
 )
