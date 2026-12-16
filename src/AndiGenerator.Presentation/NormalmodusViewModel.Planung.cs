@@ -333,8 +333,12 @@ public sealed partial class NormalmodusViewModel
     /// <summary>Eine Rechnung von HiGHS als Zeile: was sie prüft und wie weit sie ist.</summary>
     private static Normallauf HighsZeile(Highsstand h)
     {
-        string als = h.Hoch == Stufe.B ? "Soll" : "Muss";
-        string name = h.Kriterium is Kostenkriterium k ? $"{Planqualitaet.Name(k)} als {als}-Kriterium" : "übliche Gewichtung";
+        string name = h.Kriterium is Kostenkriterium k ? $"{Planqualitaet.Name(k)} als Muss-Kriterium" : "übliche Gewichtung";
+        if (h.Hoch is not null)
+        {
+            name = string.Join(" und ", Variantensuche.Hochstufbar.Select(Planqualitaet.Name)) + " als Muss-Kriterien";
+        }
+
         string pflicht = h.SchrankeA is int a ? string.Create(Deutsch, $"Muss bestenfalls {a}") : string.Empty;
         string wuensche = h.SchrankeB is int b ? string.Create(Deutsch, $"Soll bestenfalls {b}") : string.Empty;
         string grenzen = string.Join(", ", new[] { pflicht, wuensche }.Where(t => t.Length > 0));
@@ -406,9 +410,8 @@ public sealed partial class NormalmodusViewModel
             highsJeKriterium.Clear();
             highsBewertet.Clear();
             automatischVerschoben.Clear();
-            highsHoch.Clear();
-            hochBewertet.Clear();
-            GrenzversuchVergessen(beenden: false);
+            highsAlleInA = null;
+            alleInABewertet = null;
             schranke = (null, null, string.Empty);
         }
 
@@ -556,7 +559,6 @@ public sealed partial class NormalmodusViewModel
             VariantenBilden(s, st);
         }
 
-        GrenzversuchSchritt(s, st);
         VonAlleinVerlaengern(laufend, st);
         if (fertig)
         {

@@ -22,8 +22,9 @@ namespace AndiGenerator.Application;
 public sealed class Variantensuche : IDisposable
 {
     /// <summary>
-    /// Kann-Kriterien, die so hoch wie möglich stehen sollen (Peter, 15.12.2026): HiGHS rechnet für sie in Phase 1 zusätzlich
-    /// „Pflicht + Kriterium“ und „Wunsch + Kriterium“; der normale Modus stuft sie danach hoch, wenn es ohne Nachteil geht.
+    /// Kann-Kriterien, die so hoch wie möglich stehen sollen (Peter, 15./16.12.2026): HiGHS rechnet für sie in Phase 1 zusätzlich
+    /// „Pflicht + alle diese Kriterien“; der normale Modus stellt sie danach in die Pflicht, wenn die Pflicht gleich bleibt und die
+    /// Wünsche nur wenig steigen (<see cref="Hochstufung"/>), sonst zeigt er den Preis.
     /// </summary>
     public static readonly IReadOnlyList<Kostenkriterium> Hochstufbar = [Kostenkriterium.DreiTageAbstand, Kostenkriterium.ZweiSpieleProWoche];
 
@@ -327,13 +328,13 @@ public sealed class Variantensuche : IDisposable
         bool mitHighs = Stufenschranke.Verfuegbar && Ligaschranke.Unbekannt(staffel, optionen) is not null;
         if (mitHighs)
         {
-            // Kann-Kriterien so hoch wie möglich (Peter, 15.12.2026): als Pflicht und als Wunsch versuchen. Sie kommen vor den
-            // B-Kriterien dran – sonst begannen sie bei wenigen Kernen erst nach HighsHoechstens und endeten sofort ohne Plan.
-            // Nur in einfachen Klassen (strenge Wechselregel); schwere versuchen im normalen Modus Grenzen.
-            foreach (Kostenkriterium k in Hochstufbar.Where(k => basis.StufeVon(k) == Stufe.C && Wechselregeln.Wirksam(staffel) == Wechselregel.Streng))
+            // Kann-Kriterien so hoch wie möglich (Peter, 16.12.2026, nach andigen ablauf): alle zusammen als Pflicht versuchen, in
+            // jeder Klasse. Das Szenario kommt vor den B-Kriterien dran – sonst begann es bei wenigen Kernen erst nach
+            // HighsHoechstens und endete sofort ohne Plan.
+            Kostenkriterium[] hoch = [.. Hochstufbar.Where(k => basis.StufeVon(k) == Stufe.C)];
+            if (hoch.Length > 0)
             {
-                szenarien.Add((k, basis.Einstufen(k, Stufe.A).Vervollstaendigt(), Stufe.A));
-                szenarien.Add((k, basis.Einstufen(k, Stufe.B).Vervollstaendigt(), Stufe.B));
+                szenarien.Add((null, hoch.Aggregate(basis, (e, k) => e.Einstufen(k, Stufe.A)).Vervollstaendigt(), Stufe.A));
             }
 
             szenarien.AddRange(basis.B.Where(Stufeneinteilung.HatAnzahl).Select(k => ((Kostenkriterium?)k, basis.Einstufen(k, Stufe.A).Vervollstaendigt(), (Stufe?)null)));

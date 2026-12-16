@@ -29,7 +29,7 @@ internal static class AblaufBefehl
           --gespeichert ja    die in der Datei gespeicherte Einteilung nehmen (Standard: die Voreinstellung)
           --ausgabe DATEI     Bildschirmausgabe zusätzlich in diese Datei schreiben
         Statt Dateien geht auch ein Ordner (alle .xml darin).
-        Varianten schwerer Klassen (Wechselregel im Fenster): ohne, viertel, danach, haelfte, sofortA (dazu auf Wunsch frueh, viertel20).
+        Varianten schwerer Klassen (Wechselregel im Fenster): ohne, hoch, danach, sofortA (dazu auf Wunsch viertel, haelfte, frueh, viertel20).
         Varianten einfacher Klassen (strenge Wechselregel): ohne, hoch, sofortA.
           ohne       wie bisher: keine Grenzen, kein Hochstufen
           viertel    Grenzversuch wie im Programm: je Schritt ein Viertel weniger, Wünsche höchstens 10 % mehr
@@ -38,7 +38,7 @@ internal static class AblaufBefehl
           frueh      wie viertel, aber sofort nach HiGHS, ohne 30 s Ruhe abzuwarten
           haelfte    Grenzversuch mit je der Hälfte weniger
           viertel20  Grenzversuch mit einem Viertel, Wünsche höchstens 20 % mehr
-          hoch       Hochstufen nach HiGHS „Pflicht/Wunsch + Kriterium“ (Wünsche höchstens 10 % mehr)
+          hoch       wie im Programm: beide in A, wenn HiGHS „Pflicht + beide“ Pflicht hält und Wünsche höchstens 10 % mehr
           sofortA    3-Tage-Abstand und 2 Spiele pro Woche von Anfang an in A
         Eine .modifications-Datei neben der XML-Datei wird berücksichtigt; es gilt die voreingestellte Einteilung (Sperrtermine
         mit wenigen in A, 3-Tage-Abstand und 2 Spiele pro Woche in C), geplant wird ohne bestehenden Plan. Ergebnis im Zielordner: ergebnis.csv (je Lauf eine
@@ -47,7 +47,7 @@ internal static class AblaufBefehl
 
     private static readonly CultureInfo Deutsch = CultureInfo.GetCultureInfo("de-DE");
 
-    private static readonly string[] Schwer = ["ohne", "viertel", "danach", "haelfte", "sofortA"];
+    private static readonly string[] Schwer = ["ohne", "hoch", "danach", "sofortA"];
 
     /// <summary>So lange rechnet „danach“ nach der eigentlichen Rechenzeit weiter.</summary>
     private static readonly TimeSpan Nachlauf = TimeSpan.FromMinutes(2);
@@ -199,7 +199,7 @@ internal static class AblaufBefehl
         IReadOnlyList<Spiel>? nachDauer = null;
         using (var suche = Variantensuche.Starten(s, optionen, zeiten, ausgleich: true))
         {
-            var hochgestuft = new HashSet<Kostenkriterium>();
+            bool hochGeprueft = false;
             while (true)
             {
                 Thread.Sleep(1000);
@@ -222,22 +222,22 @@ internal static class AblaufBefehl
                     Notieren(notizen, st, $"nach der Rechenzeit: Pflicht {Summe(einteilung.A, jetzt) + harte}, Wünsche {Summe(einteilung.B, jetzt)}, 3 Tage {jetzt.GetValueOrDefault(Kostenkriterium.DreiTageAbstand)}");
                 }
 
-                if (hoch)
+                // Wie im normalen Modus (Peter, 16.12.2026): einmal „Pflicht + alle“ von HiGHS prüfen.
+                if (hoch && !hochGeprueft && st.Highs.FirstOrDefault(h => h.Hoch is not null && h.Fertig) is { } alle)
                 {
-                    foreach (Kostenkriterium k in Variantensuche.Hochstufbar.Where(k => einteilung.StufeVon(k) == Stufe.C && !hochgestuft.Contains(k)))
+                    hochGeprueft = true;
+                    Kostenkriterium[] kandidaten = [.. Variantensuche.Hochstufbar.Where(k => einteilung.StufeVon(k) == Stufe.C)];
+                    if (kandidaten.Length > 0 && alle.Plan.Count > 0 && alle.Plan.All(x => x.Zeitpunkt is not null))
                     {
-                        (IReadOnlyDictionary<Kostenkriterium, int>, int)? Versuch(Stufe z) =>
-                            st.Highs.FirstOrDefault(h => h.Kriterium == k && h.Hoch == z && h.Fertig && h.Plan.Count > 0 && h.Plan.All(x => x.Zeitpunkt is not null)) is { } h
-                                ? (Bewerten(h.Plan).Werte, Bewerten(h.Plan).Harte)
-                                : null;
-                        if (Hochstufung.Pruefen(k, einteilung, jetzt, harte, Versuch(Stufe.A), Versuch(Stufe.B)) is { } ergebnis)
+                        (Dictionary<Kostenkriterium, int> werteA, int harteA, _) = Bewerten(alle.Plan);
+                        Hochstufungsergebnis ergebnis = Hochstufung.Pruefen(kandidaten, einteilung, jetzt, harte, (werteA, harteA));
+                        if (ergebnis.Lohnt)
                         {
-                            hochgestuft.Add(k);
-                            einteilung = einteilung.Einstufen(k, ergebnis.Ziel).Vervollstaendigt();
-                            IReadOnlyList<Spiel>? highsPlan = st.Highs.First(h => h.Kriterium == k && h.Hoch == ergebnis.Ziel).Plan;
-                            suche.EinteilungAendern(einteilung, highsPlan);
-                            Notieren(notizen, st, $"{k} nach {ergebnis.Ziel} ({ergebnis.Vorher}→{ergebnis.Nachher}, Wünsche {ergebnis.WuenscheVorher}→{ergebnis.WuenscheNachher})");
+                            einteilung = kandidaten.Aggregate(einteilung, (e, k) => e.Einstufen(k, Stufe.A)).Vervollstaendigt();
+                            suche.EinteilungAendern(einteilung, alle.Plan);
                         }
+
+                        Notieren(notizen, st, $"alle in A {(ergebnis.Lohnt ? "übernommen" : "nicht übernommen")}: {ergebnis.Preis()}");
                     }
                 }
 

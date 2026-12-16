@@ -1,0 +1,133 @@
+Änderungen:   C:\Users\peter\source\repos\Andigenerator\AndiGenerator.NET\Referenz\ablauf\Verbandsliga_Sued-West.modifications
+Änderungen:   C:\Users\peter\source\repos\Andigenerator\AndiGenerator.NET\Referenz\ablauf\Verbandsoberliga.modifications
+Kreisklasse_R07: einfache Klasse (Hochstufen), Einteilung A:VereinsinterneSpieleAmAnfang,Hallenbelegung,Pflichtspieltage,Auswaertskoppel,Sperrtermine;B:ParalleleSpiele,Heimkoppel,SperrtermineViele,Ausweichtermine;C:WechselFenster,UngleichHeimAuswaerts,DreiTageAbstand,ZweiSpieleProWoche,Spielverteilung,AbstandHeimAuswaerts,GleicheHeimtermine,HeimkoppelWennMoeglich,SechzigKilometerRegel,Setzliste,Spieltaglaenge,Spieltagueberlappung,LetzterSpieltagLaenge,LetzterSpieltagUeberlappung
+Verbandsliga_Sued-West: schwere Klasse (Grenzversuch), Einteilung A:VereinsinterneSpieleAmAnfang,Hallenbelegung,Pflichtspieltage,Auswaertskoppel,Sperrtermine;B:ParalleleSpiele,Heimkoppel,SperrtermineViele,Ausweichtermine;C:WechselFenster,UngleichHeimAuswaerts,DreiTageAbstand,ZweiSpieleProWoche,Spielverteilung,AbstandHeimAuswaerts,GleicheHeimtermine,HeimkoppelWennMoeglich,SechzigKilometerRegel,Setzliste,Spieltaglaenge,Spieltagueberlappung,LetzterSpieltagLaenge,LetzterSpieltagUeberlappung
+Verbandsoberliga: schwere Klasse (Grenzversuch), Einteilung A:VereinsinterneSpieleAmAnfang,Hallenbelegung,Pflichtspieltage,Auswaertskoppel,Sperrtermine;B:ParalleleSpiele,Heimkoppel,SperrtermineViele,Ausweichtermine;C:WechselFenster,UngleichHeimAuswaerts,DreiTageAbstand,ZweiSpieleProWoche,Spielverteilung,AbstandHeimAuswaerts,GleicheHeimtermine,HeimkoppelWennMoeglich,SechzigKilometerRegel,Setzliste,Spieltaglaenge,Spieltagueberlappung,LetzterSpieltagLaenge,LetzterSpieltagUeberlappung
+26 Läufe à 5 min, zusammen etwa 2,2 h. Ausgabe: C:\Users\peter\source\repos\Andigenerator\AndiGenerator.NET\Referenz\ablauf\ergebnis
+
+[1/26] 06:33 Kreisklasse_R07 · ohne · Lauf 1
+  → Pflicht 0 · Wünsche 0 · 3 Tage 6 · 2/Woche 5 · Ungleich 0 · H/A 30 · 
+
+[2/26] 06:38 Kreisklasse_R07 · hoch · Lauf 1
+  9s ZweiSpieleProWoche nach A (0→0, Wünsche 7→0)
+  → Pflicht 0 · Wünsche 0 · 3 Tage 6 · 2/Woche 0 · Ungleich 2 · H/A 34 · 9s ZweiSpieleProWoche nach A (0→0, Wünsche 7→0)
+
+[3/26] 06:43 Kreisklasse_R07 · sofortA · Lauf 1
+  → Pflicht 0 · Wünsche 0 · 3 Tage 0 · 2/Woche 0 · Ungleich 0 · H/A 37 · 
+
+[4/26] 06:48 Verbandsliga_Sued-West · ohne · Lauf 1
+  → Pflicht 1 · Wünsche 47 · 3 Tage 4 · 2/Woche 4 · Ungleich 16 · H/A 51 · 
+
+[5/26] 06:54 Verbandsliga_Sued-West · viertel · Lauf 1
+  247s „DreiTageAbstand“ höchstens 3 und „ZweiSpieleProWoche“ höchstens 3
+  288s keine Grenze
+  → Pflicht 1 · Wünsche 47 · 3 Tage 4 · 2/Woche 4 · Ungleich 16 · H/A 49 · keine Grenze gehalten
+
+[6/26] 06:59 Verbandsliga_Sued-West · danach · Lauf 1
+  301s nach der Rechenzeit: Pflicht 1, Wünsche 47, 3 Tage 6
+  301s „DreiTageAbstand“ höchstens 5 und „ZweiSpieleProWoche“ höchstens 5
+  311s „DreiTageAbstand“ höchstens 5 und „ZweiSpieleProWoche“ höchstens 5
+  312s „DreiTageAbstand“ höchstens 4 und „ZweiSpieleProWoche“ höchstens 4
+  353s „DreiTageAbstand“ höchstens 5 und „ZweiSpieleProWoche“ höchstens 5
+  → Pflicht 1 · Wünsche 47 · 3 Tage 5 · 2/Woche 5 · Ungleich 16 · H/A 52 · erreicht „DreiTageAbstand“ höchstens 5 und „ZweiSpieleProWoche“ höchstens 5
+
+[7/26] 07:06 Verbandsliga_Sued-West · haelfte · Lauf 1
+  247s „DreiTageAbstand“ höchstens 2 und „ZweiSpieleProWoche“ höchstens 2
+  287s keine Grenze
+  → Pflicht 1 · Wünsche 47 · 3 Tage 3 · 2/Woche 3 · Ungleich 16 · H/A 52 · keine Grenze gehalten
+
+[8/26] 07:11 Verbandsliga_Sued-West · sofortA · Lauf 1
+  → Pflicht 1 · Wünsche 48 · 3 Tage 0 · 2/Woche 0 · Ungleich 14 · H/A 58 · 
+
+[9/26] 07:16 Verbandsoberliga · ohne · Lauf 1
+  → Pflicht 1 · Wünsche 48 · 3 Tage 13 · 2/Woche 13 · Ungleich 6 · H/A 114 · 
+
+[10/26] 07:21 Verbandsoberliga · viertel · Lauf 1
+  → Pflicht 1 · Wünsche 64 · 3 Tage 13 · 2/Woche 13 · Ungleich 2 · H/A 108 · nicht begonnen (Pflicht und Wünsche nie lange genug gleich)
+
+[11/26] 07:26 Verbandsoberliga · danach · Lauf 1
+  301s nach der Rechenzeit: Pflicht 1, Wünsche 60, 3 Tage 15
+  301s „DreiTageAbstand“ höchstens 12 und „ZweiSpieleProWoche“ höchstens 12
+  325s „DreiTageAbstand“ höchstens 12 und „ZweiSpieleProWoche“ höchstens 12
+  326s „DreiTageAbstand“ höchstens 6 und „ZweiSpieleProWoche“ höchstens 6
+  366s „DreiTageAbstand“ höchstens 12 und „ZweiSpieleProWoche“ höchstens 12
+  → Pflicht 1 · Wünsche 51 · 3 Tage 12 · 2/Woche 12 · Ungleich 18 · H/A 164 · erreicht „DreiTageAbstand“ höchstens 12 und „ZweiSpieleProWoche“ höchstens 12
+
+[12/26] 07:33 Verbandsoberliga · haelfte · Lauf 1
+  → Pflicht 1 · Wünsche 42 · 3 Tage 12 · 2/Woche 12 · Ungleich 12 · H/A 128 · nicht begonnen (Pflicht und Wünsche nie lange genug gleich)
+
+[13/26] 07:38 Verbandsoberliga · sofortA · Lauf 1
+  → Pflicht 4 · Wünsche 80 · 3 Tage 0 · 2/Woche 0 · Ungleich 8 · H/A 123 · 
+
+[14/26] 07:43 Kreisklasse_R07 · ohne · Lauf 2
+  → Pflicht 0 · Wünsche 0 · 3 Tage 7 · 2/Woche 4 · Ungleich 0 · H/A 21 · 
+
+[15/26] 07:48 Kreisklasse_R07 · hoch · Lauf 2
+  8s ZweiSpieleProWoche nach A (0→0, Wünsche 7→0)
+  → Pflicht 0 · Wünsche 0 · 3 Tage 4 · 2/Woche 0 · Ungleich 0 · H/A 14 · 8s ZweiSpieleProWoche nach A (0→0, Wünsche 7→0)
+
+[16/26] 07:53 Kreisklasse_R07 · sofortA · Lauf 2
+  → Pflicht 0 · Wünsche 0 · 3 Tage 0 · 2/Woche 0 · Ungleich 0 · H/A 23 · 
+
+[17/26] 07:58 Verbandsliga_Sued-West · ohne · Lauf 2
+  → Pflicht 1 · Wünsche 47 · 3 Tage 4 · 2/Woche 4 · Ungleich 16 · H/A 47 · 
+
+[18/26] 08:03 Verbandsliga_Sued-West · viertel · Lauf 2
+  258s „DreiTageAbstand“ höchstens 3 und „ZweiSpieleProWoche“ höchstens 3
+  289s „DreiTageAbstand“ höchstens 3 und „ZweiSpieleProWoche“ höchstens 3
+  → Pflicht 1 · Wünsche 47 · 3 Tage 3 · 2/Woche 3 · Ungleich 22 · H/A 108 · erreicht „DreiTageAbstand“ höchstens 3 und „ZweiSpieleProWoche“ höchstens 3
+
+[19/26] 08:08 Verbandsliga_Sued-West · danach · Lauf 2
+  301s nach der Rechenzeit: Pflicht 1, Wünsche 47, 3 Tage 4
+  301s „DreiTageAbstand“ höchstens 3 und „ZweiSpieleProWoche“ höchstens 3
+  342s keine Grenze
+  → Pflicht 1 · Wünsche 47 · 3 Tage 4 · 2/Woche 4 · Ungleich 16 · H/A 49 · keine Grenze gehalten
+
+[20/26] 08:15 Verbandsliga_Sued-West · haelfte · Lauf 2
+  250s „DreiTageAbstand“ höchstens 2 und „ZweiSpieleProWoche“ höchstens 2
+  291s keine Grenze
+  → Pflicht 1 · Wünsche 47 · 3 Tage 4 · 2/Woche 4 · Ungleich 16 · H/A 53 · keine Grenze gehalten
+
+[21/26] 08:20 Verbandsliga_Sued-West · sofortA · Lauf 2
+  → Pflicht 1 · Wünsche 48 · 3 Tage 0 · 2/Woche 0 · Ungleich 14 · H/A 58 · 
+
+[22/26] 08:26 Verbandsoberliga · ohne · Lauf 2
+  → Pflicht 2 · Wünsche 45 · 3 Tage 16 · 2/Woche 16 · Ungleich 6 · H/A 128 · 
+
+[23/26] 08:31 Verbandsoberliga · viertel · Lauf 2
+  → Pflicht 1 · Wünsche 39 · 3 Tage 16 · 2/Woche 16 · Ungleich 10 · H/A 109 · nicht begonnen (Pflicht und Wünsche nie lange genug gleich)
+
+[24/26] 08:36 Verbandsoberliga · danach · Lauf 2
+  1124s nach der Rechenzeit: Pflicht 2, Wünsche 59, 3 Tage 7
+  → Pflicht 2 · Wünsche 59 · 3 Tage 7 · 2/Woche 7 · Ungleich 4 · H/A 129 · nicht begonnen (Pflicht und Wünsche nie lange genug gleich)
+
+[25/26] 08:55 Verbandsoberliga · haelfte · Lauf 2
+  → Pflicht 2 · Wünsche 60 · 3 Tage 9 · 2/Woche 9 · Ungleich 0 · H/A 114 · nicht begonnen (Pflicht und Wünsche nie lange genug gleich)
+
+[26/26] 09:00 Verbandsoberliga · sofortA · Lauf 2
+  → Pflicht 1 · Wünsche 60 · 3 Tage 0 · 2/Woche 0 · Ungleich 4 · H/A 161 · 
+
+Je Staffel und Variante: Mittel [bester … schlechtester Lauf]; Pflicht und Wünsche nach der Einteilung der Staffel.
+
+Kreisklasse_R07
+  Variante   Pflicht        Wünsche        3 Tage         2/Woche        Ungleich       H/A-Wechsel      C gesamt        
+  ohne       0,0 [0…0]      0,0 [0…0]      6,5 [6…7]      4,5 [4…5]      0,0 [0…0]      25,5 [21…30]     42,5 [38…47]    
+  hoch       0,0 [0…0]      0,0 [0…0]      5,0 [4…6]      0,0 [0…0]      1,0 [0…2]      24,0 [14…34]     42,0 [31…53]    
+  sofortA    0,0 [0…0]      0,0 [0…0]      0,0 [0…0]      0,0 [0…0]      0,0 [0…0]      30,0 [23…37]     49,0 [40…58]    
+
+Verbandsliga_Sued-West
+  Variante   Pflicht        Wünsche        3 Tage         2/Woche        Ungleich       H/A-Wechsel      C gesamt        
+  ohne       1,0 [1…1]      47,0 [47…47]   4,0 [4…4]      4,0 [4…4]      16,0 [16…16]   49,0 [47…51]     120,5 [118…123] 
+  viertel    1,0 [1…1]      47,0 [47…47]   3,5 [3…4]      3,5 [3…4]      19,0 [16…22]   78,5 [49…108]    158,5 [120…197] 
+  danach     1,0 [1…1]      47,0 [47…47]   4,5 [4…5]      4,5 [4…5]      16,0 [16…16]   50,5 [49…52]     122,5 [120…125] 
+  haelfte    1,0 [1…1]      47,0 [47…47]   3,5 [3…4]      3,5 [3…4]      16,0 [16…16]   52,5 [52…53]     125,5 [123…128] 
+  sofortA    1,0 [1…1]      48,0 [48…48]   0,0 [0…0]      0,0 [0…0]      14,0 [14…14]   58,0 [58…58]     126,0 [126…126] 
+
+Verbandsoberliga
+  Variante   Pflicht        Wünsche        3 Tage         2/Woche        Ungleich       H/A-Wechsel      C gesamt        
+  ohne       1,5 [1…2]      46,5 [45…48]   14,5 [13…16]   14,5 [13…16]   6,0 [6…6]      121,0 [114…128]  314,0 [308…320] 
+  viertel    1,0 [1…1]      51,5 [39…64]   14,5 [13…16]   14,5 [13…16]   6,0 [2…10]     108,5 [108…109]  301,0 [297…305] 
+  danach     1,5 [1…2]      55,0 [51…59]   9,5 [7…12]     9,5 [7…12]     11,0 [4…18]    146,5 [129…164]  345,5 [313…378] 
+  haelfte    1,5 [1…2]      51,0 [42…60]   10,5 [9…12]    10,5 [9…12]    6,0 [0…12]     121,0 [114…128]  297,5 [275…320] 
+  sofortA    2,5 [1…4]      70,0 [60…80]   0,0 [0…0]      0,0 [0…0]      6,0 [4…8]      142,0 [123…161]  328,0 [306…350] 
+

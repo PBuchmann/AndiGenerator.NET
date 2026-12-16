@@ -23,9 +23,9 @@ public sealed partial class NormalmodusViewModel
     private readonly Dictionary<Kostenkriterium, IReadOnlyList<Spiel>> highsJeKriterium = [];
     private readonly Dictionary<Kostenkriterium, (IReadOnlyList<Spiel> Plan, Dictionary<Kostenkriterium, int> Werte, int Harte)> highsBewertet = [];
     private readonly HashSet<Kostenkriterium> automatischVerschoben = [];
-    private readonly Dictionary<(Kostenkriterium K, Stufe Ziel), IReadOnlyList<Spiel>> highsHoch = [];
-    private readonly Dictionary<IReadOnlyList<Spiel>, (Dictionary<Kostenkriterium, int> Werte, int Harte)> hochBewertet = new(ReferenceEqualityComparer.Instance);
     private readonly HashSet<Kostenkriterium> vonHandZurueck = [];
+    private IReadOnlyList<Spiel>? highsAlleInA;
+    private (IReadOnlyList<Spiel> Plan, Dictionary<Kostenkriterium, int> Werte, int Harte)? alleInABewertet;
     private Stufeneinteilung? eigeneEinteilung;
     private string verschiebeMeldung = string.Empty;
     private string verringernMeldung = string.Empty;
@@ -113,7 +113,12 @@ public sealed partial class NormalmodusViewModel
     /// <summary>Holt den Befehl ◀: das Kriterium eine Stufe wichtiger machen.</summary>
     public IRelayCommand<Saisonart?> LinksCommand => linksCommand ??= new RelayCommand<Saisonart?>(a =>
     {
-        if (a is { KannLinks: true })
+        if (a is { Vorschlag.Ziel: Stufe.A, Stufe: Stufe.C } && Variantensuche.Hochstufbar.Contains(a.Kriterium))
+        {
+            // Der Preis steht am Pfeil: ein Klick stellt alle Kann-Kriterien zusammen in die Pflicht (Peter, 16.12.2026).
+            AlleHochstufen([.. Variantensuche.Hochstufbar.Where(k => basisEinteilung.StufeVon(k) == Stufe.C)], a.Vorschlag.Text, vonHand: true);
+        }
+        else if (a is { KannLinks: true })
         {
             Verschieben(a.Kriterium, a.Stufe - 1, vonHand: true);
         }
@@ -214,9 +219,9 @@ public sealed partial class NormalmodusViewModel
         // Wird ein Wunsch Pflicht, bekommt der Automodus den Plan von HiGHS „Pflicht + Wunsch“ dazu. Die Suche stellt sich im
         // Hintergrund um (Peter, 29.11.2026: die Anzeige sofort, auch wenn das Umstellen etwas dauert), der Reihe nach.
         IReadOnlyList<Spiel>? plan = stufe == Stufe.A && highsJeKriterium.TryGetValue(k, out IReadOnlyList<Spiel>? p) ? p : null;
-        if (highsHoch.TryGetValue((k, stufe), out IReadOnlyList<Spiel>? hoch))
+        if (stufe == Stufe.A && Variantensuche.Hochstufbar.Contains(k))
         {
-            plan = hoch;
+            plan ??= highsAlleInA;
         }
 
         if (suche is { } laufend)
@@ -337,45 +342,34 @@ public sealed partial class NormalmodusViewModel
     }
 
     /// <summary>
-    /// Kann-Kriterien so hoch wie möglich, nur in einfachen Klassen (strenge Wechselregel; schwere Klassen versuchen
-    /// stattdessen Grenzen, <see cref="GrenzversuchSchritt"/>): entschieden von <see cref="Hochstufung"/> (Peter, 15.12.2026).
+    /// Kann-Kriterien in die Pflicht (Peter, 16.12.2026, <see cref="Variantensuche.Hochstufbar"/>): Der Plan von HiGHS „Pflicht +
+    /// alle“ wird mit dem Plan jetzt verglichen (<see cref="Hochstufung"/>). Lohnt es (Pflicht gleich, Wünsche höchstens 10 %
+    /// mehr), stuft das Programm alle zusammen hoch (grüner Pfeil); sonst zeigt der orange Pfeil den Preis.
     /// </summary>
     private void HochstufenPruefen(Plansitzung s, Dictionary<Kostenkriterium, Verschiebevorschlag> ergebnis)
     {
-        if (Wechselregeln.Wirksam(s.Staffel) != Wechselregel.Streng)
+        Kostenkriterium[] kriterien = [.. Variantensuche.Hochstufbar.Where(k => basisEinteilung.StufeVon(k) == Stufe.C)];
+        if (kriterien.Length == 0 || highsAlleInA is not { } plan || plan.Any(x => x.Zeitpunkt is null))
         {
             return;
         }
 
-        foreach (Kostenkriterium k in Variantensuche.Hochstufbar.Where(k => basisEinteilung.StufeVon(k) == Stufe.C))
-        {
-            (IReadOnlyDictionary<Kostenkriterium, int>, int)? a = Bewertet(s, k, Stufe.A, out var wa) ? (wa.Werte, wa.Harte) : null;
-            (IReadOnlyDictionary<Kostenkriterium, int>, int)? b = Bewertet(s, k, Stufe.B, out var wb) ? (wb.Werte, wb.Harte) : null;
-            if (Hochstufung.Pruefen(k, basisEinteilung, saisonAnzahlen, saisonHarte, a, b) is { } h)
-            {
-                string was = h.Ziel == Stufe.A ? "Zur Pflicht machen" : "Zum Wunsch machen";
-                ergebnis[k] = new Verschiebevorschlag(true, string.Create(Deutsch, $"{was} – {h.Vorher} → {h.Nachher}, Pflicht nicht schlechter, Wünsche {h.WuenscheVorher} → {h.WuenscheNachher}.")) { Ziel = h.Ziel };
-            }
-        }
-    }
-
-    /// <summary>Die Verstöße des Plans von HiGHS für einen Versuch, ein Kann-Kriterium hochzustufen (einmal je Plan gezählt).</summary>
-    private bool Bewertet(Plansitzung s, Kostenkriterium k, Stufe ziel, out (Dictionary<Kostenkriterium, int> Werte, int Harte) wert)
-    {
-        wert = default;
-        if (!highsHoch.TryGetValue((k, ziel), out IReadOnlyList<Spiel>? plan) || plan.Any(x => x.Zeitpunkt is null))
-        {
-            return false;
-        }
-
-        if (!hochBewertet.TryGetValue(plan, out wert))
+        if (alleInABewertet is not { } bewertet || !ReferenceEquals(bewertet.Plan, plan))
         {
             Planbewertung b = s.Bewerten(plan);
-            wert = (Zaehlen(b), HarteFehler(b));
-            hochBewertet[plan] = wert;
+            bewertet = (plan, Zaehlen(b), HarteFehler(b));
+            alleInABewertet = bewertet;
         }
 
-        return true;
+        Hochstufungsergebnis h = Hochstufung.Pruefen(kriterien, basisEinteilung, saisonAnzahlen, saisonHarte, (bewertet.Werte, bewertet.Harte));
+        string namen = string.Join(" und ", kriterien.Select(Planqualitaet.Name));
+        string text = h.Lohnt
+            ? $"Zur Pflicht machen ({namen}) – lohnt sich: {h.Preis()}."
+            : $"Zur Pflicht machen ({namen}) – kostet: {h.Preis()}.";
+        foreach (Kostenkriterium k in kriterien)
+        {
+            ergebnis[k] = new Verschiebevorschlag(h.Lohnt, text) { Ziel = Stufe.A };
+        }
     }
 
     /// <summary>Beim Rechnen: Wünsche, die ohne Nachteil Pflicht werden können, verschiebt das Programm selbst (einmal je Wunsch).</summary>
@@ -390,10 +384,57 @@ public sealed partial class NormalmodusViewModel
             .Where(e => e.Value.OhneNachteil && !vonHandZurueck.Contains(e.Key) && !automatischVerschoben.Contains(e.Key))
             .Select(e => (Kostenkriterium?)e.Key)
             .FirstOrDefault();
-        if (k is Kostenkriterium wahl)
+        if (k is not Kostenkriterium wahl)
         {
-            automatischVerschoben.Add(wahl);
-            Verschieben(wahl, vorschlaege[wahl].Ziel, vonHand: false);
+            return;
+        }
+
+        // Kann-Kriterien kommen alle zusammen in die Pflicht, mit dem Plan von HiGHS dazu (Peter, 16.12.2026).
+        if (Variantensuche.Hochstufbar.Contains(wahl))
+        {
+            AlleHochstufen([.. Variantensuche.Hochstufbar.Where(vorschlaege.ContainsKey)], vorschlaege[wahl].Text, vonHand: false);
+            return;
+        }
+
+        automatischVerschoben.Add(wahl);
+        Verschieben(wahl, vorschlaege[wahl].Ziel, vonHand: false);
+    }
+
+    /// <summary>Stellt die Kann-Kriterien zusammen in die Pflicht und gibt der Suche den Plan von HiGHS dazu.</summary>
+    private void AlleHochstufen(IReadOnlyList<Kostenkriterium> kriterien, string preis, bool vonHand)
+    {
+        if (kriterien.Count == 0)
+        {
+            return;
+        }
+
+        Stufeneinteilung neu = kriterien.Aggregate(basisEinteilung, (e, k) => e.Einstufen(k, Stufe.A)).Vervollstaendigt();
+        foreach (Kostenkriterium k in kriterien)
+        {
+            automatischVerschoben.Add(k);
+        }
+
+        basisEinteilung = neu;
+        eigeneEinteilung = neu;
+        if (suche is { } laufend)
+        {
+            IReadOnlyList<Spiel>? plan = highsAlleInA;
+            einteilungsauftrag = einteilungsauftrag.ContinueWith(_ => laufend.EinteilungAendern(neu, plan), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+            letzteVarianten = null;
+        }
+
+        string namen = string.Join(" und ", kriterien.Select(k => $"„{Planqualitaet.Name(k)}“"));
+        VerschiebeMeldung = vonHand
+            ? $"{namen} zählen jetzt als Pflicht – nach der Rechnung von HiGHS: {preis.Split(": ", 2)[^1]}"
+            : $"{namen} sind jetzt Pflicht – das lohnt sich nach der Rechnung von HiGHS: {preis.Split(": ", 2)[^1]} Mit ▶ zurück.";
+        if (Seite == Normalseite.Ergebnis && hauptfenster.Sitzung is Plansitzung s && saisonPlan is { } bewertet)
+        {
+            saisonPlan = null;
+            ErgebnisAufbauen(s, bewertet);
+        }
+        else
+        {
+            SaisonNeu(null);
         }
     }
 }

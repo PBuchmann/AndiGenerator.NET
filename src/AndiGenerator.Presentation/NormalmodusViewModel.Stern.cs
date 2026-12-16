@@ -293,19 +293,15 @@ public sealed partial class NormalmodusViewModel
     private void KriterienwissenMerken(Suchstand st)
     {
         highsPlaene.Clear();
+
+        // „Pflicht + alle Kann-Kriterien, die so hoch wie möglich stehen sollen“ zählt für sich (Peter, 16.12.2026).
+        if (st.Highs.FirstOrDefault(h => h.Hoch is not null && h.Fertig && h.Plan.Count > 0) is { } alle)
+        {
+            highsAlleInA = alle.Plan;
+        }
+
         foreach (Highsstand h in st.Highs.Where(h => h.Kriterium is not null))
         {
-            // Versuche, ein Kann-Kriterium hochzustufen, zählen für sich (Peter, 15.12.2026).
-            if (h.Hoch is Stufe hoch)
-            {
-                if (h.Fertig && h.Plan.Count > 0)
-                {
-                    highsHoch[(h.Kriterium!.Value, hoch)] = h.Plan;
-                }
-
-                continue;
-            }
-
             if (h.SchrankeA is int a)
             {
                 untenMitMuss[h.Kriterium!.Value] = a;

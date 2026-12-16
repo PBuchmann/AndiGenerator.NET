@@ -18,8 +18,8 @@ namespace AndiGenerator.Application;
 public sealed record Highsstand(Kostenkriterium? Kriterium, string Schritt, double Anteil, bool Fertig, int? SchrankeA, int? SchrankeB, IReadOnlyList<Spiel> Plan)
 {
     /// <summary>
-    /// Gets bei einem Kann-Kriterium, das so hoch wie möglich stehen soll (<see cref="Variantensuche.Hochstufbar"/>), die Stufe
-    /// des Versuchs (A oder B); <c>null</c> bei den übrigen Rechnungen.
+    /// Gets <see cref="Stufe.A"/> bei der Rechnung „Pflicht + alle Kann-Kriterien, die so hoch wie möglich stehen sollen“
+    /// (<see cref="Variantensuche.Hochstufbar"/>; dann ist <see cref="Kriterium"/> <c>null</c>); <c>null</c> bei den übrigen.
     /// </summary>
     public Stufe? Hoch { get; init; }
 }
