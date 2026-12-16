@@ -28,15 +28,17 @@ public static class Schwerpunkte
     {
         ArgumentNullException.ThrowIfNull(basis);
 
-        // 3-Tage-Abstand und 2 Spiele pro Woche sollen überall wenig sein (Peter, 16.12.2026): Wo der Wechsel vor dem Feinschliff
-        // steht, kommen sie als Wunsch mit, sonst stünden sie hinter ihm und würden geopfert.
-        static Stufeneinteilung Abstaende(Stufeneinteilung e, Stufe stufe) => Variantensuche.Hochstufbar.Aggregate(e, (x, k) => x.Einstufen(k, stufe));
+        // Die Pflicht bleibt in jedem Schwerpunkt allein in A (Peter, 16.12.2026, zweiter Test): Mit dem Wechsel oder den
+        // Doppelbelastungen in A tauschte die Suche Auswärtskoppeln gegen sie, und Grenzen für die Pflicht hielten die Suche ganz
+        // fest (die Inseln kennen sie nicht). Was vor den Wünschen stehen soll, kommt deshalb nach B und die Wünsche an den
+        // Anfang von C; 3-Tage-Abstand und 2 Spiele pro Woche sollen überall wenig sein und stehen in B, wo der Wechsel dort steht.
+        Kostenkriterium[] wechsel = [Kostenkriterium.WechselFenster, Kostenkriterium.WechselSerie];
         Stufeneinteilung e = s switch
         {
-            Schwerpunkt.WenigeDoppelbelastungen => Abstaende(basis, Stufe.A),
-            Schwerpunkt.Ausgewogen => Abstaende(basis.Einstufen(Kostenkriterium.WechselFenster, Stufe.B).Einstufen(Kostenkriterium.WechselSerie, Stufe.B), Stufe.B),
-            Schwerpunkt.KeineLangenSerien => basis.Einstufen(Kostenkriterium.WechselSerie, Stufe.B),
-            Schwerpunkt.Wechsel => Abstaende(basis.Einstufen(Kostenkriterium.WechselFenster, Stufe.A).Einstufen(Kostenkriterium.WechselSerie, Stufe.A), Stufe.B),
+            Schwerpunkt.WenigeDoppelbelastungen => VorDenWuenschen(basis, Variantensuche.Hochstufbar),
+            Schwerpunkt.Ausgewogen => MitDenWuenschen(basis, [.. wechsel, .. Variantensuche.Hochstufbar]),
+            Schwerpunkt.KeineLangenSerien => MitDenWuenschen(basis, [Kostenkriterium.WechselSerie]),
+            Schwerpunkt.Wechsel => VorDenWuenschen(basis, [.. wechsel, .. Variantensuche.Hochstufbar]),
             _ => basis,
         };
         return e.Vervollstaendigt();
@@ -61,10 +63,18 @@ public static class Schwerpunkte
     public static string Beschreibung(Schwerpunkt s) => s switch
     {
         Schwerpunkt.Wuensche => "Erfüllt die Terminwünsche der Vereine (Koppeln, parallele Spiele, Sperrtermine) so gut wie möglich; der Heim-/Auswärtswechsel kommt danach.",
-        Schwerpunkt.WenigeDoppelbelastungen => "Wie „Wünsche der Vereine zuerst“, aber keine Spiele mit weniger als drei Tagen Abstand und keine zwei Spiele in einer Woche, wo es sich vermeiden lässt.",
+        Schwerpunkt.WenigeDoppelbelastungen => "Zuerst keine Spiele mit weniger als drei Tagen Abstand und keine zwei Spiele in einer Woche, dann die Wünsche der Vereine.",
         Schwerpunkt.Ausgewogen => "Der Heim-/Auswärtswechsel und wenige Doppelbelastungen zählen so viel wie die Wünsche der Vereine – ein Mittelweg.",
         Schwerpunkt.KeineLangenSerien => "Wie „Wünsche der Vereine zuerst“, aber keine Mannschaft spielt viele Wochen hintereinander nur zu Hause oder nur auswärts.",
-        Schwerpunkt.Wechsel => "Heim- und Auswärtsspiele wechseln sich ab, so gut es geht; dafür bleiben mehr Wünsche der Vereine offen.",
+        Schwerpunkt.Wechsel => "Zuerst wechseln sich Heim- und Auswärtsspiele ab und es gibt wenige Doppelbelastungen, dann die Wünsche der Vereine.",
         _ => string.Empty,
     };
+
+    /// <summary>Die Kriterien als Wunsch neben den Wünschen der Vereine.</summary>
+    private static Stufeneinteilung MitDenWuenschen(Stufeneinteilung basis, IReadOnlyList<Kostenkriterium> kriterien) =>
+        basis with { B = [.. basis.B, .. kriterien.Where(k => !basis.B.Contains(k))], C = [.. basis.C.Where(k => !kriterien.Contains(k))] };
+
+    /// <summary>Die Kriterien als Wunsch, die Wünsche der Vereine dahinter am Anfang des Feinschliffs.</summary>
+    private static Stufeneinteilung VorDenWuenschen(Stufeneinteilung basis, IReadOnlyList<Kostenkriterium> kriterien) =>
+        basis with { B = [.. kriterien], C = [.. basis.B.Where(k => !kriterien.Contains(k)), .. basis.C.Where(k => !kriterien.Contains(k))] };
 }

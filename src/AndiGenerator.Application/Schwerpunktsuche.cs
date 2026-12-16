@@ -19,8 +19,8 @@ namespace AndiGenerator.Application;
 /// Weile nicht besser wird (höchstens <see cref="Schwerpunktzeiten.GrundHoechstens"/>). Er ist die Kachel „Wünsche der Vereine
 /// zuerst“, die übrigen warten.</item>
 /// <item>Die <b>Schwerpunkte</b>: je <see cref="Schwerpunkt"/> ein Lauf mit seiner Einteilung, alle vom Grundplan aus und
-/// gleichzeitig (Kerne geteilt). Die Pflicht des Grundplans ist dabei je Kriterium eine Grenze – sonst tauschte ein Schwerpunkt,
-/// der den Wechsel oder die Doppelbelastungen zur Pflicht macht, Auswärtskoppeln gegen sie (erster Test: Pflicht 8–17 statt 1).</item>
+/// gleichzeitig (Kerne geteilt). Die Pflicht ist in jeder Einteilung dieselbe (<see cref="Schwerpunkte.Einteilung"/>), so hält
+/// jeder Schwerpunkt sie wie der Grundplan.</item>
 /// </list>
 /// Alle zwei Sekunden zählt sie die besten Pläne nach der Einteilung der Staffel (<see cref="Planmerkmale"/>) und wählt aus
 /// (<see cref="Planauswahl"/>). Ein Schwerpunkt endet, wenn ein anderer Plan eine Weile alles erreicht, was er erreicht (die
@@ -299,13 +299,7 @@ public sealed class Schwerpunktsuche : IDisposable
 
         schwerpunkteAb = jetzt;
         IReadOnlyList<Spiel> start = grund.Plan;
-        IReadOnlyDictionary<Kostenkriterium, int> anzahl = grund.Merkmale!.Anzahl;
-        var grenzen = new Dictionary<Kostenkriterium, int>(Kriteriengrenzen.Lesen(staffel.Kriteriengrenzen));
-        foreach (Kostenkriterium k in massstab.A.Where(Stufeneinteilung.HatAnzahl))
-        {
-            int n = anzahl.GetValueOrDefault(k);
-            grenzen[k] = grenzen.TryGetValue(k, out int g) ? Math.Min(g, n) : n;
-        }
+        IReadOnlyDictionary<Kostenkriterium, int> grenzen = Kriteriengrenzen.Lesen(staffel.Kriteriengrenzen);
 
         // Der Grundplan endet; jeder Schwerpunkt (auch „Wünsche zuerst“) rechnet von ihm aus mit seinem Teil der Kerne weiter.
         Abschliessen(grund.Suche!);

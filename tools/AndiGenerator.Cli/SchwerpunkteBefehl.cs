@@ -24,7 +24,7 @@ internal static class SchwerpunkteBefehl
           --ziel ORDNER       Ausgabe (Standard: Unterordner „schwerpunkte“ neben der ersten Datei)
           --ausgabe DATEI     Bildschirmausgabe zusätzlich in diese Datei schreiben
         Je Staffel erst der Grundplan (Einteilung der Staffel, alle Kerne), dann von ihm aus alle Schwerpunkte gleichzeitig
-        (Pflicht des Grundplans als Grenze): Wünsche der Vereine zuerst, wenige Doppelbelastungen, ausgewogen,
+        (die Pflicht bleibt überall allein in A): Wünsche der Vereine zuerst, wenige Doppelbelastungen, ausgewogen,
         keine langen Serien (nur Wechsel im Fenster), Heim und Auswärts im Wechsel. Ein Schwerpunkt endet, wenn ein anderer Plan
         eine Minute lang alles erreicht (frühestens 2 Minuten nach dem Grundplan) oder wenn er 2 Minuten nicht besser wurde. Kennzahlen nach
         der voreingestellten Einteilung: Pflicht, Wünsche, Wechsel (mit langen Serien), Doppelbelastungen (3 Tage + 2/Woche).
