@@ -1,0 +1,28 @@
+// SPDX-FileCopyrightText: 2017 Andreas Hofmann
+// SPDX-FileCopyrightText: 2026 Peter Buchmann
+// SPDX-License-Identifier: GPL-3.0-only
+
+using AndiGenerator.Domain.Stammdaten;
+
+namespace AndiGenerator.Application;
+
+/// <summary>Der Stand eines Schwerpunkts der <see cref="Schwerpunktsuche"/> (eine Kachel).</summary>
+/// <param name="Schwerpunkt">Der Schwerpunkt.</param>
+/// <param name="Plan">Sein bester Plan bis jetzt (leer, solange keiner).</param>
+/// <param name="Merkmale">Dessen Kennzahlen, oder <c>null</c>.</param>
+/// <param name="Zustand">Wie weit er ist.</param>
+/// <param name="SeitVerbesserung">So lange ist der Plan nicht mehr besser geworden.</param>
+/// <param name="SchrankeA">Bewiesene Untergrenze der Pflicht seiner Einteilung, oder <c>null</c>.</param>
+/// <param name="SchrankeB">Bewiesene Untergrenze der Wünsche seiner Einteilung, oder <c>null</c>.</param>
+/// <param name="Verlauf">Je Verbesserung Zeit und Kennzahlen (für die Verlaufskurve).</param>
+/// <param name="WieBei">Bei <see cref="Schwerpunktzustand.Ueberholt"/>: der Plan, der alles erreicht.</param>
+public sealed record Schwerpunktlauf(
+    Schwerpunkt Schwerpunkt,
+    IReadOnlyList<Spiel> Plan,
+    Planmerkmale? Merkmale,
+    Schwerpunktzustand Zustand,
+    TimeSpan SeitVerbesserung,
+    int? SchrankeA,
+    int? SchrankeB,
+    IReadOnlyList<(TimeSpan Zeit, Planmerkmale Merkmale)> Verlauf,
+    Schwerpunkt? WieBei);

@@ -38,6 +38,8 @@ public sealed class Variantensuche : IDisposable
     private readonly List<Highsrechnung> highs = [];
     private readonly Thread? faden;
     private readonly bool mitAusgleich;
+    private readonly int kerne = Environment.ProcessorCount;
+    private readonly bool nurBasis;
     private int phase;
     private int? schrankeA;
     private int? schrankeB;
@@ -59,10 +61,12 @@ public sealed class Variantensuche : IDisposable
         uhr.Start();
     }
 
-    private Variantensuche(Staffel staffel, Berechnungsoptionen optionen, Variantenzeiten zeiten, Func<ISchrankenloeser>? loeser, bool mitSuche, bool ausgleich = false)
+    private Variantensuche(Staffel staffel, Berechnungsoptionen optionen, Variantenzeiten zeiten, Func<ISchrankenloeser>? loeser, bool mitSuche, bool ausgleich = false, int? kerne = null, bool nurBasis = false)
         : this(staffel, optionen, zeiten, loeser)
     {
         mitAusgleich = ausgleich;
+        this.kerne = Math.Max(1, kerne ?? Environment.ProcessorCount);
+        this.nurBasis = nurBasis;
         if (mitSuche)
         {
             faden = new Thread(Suchen) { IsBackground = true, Name = "Variantensuche" };
@@ -103,11 +107,13 @@ public sealed class Variantensuche : IDisposable
     /// <param name="loeser">Der Löser für HiGHS, oder <c>null</c> für HiGHS selbst.</param>
     /// <returns>Die laufende Suche.</returns>
     /// <param name="ausgleich">Ob der Hauptlauf nach Pflicht und Wünschen einen ausgewogenen Plan sucht (<see cref="Ausgleich"/>).</param>
-    public static Variantensuche Starten(Staffel staffel, Berechnungsoptionen optionen, Variantenzeiten? zeiten = null, Func<ISchrankenloeser>? loeser = null, bool ausgleich = false)
+    /// <param name="kerne">So viele Kerne für den Hauptlauf, oder <c>null</c> für alle (<see cref="Schwerpunktsuche"/>: ein Teil je Schwerpunkt).</param>
+    /// <param name="nurBasis">Ob HiGHS nur die Einteilung der Staffel rechnet (ohne „Muss + Kriterium“ und Hochstufen).</param>
+    public static Variantensuche Starten(Staffel staffel, Berechnungsoptionen optionen, Variantenzeiten? zeiten = null, Func<ISchrankenloeser>? loeser = null, bool ausgleich = false, int? kerne = null, bool nurBasis = false)
     {
         ArgumentNullException.ThrowIfNull(staffel);
         ArgumentNullException.ThrowIfNull(optionen);
-        return new Variantensuche(staffel, optionen, zeiten ?? Variantenzeiten.Standard, loeser, mitSuche: true, ausgleich);
+        return new Variantensuche(staffel, optionen, zeiten ?? Variantenzeiten.Standard, loeser, mitSuche: true, ausgleich, kerne, nurBasis);
     }
 
     /// <summary>Rechnet von einem Plan aus mit einem Lauf weiter (alle Kerne).</summary>
@@ -318,7 +324,7 @@ public sealed class Variantensuche : IDisposable
         lock (sperre)
         {
             Abbrechen();
-            haupt = new Suchlauf(staffel, optionen, new Suchauftrag(basis, grenzen, null, null, null, null, zeiten.Gesamt) { Ausgleich = mitAusgleich }, Environment.ProcessorCount, Stufenschranke.Linien, zeiten, ende: false) { Art = Laufart.Basis };
+            haupt = new Suchlauf(staffel, optionen, new Suchauftrag(basis, grenzen, null, null, null, null, zeiten.Gesamt) { Ausgleich = mitAusgleich }, kerne, Stufenschranke.Linien, zeiten, ende: false) { Art = Laufart.Basis };
             haupt.Anhalten(pausiert);
             laeufe.Add(haupt);
         }
@@ -326,7 +332,7 @@ public sealed class Variantensuche : IDisposable
         // Phase 1: HiGHS für die Basis und je B-Kriterium „A + Kriterium“, gleichzeitig.
         var szenarien = new List<(Kostenkriterium? K, Stufeneinteilung E, Stufe? Hoch)> { (null, basis, null) };
         bool mitHighs = Stufenschranke.Verfuegbar && Ligaschranke.Unbekannt(staffel, optionen) is not null;
-        if (mitHighs)
+        if (mitHighs && !nurBasis)
         {
             // Kann-Kriterien so hoch wie möglich (Peter, 16.12.2026, nach andigen ablauf): alle zusammen als Pflicht versuchen, in
             // jeder Klasse. Das Szenario kommt vor den B-Kriterien dran – sonst begann es bei wenigen Kernen erst nach
@@ -356,7 +362,7 @@ public sealed class Variantensuche : IDisposable
 
             // Der Reihe nach (ohne Puffern): Parallel.For teilt den Bereich in Blöcke, dann begänne ein hinteres Szenario vor einem vorderen.
             var reihe = Partitioner.Create(Enumerable.Range(0, szenarien.Count), EnumerablePartitionerOptions.NoBuffering);
-            Parallel.ForEach(reihe, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Math.Min(szenarien.Count, Environment.ProcessorCount / 2)) }, i =>
+            Parallel.ForEach(reihe, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Math.Min(szenarien.Count, kerne / 2)) }, i =>
             {
                 if (i == 0)
                 {

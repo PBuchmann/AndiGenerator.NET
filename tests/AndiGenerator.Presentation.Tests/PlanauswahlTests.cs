@@ -1,0 +1,57 @@
+// SPDX-FileCopyrightText: 2017 Andreas Hofmann
+// SPDX-FileCopyrightText: 2026 Peter Buchmann
+// SPDX-License-Identifier: GPL-3.0-only
+
+using AndiGenerator.Application;
+using AndiGenerator.Engine.Inseln;
+
+namespace AndiGenerator.Presentation.Tests;
+
+/// <summary>
+/// Pläne zur Wahl (Peter, 16.12.2026): Was ein anderer Plan in allem erreicht, fällt weg; bei fast gleichen bleibt der frühere
+/// Schwerpunkt; ein Plan fast ohne Verstöße ist eindeutig der einzige.
+/// </summary>
+public sealed class PlanauswahlTests
+{
+    [Fact]
+    public void Wenige_Doppelbelastungen_ersetzen_die_Wuensche_wenn_es_kaum_Wuensche_kostet()
+    {
+        IReadOnlyList<Planwahl> wahl = Planauswahl.Auswaehlen(
+            [(Schwerpunkt.Wuensche, M(1, 47, 46, 8)), (Schwerpunkt.WenigeDoppelbelastungen, M(1, 48, 47, 0))],
+            10);
+
+        Assert.False(wahl.Single(w => w.Schwerpunkt == Schwerpunkt.Wuensche).Bleibt);
+        Assert.Equal(Schwerpunkt.WenigeDoppelbelastungen, wahl.Single(w => w.Schwerpunkt == Schwerpunkt.Wuensche).WieBei);
+        Assert.True(wahl.Single(w => w.Schwerpunkt == Schwerpunkt.WenigeDoppelbelastungen).Bleibt);
+    }
+
+    [Fact]
+    public void Echte_Abwaegungen_bleiben_und_fast_gleiche_fallen_auf_den_frueheren()
+    {
+        IReadOnlyList<Planwahl> wahl = Planauswahl.Auswaehlen(
+            [
+                (Schwerpunkt.Wuensche, M(1, 22, 173, 36)),
+                (Schwerpunkt.WenigeDoppelbelastungen, M(2, 70, 160, 0)),
+                (Schwerpunkt.Ausgewogen, M(1, 65, 33, 30)),
+                (Schwerpunkt.Wechsel, M(1, 66, 34, 31)),
+            ],
+            12);
+
+        Assert.Equal([Schwerpunkt.Wuensche, Schwerpunkt.WenigeDoppelbelastungen, Schwerpunkt.Ausgewogen], wahl.Where(w => w.Bleibt).Select(w => w.Schwerpunkt));
+        Assert.Equal(Schwerpunkt.Ausgewogen, wahl.Single(w => w.Schwerpunkt == Schwerpunkt.Wechsel).WieBei);
+    }
+
+    [Fact]
+    public void Mehr_Pflicht_wird_nie_toleriert_und_ein_Plan_fast_ohne_Verstoesse_ist_der_einzige()
+    {
+        Assert.False(Planauswahl.Erreicht(M(1, 0, 0, 0), M(0, 10, 10, 10)));
+
+        IReadOnlyList<Planwahl> wahl = Planauswahl.Auswaehlen(
+            [(Schwerpunkt.Wuensche, M(0, 0, 9, 2)), (Schwerpunkt.Wechsel, M(0, 3, 0, 0))],
+            10);
+
+        Assert.Equal([Schwerpunkt.Wuensche], wahl.Where(w => w.Bleibt).Select(w => w.Schwerpunkt));
+    }
+
+    private static Planmerkmale M(int p, int w, int h, int d) => new(p, w, h, d, new Dictionary<Kostenkriterium, int>());
+}
