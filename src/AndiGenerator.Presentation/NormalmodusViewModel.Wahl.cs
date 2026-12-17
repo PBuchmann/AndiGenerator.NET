@@ -29,13 +29,12 @@ public sealed partial class NormalmodusViewModel
     private Plansitzung? wahlSitzung;
     private Timer? wahltakt;
     private int imWahltakt;
-    private Schwerpunkt? gewaehlterSchwerpunkt;
     private IReadOnlyList<Plankachel> kacheln = [];
+    private IReadOnlyList<Planvergleichszeile> vergleich = [];
     private string wahlStatus = string.Empty;
     private string wahlFrage = string.Empty;
     private string zusammengelegt = string.Empty;
-    private IRelayCommand<Plankachel?>? kachelCommand;
-    private IAsyncRelayCommand? nehmenCommand;
+    private IAsyncRelayCommand<Plankachel?>? nehmenCommand;
     private IRelayCommand? weiterrechnenCommand;
     private IRelayCommand? jetztWaehlenCommand;
     private IRelayCommand? auswahlCommand;
@@ -52,25 +51,19 @@ public sealed partial class NormalmodusViewModel
     /// <summary>Holt einen Wert, der angibt, ob die Seite „Pläne zur Wahl“ angezeigt wird.</summary>
     public bool ZeigtWahl => Seite == Normalseite.Wahl;
 
-    /// <summary>Holt die Kacheln (nur die Pläne, die zur Wahl stehen, und die, die noch auf den Grundplan warten).</summary>
+    /// <summary>Holt die Pläne – die Spalten der Vergleichstabelle (nur die, die zur Wahl stehen, und die, die noch warten).</summary>
     public IReadOnlyList<Plankachel> Kacheln
     {
         get => kacheln;
-        private set
-        {
-            if (SetProperty(ref kacheln, value))
-            {
-                OnPropertyChanged(nameof(GewaehlteKachel));
-                OnPropertyChanged(nameof(HatGewaehlteKachel));
-            }
-        }
+        private set => SetProperty(ref kacheln, value);
     }
 
-    /// <summary>Holt die ausgewählte Kachel (ihre Erläuterung steht unter den Kacheln), oder <c>null</c>.</summary>
-    public Plankachel? GewaehlteKachel => Kacheln.FirstOrDefault(k => k.Gewaehlt);
-
-    /// <summary>Holt einen Wert, der angibt, ob eine Kachel ausgewählt ist.</summary>
-    public bool HatGewaehlteKachel => GewaehlteKachel is not null;
+    /// <summary>Holt die Zeilen der Vergleichstabelle: je Kriterium der Wert jedes Plans.</summary>
+    public IReadOnlyList<Planvergleichszeile> Vergleich
+    {
+        get => vergleich;
+        private set => SetProperty(ref vergleich, value);
+    }
 
     /// <summary>Holt den Stand in einer Zeile, z. B. „Rechnet seit 3:20 – voraussichtlich noch mindestens 2 Minuten“.</summary>
     public string WahlStatus
@@ -114,15 +107,8 @@ public sealed partial class NormalmodusViewModel
     /// <summary>Holt einen Wert, der angibt, ob es zur Seite „Pläne zur Wahl“ zurückgeht (nach dem Wählen auf der Ergebnisseite).</summary>
     public bool HatAuswahl => wahlstand is not null && Seite == Normalseite.Ergebnis;
 
-    /// <summary>Holt den Befehl, der eine Kachel auswählt (die Erläuterung erscheint darunter).</summary>
-    public IRelayCommand<Plankachel?> KachelCommand => kachelCommand ??= new RelayCommand<Plankachel?>(k =>
-    {
-        gewaehlterSchwerpunkt = k?.Schwerpunkt == gewaehlterSchwerpunkt ? null : k?.Schwerpunkt;
-        KachelnBilden();
-    });
-
-    /// <summary>Holt den Befehl „Diesen Plan nehmen“: Suche beenden, Plan sichern, Ergebnis zeigen.</summary>
-    public IAsyncRelayCommand NehmenCommand => nehmenCommand ??= new AsyncRelayCommand(NehmenAsync, () => GewaehlteKachel is { HatPlan: true });
+    /// <summary>Holt den Befehl „Diesen Plan nehmen“ einer Spalte: Suche beenden, Plan sichern, Ergebnis zeigen.</summary>
+    public IAsyncRelayCommand<Plankachel?> NehmenCommand => nehmenCommand ??= new AsyncRelayCommand<Plankachel?>(NehmenAsync, k => k is { HatPlan: true });
 
     /// <summary>Holt den Befehl „Weiterrechnen“ nach der Rückfrage.</summary>
     public IRelayCommand WeiterrechnenCommand => weiterrechnenCommand ??= new RelayCommand(() =>
@@ -173,7 +159,6 @@ public sealed partial class NormalmodusViewModel
             l.Schwerpunkt,
             Schwerpunkte.Name(l.Schwerpunkt),
             Schwerpunkte.Beschreibung(l.Schwerpunkt),
-            m is null ? [] : Zahlen(m),
             zustand,
             stufen,
             Kurve(l.Verlauf.Select(v => (v.Zeit.TotalSeconds, (double)wert(v.Merkmale))).ToList()),
@@ -185,13 +170,54 @@ public sealed partial class NormalmodusViewModel
         };
     }
 
-    private static List<string> Zahlen(Planmerkmale m) =>
-    [
-        m.Pflicht == 0 ? "Pflicht erfüllt" : Zahl(m.Pflicht, "Pflichtverstoß", "Pflichtverstöße"),
-        m.Wuensche == 0 ? "alle Wünsche der Vereine erfüllt" : Zahl(m.Wuensche, "Wunsch offen", "Wünsche offen"),
-        m.Wechsel == 0 ? "Heim und Auswärts immer im Wechsel" : Zahl(m.Wechsel, "Wechselverstoß", "Wechselverstöße"),
-        m.Doppelbelastungen == 0 ? "keine Doppelbelastung" : Zahl(m.Doppelbelastungen, "Doppelbelastung", "Doppelbelastungen"),
-    ];
+    /// <summary>
+    /// Die Vergleichstabelle (Peter, 17.12.2026: „die Vergleichsmöglichkeiten direkt auf der ersten Seite, am besten tabellarisch“,
+    /// mit den Namen der Kriterien wie im Programm): Pflicht, Wünsche der Vereine mit ihren Teilen, Heim-/Auswärtswechsel, lange
+    /// Serien, 3-Tage-Abstand, 2 Spiele pro Woche, Heim/Auswärts ausgeglichen – Teile und Seltenes nur, wenn ein Plan sie hat.
+    /// </summary>
+    /// <param name="plaene">Je Spalte die Kennzahlen des Plans, oder <c>null</c>, solange er keinen hat.</param>
+    private static List<Planvergleichszeile> Vergleichszeilen(IReadOnlyList<Planmerkmale?> plaene)
+    {
+        var zeilen = new List<Planvergleichszeile>();
+        if (plaene.All(m => m is null))
+        {
+            return zeilen;
+        }
+
+        void Zeile(string name, string erklaerung, Func<Planmerkmale, int> wert, bool unter = false, bool nurWennVorhanden = false)
+        {
+            int[] werte = [.. plaene.Select(m => m is null ? -1 : wert(m))];
+            if (nurWennVorhanden && werte.All(w => w <= 0))
+            {
+                return;
+            }
+
+            int[] da = [.. werte.Where(w => w >= 0)];
+            bool unterschiedlich = da.Distinct().Count() > 1;
+            int beste = da.Length > 0 ? da.Min() : -1;
+            zeilen.Add(new Planvergleichszeile(
+                name,
+                erklaerung,
+                unter,
+                [.. werte.Select(w => new Planvergleichswert(w < 0 ? "–" : w.ToString(CultureInfo.GetCultureInfo("de-DE")), unterschiedlich && w == beste))]));
+        }
+
+        static int Je(Planmerkmale m, Kostenkriterium k) => m.Anzahl.GetValueOrDefault(k);
+        Kostenkriterium[] wuensche = [Kostenkriterium.ParalleleSpiele, Kostenkriterium.Heimkoppel, Kostenkriterium.SperrtermineViele, Kostenkriterium.Ausweichtermine, Kostenkriterium.GleicheHeimtermine];
+        Zeile("Pflicht verletzt", "Hallenbelegung, Pflichtspieltage, Auswärtskoppel und Sperrtermine von Mannschaften mit wenigen – das muss eingehalten werden. Dazu Spiele ohne gültigen Termin.", m => m.Pflicht);
+        Zeile("Wünsche der Vereine offen", "Wünsche, die die Vereine in click-TT gemeldet haben und die der Plan nicht erfüllt (die Teile stehen darunter).", m => m.Wuensche);
+        foreach (Kostenkriterium k in wuensche)
+        {
+            Zeile(Planqualitaet.Name(k), Kriteriumserklaerung.Text(k), m => Je(m, k), unter: true, nurWennVorhanden: true);
+        }
+
+        Zeile(Planqualitaet.Name(Kostenkriterium.WechselFenster), Kriteriumserklaerung.Text(Kostenkriterium.WechselFenster), m => Je(m, Kostenkriterium.WechselFenster));
+        Zeile(Planqualitaet.Name(Kostenkriterium.WechselSerie), Kriteriumserklaerung.Text(Kostenkriterium.WechselSerie), m => Je(m, Kostenkriterium.WechselSerie), nurWennVorhanden: true);
+        Zeile(Planqualitaet.Name(Kostenkriterium.DreiTageAbstand), Kriteriumserklaerung.Text(Kostenkriterium.DreiTageAbstand), m => Je(m, Kostenkriterium.DreiTageAbstand));
+        Zeile(Planqualitaet.Name(Kostenkriterium.ZweiSpieleProWoche), Kriteriumserklaerung.Text(Kostenkriterium.ZweiSpieleProWoche), m => Je(m, Kostenkriterium.ZweiSpieleProWoche));
+        Zeile(Planqualitaet.Name(Kostenkriterium.UngleichHeimAuswaerts), Kriteriumserklaerung.Text(Kostenkriterium.UngleichHeimAuswaerts), m => Je(m, Kostenkriterium.UngleichHeimAuswaerts), nurWennVorhanden: true);
+        return zeilen;
+    }
 
     /// <summary>Was bewiesen ist: Pflicht bestmöglich (HiGHS), beim Grundplan auch die Wünsche.</summary>
     private static string Stufentext(Schwerpunktlauf l, Planmerkmale m)
@@ -208,9 +234,9 @@ public sealed partial class NormalmodusViewModel
     /// <summary>Die Zahl, die die Kurve eines Schwerpunkts zeigt (die, die er vor allem drückt).</summary>
     private static (Func<Planmerkmale, int> Wert, string Name) Hauptzahl(Schwerpunkt s) => s switch
     {
-        Schwerpunkt.WenigeDoppelbelastungen => (m => m.Doppelbelastungen, "Doppelbelastungen"),
-        Schwerpunkt.Wechsel or Schwerpunkt.KeineLangenSerien => (m => m.Wechsel, "Wechselverstöße"),
-        Schwerpunkt.Ausgewogen => (m => m.Wuensche + m.Wechsel + m.Doppelbelastungen, "Wünsche, Wechsel und Doppelbelastungen"),
+        Schwerpunkt.WenigeDoppelbelastungen => (m => m.Doppelbelastungen, "3-Tage-Abstand und 2 Spiele pro Woche"),
+        Schwerpunkt.Wechsel or Schwerpunkt.KeineLangenSerien => (m => m.Wechsel, "Heim-/Auswärtswechsel"),
+        Schwerpunkt.Ausgewogen => (m => m.Wuensche + m.Wechsel + m.Doppelbelastungen, "alles zusammen"),
         _ => (m => m.Wuensche, "offene Wünsche"),
     };
 
@@ -294,8 +320,8 @@ public sealed partial class NormalmodusViewModel
         SternBeenden();
         wahlSitzung = s;
         wahlstand = null;
-        gewaehlterSchwerpunkt = null;
         Kacheln = [];
+        Vergleich = [];
         WahlFrage = string.Empty;
         Zusammengelegt = string.Empty;
         WahlStatus = "Das Programm rechnet zuerst den Grundplan …";
@@ -333,6 +359,7 @@ public sealed partial class NormalmodusViewModel
         WahlBeenden();
         wahlstand = null;
         Kacheln = [];
+        Vergleich = [];
         OnPropertyChanged(nameof(HatAuswahl));
     }
 
@@ -400,22 +427,17 @@ public sealed partial class NormalmodusViewModel
             liste.Add(Kachel(l, laeuft));
         }
 
-        // Ist die gewählte Kachel weggefallen, ist keine mehr gewählt.
-        if (gewaehlterSchwerpunkt is Schwerpunkt g && liste.All(k => k.Schwerpunkt != g))
-        {
-            gewaehlterSchwerpunkt = null;
-        }
-
-        Kacheln = [.. liste.Select(k => k with { Gewaehlt = k.Schwerpunkt == gewaehlterSchwerpunkt })];
+        Kacheln = liste;
+        Vergleich = Vergleichszeilen([.. liste.Select(k => st.Laeufe.First(l => l.Schwerpunkt == k.Schwerpunkt).Merkmale)]);
         Zusammengelegt = weg.Count == 0 ? string.Empty : "Zusammengelegt, weil der andere Plan dasselbe erreicht: " + string.Join(", ", weg) + ".";
         WahlStatus = Statuszeile(st, laeuft, liste.Count(k => k.HatPlan), Wahlzeiten.Ruhe);
         NehmenCommand.NotifyCanExecuteChanged();
     }
 
     /// <summary>„Diesen Plan nehmen“: Suche beenden, Plan als besten sichern, Ergebnis zeigen.</summary>
-    private async Task NehmenAsync()
+    private async Task NehmenAsync(Plankachel? kachel)
     {
-        if (GewaehlteKachel is not { HatPlan: true } k || wahlSitzung is not { } s || !ReferenceEquals(s, hauptfenster.Sitzung))
+        if (kachel is not { HatPlan: true } k || wahlSitzung is not { } s || !ReferenceEquals(s, hauptfenster.Sitzung))
         {
             return;
         }

@@ -129,12 +129,11 @@ public sealed class Bildschirmfotos : IDisposable
                 n.JetztWaehlenCommand.Execute(null);
             }
 
+            await WartenAsync(o, TimeSpan.FromSeconds(1), () => false);
+            Foto(ziel, "62-normal-wahl-fertig", fenster, o);
             if (n.Kacheln.FirstOrDefault(k => k.HatPlan) is { } kachel)
             {
-                n.KachelCommand.Execute(kachel);
-                await WartenAsync(o, TimeSpan.FromSeconds(1), () => false);
-                Foto(ziel, "62-normal-wahl-fertig", fenster, o);
-                await n.NehmenCommand.ExecuteAsync(null);
+                await n.NehmenCommand.ExecuteAsync(kachel);
             }
 
             await WartenAsync(o, TimeSpan.FromSeconds(2), () => false);

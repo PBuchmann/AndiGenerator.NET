@@ -338,7 +338,8 @@ public sealed class NormalmodusTests : IDisposable
         Assert.True(n.Laeuft);
 
         await WartenAsync(() => n.Kacheln.Any(k => k.HatPlan), 60);
-        Assert.Contains(n.Kacheln, k => k.HatPlan && k.Zahlen.Count == 4);
+        Assert.Contains(n.Kacheln, k => k.HatPlan);
+        Assert.Contains(n.Vergleich, z => z.Name == "3-Tage-Abstand" && z.Werte.Count == n.Kacheln.Count);
         Assert.NotEmpty(n.WahlStatus);
 
         // Nach der Rechenzeit fragt das Programm (oder alle sind schon fertig).
@@ -351,11 +352,9 @@ public sealed class NormalmodusTests : IDisposable
 
         Assert.False(n.Laeuft);
         Plankachel kachel = n.Kacheln.First(k => k.HatPlan);
-        n.KachelCommand.Execute(kachel);
-        Assert.True(n.HatGewaehlteKachel);
-        Assert.True(n.NehmenCommand.CanExecute(null));
+        Assert.True(n.NehmenCommand.CanExecute(kachel));
 
-        await n.NehmenCommand.ExecuteAsync(null);
+        await n.NehmenCommand.ExecuteAsync(kachel);
         Assert.Equal(Normalseite.Ergebnis, n.Seite);
         Assert.NotEmpty(n.FazitTitel);
         Assert.True(n.HatAuswahl);
