@@ -77,6 +77,7 @@ internal static class SchwerpunkteBefehl
 
         try
         {
+            using var wach = Energiesparen.Verhindern();
             return Rechnen(dateien, werte);
         }
         finally

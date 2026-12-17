@@ -17,10 +17,13 @@ namespace AndiGenerator.Application;
 /// </param>
 public sealed record Schwerpunktzeiten(TimeSpan Rueckfrage, TimeSpan Mindestens, TimeSpan Ruhe, TimeSpan Ueberholt, TimeSpan GrundHoechstens, TimeSpan GrundRuhe, TimeSpan Spaetestens)
 {
-    /// <summary>Holt die Zeiten des normalen Modus.</summary>
+    /// <summary>
+    /// Holt die Zeiten des normalen Modus. Beurteilt wird frühestens vier Minuten nach dem Grundplan (Peter, 17.12.2026: in der
+    /// Verbandsoberliga fiel „Heim und Auswärts im Wechsel“ nach zwei Minuten mit kaum verändertem Plan weg).
+    /// </summary>
     public static Schwerpunktzeiten Standard { get; } = new(
         TimeSpan.FromMinutes(10),
-        TimeSpan.FromMinutes(2),
+        TimeSpan.FromMinutes(4),
         TimeSpan.FromMinutes(2),
         TimeSpan.FromMinutes(1),
         TimeSpan.FromMinutes(4),

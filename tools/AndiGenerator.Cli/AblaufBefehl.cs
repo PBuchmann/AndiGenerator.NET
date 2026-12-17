@@ -102,6 +102,7 @@ internal static class AblaufBefehl
 
         try
         {
+            using var wach = Energiesparen.Verhindern();
             return Vergleichen(dateien, werte);
         }
         finally

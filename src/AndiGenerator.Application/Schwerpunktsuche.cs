@@ -31,6 +31,9 @@ public sealed class Schwerpunktsuche : IDisposable
 {
     private static readonly TimeSpan Takt = TimeSpan.FromSeconds(2);
 
+    /// <summary>Eine Lücke zwischen zwei Takten über so viel gilt als Pause des Rechners (Energiesparmodus), nicht als Rechenzeit.</summary>
+    private static readonly TimeSpan Luecke = TimeSpan.FromSeconds(30);
+
     private readonly Staffel staffel;
     private readonly Berechnungsoptionen optionen;
     private readonly Schwerpunktzeiten zeiten;
@@ -47,6 +50,8 @@ public sealed class Schwerpunktsuche : IDisposable
     private IReadOnlyList<Planwahl> auswahl = [];
     private TimeSpan rueckfrage;
     private TimeSpan? schwerpunkteAb;
+    private TimeSpan pause;
+    private TimeSpan letzterTakt;
     private bool angehalten;
     private bool fertig;
     private volatile bool beendet;
@@ -107,7 +112,7 @@ public sealed class Schwerpunktsuche : IDisposable
     {
         lock (sperre)
         {
-            TimeSpan jetzt = uhr.Elapsed;
+            TimeSpan jetzt = Rechenzeit();
             Schwerpunktlauf[] laeufe = [.. eintraege.Select(e => new Schwerpunktlauf(
                 e.Schwerpunkt,
                 e.Plan,
@@ -128,7 +133,7 @@ public sealed class Schwerpunktsuche : IDisposable
     {
         lock (sperre)
         {
-            rueckfrage = uhr.Elapsed + mehr;
+            rueckfrage = Rechenzeit() + mehr;
             if (!angehalten)
             {
                 return;
@@ -184,6 +189,9 @@ public sealed class Schwerpunktsuche : IDisposable
         aufwachen.Dispose();
     }
 
+    /// <summary>Die Rechenzeit: die Zeit seit dem Start ohne Pausen des Rechners (Peter, 17.12.2026: der Laptop schlief mitten im Test ein).</summary>
+    private TimeSpan Rechenzeit() => uhr.Elapsed - pause;
+
     private void Beobachten()
     {
         while (!beendet)
@@ -199,6 +207,15 @@ public sealed class Schwerpunktsuche : IDisposable
             lock (sperre)
             {
                 halt = angehalten;
+
+                // Schlief der Rechner, zählt die Lücke nicht – sonst wären nach dem Aufwachen alle Schwerpunkte „ausgereizt“.
+                TimeSpan seit = uhr.Elapsed - letzterTakt;
+                if (seit > Luecke)
+                {
+                    pause += seit - Takt;
+                }
+
+                letzterTakt = uhr.Elapsed;
             }
 
             if (!halt && Schritt())
@@ -230,7 +247,7 @@ public sealed class Schwerpunktsuche : IDisposable
 
         lock (sperre)
         {
-            TimeSpan jetzt = uhr.Elapsed;
+            TimeSpan jetzt = Rechenzeit();
             foreach ((Eintrag e, Suchstand st, IReadOnlyList<Spiel>? plan, Planbewertung? b) in neu)
             {
                 Aktualisieren(e, st, plan, b, jetzt);
