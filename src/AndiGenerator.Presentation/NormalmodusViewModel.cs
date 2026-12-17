@@ -100,6 +100,8 @@ public sealed partial class NormalmodusViewModel : ObservableObject, IDisposable
                 OnPropertyChanged(nameof(ZeigtStart));
                 OnPropertyChanged(nameof(ZeigtPlanung));
                 OnPropertyChanged(nameof(ZeigtErgebnis));
+                OnPropertyChanged(nameof(ZeigtWahl));
+                OnPropertyChanged(nameof(HatAuswahl));
                 OnPropertyChanged(nameof(PlanungOhneAnsicht));
             }
         }
@@ -169,7 +171,7 @@ public sealed partial class NormalmodusViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>Holt einen Wert, der angibt, ob der normale Modus eine Planung führt (auch angehalten).</summary>
-    public bool Laeuft => angemeldet;
+    public bool Laeuft => angemeldet || wahlsuche is not null;
 
     /// <summary>Holt einen Wert, der angibt, ob gerade gerechnet wird.</summary>
     public bool Rechnet => suche is { Pausiert: false };
@@ -377,6 +379,10 @@ public sealed partial class NormalmodusViewModel : ObservableObject, IDisposable
     {
         takt?.Dispose();
         takt = null;
+        wahltakt?.Dispose();
+        wahltakt = null;
+        wahlsuche?.Dispose();
+        wahlsuche = null;
         suche?.Dispose();
         suche = null;
     }
@@ -435,8 +441,9 @@ public sealed partial class NormalmodusViewModel : ObservableObject, IDisposable
     internal Task<bool> LaufSichernAsync()
     {
         // Keine Vorgeschichte (Peter, 17.11.2026): Ohne „Fertig“ bleibt nichts gespeichert.
-        bool lief = angemeldet;
+        bool lief = angemeldet || wahlsuche is not null;
         Abmelden();
+        WahlBeenden();
         return Task.FromResult(lief);
     }
 
@@ -570,7 +577,15 @@ public sealed partial class NormalmodusViewModel : ObservableObject, IDisposable
                 return;
             }
 
-            Anmelden(s);
+            // Pläne zur Wahl statt eines Plans (Peter, 16.12.2026).
+            if (MitPlanwahl)
+            {
+                WahlStarten(s);
+            }
+            else
+            {
+                Anmelden(s);
+            }
         }
         finally
         {
@@ -586,6 +601,7 @@ public sealed partial class NormalmodusViewModel : ObservableObject, IDisposable
             Abmelden();
         }
 
+        WahlBeenden();
         return Task.CompletedTask;
     }
 

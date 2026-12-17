@@ -1,0 +1,436 @@
+// SPDX-FileCopyrightText: 2017 Andreas Hofmann
+// SPDX-FileCopyrightText: 2026 Peter Buchmann
+// SPDX-License-Identifier: GPL-3.0-only
+
+using System.Globalization;
+using AndiGenerator.Application;
+using AndiGenerator.Domain.Stammdaten;
+using AndiGenerator.Engine.Inseln;
+using CommunityToolkit.Mvvm.Input;
+
+namespace AndiGenerator.Presentation;
+
+/// <summary>
+/// Die Seite „Pläne zur Wahl“ (Peter, 16.12.2026): Die <see cref="Schwerpunktsuche"/> rechnet die Schwerpunkte gleichzeitig, die
+/// Seite zeigt sie als Kacheln mit Kennzahlen, Zustand und Verlauf. Fast gleiche Pläne fallen schon beim Rechnen weg. Nach zehn
+/// Minuten hält die Suche an und fragt – mit einer ehrlichen Einschätzung, ob Weiterrechnen lohnt. Ein Klick zeigt die Erläuterung,
+/// „Diesen Plan nehmen“ das Ergebnis mit Terminplan, Diagrammen und Export.
+/// </summary>
+public sealed partial class NormalmodusViewModel
+{
+    /// <summary>So viel länger rechnet „weiterrechnen“ bis zur nächsten Rückfrage.</summary>
+    private static readonly TimeSpan WeiterDauer = TimeSpan.FromMinutes(5);
+
+    /// <summary>Eine Verbesserung in dieser Zeit zählt bei der Rückfrage als „wird noch besser“.</summary>
+    private static readonly TimeSpan NochBesser = TimeSpan.FromMinutes(2);
+
+    private Schwerpunktsuche? wahlsuche;
+    private Schwerpunktstand? wahlstand;
+    private Plansitzung? wahlSitzung;
+    private Timer? wahltakt;
+    private int imWahltakt;
+    private Schwerpunkt? gewaehlterSchwerpunkt;
+    private IReadOnlyList<Plankachel> kacheln = [];
+    private string wahlStatus = string.Empty;
+    private string wahlFrage = string.Empty;
+    private string zusammengelegt = string.Empty;
+    private IRelayCommand<Plankachel?>? kachelCommand;
+    private IAsyncRelayCommand? nehmenCommand;
+    private IRelayCommand? weiterrechnenCommand;
+    private IRelayCommand? jetztWaehlenCommand;
+    private IRelayCommand? auswahlCommand;
+
+    /// <summary>Holt oder setzt die Zeiten der Suche nach Plänen zur Wahl (Tests: kürzer).</summary>
+    public Schwerpunktzeiten Wahlzeiten { get; set; } = Schwerpunktzeiten.Standard;
+
+    /// <summary>
+    /// Holt oder setzt einen Wert, der angibt, ob „Plan erstellen“ Pläne zur Wahl sucht (Standard) oder wie bisher einen Plan
+    /// (Seite „Rechnen“; bleibt bis zum Rückbau für die Tests der alten Seite).
+    /// </summary>
+    public bool MitPlanwahl { get; set; } = true;
+
+    /// <summary>Holt einen Wert, der angibt, ob die Seite „Pläne zur Wahl“ angezeigt wird.</summary>
+    public bool ZeigtWahl => Seite == Normalseite.Wahl;
+
+    /// <summary>Holt die Kacheln (nur die Pläne, die zur Wahl stehen, und die, die noch auf den Grundplan warten).</summary>
+    public IReadOnlyList<Plankachel> Kacheln
+    {
+        get => kacheln;
+        private set
+        {
+            if (SetProperty(ref kacheln, value))
+            {
+                OnPropertyChanged(nameof(GewaehlteKachel));
+                OnPropertyChanged(nameof(HatGewaehlteKachel));
+            }
+        }
+    }
+
+    /// <summary>Holt die ausgewählte Kachel (ihre Erläuterung steht unter den Kacheln), oder <c>null</c>.</summary>
+    public Plankachel? GewaehlteKachel => Kacheln.FirstOrDefault(k => k.Gewaehlt);
+
+    /// <summary>Holt einen Wert, der angibt, ob eine Kachel ausgewählt ist.</summary>
+    public bool HatGewaehlteKachel => GewaehlteKachel is not null;
+
+    /// <summary>Holt den Stand in einer Zeile, z. B. „Rechnet seit 3:20 – voraussichtlich noch mindestens 2 Minuten“.</summary>
+    public string WahlStatus
+    {
+        get => wahlStatus;
+        private set => SetProperty(ref wahlStatus, value);
+    }
+
+    /// <summary>Holt die Rückfrage nach der Rechenzeit mit der Einschätzung, oder leer.</summary>
+    public string WahlFrage
+    {
+        get => wahlFrage;
+        private set
+        {
+            if (SetProperty(ref wahlFrage, value))
+            {
+                OnPropertyChanged(nameof(HatWahlFrage));
+            }
+        }
+    }
+
+    /// <summary>Holt einen Wert, der angibt, ob die Suche angehalten hat und fragt.</summary>
+    public bool HatWahlFrage => WahlFrage.Length > 0;
+
+    /// <summary>Holt, welche Pläne zusammengelegt wurden, z. B. „„Wünsche zuerst“ erreicht auch „Keine langen Serien“.“, oder leer.</summary>
+    public string Zusammengelegt
+    {
+        get => zusammengelegt;
+        private set
+        {
+            if (SetProperty(ref zusammengelegt, value))
+            {
+                OnPropertyChanged(nameof(HatZusammengelegt));
+            }
+        }
+    }
+
+    /// <summary>Holt einen Wert, der angibt, ob Pläne zusammengelegt wurden.</summary>
+    public bool HatZusammengelegt => Zusammengelegt.Length > 0;
+
+    /// <summary>Holt einen Wert, der angibt, ob es zur Seite „Pläne zur Wahl“ zurückgeht (nach dem Wählen auf der Ergebnisseite).</summary>
+    public bool HatAuswahl => wahlstand is not null && Seite == Normalseite.Ergebnis;
+
+    /// <summary>Holt den Befehl, der eine Kachel auswählt (die Erläuterung erscheint darunter).</summary>
+    public IRelayCommand<Plankachel?> KachelCommand => kachelCommand ??= new RelayCommand<Plankachel?>(k =>
+    {
+        gewaehlterSchwerpunkt = k?.Schwerpunkt == gewaehlterSchwerpunkt ? null : k?.Schwerpunkt;
+        KachelnBilden();
+    });
+
+    /// <summary>Holt den Befehl „Diesen Plan nehmen“: Suche beenden, Plan sichern, Ergebnis zeigen.</summary>
+    public IAsyncRelayCommand NehmenCommand => nehmenCommand ??= new AsyncRelayCommand(NehmenAsync, () => GewaehlteKachel is { HatPlan: true });
+
+    /// <summary>Holt den Befehl „Weiterrechnen“ nach der Rückfrage.</summary>
+    public IRelayCommand WeiterrechnenCommand => weiterrechnenCommand ??= new RelayCommand(() =>
+    {
+        wahlsuche?.Weiterrechnen(WeiterDauer);
+        WahlFrage = string.Empty;
+    });
+
+    /// <summary>Holt den Befehl „Jetzt wählen“: Die Suche endet, die Kacheln bleiben.</summary>
+    public IRelayCommand JetztWaehlenCommand => jetztWaehlenCommand ??= new RelayCommand(WahlBeenden);
+
+    /// <summary>Holt den Befehl „Andere Pläne“ auf der Ergebnisseite: zurück zu den Kacheln.</summary>
+    public IRelayCommand AuswahlCommand => auswahlCommand ??= new RelayCommand(() =>
+    {
+        if (wahlstand is not null)
+        {
+            Seite = Normalseite.Wahl;
+            OnPropertyChanged(nameof(HatAuswahl));
+        }
+    });
+
+    /// <summary>Der Plan, in dem ein weggefallener aufgeht – über eine Kette bis zu einem, der bleibt.</summary>
+    private static Schwerpunkt Bleibender(Schwerpunktstand st, Schwerpunkt s)
+    {
+        var gesehen = new HashSet<Schwerpunkt>();
+        while (gesehen.Add(s) && st.Auswahl.FirstOrDefault(a => a.Schwerpunkt == s) is { Bleibt: false, WieBei: Schwerpunkt weiter })
+        {
+            s = weiter;
+        }
+
+        return s;
+    }
+
+    private static Plankachel Kachel(Schwerpunktlauf l, bool laeuft)
+    {
+        Planmerkmale? m = l.Merkmale;
+        string zustand = (l.Zustand, laeuft) switch
+        {
+            (Schwerpunktzustand.Wartet, _) => "wartet auf den Grundplan",
+            (Schwerpunktzustand.Rechnet, true) when l.SeitVerbesserung < TimeSpan.FromSeconds(30) => "wird gerade besser",
+            (Schwerpunktzustand.Rechnet or Schwerpunktzustand.Angehalten, true) => $"seit {Dauer(l.SeitVerbesserung)} unverändert",
+            (Schwerpunktzustand.Ueberholt, _) => "rechnet nicht mehr",
+            _ => "fertig – ausgereizt",
+        };
+        string stufen = m is null ? string.Empty : Stufentext(l, m);
+        (Func<Planmerkmale, int> wert, string name) = Hauptzahl(l.Schwerpunkt);
+        return new Plankachel(
+            l.Schwerpunkt,
+            Schwerpunkte.Name(l.Schwerpunkt),
+            Schwerpunkte.Beschreibung(l.Schwerpunkt),
+            m is null ? [] : Zahlen(m),
+            zustand,
+            stufen,
+            Kurve(l.Verlauf.Select(v => (v.Zeit.TotalSeconds, (double)wert(v.Merkmale))).ToList()),
+            name)
+        {
+            Rechnet = laeuft && l.Zustand == Schwerpunktzustand.Rechnet,
+            Fertig = l.Zustand is Schwerpunktzustand.Ausgereizt or Schwerpunktzustand.Beendet || (!laeuft && m is not null),
+            HatPlan = m is not null && l.Plan.Count > 0,
+        };
+    }
+
+    private static List<string> Zahlen(Planmerkmale m) =>
+    [
+        m.Pflicht == 0 ? "Pflicht erfüllt" : Zahl(m.Pflicht, "Pflichtverstoß", "Pflichtverstöße"),
+        m.Wuensche == 0 ? "alle Wünsche der Vereine erfüllt" : Zahl(m.Wuensche, "Wunsch offen", "Wünsche offen"),
+        m.Wechsel == 0 ? "Heim und Auswärts immer im Wechsel" : Zahl(m.Wechsel, "Wechselverstoß", "Wechselverstöße"),
+        m.Doppelbelastungen == 0 ? "keine Doppelbelastung" : Zahl(m.Doppelbelastungen, "Doppelbelastung", "Doppelbelastungen"),
+    ];
+
+    /// <summary>Was bewiesen ist: Pflicht bestmöglich (HiGHS), beim Grundplan auch die Wünsche.</summary>
+    private static string Stufentext(Schwerpunktlauf l, Planmerkmale m)
+    {
+        string pflicht = l.SchrankeA is int a && m.Pflicht <= a ? "Pflicht ✓ bestmöglich" : "Pflicht …";
+        if (l.Schwerpunkt != Schwerpunkt.Wuensche || l.SchrankeB is not int b)
+        {
+            return pflicht;
+        }
+
+        return pflicht + (m.Wuensche <= b ? " · Wünsche ✓ bestmöglich" : string.Create(CultureInfo.GetCultureInfo("de-DE"), $" · Wünsche: mindestens {b} möglich"));
+    }
+
+    /// <summary>Die Zahl, die die Kurve eines Schwerpunkts zeigt (die, die er vor allem drückt).</summary>
+    private static (Func<Planmerkmale, int> Wert, string Name) Hauptzahl(Schwerpunkt s) => s switch
+    {
+        Schwerpunkt.WenigeDoppelbelastungen => (m => m.Doppelbelastungen, "Doppelbelastungen"),
+        Schwerpunkt.Wechsel or Schwerpunkt.KeineLangenSerien => (m => m.Wechsel, "Wechselverstöße"),
+        Schwerpunkt.Ausgewogen => (m => m.Wuensche + m.Wechsel + m.Doppelbelastungen, "Wünsche, Wechsel und Doppelbelastungen"),
+        _ => (m => m.Wuensche, "offene Wünsche"),
+    };
+
+    /// <summary>Die Verlaufskurve als Treppe in 120 × 36 (oben viel, unten wenig), oder leer bei weniger als zwei Punkten.</summary>
+    private static string Kurve(List<(double Zeit, double Wert)> punkte)
+    {
+        if (punkte.Count < 2)
+        {
+            return string.Empty;
+        }
+
+        double t0 = punkte[0].Zeit;
+        double t1 = Math.Max(t0 + 1, punkte[^1].Zeit);
+        double hoch = punkte.Max(p => p.Wert);
+        double tief = Math.Min(0, punkte.Min(p => p.Wert));
+
+        // Immer 0: unten (nichts mehr zu holen), nicht oben.
+        if (hoch <= tief)
+        {
+            hoch = tief + 1;
+        }
+
+        double spanne = Math.Max(1, hoch - tief);
+        CultureInfo inv = CultureInfo.InvariantCulture;
+        string X(double t) => (2 + (116 * (t - t0) / (t1 - t0))).ToString("0.#", inv);
+        string Y(double w) => (2 + (32 * (hoch - w) / spanne)).ToString("0.#", inv);
+        var teile = new List<string> { $"M {X(punkte[0].Zeit)},{Y(punkte[0].Wert)}" };
+        for (int i = 1; i < punkte.Count; i++)
+        {
+            teile.Add($"H {X(punkte[i].Zeit)} V {Y(punkte[i].Wert)}");
+        }
+
+        teile.Add("H 118");
+        return string.Join(' ', teile);
+    }
+
+    private static string Statuszeile(Schwerpunktstand st, bool laeuft, int mitPlan, TimeSpan ruhe)
+    {
+        if (!laeuft)
+        {
+            return mitPlan switch
+            {
+                0 => "Kein Plan gefunden.",
+                1 => "Fertig – es gibt einen eindeutig besten Plan.",
+                _ => string.Create(CultureInfo.GetCultureInfo("de-DE"), $"Fertig – {mitPlan} Pläne mit verschiedenen Schwerpunkten. Wählen Sie einen aus."),
+            };
+        }
+
+        if (st.Angehalten)
+        {
+            return $"Angehalten nach {Dauer(st.Zeit)}.";
+        }
+
+        // Ein Schwerpunkt endet frühestens, wenn er eine Weile nicht besser wurde: daraus die kürzeste Restzeit.
+        TimeSpan rest = st.Laeufe
+            .Where(l => l.Zustand is Schwerpunktzustand.Rechnet or Schwerpunktzustand.Wartet)
+            .Select(l => l.Zustand == Schwerpunktzustand.Wartet ? TimeSpan.FromMinutes(5) : ruhe - l.SeitVerbesserung)
+            .DefaultIfEmpty(TimeSpan.Zero)
+            .Max();
+        rest = TimeSpan.FromTicks(Math.Clamp(rest.Ticks, 0, Math.Max(0, (st.Rueckfrage - st.Zeit).Ticks)));
+        string bis = rest < TimeSpan.FromMinutes(1) ? "gleich fertig" : $"voraussichtlich noch mindestens {Dauer(rest)}";
+        return $"Rechnet seit {Dauer(st.Zeit)} – {bis}; spätestens nach {Dauer(st.Rueckfrage)} fragt das Programm.";
+    }
+
+    /// <summary>Die ehrliche Einschätzung bei der Rückfrage: ob noch ein Plan besser wird.</summary>
+    private static string Einschaetzung(Schwerpunktstand st)
+    {
+        var besser = st.Laeufe
+            .Where(l => l.Zustand is Schwerpunktzustand.Angehalten or Schwerpunktzustand.Rechnet && l.SeitVerbesserung < NochBesser)
+            .Select(l => $"„{Schwerpunkte.Name(l.Schwerpunkt)}“ (zuletzt vor {Dauer(l.SeitVerbesserung)} besser)")
+            .ToList();
+        return besser.Count == 0
+            ? "Die Rechenzeit ist um. Weiterrechnen bringt voraussichtlich kaum noch etwas – kein Plan wurde in den letzten zwei Minuten besser."
+            : "Die Rechenzeit ist um. Weiterrechnen lohnt sich voraussichtlich: " + string.Join(", ", besser) + " wird noch besser.";
+    }
+
+    /// <summary>Beginnt die Suche nach Plänen zur Wahl (Seite „Pläne zur Wahl“).</summary>
+    private void WahlStarten(Plansitzung s)
+    {
+        WahlAbbrechen();
+        SternBeenden();
+        wahlSitzung = s;
+        wahlstand = null;
+        gewaehlterSchwerpunkt = null;
+        Kacheln = [];
+        WahlFrage = string.Empty;
+        Zusammengelegt = string.Empty;
+        WahlStatus = "Das Programm rechnet zuerst den Grundplan …";
+        basisEinteilung = eigeneEinteilung ?? Normaleinteilung(s.Staffel);
+        Staffel staffel = s.Staffel with { Kriterienstufen = basisEinteilung.Text(), Kriteriengrenzen = Kriteriengrenzen.Text(eigeneGrenzen) };
+        wahlsuche = Schwerpunktsuche.Starten(staffel, s.Optionen, Wahlzeiten);
+        hauptfenster.Oberflaeche.WachHalten(true);
+        wahltakt?.Dispose();
+        wahltakt = new Timer(_ => hauptfenster.Oberflaeche.AufOberflaeche(WahlTakt), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2));
+        Seite = Normalseite.Wahl;
+        LaufGeaendert();
+    }
+
+    /// <summary>Beendet die Suche; der letzte Stand bleibt (die Kacheln zeigen die fertigen Pläne).</summary>
+    private void WahlBeenden()
+    {
+        wahltakt?.Dispose();
+        wahltakt = null;
+        if (wahlsuche is { } alt)
+        {
+            wahlstand = alt.Stand();
+            wahlsuche = null;
+            hauptfenster.Oberflaeche.WachHalten(false);
+            _ = Task.Run(alt.Dispose, CancellationToken.None);
+        }
+
+        WahlFrage = string.Empty;
+        KachelnBilden();
+        LaufGeaendert();
+    }
+
+    /// <summary>Bricht die Suche ab und vergisst die Kacheln (neue Planung, andere Staffel).</summary>
+    private void WahlAbbrechen()
+    {
+        WahlBeenden();
+        wahlstand = null;
+        Kacheln = [];
+        OnPropertyChanged(nameof(HatAuswahl));
+    }
+
+    private void WahlTakt()
+    {
+        if (Interlocked.Exchange(ref imWahltakt, 1) == 1)
+        {
+            return;
+        }
+
+        try
+        {
+            if (wahlsuche is not { } laufend)
+            {
+                return;
+            }
+
+            if (!ReferenceEquals(hauptfenster.Sitzung, wahlSitzung))
+            {
+                WahlAbbrechen();
+                return;
+            }
+
+            wahlstand = laufend.Stand();
+            if (wahlstand.Fertig)
+            {
+                WahlBeenden();
+                return;
+            }
+
+            WahlFrage = wahlstand.Angehalten ? Einschaetzung(wahlstand) : string.Empty;
+            KachelnBilden();
+        }
+        finally
+        {
+            Volatile.Write(ref imWahltakt, 0);
+        }
+    }
+
+    /// <summary>Kacheln, Stand und Zusammengelegtes aus dem letzten Stand der Suche.</summary>
+    private void KachelnBilden()
+    {
+        if (wahlstand is not { } st)
+        {
+            return;
+        }
+
+        bool laeuft = wahlsuche is not null;
+        var liste = new List<Plankachel>();
+        var weg = new List<string>();
+        foreach (Schwerpunktlauf l in st.Laeufe)
+        {
+            Planwahl? wahl = st.Auswahl.FirstOrDefault(a => a.Schwerpunkt == l.Schwerpunkt);
+            if (wahl is { Bleibt: false, WieBei: Schwerpunkt wie })
+            {
+                weg.Add($"„{Schwerpunkte.Name(l.Schwerpunkt)}“ in „{Schwerpunkte.Name(Bleibender(st, wie))}“");
+                continue;
+            }
+
+            if (wahl is null && l.Zustand != Schwerpunktzustand.Wartet && l.Merkmale is null && !laeuft)
+            {
+                continue;
+            }
+
+            liste.Add(Kachel(l, laeuft));
+        }
+
+        // Ist die gewählte Kachel weggefallen, ist keine mehr gewählt.
+        if (gewaehlterSchwerpunkt is Schwerpunkt g && liste.All(k => k.Schwerpunkt != g))
+        {
+            gewaehlterSchwerpunkt = null;
+        }
+
+        Kacheln = [.. liste.Select(k => k with { Gewaehlt = k.Schwerpunkt == gewaehlterSchwerpunkt })];
+        Zusammengelegt = weg.Count == 0 ? string.Empty : "Zusammengelegt, weil der andere Plan dasselbe erreicht: " + string.Join(", ", weg) + ".";
+        WahlStatus = Statuszeile(st, laeuft, liste.Count(k => k.HatPlan), Wahlzeiten.Ruhe);
+        NehmenCommand.NotifyCanExecuteChanged();
+    }
+
+    /// <summary>„Diesen Plan nehmen“: Suche beenden, Plan als besten sichern, Ergebnis zeigen.</summary>
+    private async Task NehmenAsync()
+    {
+        if (GewaehlteKachel is not { HatPlan: true } k || wahlSitzung is not { } s || !ReferenceEquals(s, hauptfenster.Sitzung))
+        {
+            return;
+        }
+
+        WahlBeenden();
+        IReadOnlyList<Spiel>? plan = wahlstand?.Laeufe.FirstOrDefault(l => l.Schwerpunkt == k.Schwerpunkt)?.Plan;
+        if (plan is not { Count: > 0 })
+        {
+            return;
+        }
+
+        await SichernAsync(s, plan).ConfigureAwait(true);
+        VerlaufLeeren();
+        ErgebnisAufbauen(s, plan);
+        Seite = Normalseite.Ergebnis;
+        OnPropertyChanged(nameof(HatAuswahl));
+    }
+}

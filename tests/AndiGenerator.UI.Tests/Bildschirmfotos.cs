@@ -37,6 +37,9 @@ public sealed class Bildschirmfotos : IDisposable
     /// <summary>Umgebungsvariable mit dem Zielordner der Bilder.</summary>
     public const string Variable = "ANDIGEN_BILDER";
 
+    /// <summary>Umgebungsvariable: „1“ erzeugt nur die Bilder des normalen Modus (schneller beim Entwickeln).</summary>
+    public const string NurNormal = "ANDIGEN_BILDER_NUR_NORMAL";
+
     /// <summary>Vergrößerung der Bilder (wie ein Bildschirm mit 150 %), damit sie im PDF scharf sind.</summary>
     private const double Skala = 1.5;
 
@@ -75,6 +78,11 @@ public sealed class Bildschirmfotos : IDisposable
         IReadOnlyList<Vereinsmeldung> bericht = Terminmeldungen(
             Plansitzung.Oeffnen(StaffelKopieren("bericht", mitAenderungen: false), Path.Combine(ordner, "basis-bericht")).Staffel.Mannschaften);
         await NormalAsync(ziel, StaffelKopieren("normal", mitAenderungen: false));
+        if (Environment.GetEnvironmentVariable(NurNormal) == "1")
+        {
+            return;
+        }
+
         await EinrichtungAsync(ziel, StaffelKopieren("erststart", mitAenderungen: false), bericht);
         string datei = StaffelKopieren("daten", mitAenderungen: true);
         SetzlisteEinschalten(datei);
@@ -86,8 +94,8 @@ public sealed class Bildschirmfotos : IDisposable
     });
 
     /// <summary>
-    /// Der normale Modus: leere Startseite; nach dem Öffnen rechnet sofort der Automodus (HiGHS daneben). Bilder von
-    /// „Rechnen“, dann die Bewertung mit dem Stern zum Abwägen (fertig gerechnet und mit einem gewählten Punkt).
+    /// Der normale Modus: leere Startseite; nach dem Öffnen rechnen die Pläne zur Wahl (Peter, 16.12.2026). Bilder der Kacheln
+    /// beim Rechnen und fertig mit einer gewählten Kachel, dann die Bewertung des gewählten Plans mit dem Stern zum Abwägen.
     /// </summary>
     private static async Task NormalAsync(string ziel, string datei)
     {
@@ -101,12 +109,34 @@ public sealed class Bildschirmfotos : IDisposable
             NormalmodusViewModel n = modell.Normal;
             n.Zeiten = Variantenzeiten.Standard with { Gesamt = TimeSpan.FromSeconds(50), Mindestens = TimeSpan.FromSeconds(30), Vorlauf = TimeSpan.FromSeconds(15), Schrittzeit = TimeSpan.FromSeconds(8), Nachlauf = TimeSpan.Zero };
             n.SternRegel = new Laufzeitregel(TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(15), TimeSpan.FromSeconds(5));
+            n.Wahlzeiten = new Schwerpunktzeiten(
+                TimeSpan.FromSeconds(90),
+                TimeSpan.FromSeconds(15),
+                TimeSpan.FromSeconds(15),
+                TimeSpan.FromSeconds(5),
+                TimeSpan.FromSeconds(30),
+                TimeSpan.FromSeconds(8),
+                TimeSpan.FromSeconds(25));
             Foto(ziel, "60-normal-start", fenster, o);
             await n.OeffnenCommand.ExecuteAsync(null);
-            await WartenAsync(o, TimeSpan.FromSeconds(40), () => n.Laeufe.Count > 0 && n.HatVarianten);
-            await WartenAsync(o, TimeSpan.FromSeconds(8), () => false);
-            Foto(ziel, "62-normal-planung", fenster, o);
-            await n.JetztBeendenCommand!.ExecuteAsync(null);
+            await WartenAsync(o, TimeSpan.FromSeconds(90), () => n.Kacheln.Count(k => k.HatPlan) > 1);
+            await WartenAsync(o, TimeSpan.FromSeconds(6), () => false);
+            Foto(ziel, "61-normal-wahl", fenster, o);
+            await WartenAsync(o, TimeSpan.FromSeconds(120), () => !n.Laeuft || n.HatWahlFrage);
+            if (n.HatWahlFrage)
+            {
+                Foto(ziel, "61b-normal-rueckfrage", fenster, o);
+                n.JetztWaehlenCommand.Execute(null);
+            }
+
+            if (n.Kacheln.FirstOrDefault(k => k.HatPlan) is { } kachel)
+            {
+                n.KachelCommand.Execute(kachel);
+                await WartenAsync(o, TimeSpan.FromSeconds(1), () => false);
+                Foto(ziel, "62-normal-wahl-fertig", fenster, o);
+                await n.NehmenCommand.ExecuteAsync(null);
+            }
+
             await WartenAsync(o, TimeSpan.FromSeconds(2), () => false);
             Foto(ziel, "63-normal-ergebnis", fenster, o);
             await WartenAsync(o, TimeSpan.FromSeconds(600), () => !n.SternRechnet);

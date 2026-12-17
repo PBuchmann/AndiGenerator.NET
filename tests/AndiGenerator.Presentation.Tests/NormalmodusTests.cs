@@ -94,6 +94,7 @@ public sealed class NormalmodusTests : IDisposable
         using HauptfensterViewModel hf = Neu();
         NormalmodusViewModel n = hf.Normal;
         n.Zeiten = Kurz;
+        n.MitPlanwahl = false; // die alte Seite „Rechnen“ (bis zum Rückbau)
         n.SternRegel = new Laufzeitregel(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(1));
         n.VerringernDauer = TimeSpan.FromSeconds(8);
         Assert.False(n.PlanErstellenCommand.CanExecute(null));
@@ -257,6 +258,7 @@ public sealed class NormalmodusTests : IDisposable
         using HauptfensterViewModel hf = Neu();
         NormalmodusViewModel n = hf.Normal;
         n.Zeiten = Kurz;
+        n.MitPlanwahl = false; // die alte Seite „Rechnen“ (bis zum Rückbau)
         await n.OeffnenCommand.ExecuteAsync(null);
         Assert.Equal(Normalseite.Planung, n.Seite);
         Assert.False(n.JetztBeendenCommand!.CanExecute(null));
@@ -310,6 +312,57 @@ public sealed class NormalmodusTests : IDisposable
 
         Assert.Equal(Rendering.Diagrammteil.WechselHeimAuswaerts, Kriteriumserklaerung.Diagramm(Kostenkriterium.WechselHeimAuswaerts));
         Assert.Null(Kriteriumserklaerung.Diagramm(Kostenkriterium.Sperrtermine));
+    }
+
+    /// <summary>
+    /// Pläne zur Wahl (Peter, 16.12.2026): Öffnen rechnet die Schwerpunkte, die Seite zeigt sie als Kacheln; eine wählen zeigt das
+    /// Ergebnis, „Andere Pläne“ führt zurück.
+    /// </summary>
+    /// <returns>Erledigt.</returns>
+    [HighsFact]
+    public async Task Plaene_zur_Wahl_als_Kacheln_waehlen_und_zurueck()
+    {
+        o.Sammeln = true;
+        using HauptfensterViewModel hf = Neu();
+        NormalmodusViewModel n = hf.Normal;
+        n.Wahlzeiten = new Schwerpunktzeiten(
+            TimeSpan.FromSeconds(40),
+            TimeSpan.FromSeconds(4),
+            TimeSpan.FromSeconds(4),
+            TimeSpan.FromSeconds(2),
+            TimeSpan.FromSeconds(10),
+            TimeSpan.FromSeconds(3),
+            TimeSpan.FromSeconds(8));
+        await n.OeffnenCommand.ExecuteAsync(null);
+        Assert.Equal(Normalseite.Wahl, n.Seite);
+        Assert.True(n.Laeuft);
+
+        await WartenAsync(() => n.Kacheln.Any(k => k.HatPlan), 60);
+        Assert.Contains(n.Kacheln, k => k.HatPlan && k.Zahlen.Count == 4);
+        Assert.NotEmpty(n.WahlStatus);
+
+        // Nach der Rechenzeit fragt das Programm (oder alle sind schon fertig).
+        await WartenAsync(() => !n.Laeuft || n.HatWahlFrage, 90);
+        if (n.HatWahlFrage)
+        {
+            Assert.Contains("Weiterrechnen", n.WahlFrage, StringComparison.Ordinal);
+            n.JetztWaehlenCommand.Execute(null);
+        }
+
+        Assert.False(n.Laeuft);
+        Plankachel kachel = n.Kacheln.First(k => k.HatPlan);
+        n.KachelCommand.Execute(kachel);
+        Assert.True(n.HatGewaehlteKachel);
+        Assert.True(n.NehmenCommand.CanExecute(null));
+
+        await n.NehmenCommand.ExecuteAsync(null);
+        Assert.Equal(Normalseite.Ergebnis, n.Seite);
+        Assert.NotEmpty(n.FazitTitel);
+        Assert.True(n.HatAuswahl);
+
+        n.AuswahlCommand.Execute(null);
+        Assert.Equal(Normalseite.Wahl, n.Seite);
+        Assert.NotEmpty(n.Kacheln);
     }
 
     private async Task WartenAsync(Func<bool> bedingung, int sekunden)

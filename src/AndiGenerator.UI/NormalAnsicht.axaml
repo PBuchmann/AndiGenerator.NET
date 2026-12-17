@@ -910,6 +910,93 @@
         </Panel>
       </Grid>
 
+      <!-- Seite „Pläne zur Wahl“ (Peter, 16.12.2026): die Schwerpunkte als Kacheln nebeneinander, mit Fortschritt je Kachel -->
+      <ScrollViewer IsVisible="{Binding Normal.ZeigtWahl}" VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="24,18,24,24" Spacing="14">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="4">
+              <TextBlock Text="Pläne zur Wahl" FontSize="22" FontWeight="Bold" />
+              <TextBlock Text="{Binding Normal.WahlStatus}" FontSize="13.5" Foreground="{StaticResource Tinte2}" TextWrapping="Wrap" />
+            </StackPanel>
+            <Button Grid.Column="1" Classes="gross" Height="40" VerticalAlignment="Top" Command="{Binding Normal.JetztWaehlenCommand}" IsVisible="{Binding Normal.Laeuft}"
+                    Content="Rechnung beenden" ToolTip.Tip="Die Suche endet; die Pläne bleiben, wie sie jetzt sind, zur Wahl." />
+          </Grid>
+
+          <!-- Nach der Rechenzeit: eine ehrliche Einschätzung, dann wählen oder weiterrechnen -->
+          <Border Classes="blauhinweis" IsVisible="{Binding Normal.HatWahlFrage}">
+            <StackPanel Spacing="10">
+              <TextBlock Text="{Binding Normal.WahlFrage}" FontSize="14" />
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <Button Classes="gross primaer" Command="{Binding Normal.WeiterrechnenCommand}" Content="5 Minuten weiterrechnen" />
+                <Button Classes="gross" Command="{Binding Normal.JetztWaehlenCommand}" Content="Jetzt wählen" />
+              </StackPanel>
+            </StackPanel>
+          </Border>
+
+          <ItemsControl ItemsSource="{Binding Normal.Kacheln}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <WrapPanel Orientation="Horizontal" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="p:Plankachel">
+                <Button Width="280" Margin="0,0,14,14" Padding="0" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Background="Transparent" BorderThickness="0"
+                        Command="{Binding $parent[ui:NormalAnsicht].((p:HauptfensterViewModel)DataContext).Normal.KachelCommand}" CommandParameter="{Binding}">
+                  <Border Classes="normalkarte" Padding="14,12" BorderThickness="{Binding Gewaehlt, Converter={x:Static ui:Konverter.Rahmen}}" BorderBrush="{StaticResource Akzent}">
+                    <StackPanel Spacing="8">
+                      <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        <Ellipse Grid.Column="1" Classes="puls" Width="9" Height="9" Fill="{StaticResource Akzent}" IsVisible="{Binding Rechnet}" VerticalAlignment="Center" />
+                        <ui:Symbol Grid.Column="1" Daten="{StaticResource SymbolHaken}" Farbe="{StaticResource Gut}" Groesse="14" IsVisible="{Binding Fertig}" VerticalAlignment="Center" />
+                      </Grid>
+                      <ItemsControl ItemsSource="{Binding Zahlen}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="x:String">
+                            <TextBlock Text="{Binding}" FontSize="13" TextWrapping="Wrap" />
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      <StackPanel Spacing="2" IsVisible="{Binding HatVerlauf}">
+                        <Border Background="#F4F6F9" CornerRadius="6" Padding="4">
+                          <Path Data="{Binding Verlauf, Converter={x:Static ui:Konverter.Pfad}}" Stroke="{StaticResource Akzent}" StrokeThickness="2" Width="120" Height="36" HorizontalAlignment="Left" />
+                        </Border>
+                        <TextBlock Text="{Binding VerlaufName, StringFormat='Verlauf: {0}'}" Classes="klein" FontSize="11" />
+                      </StackPanel>
+                      <TextBlock Text="{Binding Stufen}" Classes="klein" FontSize="12" TextWrapping="Wrap" />
+                      <TextBlock Text="{Binding Zustand}" Classes="klein" FontSize="12" Foreground="{StaticResource Tinte2}" />
+                    </StackPanel>
+                  </Border>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <TextBlock Text="{Binding Normal.Zusammengelegt}" Classes="klein" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding Normal.HatZusammengelegt}" />
+
+          <!-- Erläuterung der gewählten Kachel -->
+          <Border Classes="normalkarte" Padding="18,14" IsVisible="{Binding Normal.HatGewaehlteKachel}">
+            <StackPanel Spacing="8">
+              <TextBlock Text="{Binding Normal.GewaehlteKachel.Name, FallbackValue=''}" FontSize="17" FontWeight="Bold" />
+              <TextBlock Text="{Binding Normal.GewaehlteKachel.Beschreibung, FallbackValue=''}" FontSize="13.5" TextWrapping="Wrap" />
+              <ItemsControl ItemsSource="{Binding Normal.GewaehlteKachel.Zahlen, FallbackValue={x:Null}}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="x:String">
+                    <Grid ColumnDefinitions="22,*" Margin="0,0,0,2">
+                      <TextBlock Text="•" FontSize="13.5" />
+                      <TextBlock Grid.Column="1" Text="{Binding}" FontSize="13.5" TextWrapping="Wrap" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <Button Classes="gross primaer" Height="40" HorizontalAlignment="Left" Command="{Binding Normal.NehmenCommand}"
+                      Content="Diesen Plan nehmen – Terminplan, Diagramme und Export"
+                      ToolTip.Tip="Die Rechnung endet. Der Plan wird gespeichert und mit Terminplan und Diagrammen gezeigt; die übrigen Pläne bleiben zur Wahl." />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
+
       <!-- Seite 3: das Ergebnis -->
       <!-- Die ganze Breite für Matrix, Terminplan und Diagramme (Peter, 28.11.2026); oben nur: neu planen, verbessern, zufrieden -->
       <Grid IsVisible="{Binding Normal.ZeigtErgebnis}" Margin="24,16,24,16">
@@ -923,6 +1010,8 @@
               </StackPanel>
             </Border>
             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="10">
+              <Button Classes="gross" Height="40" Command="{Binding Normal.AuswahlCommand}" Content="Andere Pläne" IsVisible="{Binding Normal.HatAuswahl}"
+                      ToolTip.Tip="Zurück zu den Plänen zur Wahl, z. B. um einen anderen anzusehen oder zu exportieren." />
               <Button Classes="gross" Height="40" Command="{Binding Normal.PlanErstellenCommand}" Content="Von vorn planen"
                       ToolTip.Tip="Beginnt eine neue Planung. Dieser Plan bleibt gespeichert, bis Sie einen neuen übernehmen." />
               <Button Classes="gross" Height="40" Command="{Binding Normal.VerbessernCommand}" Content="{Binding Normal.VerbessernText}"
