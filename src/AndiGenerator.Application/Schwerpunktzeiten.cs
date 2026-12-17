@@ -18,6 +18,12 @@ namespace AndiGenerator.Application;
 public sealed record Schwerpunktzeiten(TimeSpan Rueckfrage, TimeSpan Mindestens, TimeSpan Ruhe, TimeSpan Ueberholt, TimeSpan GrundHoechstens, TimeSpan GrundRuhe, TimeSpan Spaetestens)
 {
     /// <summary>
+    /// Holt so viele Kerne, wie die Suche annimmt, oder <c>null</c> für die des Rechners (zum Prüfen, wie es sich auf schwächeren
+    /// Rechnern anfühlt: <c>andigen schwerpunkte --kerne 4</c>). Je vier Kerne rechnet ein Schwerpunkt, die übrigen warten.
+    /// </summary>
+    public int? Kerne { get; init; }
+
+    /// <summary>
     /// Holt die Zeiten des normalen Modus. Beurteilt wird frühestens vier Minuten nach dem Grundplan (Peter, 17.12.2026: in der
     /// Verbandsoberliga fiel „Heim und Auswärts im Wechsel“ nach zwei Minuten mit kaum verändertem Plan weg).
     /// </summary>

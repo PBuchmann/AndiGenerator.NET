@@ -12,7 +12,7 @@ namespace AndiGenerator.Presentation;
 
 /// <summary>
 /// Die Seite „Pläne zur Wahl“ (Peter, 16.12.2026): Die <see cref="Schwerpunktsuche"/> rechnet die Schwerpunkte gleichzeitig, die
-/// Seite zeigt sie als Kacheln mit Kennzahlen, Zustand und Verlauf. Fast gleiche Pläne fallen schon beim Rechnen weg. Nach zehn
+/// Seite zeigt sie als Kacheln mit Kennzahlen, Zustand und Verlauf. Fast gleiche Pläne werden am Ende zusammengelegt; ein Klick in die Tabelle zeigt die Diagramme. Nach zehn
 /// Minuten hält die Suche an und fragt – mit einer ehrlichen Einschätzung, ob Weiterrechnen lohnt. Ein Klick zeigt die Erläuterung,
 /// „Diesen Plan nehmen“ das Ergebnis mit Terminplan, Diagrammen und Export.
 /// </summary>
@@ -142,15 +142,20 @@ public sealed partial class NormalmodusViewModel
         return s;
     }
 
-    private static Plankachel Kachel(Schwerpunktlauf l, bool laeuft)
+    private static Plankachel Kachel(Schwerpunktstand st, Schwerpunktlauf l, Planwahl? wahl, bool laeuft)
     {
         Planmerkmale? m = l.Merkmale;
+        string aehnlich = (wahl?.WieBei ?? l.WieBei) is Schwerpunkt wie ? $"ähnlich wie „{Schwerpunkte.Name(Bleibender(st, wie))}“" : "ähnlich wie ein anderer";
         string zustand = (l.Zustand, laeuft) switch
         {
-            (Schwerpunktzustand.Wartet, _) => "wartet auf den Grundplan",
+            (Schwerpunktzustand.Wartet, true) when !st.GrundplanFertig => "wartet auf den Grundplan",
+            (Schwerpunktzustand.Wartet, true) => "kommt dran, sobald ein anderer fertig ist",
+            (Schwerpunktzustand.Wartet, false) => "nicht mehr dran gewesen",
+            (Schwerpunktzustand.Rechnet or Schwerpunktzustand.Angehalten, true) when wahl is { Bleibt: false } => aehnlich + " – rechnet noch",
+            (Schwerpunktzustand.Rechnet or Schwerpunktzustand.Angehalten, true) when m is null => "rechnet – noch kein Plan",
             (Schwerpunktzustand.Rechnet, true) when l.SeitVerbesserung < TimeSpan.FromSeconds(30) => "wird gerade besser",
             (Schwerpunktzustand.Rechnet or Schwerpunktzustand.Angehalten, true) => $"seit {Dauer(l.SeitVerbesserung)} unverändert",
-            (Schwerpunktzustand.Ueberholt, _) => "rechnet nicht mehr",
+            (Schwerpunktzustand.Ueberholt, _) => "rechnet nicht mehr – " + aehnlich,
             _ => "fertig – ausgereizt",
         };
         string stufen = m is null ? string.Empty : Stufentext(l, m);
@@ -175,18 +180,18 @@ public sealed partial class NormalmodusViewModel
     /// mit den Namen der Kriterien wie im Programm): Pflicht, Wünsche der Vereine mit ihren Teilen, Heim-/Auswärtswechsel, lange
     /// Serien, 3-Tage-Abstand, 2 Spiele pro Woche, Heim/Auswärts ausgeglichen – Teile und Seltenes nur, wenn ein Plan sie hat.
     /// </summary>
-    /// <param name="plaene">Je Spalte die Kennzahlen des Plans, oder <c>null</c>, solange er keinen hat.</param>
-    private static List<Planvergleichszeile> Vergleichszeilen(IReadOnlyList<Planmerkmale?> plaene)
+    /// <param name="plaene">Je Spalte der Plan und seine Kennzahlen, oder <c>null</c>, solange er keinen hat.</param>
+    private static List<Planvergleichszeile> Vergleichszeilen(IReadOnlyList<(Schwerpunkt Schwerpunkt, Planmerkmale? Merkmale)> plaene)
     {
         var zeilen = new List<Planvergleichszeile>();
-        if (plaene.All(m => m is null))
+        if (plaene.All(p => p.Merkmale is null))
         {
             return zeilen;
         }
 
-        void Zeile(string name, string erklaerung, Func<Planmerkmale, int> wert, bool unter = false, bool nurWennVorhanden = false)
+        void Zeile(string name, string erklaerung, Kostenkriterium? k, Func<Planmerkmale, int> wert, bool unter = false, bool nurWennVorhanden = false)
         {
-            int[] werte = [.. plaene.Select(m => m is null ? -1 : wert(m))];
+            int[] werte = [.. plaene.Select(p => p.Merkmale is null ? -1 : wert(p.Merkmale))];
             if (nurWennVorhanden && werte.All(w => w <= 0))
             {
                 return;
@@ -195,27 +200,30 @@ public sealed partial class NormalmodusViewModel
             int[] da = [.. werte.Where(w => w >= 0)];
             bool unterschiedlich = da.Distinct().Count() > 1;
             int beste = da.Length > 0 ? da.Min() : -1;
+            bool diagramm = k is Kostenkriterium mit && Kriteriumserklaerung.Diagramm(mit) is not null;
             zeilen.Add(new Planvergleichszeile(
                 name,
                 erklaerung,
                 unter,
-                [.. werte.Select(w => new Planvergleichswert(w < 0 ? "–" : w.ToString(CultureInfo.GetCultureInfo("de-DE")), unterschiedlich && w == beste))]));
+                [.. werte.Select((w, i) => new Planvergleichswert(w < 0 ? "–" : w.ToString(CultureInfo.GetCultureInfo("de-DE")), unterschiedlich && w == beste, plaene[i].Schwerpunkt, k) { HatDiagramm = diagramm && w >= 0 })],
+                k)
+            { HatDiagramm = diagramm });
         }
 
         static int Je(Planmerkmale m, Kostenkriterium k) => m.Anzahl.GetValueOrDefault(k);
         Kostenkriterium[] wuensche = [Kostenkriterium.ParalleleSpiele, Kostenkriterium.Heimkoppel, Kostenkriterium.SperrtermineViele, Kostenkriterium.Ausweichtermine, Kostenkriterium.GleicheHeimtermine];
-        Zeile("Pflicht verletzt", "Hallenbelegung, Pflichtspieltage, Auswärtskoppel und Sperrtermine von Mannschaften mit wenigen – das muss eingehalten werden. Dazu Spiele ohne gültigen Termin.", m => m.Pflicht);
-        Zeile("Wünsche der Vereine offen", "Wünsche, die die Vereine in click-TT gemeldet haben und die der Plan nicht erfüllt (die Teile stehen darunter).", m => m.Wuensche);
+        Zeile("Pflicht verletzt", "Hallenbelegung, Pflichtspieltage, Auswärtskoppel und Sperrtermine von Mannschaften mit wenigen – das muss eingehalten werden. Dazu Spiele ohne gültigen Termin.", null, m => m.Pflicht);
+        Zeile("Wünsche der Vereine offen", "Wünsche, die die Vereine in click-TT gemeldet haben und die der Plan nicht erfüllt (die Teile stehen darunter).", null, m => m.Wuensche);
         foreach (Kostenkriterium k in wuensche)
         {
-            Zeile(Planqualitaet.Name(k), Kriteriumserklaerung.Text(k), m => Je(m, k), unter: true, nurWennVorhanden: true);
+            Zeile(Planqualitaet.Name(k), Kriteriumserklaerung.Text(k), k, m => Je(m, k), unter: true, nurWennVorhanden: true);
         }
 
-        Zeile(Planqualitaet.Name(Kostenkriterium.WechselFenster), Kriteriumserklaerung.Text(Kostenkriterium.WechselFenster), m => Je(m, Kostenkriterium.WechselFenster));
-        Zeile(Planqualitaet.Name(Kostenkriterium.WechselSerie), Kriteriumserklaerung.Text(Kostenkriterium.WechselSerie), m => Je(m, Kostenkriterium.WechselSerie), nurWennVorhanden: true);
-        Zeile(Planqualitaet.Name(Kostenkriterium.DreiTageAbstand), Kriteriumserklaerung.Text(Kostenkriterium.DreiTageAbstand), m => Je(m, Kostenkriterium.DreiTageAbstand));
-        Zeile(Planqualitaet.Name(Kostenkriterium.ZweiSpieleProWoche), Kriteriumserklaerung.Text(Kostenkriterium.ZweiSpieleProWoche), m => Je(m, Kostenkriterium.ZweiSpieleProWoche));
-        Zeile(Planqualitaet.Name(Kostenkriterium.UngleichHeimAuswaerts), Kriteriumserklaerung.Text(Kostenkriterium.UngleichHeimAuswaerts), m => Je(m, Kostenkriterium.UngleichHeimAuswaerts), nurWennVorhanden: true);
+        Zeile(Planqualitaet.Name(Kostenkriterium.WechselFenster), Kriteriumserklaerung.Text(Kostenkriterium.WechselFenster), Kostenkriterium.WechselFenster, m => Je(m, Kostenkriterium.WechselFenster));
+        Zeile(Planqualitaet.Name(Kostenkriterium.WechselSerie), Kriteriumserklaerung.Text(Kostenkriterium.WechselSerie), Kostenkriterium.WechselSerie, m => Je(m, Kostenkriterium.WechselSerie), nurWennVorhanden: true);
+        Zeile(Planqualitaet.Name(Kostenkriterium.DreiTageAbstand), Kriteriumserklaerung.Text(Kostenkriterium.DreiTageAbstand), Kostenkriterium.DreiTageAbstand, m => Je(m, Kostenkriterium.DreiTageAbstand));
+        Zeile(Planqualitaet.Name(Kostenkriterium.ZweiSpieleProWoche), Kriteriumserklaerung.Text(Kostenkriterium.ZweiSpieleProWoche), Kostenkriterium.ZweiSpieleProWoche, m => Je(m, Kostenkriterium.ZweiSpieleProWoche));
+        Zeile(Planqualitaet.Name(Kostenkriterium.UngleichHeimAuswaerts), Kriteriumserklaerung.Text(Kostenkriterium.UngleichHeimAuswaerts), Kostenkriterium.UngleichHeimAuswaerts, m => Je(m, Kostenkriterium.UngleichHeimAuswaerts), nurWennVorhanden: true);
         return zeilen;
     }
 
@@ -273,15 +281,23 @@ public sealed partial class NormalmodusViewModel
         return string.Join(' ', teile);
     }
 
-    private static string Statuszeile(Schwerpunktstand st, bool laeuft, int mitPlan, TimeSpan ruhe)
+    private static string Statuszeile(Schwerpunktstand st, bool laeuft, int mitPlan, TimeSpan ruhe, TimeSpan mindestens)
     {
         if (!laeuft)
         {
-            return mitPlan switch
+            int nichtDran = st.Laeufe.Count(l => l.Merkmale is null);
+            string fertig = mitPlan switch
             {
                 0 => "Kein Plan gefunden.",
+                1 when nichtDran > 0 => "Fertig – ein Plan.",
                 1 => "Fertig – es gibt einen eindeutig besten Plan.",
                 _ => string.Create(CultureInfo.GetCultureInfo("de-DE"), $"Fertig – {mitPlan} Pläne mit verschiedenen Schwerpunkten. Wählen Sie einen aus."),
+            };
+            return nichtDran switch
+            {
+                0 => fertig,
+                1 => fertig + " Ein weiterer kam nicht mehr dran (dafür länger rechnen lassen).",
+                _ => fertig + string.Create(CultureInfo.GetCultureInfo("de-DE"), $" {nichtDran} weitere kamen nicht mehr dran (dafür länger rechnen lassen)."),
             };
         }
 
@@ -290,27 +306,51 @@ public sealed partial class NormalmodusViewModel
             return $"Angehalten nach {Dauer(st.Zeit)}.";
         }
 
-        // Ein Schwerpunkt endet frühestens, wenn er eine Weile nicht besser wurde: daraus die kürzeste Restzeit.
+        // Ein Schwerpunkt endet frühestens, wenn er eine Weile nicht besser wurde: daraus die kürzeste Restzeit. Wartende kommen erst
+        // danach dran (so viele gleichzeitig, wie gerade rechnen), jeder mindestens die Mindestzeit.
+        int rechnen = st.Laeufe.Count(l => l.Zustand == Schwerpunktzustand.Rechnet);
+        int warten = st.GrundplanFertig ? st.Laeufe.Count(l => l.Zustand == Schwerpunktzustand.Wartet) : 0;
         TimeSpan rest = st.Laeufe
-            .Where(l => l.Zustand is Schwerpunktzustand.Rechnet or Schwerpunktzustand.Wartet)
-            .Select(l => l.Zustand == Schwerpunktzustand.Wartet ? TimeSpan.FromMinutes(5) : ruhe - l.SeitVerbesserung)
+            .Where(l => l.Zustand == Schwerpunktzustand.Rechnet)
+            .Select(l => ruhe - l.SeitVerbesserung)
             .DefaultIfEmpty(TimeSpan.Zero)
             .Max();
+        rest += mindestens * Math.Ceiling(warten / (double)Math.Max(1, rechnen));
         rest = TimeSpan.FromTicks(Math.Clamp(rest.Ticks, 0, Math.Max(0, (st.Rueckfrage - st.Zeit).Ticks)));
         string bis = rest < TimeSpan.FromMinutes(1) ? "gleich fertig" : $"voraussichtlich noch mindestens {Dauer(rest)}";
-        return $"Rechnet seit {Dauer(st.Zeit)} – {bis}; spätestens nach {Dauer(st.Rueckfrage)} fragt das Programm.";
+        string danach = warten switch
+        {
+            0 => string.Empty,
+            1 => " Ein weiterer Plan kommt danach dran.",
+            _ => string.Create(CultureInfo.GetCultureInfo("de-DE"), $" {warten} weitere Pläne kommen danach dran (der Rechner rechnet nur so viele gleichzeitig, wie er schafft)."),
+        };
+        return $"Rechnet seit {Dauer(st.Zeit)} – {bis}; spätestens nach {Dauer(st.Rueckfrage)} fragt das Programm.{danach}";
     }
 
-    /// <summary>Die ehrliche Einschätzung bei der Rückfrage: ob noch ein Plan besser wird.</summary>
-    private static string Einschaetzung(Schwerpunktstand st)
+    /// <summary>
+    /// Die ehrliche Einschätzung bei der Rückfrage: ob noch ein Plan besser wird und welche noch gar nicht dran waren (auf langsamen
+    /// Rechnern rechnen weniger gleichzeitig).
+    /// </summary>
+    private static string Einschaetzung(Schwerpunktstand st, TimeSpan mindestens)
     {
         var besser = st.Laeufe
             .Where(l => l.Zustand is Schwerpunktzustand.Angehalten or Schwerpunktzustand.Rechnet && l.SeitVerbesserung < NochBesser)
             .Select(l => $"„{Schwerpunkte.Name(l.Schwerpunkt)}“ (zuletzt vor {Dauer(l.SeitVerbesserung)} besser)")
             .ToList();
-        return besser.Count == 0
-            ? "Die Rechenzeit ist um. Weiterrechnen bringt voraussichtlich kaum noch etwas – kein Plan wurde in den letzten zwei Minuten besser."
-            : "Die Rechenzeit ist um. Weiterrechnen lohnt sich voraussichtlich: " + string.Join(", ", besser) + " wird noch besser.";
+        var offen = st.Laeufe.Where(l => l.Zustand == Schwerpunktzustand.Wartet).Select(l => $"„{Schwerpunkte.Name(l.Schwerpunkt)}“").ToList();
+        string wird = besser.Count == 1 ? " wird" : " werden";
+        string text = besser.Count == 0
+            ? "Die Rechenzeit ist um. Die Pläne, die gerechnet wurden, werden voraussichtlich kaum noch besser – keiner wurde in den letzten zwei Minuten besser."
+            : "Die Rechenzeit ist um. Weiterrechnen lohnt sich voraussichtlich: " + string.Join(", ", besser) + wird + " noch besser.";
+        if (offen.Count > 0)
+        {
+            int rechnen = Math.Max(1, st.Laeufe.Count(l => l.Zustand is Schwerpunktzustand.Angehalten or Schwerpunktzustand.Rechnet));
+            TimeSpan dauer = mindestens * Math.Ceiling(offen.Count / (double)rechnen);
+            string war = offen.Count == 1 ? "war" : "waren";
+            text += $" Noch nicht dran {war} {string.Join(", ", offen)} – dafür etwa {Dauer(dauer)} weiterrechnen.";
+        }
+
+        return text;
     }
 
     /// <summary>Beginnt die Suche nach Plänen zur Wahl (Seite „Pläne zur Wahl“).</summary>
@@ -324,6 +364,9 @@ public sealed partial class NormalmodusViewModel
         Vergleich = [];
         WahlFrage = string.Empty;
         Zusammengelegt = string.Empty;
+        diagrammKriterium = null;
+        diagrammPlan = null;
+        DiagrammeBilden();
         WahlStatus = "Das Programm rechnet zuerst den Grundplan …";
         basisEinteilung = eigeneEinteilung ?? Normaleinteilung(s.Staffel);
         Staffel staffel = s.Staffel with { Kriterienstufen = basisEinteilung.Text(), Kriteriengrenzen = Kriteriengrenzen.Text(eigeneGrenzen) };
@@ -360,6 +403,8 @@ public sealed partial class NormalmodusViewModel
         wahlstand = null;
         Kacheln = [];
         Vergleich = [];
+        diagrammKriterium = null;
+        DiagrammeBilden();
         OnPropertyChanged(nameof(HatAuswahl));
     }
 
@@ -390,7 +435,7 @@ public sealed partial class NormalmodusViewModel
                 return;
             }
 
-            WahlFrage = wahlstand.Angehalten ? Einschaetzung(wahlstand) : string.Empty;
+            WahlFrage = wahlstand.Angehalten ? Einschaetzung(wahlstand, Wahlzeiten.Mindestens) : string.Empty;
             KachelnBilden();
         }
         finally
@@ -412,25 +457,28 @@ public sealed partial class NormalmodusViewModel
         var weg = new List<string>();
         foreach (Schwerpunktlauf l in st.Laeufe)
         {
+            // Zusammengelegt wird erst am Ende (Peter, 17.12.2026: „Das Zusammenlegen von Varianten passiert dynamisch. Das soll erst
+            // am Ende passieren.“) – solange gerechnet wird, steht jeder Plan da, ein überholter mit „ähnlich wie …“.
             Planwahl? wahl = st.Auswahl.FirstOrDefault(a => a.Schwerpunkt == l.Schwerpunkt);
-            if (wahl is { Bleibt: false, WieBei: Schwerpunkt wie })
+            if (!laeuft && wahl is { Bleibt: false, WieBei: Schwerpunkt wie })
             {
                 weg.Add($"„{Schwerpunkte.Name(l.Schwerpunkt)}“ in „{Schwerpunkte.Name(Bleibender(st, wie))}“");
                 continue;
             }
 
-            if (wahl is null && l.Zustand != Schwerpunktzustand.Wartet && l.Merkmale is null && !laeuft)
+            if (!laeuft && l.Merkmale is null)
             {
                 continue;
             }
 
-            liste.Add(Kachel(l, laeuft));
+            liste.Add(Kachel(st, l, wahl, laeuft));
         }
 
         Kacheln = liste;
-        Vergleich = Vergleichszeilen([.. liste.Select(k => st.Laeufe.First(l => l.Schwerpunkt == k.Schwerpunkt).Merkmale)]);
+        Vergleich = Vergleichszeilen([.. liste.Select(k => (k.Schwerpunkt, st.Laeufe.First(l => l.Schwerpunkt == k.Schwerpunkt).Merkmale))]);
+        DiagrammeBilden();
         Zusammengelegt = weg.Count == 0 ? string.Empty : "Zusammengelegt, weil der andere Plan dasselbe erreicht: " + string.Join(", ", weg) + ".";
-        WahlStatus = Statuszeile(st, laeuft, liste.Count(k => k.HatPlan), Wahlzeiten.Ruhe);
+        WahlStatus = Statuszeile(st, laeuft, liste.Count(k => k.HatPlan), Wahlzeiten.Ruhe, Wahlzeiten.Mindestens);
         NehmenCommand.NotifyCanExecuteChanged();
     }
 

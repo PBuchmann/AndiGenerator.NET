@@ -11,4 +11,8 @@ namespace AndiGenerator.Application;
 /// <param name="Fertig">Alle Schwerpunkte sind zu Ende.</param>
 /// <param name="Laeufe">Je Schwerpunkt der Stand.</param>
 /// <param name="Auswahl">Welche Pläne gerade zur Wahl stehen (<see cref="Planauswahl"/>).</param>
-public sealed record Schwerpunktstand(TimeSpan Zeit, TimeSpan Rueckfrage, bool Angehalten, bool Fertig, IReadOnlyList<Schwerpunktlauf> Laeufe, IReadOnlyList<Planwahl> Auswahl);
+public sealed record Schwerpunktstand(TimeSpan Zeit, TimeSpan Rueckfrage, bool Angehalten, bool Fertig, IReadOnlyList<Schwerpunktlauf> Laeufe, IReadOnlyList<Planwahl> Auswahl)
+{
+    /// <summary>Holt einen Wert, der angibt, ob der Grundplan fertig ist (danach rechnen die Schwerpunkte, so viele gleichzeitig, wie der Rechner schafft).</summary>
+    public bool GrundplanFertig { get; init; }
+}

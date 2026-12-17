@@ -116,7 +116,11 @@ public sealed class Bildschirmfotos : IDisposable
                 TimeSpan.FromSeconds(5),
                 TimeSpan.FromSeconds(30),
                 TimeSpan.FromSeconds(8),
-                TimeSpan.FromSeconds(25));
+                TimeSpan.FromSeconds(25))
+            {
+                // Alle Pläne gleichzeitig wie auf einem schnellen Rechner (die Bilder zeigen sonst nur den ersten).
+                Kerne = 16,
+            };
             Foto(ziel, "60-normal-start", fenster, o);
             await n.OeffnenCommand.ExecuteAsync(null);
             await WartenAsync(o, TimeSpan.FromSeconds(90), () => n.Kacheln.Count(k => k.HatPlan) > 1);
@@ -131,6 +135,14 @@ public sealed class Bildschirmfotos : IDisposable
 
             await WartenAsync(o, TimeSpan.FromSeconds(1), () => false);
             Foto(ziel, "62-normal-wahl-fertig", fenster, o);
+            if (n.Vergleich.FirstOrDefault(z => z.Name == "3-Tage-Abstand")?.Werte.FirstOrDefault(w => w.HatDiagramm) is { } wert)
+            {
+                n.DiagrammCommand.Execute(wert);
+                await WartenAsync(o, TimeSpan.FromSeconds(1), () => false);
+                Foto(ziel, "62b-normal-wahl-diagramme", fenster, o);
+                n.DiagrammSchliessenCommand.Execute(null);
+            }
+
             if (n.Kacheln.FirstOrDefault(k => k.HatPlan) is { } kachel)
             {
                 await n.NehmenCommand.ExecuteAsync(kachel);

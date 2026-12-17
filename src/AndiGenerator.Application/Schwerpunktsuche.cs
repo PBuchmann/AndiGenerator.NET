@@ -50,6 +50,9 @@ public sealed class Schwerpunktsuche : IDisposable
     private IReadOnlyList<Planwahl> auswahl = [];
     private TimeSpan rueckfrage;
     private TimeSpan? schwerpunkteAb;
+    private IReadOnlyList<Spiel> grundplan = [];
+    private int kerneJe = 1;
+    private int gleichzeitig = 1;
     private TimeSpan pause;
     private TimeSpan letzterTakt;
     private bool angehalten;
@@ -123,7 +126,7 @@ public sealed class Schwerpunktsuche : IDisposable
                 e.SchrankeB,
                 [.. e.Verlauf],
                 e.WieBei))];
-            return new Schwerpunktstand(jetzt, rueckfrage, angehalten, fertig, laeufe, auswahl);
+            return new Schwerpunktstand(jetzt, rueckfrage, angehalten, fertig, laeufe, auswahl) { GrundplanFertig = schwerpunkteAb is not null };
         }
     }
 
@@ -188,6 +191,19 @@ public sealed class Schwerpunktsuche : IDisposable
 
         aufwachen.Dispose();
     }
+
+    /// <summary>
+    /// In welcher Reihenfolge wartende Schwerpunkte drankommen: „Wünsche zuerst“ (wenn der Grundplan noch nicht ausgereizt war),
+    /// dann „Ausgewogen“ (meist schnell und oft übrig), die Abstände, zuletzt der Wechsel (braucht in schweren Klassen am längsten).
+    /// </summary>
+    private static int Reihenfolge(Schwerpunkt s) => s switch
+    {
+        Schwerpunkt.Wuensche => 0,
+        Schwerpunkt.Ausgewogen => 1,
+        Schwerpunkt.WenigeDoppelbelastungen => 2,
+        Schwerpunkt.KeineLangenSerien => 3,
+        _ => 4,
+    };
 
     /// <summary>Die Rechenzeit: die Zeit seit dem Start ohne Pausen des Rechners (Peter, 17.12.2026: der Laptop schlief mitten im Test ein).</summary>
     private TimeSpan Rechenzeit() => uhr.Elapsed - pause;
@@ -259,6 +275,11 @@ public sealed class Schwerpunktsuche : IDisposable
             }
 
             Auswaehlen(jetzt);
+            if (schwerpunkteAb is not null)
+            {
+                Nachruecken(jetzt);
+            }
+
             if (eintraege.All(e => e.Zustand is not (Schwerpunktzustand.Rechnet or Schwerpunktzustand.Wartet)))
             {
                 fertig = true;
@@ -320,28 +341,36 @@ public sealed class Schwerpunktsuche : IDisposable
 
         schwerpunkteAb = jetzt;
         IReadOnlyList<Spiel> start = grund.Plan;
-        IReadOnlyDictionary<Kostenkriterium, int> grenzen = Kriteriengrenzen.Lesen(staffel.Kriteriengrenzen);
 
-        // Der Grundplan endet. Ist er ausgereizt, bleibt er die Kachel „Wünsche zuerst“; sonst rechnet auch sie weiter. Die übrigen
-        // rechnen von ihm aus, die Kerne geteilt (zweiter Test: der Grundplan rechnete sonst mit einem Fünftel nur nach).
+        // Der Grundplan endet. Ist er ausgereizt, bleibt er die Spalte „Wünsche zuerst“; sonst rechnet auch sie weiter. Die übrigen
+        // rechnen von ihm aus, so viele gleichzeitig, wie der Rechner schafft (Peter, 17.12.2026: „Wir können nicht von der
+        // Performance meines Rechners ausgehen“) – je vier Kerne einer, die übrigen warten und kommen dran, sobald einer endet.
         bool grundAusgereizt = grund.HighsFertig && jetzt - grund.Verbessert >= zeiten.GrundRuhe;
         Abschliessen(grund.Suche!);
-        if (grundAusgereizt)
-        {
-            grund.Zustand = Schwerpunktzustand.Ausgereizt;
-        }
+        grund.Zustand = grundAusgereizt ? Schwerpunktzustand.Ausgereizt : Schwerpunktzustand.Wartet;
+        grundplan = start;
+        int kerne = Math.Max(1, zeiten.Kerne ?? Environment.ProcessorCount);
+        int warten = eintraege.Count(e => e.Zustand == Schwerpunktzustand.Wartet);
+        gleichzeitig = Math.Clamp(kerne / 4, 1, Math.Max(1, warten));
+        kerneJe = Math.Max(1, kerne / gleichzeitig);
+        Nachruecken(jetzt);
+    }
 
-        Eintrag[] weiter = [.. eintraege.Where(e => e != grund || !grundAusgereizt)];
-        int kerne = Math.Max(1, Environment.ProcessorCount / Math.Max(1, weiter.Length));
+    /// <summary>Startet wartende Schwerpunkte, solange weniger als <see cref="gleichzeitig"/> rechnen (in der Reihenfolge des Vorrangs beim Warten).</summary>
+    private void Nachruecken(TimeSpan jetzt)
+    {
+        IReadOnlyDictionary<Kostenkriterium, int> grenzen = Kriteriengrenzen.Lesen(staffel.Kriteriengrenzen);
         Variantenzeiten lang = Variantenzeiten.Standard with { Gesamt = TimeSpan.FromHours(4), Nachlauf = TimeSpan.Zero };
-        foreach (Eintrag e in weiter)
+        while (eintraege.Count(e => e.Zustand == Schwerpunktzustand.Rechnet) < gleichzeitig
+            && eintraege.Where(e => e.Zustand == Schwerpunktzustand.Wartet).OrderBy(e => Reihenfolge(e.Schwerpunkt)).FirstOrDefault() is { } e)
         {
             // Mit eigenem HiGHS für seine Einteilung, vom Grundplan aus (dritter Test: ohne HiGHS kamen die Schwerpunkte in der
             // Verbandsoberliga mit einem Teil der Kerne in vier Minuten nicht vom Grundplan weg).
-            e.Suche = Variantensuche.Starten(staffel with { Kriterienstufen = e.Einteilung.Text(), Kriteriengrenzen = Kriteriengrenzen.Text(grenzen) }, optionen, lang, loeser, ausgleich: true, kerne, nurBasis: true, start);
+            e.Suche = Variantensuche.Starten(staffel with { Kriterienstufen = e.Einteilung.Text(), Kriteriengrenzen = Kriteriengrenzen.Text(grenzen) }, optionen, lang, loeser, ausgleich: true, kerneJe, nurBasis: true, grundplan);
             e.Suche.Pausiert = angehalten;
             alle.Add(e.Suche);
             e.Zustand = Schwerpunktzustand.Rechnet;
+            e.Start = jetzt;
             e.Verbessert = jetzt;
             e.Wert = null;
             e.StartWert = null;
@@ -361,7 +390,7 @@ public sealed class Schwerpunktsuche : IDisposable
             e.WieBei = auswahl.FirstOrDefault(w => w.Schwerpunkt == e.Schwerpunkt)?.WieBei;
         }
 
-        if (schwerpunkteAb is not TimeSpan ab)
+        if (schwerpunkteAb is null)
         {
             return;
         }
@@ -373,7 +402,7 @@ public sealed class Schwerpunktsuche : IDisposable
 
             // Erst urteilen, wenn er sich vom Grundplan wegbewegt hat (in Stufe A oder B besser) – in großen Klassen dauert das mit
             // einem Teil der Kerne länger (zweiter Test: in der Verbandsoberliga fielen alle nach zwei Minuten unverändert weg).
-            if (jetzt - ab < zeiten.Mindestens || (!e.Bewegt && jetzt - ab < zeiten.Spaetestens))
+            if (jetzt - e.Start < zeiten.Mindestens || (!e.Bewegt && jetzt - e.Start < zeiten.Spaetestens))
             {
                 continue;
             }
@@ -434,5 +463,7 @@ public sealed class Schwerpunktsuche : IDisposable
         public Stufenwert? StartWert { get; set; }
 
         public bool Bewegt { get; set; }
+
+        public TimeSpan Start { get; set; }
     }
 }

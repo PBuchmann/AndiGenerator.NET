@@ -351,6 +351,21 @@ public sealed class NormalmodusTests : IDisposable
         }
 
         Assert.False(n.Laeuft);
+
+        // Ein Klick auf einen Wert zeigt das Diagramm des Kriteriums für alle Pläne, der angeklickte hervorgehoben.
+        Planvergleichszeile drei = n.Vergleich.First(z => z.Name == "3-Tage-Abstand");
+        Assert.True(drei.HatDiagramm);
+        Planvergleichswert wert = drei.Werte.First(w => w.HatDiagramm);
+        n.DiagrammCommand.Execute(wert);
+        Assert.True(n.HatVergleichsdiagramme);
+        Assert.Equal(n.Kacheln.Count(k => k.HatPlan), n.Vergleichsdiagramme.Count);
+        Assert.Single(n.Vergleichsdiagramme, d => d.Hervorgehoben);
+        Assert.Contains("3-Tage-Abstand", n.DiagrammTitel, StringComparison.Ordinal);
+        n.DiagrammCommand.Execute(n.Vergleich.First(z => z.Name == "Pflicht verletzt"));
+        Assert.Contains("3-Tage-Abstand", n.DiagrammTitel, StringComparison.Ordinal);
+        n.DiagrammSchliessenCommand.Execute(null);
+        Assert.False(n.HatVergleichsdiagramme);
+
         Plankachel kachel = n.Kacheln.First(k => k.HatPlan);
         Assert.True(n.NehmenCommand.CanExecute(kachel));
 

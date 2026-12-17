@@ -21,6 +21,7 @@ internal static class SchwerpunkteBefehl
         Aufruf: andigen schwerpunkte <click-TT-Dateien oder Ordner …> [Optionen]
           --minuten N         Rechenzeit bis zur Rückfrage (Standard 10, wie der normale Modus)
           --wiederholungen N  Läufe je Staffel (Standard 2)
+          --kerne N           so tun, als hätte der Rechner nur N Kerne (je 4 Kerne rechnet ein Schwerpunkt, die übrigen warten)
           --ziel ORDNER       Ausgabe (Standard: Unterordner „schwerpunkte“ neben der ersten Datei)
           --ausgabe DATEI     Bildschirmausgabe zusätzlich in diese Datei schreiben
         Je Staffel erst der Grundplan (Einteilung der Staffel, alle Kerne), dann von ihm aus alle Schwerpunkte gleichzeitig
@@ -90,6 +91,7 @@ internal static class SchwerpunkteBefehl
     {
         int minuten = int.Parse(werte.GetValueOrDefault("--minuten", "10"), CultureInfo.InvariantCulture);
         int wiederholungen = int.Parse(werte.GetValueOrDefault("--wiederholungen", "2"), CultureInfo.InvariantCulture);
+        int? kerne = werte.TryGetValue("--kerne", out string? k) ? int.Parse(k, CultureInfo.InvariantCulture) : null;
         string ziel = werte.GetValueOrDefault("--ziel") ?? Path.Combine(Path.GetDirectoryName(Path.GetFullPath(dateien[0]))!, "schwerpunkte");
         Directory.CreateDirectory(ziel);
         var staffeln = dateien
@@ -108,7 +110,7 @@ internal static class SchwerpunkteBefehl
                 nummer++;
                 Console.WriteLine();
                 Console.WriteLine($"[{nummer}/{staffeln.Count * wiederholungen}] {DateTime.Now:HH:mm} {name} · Lauf {w} · {string.Join(", ", Schwerpunkte.FuerStaffel(staffel).Select(Schwerpunkte.Name))}");
-                foreach (Zeile z in Staffelrechnen(name, staffel, w, TimeSpan.FromMinutes(minuten), ziel))
+                foreach (Zeile z in Staffelrechnen(name, staffel, w, TimeSpan.FromMinutes(minuten), ziel, kerne))
                 {
                     zeilen.Add(z);
                     File.AppendAllText(csv, z.Text() + Environment.NewLine, Encoding.UTF8);
@@ -123,10 +125,10 @@ internal static class SchwerpunkteBefehl
         return 0;
     }
 
-    private static List<Zeile> Staffelrechnen(string name, Staffel staffel, int lauf, TimeSpan dauer, string ziel)
+    private static List<Zeile> Staffelrechnen(string name, Staffel staffel, int lauf, TimeSpan dauer, string ziel, int? kerne)
     {
         var ende = new Dictionary<Schwerpunkt, (TimeSpan Zeit, Schwerpunktzustand Zustand)>();
-        var zeiten = Schwerpunktzeiten.Standard with { Rueckfrage = dauer };
+        var zeiten = Schwerpunktzeiten.Standard with { Rueckfrage = dauer, Kerne = kerne };
         Schwerpunktstand st;
         using (var suche = Schwerpunktsuche.Starten(staffel, Berechnungsoptionen.Standard, zeiten))
         {
