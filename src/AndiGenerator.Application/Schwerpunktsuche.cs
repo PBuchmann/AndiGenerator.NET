@@ -351,7 +351,16 @@ public sealed class Schwerpunktsuche : IDisposable
     /// <summary>Wählt aus und beendet überholte und ausgereizte Schwerpunkte (frühestens die Mindestzeit nach dem Grundplan).</summary>
     private void Auswaehlen(TimeSpan jetzt)
     {
-        auswahl = Planauswahl.Auswaehlen([.. eintraege.Where(e => e.Merkmale is not null && e.Zustand != Schwerpunktzustand.Ueberholt).Select(e => (e.Schwerpunkt, e.Merkmale!))], mannschaften);
+        // Auch überholte Schwerpunkte zählen mit ihrem letzten Plan: Wird der Plan, der sie erreichte, danach in eine andere
+        // Richtung besser, kommen sie wieder zur Wahl (Peter, 17.12.2026, vierter Test: in der Verbandsoberliga verschwand
+        // „Wünsche zuerst“ über eine Kette – Wünsche ≈ Doppelbelastungen ≈ Wechsel – und am Ende blieb nur der Wechsel mit 30
+        // Wünschen mehr). Sie rechnen nur nicht weiter.
+        auswahl = Planauswahl.Auswaehlen([.. eintraege.Where(e => e.Merkmale is not null).Select(e => (e.Schwerpunkt, e.Merkmale!))], mannschaften);
+        foreach (Eintrag e in eintraege.Where(e => e.Zustand == Schwerpunktzustand.Ueberholt))
+        {
+            e.WieBei = auswahl.FirstOrDefault(w => w.Schwerpunkt == e.Schwerpunkt)?.WieBei;
+        }
+
         if (schwerpunkteAb is not TimeSpan ab)
         {
             return;

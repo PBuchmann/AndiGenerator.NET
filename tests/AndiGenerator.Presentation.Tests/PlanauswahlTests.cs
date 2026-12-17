@@ -41,6 +41,22 @@ public sealed class PlanauswahlTests
         Assert.Equal(Schwerpunkt.Ausgewogen, wahl.Single(w => w.Schwerpunkt == Schwerpunkt.Wechsel).WieBei);
     }
 
+    /// <summary>Vierter Test, Verbandsoberliga: Keine Kette – was ein Plan erreicht, zählt mit seinen Zahlen am Ende.</summary>
+    [Fact]
+    public void Ein_Plan_faellt_nur_weg_wenn_ihn_ein_anderer_mit_seinen_jetzigen_Zahlen_erreicht()
+    {
+        IReadOnlyList<Planwahl> wahl = Planauswahl.Auswaehlen(
+            [
+                (Schwerpunkt.Wuensche, M(1, 57, 102, 24)),
+                (Schwerpunkt.WenigeDoppelbelastungen, M(1, 63, 107, 18)),
+                (Schwerpunkt.Wechsel, M(1, 87, 67, 16)),
+            ],
+            12);
+
+        Assert.Equal([Schwerpunkt.WenigeDoppelbelastungen, Schwerpunkt.Wechsel], wahl.Where(w => w.Bleibt).Select(w => w.Schwerpunkt));
+        Assert.Equal(Schwerpunkt.WenigeDoppelbelastungen, wahl.Single(w => w.Schwerpunkt == Schwerpunkt.Wuensche).WieBei);
+    }
+
     [Fact]
     public void Mehr_Pflicht_wird_nie_toleriert_und_ein_Plan_fast_ohne_Verstoesse_ist_der_einzige()
     {

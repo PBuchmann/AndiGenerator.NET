@@ -19,7 +19,10 @@ public enum Schwerpunktzustand
     /// <summary>Er wurde eine Weile nicht mehr besser und HiGHS ist fertig.</summary>
     Ausgereizt,
 
-    /// <summary>Ein anderer Plan erreicht alles, was er erreicht – er ist beendet (seine Kachel fällt weg).</summary>
+    /// <summary>
+    /// Ein anderer Plan erreichte eine Weile alles, was er erreicht – er rechnet nicht mehr. Zur Wahl steht er nur, wenn ihn am Ende
+    /// kein anderer Plan mehr erreicht (<see cref="Schwerpunktstand.Auswahl"/>).
+    /// </summary>
     Ueberholt,
 
     /// <summary>Beendet (Suche zu Ende).</summary>

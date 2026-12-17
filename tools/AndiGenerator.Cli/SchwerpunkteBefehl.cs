@@ -165,7 +165,7 @@ internal static class SchwerpunkteBefehl
         {
             Planwahl? wahl = st.Auswahl.FirstOrDefault(a => a.Schwerpunkt == l.Schwerpunkt);
             bool bleibt = wahl?.Bleibt == true;
-            Schwerpunkt? wie = l.WieBei ?? wahl?.WieBei;
+            Schwerpunkt? wie = wahl?.WieBei;
             (TimeSpan zeit, Schwerpunktzustand zustand) = ende.TryGetValue(l.Schwerpunkt, out var x) ? x : (st.Zeit, l.Zustand);
             Planmerkmale? m = l.Merkmale;
             IReadOnlyDictionary<Kostenkriterium, int> je = m?.Anzahl ?? new Dictionary<Kostenkriterium, int>();
