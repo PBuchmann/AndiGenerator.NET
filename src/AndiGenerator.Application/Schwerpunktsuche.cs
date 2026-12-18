@@ -15,11 +15,12 @@ namespace AndiGenerator.Application;
 /// Die Suche des normalen Modus nach Plänen zur Wahl (Peter, 16.12.2026: „verschiedene Optimierungsziele – der Klassenleiter
 /// soll wählen, das Frontend einfach“), in zwei Abschnitten:
 /// <list type="number">
-/// <item>Der <b>Grundplan</b>: die Einteilung der Staffel mit allen Kernen und HiGHS, bis HiGHS fertig ist und der Plan eine
-/// Weile nicht besser wird (höchstens <see cref="Schwerpunktzeiten.GrundHoechstens"/>). Er ist die Kachel „Wünsche der Vereine
-/// zuerst“, die übrigen warten.</item>
+/// <item>Der <b>Grundplan</b>: die Einteilung der Staffel mit allen Kernen und HiGHS, bis HiGHS die Pflicht bewiesen hat
+/// (höchstens <see cref="Schwerpunktzeiten.GrundHoechstens"/>). Er ist die Kachel „Wünsche der Vereine zuerst“ und rechnet danach
+/// weiter, die übrigen warten so lange.</item>
 /// <item>Die <b>Schwerpunkte</b>: je <see cref="Schwerpunkt"/> ein Lauf mit seiner Einteilung, alle vom Grundplan aus und
-/// gleichzeitig (Kerne geteilt). Die Pflicht ist in jeder Einteilung dieselbe (<see cref="Schwerpunkte.Einteilung"/>), so hält
+/// gleichzeitig (Kerne geteilt; Peter, 18.12.2026: „nach spätestens 5 Minuten drei bis vier Alternativen, die sich danach noch
+/// verbessern“). Die Pflicht ist in jeder Einteilung dieselbe (<see cref="Schwerpunkte.Einteilung"/>), so hält
 /// jeder Schwerpunkt sie wie der Grundplan.</item>
 /// </list>
 /// Alle zwei Sekunden zählt sie die besten Pläne nach der Einteilung der Staffel (<see cref="Planmerkmale"/>) und wählt aus
@@ -76,7 +77,7 @@ public sealed class Schwerpunktsuche : IDisposable
         // Der Grundplan ist die Kachel „Wünsche der Vereine zuerst“ (oder die erste, wenn es sie nicht gibt).
         Variantenzeiten lang = Variantenzeiten.Standard with { Gesamt = TimeSpan.FromHours(4), Nachlauf = TimeSpan.Zero };
         Eintrag grund = eintraege.FirstOrDefault(e => e.Schwerpunkt == Schwerpunkt.Wuensche) ?? eintraege[0];
-        grund.Suche = Variantensuche.Starten(staffel with { Kriterienstufen = grund.Einteilung.Text() }, optionen, lang, loeser, ausgleich: true, nurBasis: true);
+        grund.Suche = Variantensuche.Starten(staffel with { Kriterienstufen = grund.Einteilung.Text() }, optionen, lang, loeser, ausgleich: true, zeiten.Kerne, nurBasis: true);
         alle.Add(grund.Suche);
         grund.Zustand = Schwerpunktzustand.Rechnet;
         foreach (Eintrag e in eintraege.Where(e => e != grund))
@@ -192,10 +193,7 @@ public sealed class Schwerpunktsuche : IDisposable
         aufwachen.Dispose();
     }
 
-    /// <summary>
-    /// In welcher Reihenfolge wartende Schwerpunkte drankommen: „Wünsche zuerst“ (wenn der Grundplan noch nicht ausgereizt war),
-    /// dann „Ausgewogen“ (meist schnell und oft übrig), die Abstände, zuletzt der Wechsel (braucht in schweren Klassen am längsten).
-    /// </summary>
+    /// <summary>In welcher Reihenfolge wartende Schwerpunkte starten (sie starten alle gleich nach dem Grundplan).</summary>
     private static int Reihenfolge(Schwerpunkt s) => s switch
     {
         Schwerpunkt.Wuensche => 0,
@@ -332,27 +330,28 @@ public sealed class Schwerpunktsuche : IDisposable
     private void GrundplanPruefen(TimeSpan jetzt)
     {
         Eintrag grund = eintraege.First(e => e.Suche is not null);
+
+        // Die Schwerpunkte brauchen vom Grundplan vor allem die Pflicht (sie steht in jedem allein in A): Sobald HiGHS sie bewiesen
+        // hat, geht es los, spätestens nach GrundHoechstens (Peter, 18.12.2026: „Ein normaler Klassenleiter wird nicht 10 Minuten
+        // warten“ – in der Kreisklasse waren Pflicht und Wünsche nach anderthalb Minuten bewiesen, die übrigen warteten trotzdem).
+        bool pflichtBewiesen = grund.SchrankeA is int a && grund.Merkmale is { } m && m.Pflicht <= a;
         bool bereit = grund.Plan.Count > 0 && grund.Merkmale is not null
-            && (jetzt >= zeiten.GrundHoechstens || (grund.HighsFertig && jetzt - grund.Verbessert >= zeiten.GrundRuhe) || grund.Zustand != Schwerpunktzustand.Rechnet);
+            && (pflichtBewiesen || jetzt >= zeiten.GrundHoechstens || (grund.HighsFertig && jetzt - grund.Verbessert >= zeiten.GrundRuhe) || grund.Zustand != Schwerpunktzustand.Rechnet);
         if (!bereit)
         {
             return;
         }
 
         schwerpunkteAb = jetzt;
-        IReadOnlyList<Spiel> start = grund.Plan;
+        grundplan = grund.Plan;
 
-        // Der Grundplan endet. Ist er ausgereizt, bleibt er die Spalte „Wünsche zuerst“; sonst rechnet auch sie weiter. Die übrigen
-        // rechnen von ihm aus, so viele gleichzeitig, wie der Rechner schafft (Peter, 17.12.2026: „Wir können nicht von der
-        // Performance meines Rechners ausgehen“) – je vier Kerne einer, die übrigen warten und kommen dran, sobald einer endet.
-        bool grundAusgereizt = grund.HighsFertig && jetzt - grund.Verbessert >= zeiten.GrundRuhe;
-        Abschliessen(grund.Suche!);
-        grund.Zustand = grundAusgereizt ? Schwerpunktzustand.Ausgereizt : Schwerpunktzustand.Wartet;
-        grundplan = start;
+        // Der Grundplan rechnet als „Wünsche zuerst“ weiter (mit seinen Kernen und dem, was HiGHS schon weiß). Die übrigen starten
+        // alle gleich von ihm aus und teilen sich die Kerne – auf langsamen Rechnern mit je einem; eine Warteschlange ließ dort die
+        // Alternativen erst nach vielen Minuten beginnen (Peter, 18.12.2026).
         int kerne = Math.Max(1, zeiten.Kerne ?? Environment.ProcessorCount);
         int warten = eintraege.Count(e => e.Zustand == Schwerpunktzustand.Wartet);
-        gleichzeitig = Math.Clamp(kerne / 4, 1, Math.Max(1, warten));
-        kerneJe = Math.Max(1, kerne / gleichzeitig);
+        gleichzeitig = warten + eintraege.Count(e => e.Zustand == Schwerpunktzustand.Rechnet);
+        kerneJe = Math.Max(1, kerne / Math.Max(1, warten + 1));
         Nachruecken(jetzt);
     }
 

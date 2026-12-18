@@ -21,7 +21,7 @@ internal static class SchwerpunkteBefehl
         Aufruf: andigen schwerpunkte <click-TT-Dateien oder Ordner …> [Optionen]
           --minuten N         Rechenzeit bis zur Rückfrage (Standard 10, wie der normale Modus)
           --wiederholungen N  Läufe je Staffel (Standard 2)
-          --kerne N           so tun, als hätte der Rechner nur N Kerne (je 4 Kerne rechnet ein Schwerpunkt, die übrigen warten)
+          --kerne N           so tun, als hätte der Rechner nur N Kerne (die Schwerpunkte teilen sie sich)
           --ziel ORDNER       Ausgabe (Standard: Unterordner „schwerpunkte“ neben der ersten Datei)
           --ausgabe DATEI     Bildschirmausgabe zusätzlich in diese Datei schreiben
         Je Staffel erst der Grundplan (Einteilung der Staffel, alle Kerne), dann von ihm aus alle Schwerpunkte gleichzeitig
