@@ -69,5 +69,5 @@ public sealed class PlanauswahlTests
         Assert.Equal([Schwerpunkt.Wuensche], wahl.Where(w => w.Bleibt).Select(w => w.Schwerpunkt));
     }
 
-    private static Planmerkmale M(int p, int w, int h, int d) => new(p, w, h, d, new Dictionary<Kostenkriterium, int>());
+    private static Planmerkmale M(int p, int w, int h, int d) => new(p, w, h, d, new Dictionary<Kostenkriterium, int> { [Kostenkriterium.DreiTageAbstand] = d });
 }

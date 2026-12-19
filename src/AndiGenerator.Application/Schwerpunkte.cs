@@ -33,17 +33,45 @@ public static class Schwerpunkte
         // Die Pflicht bleibt in jedem Schwerpunkt allein in A (Peter, 16.12.2026, zweiter Test): Mit dem Wechsel oder den
         // Doppelbelastungen in A tauschte die Suche Auswärtskoppeln gegen sie, und Grenzen für die Pflicht hielten die Suche ganz
         // fest (die Inseln kennen sie nicht). Was vor den Wünschen stehen soll, kommt deshalb nach B und die Wünsche an den
-        // Anfang von C; 3-Tage-Abstand und 2 Spiele pro Woche sollen überall wenig sein und stehen in B, wo der Wechsel dort steht.
+        // Anfang von C (dort mit einer weichen Grenze 0, siehe Vorgaben).
+        // 3-Tage-Abstand und 2 Spiele pro Woche je Plan getrennt und unterschiedlich stark, der 3-Tage-Abstand immer eine Stufe
+        // stärker (Peter, 18.12.2026: bisher nur gemeinsam und nur ganz auf 0):
+        //   Wünsche zuerst: 3T nur wenn gratis, 2W Feinschliff · Ausgewogen: 3T wie ein Wunsch, 2W nur wenn gratis ·
+        //   Wechsel: 3T mit dem Wechsel vor den Wünschen, 2W Feinschliff · Keine Spiele kurz hintereinander: 3T vor den Wünschen,
+        //   2W wie ein Wunsch.
         Kostenkriterium[] wechsel = [Kostenkriterium.WechselFenster, Kostenkriterium.WechselSerie];
         Stufeneinteilung e = s switch
         {
-            Schwerpunkt.WenigeDoppelbelastungen => VorDenWuenschen(basis, Variantensuche.Hochstufbar),
-            Schwerpunkt.Ausgewogen => MitDenWuenschen(basis, [.. wechsel, .. Variantensuche.Hochstufbar]),
+            Schwerpunkt.WenigeDoppelbelastungen => VorDenWuenschen(basis, [Kostenkriterium.DreiTageAbstand]),
+            Schwerpunkt.Ausgewogen => MitDenWuenschen(basis, [.. wechsel, Kostenkriterium.DreiTageAbstand]),
             Schwerpunkt.KeineLangenSerien => MitDenWuenschen(basis, [Kostenkriterium.WechselSerie]),
-            Schwerpunkt.Wechsel => VorDenWuenschen(basis, [.. wechsel, .. Variantensuche.Hochstufbar]),
+            Schwerpunkt.Wechsel => VorDenWuenschen(basis, [.. wechsel, Kostenkriterium.DreiTageAbstand]),
             _ => basis,
         };
         return e.Vervollstaendigt();
+    }
+
+    /// <summary>
+    /// Die Kriterien, die ein Schwerpunkt nach seiner Stufe B und vor dem übrigen Feinschliff drückt (weiche Grenze 0): „nur wenn
+    /// gratis“ bzw. – mit den Wünschen der Vereine zusammen – „wie ein Wunsch“. Nur Kriterien, die in seiner Einteilung in C stehen.
+    /// </summary>
+    /// <param name="s">Der Schwerpunkt.</param>
+    /// <param name="basis">Die Einteilung der Staffel.</param>
+    /// <returns>Je Kriterium die Grenze 0 (leer, wenn keine).</returns>
+    public static IReadOnlyDictionary<Kostenkriterium, int> Vorgaben(Schwerpunkt s, Stufeneinteilung basis)
+    {
+        ArgumentNullException.ThrowIfNull(basis);
+        IEnumerable<Kostenkriterium> wuensche = basis.B;
+        IEnumerable<Kostenkriterium> kriterien = s switch
+        {
+            Schwerpunkt.Wuensche => [Kostenkriterium.DreiTageAbstand],
+            Schwerpunkt.Ausgewogen => [Kostenkriterium.ZweiSpieleProWoche],
+            Schwerpunkt.Wechsel => wuensche,
+            Schwerpunkt.WenigeDoppelbelastungen => [.. wuensche, Kostenkriterium.ZweiSpieleProWoche],
+            _ => [],
+        };
+        Stufeneinteilung e = Einteilung(s, basis);
+        return kriterien.Where(k => e.StufeVon(k) == Stufe.C && Stufeneinteilung.HatAnzahl(k)).Distinct().ToDictionary(k => k, _ => 0);
     }
 
     /// <summary>Der Name für die Kachel.</summary>
@@ -64,11 +92,11 @@ public static class Schwerpunkte
     /// <returns>Der Satz.</returns>
     public static string Beschreibung(Schwerpunkt s) => s switch
     {
-        Schwerpunkt.Wuensche => "Erst die Wünsche der Vereine (Koppeln, parallele Spiele, Sperrtermine), dann der Rest.",
-        Schwerpunkt.WenigeDoppelbelastungen => "Erst 3-Tage-Abstand und 2 Spiele pro Woche, dann die Wünsche der Vereine.",
-        Schwerpunkt.Ausgewogen => "Wünsche der Vereine, Heim-/Auswärtswechsel, 3-Tage-Abstand und 2 Spiele pro Woche zählen gleich viel.",
+        Schwerpunkt.Wuensche => "Erst die Wünsche der Vereine (Koppeln, parallele Spiele, Sperrtermine), dann 3-Tage-Abstand, wo es nichts kostet, dann der Rest.",
+        Schwerpunkt.WenigeDoppelbelastungen => "Erst 3-Tage-Abstand, dann die Wünsche der Vereine und 2 Spiele pro Woche gleich viel.",
+        Schwerpunkt.Ausgewogen => "Wünsche der Vereine, Heim-/Auswärtswechsel und 3-Tage-Abstand zählen gleich viel; 2 Spiele pro Woche, wo es nichts kostet.",
         Schwerpunkt.KeineLangenSerien => "Wie „Wünsche der Vereine zuerst“, aber keine langen Heim- oder Auswärtsserien.",
-        Schwerpunkt.Wechsel => "Erst Heim-/Auswärtswechsel, 3-Tage-Abstand und 2 Spiele pro Woche, dann die Wünsche der Vereine.",
+        Schwerpunkt.Wechsel => "Erst Heim-/Auswärtswechsel und 3-Tage-Abstand, dann die Wünsche der Vereine.",
         _ => string.Empty,
     };
 

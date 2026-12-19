@@ -71,13 +71,13 @@ public sealed class Schwerpunktsuche : IDisposable
         mannschaften = staffel.Mannschaften.Count;
         foreach (Schwerpunkt s in schwerpunkte)
         {
-            eintraege.Add(new Eintrag(s, Schwerpunkte.Einteilung(s, massstab)));
+            eintraege.Add(new Eintrag(s, Schwerpunkte.Einteilung(s, massstab)) { Vorgaben = Schwerpunkte.Vorgaben(s, massstab) });
         }
 
         // Der Grundplan ist die Kachel „Wünsche der Vereine zuerst“ (oder die erste, wenn es sie nicht gibt).
         Variantenzeiten lang = Variantenzeiten.Standard with { Gesamt = TimeSpan.FromHours(4), Nachlauf = TimeSpan.Zero };
         Eintrag grund = eintraege.FirstOrDefault(e => e.Schwerpunkt == Schwerpunkt.Wuensche) ?? eintraege[0];
-        grund.Suche = Variantensuche.Starten(staffel with { Kriterienstufen = grund.Einteilung.Text() }, optionen, lang, loeser, ausgleich: true, zeiten.Kerne, nurBasis: true);
+        grund.Suche = Variantensuche.Starten(staffel with { Kriterienstufen = grund.Einteilung.Text() }, optionen, lang, loeser, ausgleich: true, zeiten.Kerne, nurBasis: true, weiche: grund.Vorgaben);
         alle.Add(grund.Suche);
         grund.Zustand = Schwerpunktzustand.Rechnet;
         foreach (Eintrag e in eintraege.Where(e => e != grund))
@@ -305,10 +305,12 @@ public sealed class Schwerpunktsuche : IDisposable
         e.HighsFertig = st.Phase >= 1;
         if (plan is not null && b is not null)
         {
-            Stufenwert wert = e.Einteilung.Zaehlen(b);
-            bool besser = e.Wert is not { } alt || (wert.Harte, wert.A, wert.B, wert.CAnzahl).CompareTo((alt.Harte, alt.A, alt.B, alt.CAnzahl)) < 0;
+            // Die Kriterien mit weicher Grenze 0 zählen nach B und vor dem übrigen C (wie im Automodus).
+            double[] anzahl = Stufeneinteilung.Anzahlen(b).Anzahl;
+            Stufenwert wert = e.Einteilung.Zaehlen(b) with { Weich = (int)Math.Round(e.Vorgaben.Keys.Sum(k => anzahl[(int)k])) };
+            bool besser = e.Wert is not { } alt || (wert.Harte, wert.A, wert.B, wert.Weich, wert.CAnzahl).CompareTo((alt.Harte, alt.A, alt.B, alt.Weich, alt.CAnzahl)) < 0;
             e.StartWert ??= wert;
-            e.Bewegt |= (wert.Harte, wert.A, wert.B).CompareTo((e.StartWert.Value.Harte, e.StartWert.Value.A, e.StartWert.Value.B)) < 0;
+            e.Bewegt |= (wert.Harte, wert.A, wert.B, wert.Weich).CompareTo((e.StartWert.Value.Harte, e.StartWert.Value.A, e.StartWert.Value.B, e.StartWert.Value.Weich)) < 0;
             Planmerkmale m = Planmerkmale.Aus(b, massstab);
             e.Plan = plan;
             e.Merkmale = m;
@@ -365,7 +367,7 @@ public sealed class Schwerpunktsuche : IDisposable
         {
             // Mit eigenem HiGHS für seine Einteilung, vom Grundplan aus (dritter Test: ohne HiGHS kamen die Schwerpunkte in der
             // Verbandsoberliga mit einem Teil der Kerne in vier Minuten nicht vom Grundplan weg).
-            e.Suche = Variantensuche.Starten(staffel with { Kriterienstufen = e.Einteilung.Text(), Kriteriengrenzen = Kriteriengrenzen.Text(grenzen) }, optionen, lang, loeser, ausgleich: true, kerneJe, nurBasis: true, grundplan);
+            e.Suche = Variantensuche.Starten(staffel with { Kriterienstufen = e.Einteilung.Text(), Kriteriengrenzen = Kriteriengrenzen.Text(grenzen) }, optionen, lang, loeser, ausgleich: true, kerneJe, nurBasis: true, grundplan, e.Vorgaben);
             e.Suche.Pausiert = angehalten;
             alle.Add(e.Suche);
             e.Zustand = Schwerpunktzustand.Rechnet;
@@ -434,6 +436,9 @@ public sealed class Schwerpunktsuche : IDisposable
         public Schwerpunkt Schwerpunkt { get; } = schwerpunkt;
 
         public Stufeneinteilung Einteilung { get; } = einteilung;
+
+        /// <summary>Holt die Kriterien mit weicher Grenze 0 (<see cref="Schwerpunkte.Vorgaben"/>).</summary>
+        public IReadOnlyDictionary<Kostenkriterium, int> Vorgaben { get; init; } = new Dictionary<Kostenkriterium, int>();
 
         public Variantensuche? Suche { get; set; }
 

@@ -2,11 +2,13 @@
 // SPDX-FileCopyrightText: 2026 Peter Buchmann
 // SPDX-License-Identifier: GPL-3.0-only
 
+using AndiGenerator.Engine.Inseln;
+
 namespace AndiGenerator.Application;
 
 /// <summary>
 /// Welche Pläne der normale Modus zur Wahl stellt (Peter, 16.12.2026): Ein Plan, den ein anderer in allem erreicht (Pflicht
-/// nicht schlechter, Wünsche, Wechsel und Doppelbelastungen höchstens um die Toleranz schlechter), fällt weg – so bleiben nur
+/// nicht schlechter, Wünsche, Wechsel, 3-Tage-Abstand und 2 Spiele pro Woche je höchstens um die Toleranz schlechter), fällt weg – so bleiben nur
 /// Pläne, die sich wirklich unterscheiden. Erreichen sich zwei gegenseitig, bleibt der mit dem früheren <see cref="Schwerpunkt"/>.
 /// Hat ein Plan fast keine Verstöße mehr, ist er eindeutig der beste: Dann bleibt nur er.
 /// </summary>
@@ -28,7 +30,11 @@ public static class Planauswahl
         return a.Pflicht <= b.Pflicht
             && a.Wuensche <= b.Wuensche + Toleranz(b.Wuensche)
             && a.Wechsel <= b.Wechsel + Toleranz(b.Wechsel)
-            && a.Doppelbelastungen <= b.Doppelbelastungen + Toleranz(b.Doppelbelastungen);
+            && Je(a, Kostenkriterium.DreiTageAbstand) <= Je(b, Kostenkriterium.DreiTageAbstand) + Toleranz(Je(b, Kostenkriterium.DreiTageAbstand))
+            && Je(a, Kostenkriterium.ZweiSpieleProWoche) <= Je(b, Kostenkriterium.ZweiSpieleProWoche) + Toleranz(Je(b, Kostenkriterium.ZweiSpieleProWoche));
+
+        // 3-Tage-Abstand und 2 Spiele pro Woche getrennt (Peter, 18.12.2026: die Pläne drücken sie unterschiedlich stark).
+        static int Je(Planmerkmale m, Kostenkriterium k) => m.Anzahl.GetValueOrDefault(k);
     }
 
     /// <summary>Ob ein Plan fast keine Verstöße hat (dann ist er eindeutig der beste).</summary>

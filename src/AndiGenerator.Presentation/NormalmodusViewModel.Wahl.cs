@@ -148,7 +148,7 @@ public sealed partial class NormalmodusViewModel
         string aehnlich = (wahl?.WieBei ?? l.WieBei) is Schwerpunkt wie ? $"ähnlich wie „{Schwerpunkte.Name(Bleibender(st, wie))}“" : "ähnlich wie ein anderer";
         string zustand = (l.Zustand, laeuft) switch
         {
-            (Schwerpunktzustand.Wartet, true) when !st.GrundplanFertig => "startet, sobald der Grundplan steht (höchstens anderthalb Minuten)",
+            (Schwerpunktzustand.Wartet, true) when !st.GrundplanFertig => "wartet auf den Grundplan",
             (Schwerpunktzustand.Wartet, true) => "kommt dran, sobald ein anderer fertig ist",
             (Schwerpunktzustand.Wartet, false) => "nicht mehr dran gewesen",
             (Schwerpunktzustand.Rechnet or Schwerpunktzustand.Angehalten, true) when wahl is { Bleibt: false } => aehnlich + " – rechnet noch",

@@ -199,7 +199,7 @@ internal static class SchwerpunkteBefehl
     }
 
     private static string Kurz(Planmerkmale? m) =>
-        m is null ? "noch kein Plan" : string.Create(Deutsch, $"P {m.Pflicht} · W {m.Wuensche} · H/A {m.Wechsel} · D {m.Doppelbelastungen}");
+        m is null ? "noch kein Plan" : string.Create(Deutsch, $"P {m.Pflicht} · W {m.Wuensche} · H/A {m.Wechsel} · 3T {m.Anzahl.GetValueOrDefault(Kostenkriterium.DreiTageAbstand)} · 2W {m.Anzahl.GetValueOrDefault(Kostenkriterium.ZweiSpieleProWoche)}");
 
     private static void PlanSchreiben(string datei, IReadOnlyList<Spiel> plan)
     {

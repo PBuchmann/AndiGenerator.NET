@@ -37,6 +37,7 @@ public sealed class Ausgleich
     private readonly Dictionary<Kostenkriterium, int> fest = [];
     private readonly Dictionary<Kostenkriterium, double> jeVerstoss = [];
     private readonly Dictionary<Kostenkriterium, int> erreichteWerte = [];
+    private readonly Dictionary<Kostenkriterium, int> vorgaben = [];
     private Stufeneinteilung einteilung;
     private Dictionary<Kostenkriterium, int> grenzen = [];
     private Dictionary<Kostenkriterium, int> erreicht = [];
@@ -106,6 +107,24 @@ public sealed class Ausgleich
         {
             faktor[k] = faktor.GetValueOrDefault(k, 1) * 2;
             Neu();
+        }
+    }
+
+    /// <summary>
+    /// Feste weiche Grenzen, die immer gelten (Peter, 18.12.2026: in den Plänen zur Wahl werden 3-Tage-Abstand und 2 Spiele pro
+    /// Woche je Plan unterschiedlich stark gedrückt – „nur wenn gratis“ ist eine weiche Grenze 0). Der Ausgleich drückt diese
+    /// Kriterien nicht selbst, gibt die Grenzen aber mit seinen eigenen weiter, statt sie zu überschreiben.
+    /// </summary>
+    /// <param name="grenzen">Je Kriterium die Grenze.</param>
+    public void Vorgeben(IReadOnlyDictionary<Kostenkriterium, int> grenzen)
+    {
+        ArgumentNullException.ThrowIfNull(grenzen);
+        lock (sperre)
+        {
+            foreach ((Kostenkriterium k, int g) in grenzen)
+            {
+                vorgaben[k] = Math.Max(0, g);
+            }
         }
     }
 
@@ -305,6 +324,11 @@ public sealed class Ausgleich
             ergebnis[k] = Math.Max(0, Math.Min(hoechstens, aufStufe));
         }
 
+        foreach ((Kostenkriterium k, int g) in vorgaben)
+        {
+            ergebnis[k] = ergebnis.TryGetValue(k, out int eigene) ? Math.Min(eigene, g) : g;
+        }
+
         return ergebnis;
     }
 
@@ -318,7 +342,7 @@ public sealed class Ausgleich
     /// durch die Meldungen festgelegt (in allen Plänen der Verbandsoberliga gleich), nur ihre Kosten ändern sich.
     /// </summary>
     private IEnumerable<Kostenkriterium> Kandidaten() =>
-        einteilung.C.Concat(einteilung.B.Where(faktor.ContainsKey)).Where(k => Stufeneinteilung.HatAnzahl(k) && !Spieltagskriterium(k));
+        einteilung.C.Concat(einteilung.B.Where(faktor.ContainsKey)).Where(k => Stufeneinteilung.HatAnzahl(k) && !Spieltagskriterium(k) && !vorgaben.ContainsKey(k));
 
     private (Dictionary<Kostenkriterium, int> Anzahl, Dictionary<Kostenkriterium, double> Kosten) Zaehlen(IReadOnlyList<Spiel> plan)
     {
