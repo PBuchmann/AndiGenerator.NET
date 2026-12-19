@@ -644,6 +644,10 @@ public sealed class HauptfensterTests : IDisposable
         optionen.RundenplanungIndex = 1;
         Assert.Equal(1, optionen.RundenplanungIndex);
         Assert.NotEmpty(OptionenAnsichtViewModel.Rundenplanungen);
+        Assert.Equal(Verband.Standard, optionen.GewaehlterVerband);
+        Assert.Contains(Verband.Rttvr, OptionenAnsichtViewModel.Verbaende);
+        optionen.GewaehlterVerband = Verband.Rttvr;
+        Assert.Equal(Verband.Rttvr, hf.GewaehlterVerband);
 
         o.Antwort = false;
         await optionen.StandardCommand.ExecuteAsync(null);

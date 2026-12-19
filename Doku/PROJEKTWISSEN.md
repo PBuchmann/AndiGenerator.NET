@@ -146,6 +146,10 @@ Entscheidungen mit Begründung stehen ausführlich im [MIGRATIONSPLAN](MIGRATION
   eingeben** und **Meldungen dagegen prüfen**, dann **Verbandsprofile**; danach einstellbare Abstände (Hin-/Rückspiel in
   Tagen, Mindestabstand, Höchstpause, Serien), Sa+So, Koppeln verbieten, Mindestpause am selben Tag, Rundendaten
   verschieben. Meinl-Pläne lassen sich mit `andigen bewerten` direkt nach A · B · C einstufen.
+- **Später: HTTV-Planungsart „nur Wechsel“ (Peter, 19.12.2026):** Im HTTV gibt es eine weitere Planungsart, bei der nur die
+  Wechsel zwischen Mannschaften geplant werden: Es gibt nur „im Wechsel mit“ und „zusammen mit“, die Hallen werden nur bis zur
+  Belegungsgrenze beplant, und die XML-Datei enthält dafür eine andere Art von Wünschen. Vor der Umsetzung eine solche Datei
+  besorgen und ihr Format auswerten.
 - **Nach dem Umzug des Projektverzeichnisses** (aus OneDrive nach `C:\Users\peter\source\repos\AndiGenerator\`)
   teilweise angehen: die Punkte aus MIGRATIONSPLAN Abschnitt 10 (3–13, s. o.) und **HiGHS als Ergänzung der Suche**
   (Abschnitt 11, O7 neu): untere Schranke für Stufe A, Startplan aus HiGHS, gezielte Reparatur als Suchplatz – zuerst

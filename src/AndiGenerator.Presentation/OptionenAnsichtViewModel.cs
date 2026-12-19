@@ -19,6 +19,7 @@ public sealed class OptionenAnsichtViewModel : Document
 {
     private readonly HauptfensterViewModel hauptfenster;
     private bool laden;
+    private Verband verband;
     private bool freitag;
     private bool spielfreiAmPflichtspieltag;
     private int rundenplanung;
@@ -37,6 +38,7 @@ public sealed class OptionenAnsichtViewModel : Document
         ArgumentNullException.ThrowIfNull(hauptfenster);
         this.hauptfenster = hauptfenster;
         Id = "Einstellungen";
+        verband = hauptfenster.GewaehlterVerband;
         Title = "Einstellungen";
         CanClose = true;
         CanFloat = true;
@@ -50,6 +52,25 @@ public sealed class OptionenAnsichtViewModel : Document
         "Vor- und Rückrunde planen", "Halbrunde planen", "Nur Vorrunde planen", "Nur Rückrunde planen",
         "Coronarunde planen (nur die nicht gespielten Spiele der Rückrunde)",
     ];
+
+    /// <summary>Holt die Verbände zur Auswahl.</summary>
+    public static IReadOnlyList<Verband> Verbaende => Verband.Alle;
+
+    /// <summary>
+    /// Holt oder setzt den Verband der Staffeln (Peter, 19.12.2026). Die Wahl gilt für alle Staffeln und wird sofort in den
+    /// Programmeinstellungen gespeichert.
+    /// </summary>
+    public Verband GewaehlterVerband
+    {
+        get => verband;
+        set
+        {
+            if (value is not null && SetProperty(ref verband, value))
+            {
+                hauptfenster.VerbandWaehlen(value);
+            }
+        }
+    }
 
     /// <summary>Holt oder setzt einen Wert, der angibt, ob Freitagsspiele bei der 60-km-Regel zulässig sind.</summary>
     public bool FreitagZaehltZumWochenende

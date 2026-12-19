@@ -16,7 +16,11 @@ namespace AndiGenerator.Application;
 /// Versuch (Peter, 07.11.2026): Die untere Schranke merkt sich ihre Rechnungen, solange die Staffel offen ist, und rechnet neben
 /// Stufe A die Szenarien „A + Kriterium“; <c>false</c> = wie bisher (Zeile <c>versuch-szenarien=nein</c>).
 /// </param>
-public sealed record Programmeinstellungen(bool UpdatesSuchen, bool Expertenmodus = false, bool VersuchSzenarien = true)
+/// <param name="VerbandKennung">
+/// Der Verband der Staffeln (Peter, 19.12.2026: einmal gewählt und gespeichert, in den Einstellungen änderbar), als
+/// <see cref="Verband.Kennung"/>; aus ihm ergibt sich später die Einstufung der Kriterien.
+/// </param>
+public sealed record Programmeinstellungen(bool UpdatesSuchen, bool Expertenmodus = false, bool VersuchSzenarien = true, string VerbandKennung = Verband.StandardKennung)
 {
     /// <summary>Name der Datei im eigenen Ordner.</summary>
     public const string Dateiname = "programm-einstellungen.txt";
@@ -27,8 +31,13 @@ public sealed record Programmeinstellungen(bool UpdatesSuchen, bool Expertenmodu
 
     private const string SchluesselSzenarien = "versuch-szenarien";
 
+    private const string SchluesselVerband = "verband";
+
     /// <summary>Holt die Standardeinstellungen (Update-Suche an).</summary>
     public static Programmeinstellungen Standard { get; } = new(UpdatesSuchen: true);
+
+    /// <summary>Holt den gewählten Verband.</summary>
+    public Verband GewaehlterVerband => Verband.Finden(VerbandKennung);
 
     /// <summary>Liest die Einstellungen; fehlt die Datei oder ein Wert, gilt der Standard.</summary>
     /// <param name="basis">Der eigene Ordner.</param>
@@ -61,6 +70,11 @@ public sealed record Programmeinstellungen(bool UpdatesSuchen, bool Expertenmodu
             {
                 ergebnis = ergebnis with { VersuchSzenarien = teile[1] == "ja" };
             }
+
+            if (teile.Length == 2 && teile[0] == SchluesselVerband && Verband.Alle.Any(v => v.Kennung == teile[1]))
+            {
+                ergebnis = ergebnis with { VerbandKennung = teile[1] };
+            }
         }
 
         return ergebnis;
@@ -75,6 +89,6 @@ public sealed record Programmeinstellungen(bool UpdatesSuchen, bool Expertenmodu
         Directory.CreateDirectory(basis);
         File.WriteAllLines(
             Path.Combine(basis, Dateiname),
-            [SchluesselUpdates + "=" + (UpdatesSuchen ? "ja" : "nein"), SchluesselModus + "=" + (Expertenmodus ? "experte" : "normal"), SchluesselSzenarien + "=" + (VersuchSzenarien ? "ja" : "nein")]);
+            [SchluesselUpdates + "=" + (UpdatesSuchen ? "ja" : "nein"), SchluesselModus + "=" + (Expertenmodus ? "experte" : "normal"), SchluesselSzenarien + "=" + (VersuchSzenarien ? "ja" : "nein"), SchluesselVerband + "=" + VerbandKennung]);
     }
 }

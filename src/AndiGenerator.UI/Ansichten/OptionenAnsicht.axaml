@@ -63,6 +63,14 @@
       <WrapPanel Orientation="Horizontal">
         <Border Classes="karte bereich">
           <StackPanel Spacing="8">
+            <TextBlock Text="Verband" Classes="bereichstitel" />
+            <ComboBox HorizontalAlignment="Stretch" ItemsSource="{x:Static p:OptionenAnsichtViewModel.Verbaende}" SelectedItem="{Binding GewaehlterVerband}" />
+            <TextBlock Text="Die Regeln des Verbands bestimmen, welche Wünsche zählen. Die Wahl gilt für alle Staffeln." Classes="klein" FontSize="12" TextWrapping="Wrap" />
+          </StackPanel>
+        </Border>
+
+        <Border Classes="karte bereich">
+          <StackPanel Spacing="8">
             <TextBlock Text="Runden" Classes="bereichstitel" />
             <ComboBox HorizontalAlignment="Stretch" ItemsSource="{x:Static p:OptionenAnsichtViewModel.Rundenplanungen}" SelectedIndex="{Binding RundenplanungIndex}" IsEnabled="{Binding RundenplanungWaehlbar}" />
             <TextBlock Text="{Binding Rundenhinweis}" IsVisible="{Binding !RundenplanungWaehlbar}" TextWrapping="Wrap" MaxWidth="320" Classes="klein" />

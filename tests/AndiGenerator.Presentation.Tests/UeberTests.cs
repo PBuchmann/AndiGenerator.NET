@@ -76,6 +76,31 @@ public sealed class UeberTests
     }
 
     [Fact]
+    public void Verband_ist_standardmaessig_RTTVR_und_wird_mit_den_Programmeinstellungen_gespeichert()
+    {
+        string basis = Path.Combine(Path.GetTempPath(), "andigen-verband-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Assert.Equal(Verband.Rttvr, Programmeinstellungen.Laden(basis).GewaehlterVerband);
+
+            (Programmeinstellungen.Laden(basis) with { UpdatesSuchen = false }).Speichern(basis);
+            Assert.Contains("verband=rttvr", File.ReadAllLines(Path.Combine(basis, Programmeinstellungen.Dateiname)));
+
+            // Eine unbekannte Kennung gilt als Standard, die übrigen Einstellungen bleiben.
+            File.WriteAllLines(Path.Combine(basis, Programmeinstellungen.Dateiname), ["verband=unbekannt", "updates-suchen=nein"]);
+            Assert.Equal(Verband.Standard, Programmeinstellungen.Laden(basis).GewaehlterVerband);
+            Assert.False(Programmeinstellungen.Laden(basis).UpdatesSuchen);
+        }
+        finally
+        {
+            if (Directory.Exists(basis))
+            {
+                Directory.Delete(basis, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
     public async Task Hauptfenster_zeigt_Ueber()
     {
         var o = new TestOberflaeche();

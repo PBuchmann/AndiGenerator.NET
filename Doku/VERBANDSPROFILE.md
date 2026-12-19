@@ -1,0 +1,129 @@
+# Verbandsprofile – Kriterien je Verband
+
+Grundlage für die Einstufung der Kriterien je Verband (Peter, 19.12.2026). Quelle für BTTV, BaTTV, DTTB, HTTV und TTVWH ist die Anleitung „Der clickTT-Spielplangenerator („Meinl-Generator“)“, Stand 12. Juni 2024. Dort ist ein Kriterium mit den Verbänden in Klammern markiert, für die es gilt; ein Kriterium ohne Markierung gilt für alle. Beim Start des Meinl-Generators wird der Landesverband gewählt; damit setzt er Voreinstellungen und schaltet Funktionen ein oder aus. Den RTTVR kennt der Meinl-Generator nicht; seine Regeln stehen unten aus Peters Angaben.
+
+Die Einteilung in schwer und leicht ist die des Meinl-Generators. Ein Plan mit schweren Verletzungen ist dort für den Spielbetrieb ungeeignet, einer mit leichten verwendbar. Für unsere Einstufung entspricht schwer ungefähr A (bzw. Pflicht) und leicht B oder C; entschieden ist das noch nicht.
+
+## Schwere Verletzungen
+
+| Kriterium | Bedeutung | BTTV | BaTTV | DTTB | HTTV | TTVWH |
+|---|---|:-:|:-:|:-:|:-:|:-:|
+| Zu viele Spiele an einem Tag | Eine Mannschaft spielt mehr als einmal am Tag, ohne es als Heim- oder Auswärtskoppel gewünscht zu haben. Zählt auch, wenn die eingestellte Mindestpause zwischen Heim- und Auswärtsspiel unterschritten ist. | x | x | x | x | x |
+| Fehlende Pflichtspiele | Eine Mannschaft hat kein Spiel an einem Pflichtspieltag oder zu wenige Spiele in einem Monat. Bei ungerader Mannschaftszahl darf höchstens eine Mannschaft spielfrei sein. | | x | x | x | |
+| Ungleiche Spielzahl Vor-/Rückrunde | Eine Mannschaft hat in der Vorrunde mehr oder weniger Spiele als in der Rückrunde. | x | x | x | x | x |
+| Gegner zweimal pro Runde | Zwei Mannschaften spielen in einer Runde mehr als einmal gegeneinander (in der Doppelrunde mehr als zweimal). | x | x | x | x | x |
+| Zu viele gleichzeitige Heimspiele | Die Mannschaften eines Vereins haben gleichzeitig mehr Heimspiele, als die Halle zulässt. | x | x | | x | |
+| Fehlende Heimkoppelspiele | Ein unbedingter Heimkoppelwunsch ist nicht erfüllt. | x | | x | | x |
+| Zusammen/im Wechsel mit nicht erfüllt | Ein Wunsch „zusammen mit“ oder „im Wechsel mit“ (bei uns Nachbarmannschaften) ist nicht erfüllt. Lässt sich in den Einstellungen zur leichten Verletzung herabstufen. | | x | | x | |
+
+## Leichte Verletzungen
+
+| Kriterium | Bedeutung | BTTV | BaTTV | DTTB | HTTV | TTVWH |
+|---|---|:-:|:-:|:-:|:-:|:-:|
+| Unerwünschte Doppelspieltage | Eine Mannschaft spielt am selben Wochenende Samstag und Sonntag. | | | | | x |
+| Verwendete Ausweichspieltage | Eine Mannschaft spielt an einem ihrer Ausweichspieltage. | x | x | x | x | x |
+| Nicht erfüllte Auswärtskoppelwünsche | Ein Auswärtskoppelwunsch ist nicht erfüllt. | x | | x | | x |
+| Unausgeglichene Heimspielanzahl | Eine Mannschaft hat in der Hinrunde mehr oder weniger Heimspiele als in der Rückrunde. Über dem eingestellten Wert schwere Verletzung (0: gleich bzw. 5:4 bei ungerader Zahl, 2: höchstens zwei Unterschied). | x | x | x | x | x |
+| Fehlende optionale Heimkoppelspiele | Ein optionaler Heimkoppelwunsch ist nicht erfüllt. | x | | x | | x |
+| Hin- und Rückspiel zu eng | Zwischen Hin- und Rückspiel zweier Mannschaften liegen weniger als 90 Tage. | x | x | x | x | x |
+| Schwestermannschaft spielt gleichzeitig | Zwei Mannschaften eines Vereins in derselben Staffel spielen am selben Tag (bei drei Mannschaften dürfen die erste und dritte). | x | x | | x | |
+| Dicht gedrängte Spiele | Zwischen zwei Spielen einer Mannschaft liegen weniger als die eingestellten Tage (Standard 5) oder kein Wochenende. | x | x | x | x | x |
+| Zu lange Spielpausen | Zwischen zwei Spielen einer Mannschaft liegen mehr als die eingestellten Tage (Standard 14). | x | x | x | x | x |
+| Keine Heim-/Auswärtsabwechslung | Eine Mannschaft spielt nicht abwechselnd heim und auswärts. Bei der Einstellung „maximal 2“ zählen ...HAAH... als leicht, ...HAAAH... als schwer. | x | x | x | x | x |
+| Kein kompletter letzter Spieltag | Mehr als eine Mannschaft ist einen Spieltag früher fertig. | x | x | x | x | x |
+| Gerechtigkeitsstrafe | Je niedriger, desto gleichmäßiger sind die Verletzungen auf die Mannschaften verteilt. | x | x | x | x | x |
+
+## Einstellungen mit Verbandsbezug
+
+- **Vorhandene Spieltermine anderer Ligen ignorieren:** nur BTTV.
+- **Jugendligen:** im BTTV werden Vor- und Rückrunde getrennt geplant (Kurzsaison September–Dezember bzw. Januar–April, bei wenigen Mannschaften als Doppelrunde; Saisonmitte voreingestellt 15.10. bis 15.03.).
+- **Ohne Verbandsangabe, für alle:** Gewichtung der Kriterien per Regler, Koppelspiele verbieten trotz Wünschen, Mindestpause zwischen Heim- und Auswärtsspiel, Beginn und Ende der Runden, 60-km-Regel (einzelne Vereinsangaben außer Kraft setzen, was als Wochenende zählt), Mindestzahl Spiele je Monat bzw. Zweimonatsblock.
+- Laut Anleitung hängen die verfügbaren erweiterten Einstellungen vom Verband ab; welche genau, sagt sie nicht.
+
+## RTTVR (Rheinland/Rheinhessen)
+
+Nicht im Meinl-Generator; Peters Angaben:
+
+- Der letzte Spieltag der Rückrunde ist Pflichtspieltag (in der click-TT-Datei als `mandatoryDay`).
+- Keine Mindestzahl Spiele pro Monat.
+- Der Wechsel mit den Nachbarmannschaften ist wichtig.
+
+Offen: Einstufung der Nachbarmannschaften (A oder B), ob Ungleich H/A Pflicht ist und welche der Lücken (Sperrtermine, Ungleich H/A, Spielrhythmus) für die Vereine ein echtes Problem ist.
+
+## Planung: Was ein Verbandsprofil festlegen muss
+
+Stand 19.12.2026, noch nicht umgesetzt. Ein Verbandsprofil ist eine Voreinstellung; die Staffel kann sie wie bisher überstimmen (Expertenmodus). Es besteht aus drei Teilen:
+
+1. **Einstufung je Kriterium:** A, B, C oder **aus** (neu). „Aus“ braucht es, weil Meinl manche Kriterien in einzelnen Verbänden gar nicht kennt (z. B. Heimkoppel im BaTTV und HTTV). Bisher gibt es nur A, B und C; „aus“ wäre C mit Gewicht 0 und ohne Anzeige.
+2. **Reihenfolge** innerhalb der Stufen wie bei der `Stufeneinteilung`.
+3. **Parameter** der Kriterien (unten), die bisher fest im Code stehen oder fehlen.
+
+### Zuordnung Meinl → AndiGenerator.NET
+
+| Meinl | bei uns | Stand |
+|---|---|---|
+| Zu viele Spiele an einem Tag | Gültigkeit des Plans (zwei Spiele am Tag nur als Koppel, Mindestabstand 3:30 h) | vorhanden, immer Pflicht |
+| Ungleiche Spielzahl Vor-/Rückrunde, Gegner zweimal pro Runde | Aufbau des Plans (jede Paarung einmal je Runde) | vorhanden, kann nicht verletzt werden |
+| Fehlende Pflichtspiele | `Pflichtspieltage` | vorhanden |
+| Zu viele gleichzeitige Heimspiele | `Hallenbelegung` | vorhanden |
+| Fehlende Heimkoppelspiele (unbedingt) | `Heimkoppel` | vorhanden |
+| Fehlende optionale Heimkoppelspiele | `HeimkoppelWennMoeglich` | vorhanden |
+| Nicht erfüllte Auswärtskoppelwünsche | `Auswaertskoppel` | vorhanden |
+| Zusammen mit | `GleicheHeimtermine` (synchrone Heimspiele) | vorhanden |
+| Im Wechsel mit | – | nicht geplant |
+| Schwestermannschaft spielt gleichzeitig | `ParalleleSpiele` | vorhanden; Meinl erlaubt 1. und 3. am selben Tag, wir zählen nur direkte Nachbarn – passt |
+| Verwendete Ausweichspieltage | `Ausweichtermine` | vorhanden |
+| Unausgeglichene Heimspielanzahl | `UngleichHeimAuswaerts` | vorhanden; es gilt unsere Regel ohne Toleranz (Peter, 19.12.2026) |
+| Keine Heim-/Auswärtsabwechslung | `WechselFenster`, `WechselSerie` | vorhanden |
+| Dicht gedrängte Spiele | `DreiTageAbstand`, `ZweiSpieleProWoche` | teilweise: fester Abstand 3 Tage statt einstellbar (Meinl 5), „kein Wochenende dazwischen“ fehlt |
+| Unerwünschte Doppelspieltage Sa+So | `DreiTageAbstand` zählt Sa+So mit | teilweise; ob Meinl dafür `noDoubleDays` der Mannschaft auswertet, ist offen (wir lesen es nur für Heimkoppel) |
+| Zu lange Spielpausen | `Spielverteilung` | vorhanden (Peter, 19.12.2026: kein eigenes Kriterium) |
+| Hin- und Rückspiel zu eng (< 90 Tage) | `AbstandHeimAuswaerts` | vorhanden (Peter, 19.12.2026: kein eigenes Kriterium) |
+| Kein kompletter letzter Spieltag | `LetzterSpieltagLaenge`, `LetzterSpieltagUeberlappung` | vorhanden (nur Kosten) |
+| Gerechtigkeitsstrafe | – (Gewichte je Mannschaft) | nicht geplant |
+| – | `Sperrtermine`, `SperrtermineViele`, `SechzigKilometerRegel`, `Setzliste`, `Spielverteilung`, `VereinsinterneSpieleAmAnfang`, Spieltaglänge/-überlappung | nur bei uns (Sperrtermine sind bei Meinl fest, ohne eigene Zeile) |
+
+### Parameter, die ein Profil setzen muss
+
+| Parameter | Meinl-Standard | heute bei uns | RTTVR |
+|---|---|---|---|
+| Mindestabstand zweier Spiele in Tagen (dicht gedrängt) | 5 | fest 3 (`DreiTageAbstand`) | offen |
+| Zwischen zwei Spielen ein Wochenende | ja | nein | offen |
+| Längste Heim- oder Auswärtsserie ohne schwere Verletzung | 2 | Wechselregel streng/Fenster | wie heute |
+| Mindestspiele je Monat bzw. Zweimonatsblock | je Staffel | aus den `mandatoryGameDays` | keine |
+| Pflichtspieltag | aus click-TT | aus click-TT (`mandatoryDay`) | letzter Spieltag der Rückrunde |
+| Termine anderer Ligen bei der Hallenbelegung beachten | ja (BTTV abschaltbar) | ja | ja |
+| „Im Wechsel/zusammen mit“ als Pflicht oder Wunsch | Pflicht (BaTTV, HTTV), abschaltbar | Wunsch | offen |
+
+### Vorschlag der Einstufung je Verband
+
+Aus der Meinl-Einteilung abgeleitet (schwer → A, leicht → B oder C, nicht markiert → aus); RTTVR ist die heutige Standardeinteilung. Zum Besprechen, nicht entschieden.
+
+| Kriterium | RTTVR | BTTV | BaTTV | DTTB | HTTV | TTVWH |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|
+| Pflichtspieltage | A | aus | A | A | A | aus |
+| Hallenbelegung | A | A | A | C | A | C |
+| Heimkoppel (unbedingt) | B | A | aus | A | aus | A |
+| Heimkoppel wenn möglich | C | B | aus | B | aus | B |
+| Auswärtskoppel | A | B | aus | B | aus | B |
+| Gleiche Heimtermine / im Wechsel mit | C | aus | A | aus | A | aus |
+| Parallele Spiele | B | B | B | aus | B | aus |
+| Sperrtermine (wenige / viele) | A / B | A / B | A / B | A / B | A / B | A / B |
+| Ausweichtermine | B | B | B | B | B | B |
+| Ungleich H/A | C | B | B | B | B | B |
+| Heim-/Auswärtswechsel | C | C | C | C | C | C |
+| Dicht gedrängt (Mindestabstand) | C | C | C | C | C | C |
+| Doppelspieltag Sa+So | C | C | C | C | C | B |
+| Spielverteilung (auch zu lange Pausen) | C | C | C | C | C | C |
+| Abstand H/A (auch Hin-/Rückspiel zu eng) | C | C | C | C | C | C |
+| Letzter Spieltag komplett | C | C | C | C | C | C |
+
+Anmerkungen: Sperrtermine stehen bei Meinl nicht als Zeile; dort sind sie fest (deshalb überall wie heute). „Hallenbelegung aus“ bei DTTB und TTVWH heißt nur, dass Meinl sie dort nicht prüft – da click-TT die Hallen trotzdem liefert, könnte man sie auch dort in A lassen.
+
+## Entscheidung: keine neuen Kriterien
+
+Peter, 19.12.2026: Wir brauchen keine weiteren Kriterien. Zu lange Spielpausen deckt die `Spielverteilung` ab, Hin- und Rückspiel zu eng der `AbstandHeimAuswaerts`. Das gilt für alle Verbände: Wo Meinl zu lange Pausen oder zu enge Hin- und Rückspiele zählt, zählen im Profil dieses Verbands unsere Kriterien `Spielverteilung` bzw. `AbstandHeimAuswaerts` (Peter, 19.12.2026). Gerechtigkeit und „im Wechsel mit“ kommen nicht als Kriterien dazu. Ein Profil setzt nur Stufen, Reihenfolge und die Parameter oben (Mindestabstand und Wochenende bei dicht gedrängten Spielen, Mindestspiele je Monat, Pflicht oder Wunsch bei „zusammen mit“).
+
+## ToDo
+
+- **Später: HTTV-Planungsart „nur Wechsel“ (Peter, 19.12.2026):** Im HTTV gibt es eine weitere Planungsart, bei der nur die Wechsel zwischen Mannschaften geplant werden: Es gibt nur „im Wechsel mit“ und „zusammen mit“, die Hallen werden nur bis zur Belegungsgrenze beplant, und die XML-Datei enthält dafür eine andere Art von Wünschen. Vor der Umsetzung eine solche Datei besorgen und ihr Format auswerten.
