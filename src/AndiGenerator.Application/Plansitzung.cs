@@ -36,7 +36,7 @@ public sealed class Plansitzung
     private readonly DatenKnoten stand;
     private readonly Lock importSperre = new();
     private (DateTime Geaendert, DatenKnoten Knoten)? import;
-    private bool standardKriterienstufen;
+    private string? sitzungsKriterienstufen;
 
     private Plansitzung(string pfad, DatenKnoten stand, bool istClickTt, bool ersterStart, string basisordner, string? uebernahmeAus, bool nurImSpeicher = false)
     {
@@ -300,7 +300,7 @@ public sealed class Plansitzung
         }
 
         stand.Zuweisen(bearbeitung.Arbeitsstand);
-        Staffel = standardKriterienstufen ? neu with { Kriterienstufen = string.Empty } : neu;
+        Staffel = sitzungsKriterienstufen is { } nurHier ? neu with { Kriterienstufen = nurHier } : neu;
     }
 
     /// <summary>
@@ -313,7 +313,7 @@ public sealed class Plansitzung
     public void KriterienstufenSpeichern(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
-        standardKriterienstufen = false;
+        sitzungsKriterienstufen = null;
         Datenbearbeitung bearbeitung = DatenBearbeiten();
         bearbeitung.Arbeitsstand.Setzen(StaffelAbbildung.KriterienAttribut, text);
         DatenUebernehmen(bearbeitung);
@@ -337,10 +337,18 @@ public sealed class Plansitzung
     /// Rechnet in dieser Sitzung mit der Standard-Einteilung der Kriterien, ohne die gespeicherte zu überschreiben (wie
     /// <see cref="StandardoptionenFuerDieseSitzung"/>). Ändert der Staffelleiter die Einteilung, gilt und speichert er seine.
     /// </summary>
-    public void StandardKriterienstufenFuerDieseSitzung()
+    public void StandardKriterienstufenFuerDieseSitzung() => KriterienstufenFuerDieseSitzung(string.Empty);
+
+    /// <summary>
+    /// Rechnet in dieser Sitzung mit einer vorgegebenen Einteilung der Kriterien (Peter, 20.12.2026: die des Verbands), ohne die
+    /// gespeicherte zu überschreiben. Ändert der Staffelleiter die Einteilung, gilt und speichert er seine.
+    /// </summary>
+    /// <param name="text">Die Einteilung als Text (<c>Stufeneinteilung.Text</c>); leer für den Standard.</param>
+    public void KriterienstufenFuerDieseSitzung(string text)
     {
-        standardKriterienstufen = true;
-        Staffel = Staffel with { Kriterienstufen = string.Empty };
+        ArgumentNullException.ThrowIfNull(text);
+        sitzungsKriterienstufen = text;
+        Staffel = Staffel with { Kriterienstufen = text };
     }
 
     /// <summary>Übernimmt neue Optionen und speichert sie im Staffelordner.</summary>

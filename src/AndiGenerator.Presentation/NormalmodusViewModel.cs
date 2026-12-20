@@ -387,7 +387,11 @@ public sealed partial class NormalmodusViewModel : ObservableObject, IDisposable
         suche = null;
     }
 
-    /// <summary>Nach dem Öffnen einer Staffel: im normalen Modus sofort planen (ohne Einrichtung), sonst die erste Seite.</summary>
+    /// <summary>
+    /// Nach dem Öffnen einer Staffel (Peter, 19.12.2026; bis dahin startete die Planung sofort): Es geht immer zuerst durch die
+    /// Einrichtung (im normalen Modus gibt es sie immer), danach wird geplant. Nur bei einer <see cref="Hinderung"/> bleibt die
+    /// erste Seite mit den Dateien und der Prüfung.
+    /// </summary>
     /// <param name="mannschaftsmeldung">Die mit geöffnete Mannschaftsmeldung (CSV), oder <c>null</c>.</param>
     /// <param name="terminwuensche">Der mit geöffnete Bericht „Terminwünsche“ (PDF), oder <c>null</c>.</param>
     /// <param name="hinweise">Hinweise zu Dateien, die nicht passten.</param>
@@ -401,9 +405,10 @@ public sealed partial class NormalmodusViewModel : ObservableObject, IDisposable
         geoeffnet = (mannschaftsmeldung, terminwuensche, hinweise);
         StartAufbauen();
         Seite = Normalseite.Start;
-        if (hauptfenster.IstNormal && !HatHinderung)
+        if (hauptfenster.IstNormal && hauptfenster.ZeigtEinrichtung && !HatHinderung)
         {
-            _ = PlanungStartenAsync();
+            einstellungenOffen = true;
+            EinrichtungAnzeigen = true;
         }
     }
 

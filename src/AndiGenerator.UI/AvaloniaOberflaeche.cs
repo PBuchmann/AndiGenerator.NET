@@ -146,6 +146,9 @@ public sealed class AvaloniaOberflaeche(Window fenster) : IOberflaeche
     public Task UeberAnzeigenAsync(UeberViewModel ueber) => Zeigen<object?>(new Ueberdialog(ueber));
 
     /// <inheritdoc/>
+    public Task VerbandWaehlenAsync(VerbandswahlViewModel wahl) => Zeigen<object?>(new Verbandsdialog(wahl));
+
+    /// <inheritdoc/>
     public Task MeldenAsync(string titel, string text) =>
         Zeigen<bool>(new Dialogfenster(titel, text, eingabe: null, mitAbbrechen: false));
 

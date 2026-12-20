@@ -1115,6 +1115,10 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
         return a.Count == b.Count && a.Select(Schluessel).Order(StringComparer.Ordinal).SequenceEqual(b.Select(Schluessel).Order(StringComparer.Ordinal), StringComparer.Ordinal);
     }
 
+    /// <summary>Der Text für die Sitzung: leer, wenn es die Standardeinteilung ist.</summary>
+    private static string Sitzungstext(Stufeneinteilung einteilung) =>
+        einteilung.Text() == Stufeneinteilung.Standard.Vervollstaendigt().Text() ? string.Empty : einteilung.Text();
+
     /// <summary>Die Einteilung als Aufzählung für die Einrichtung: je Stufe eine Überschrift, darunter die Kriterien mit Nummer.</summary>
     private static List<string> Einteilungszeilen(Stufeneinteilung einteilung)
     {
@@ -1598,7 +1602,10 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
 
         schritte.Add(zusatzschritt);
 
-        IReadOnlyList<string> abweichungen = neu.AbweichungenVomStandard();
+        // Im normalen Modus nur, was die Planung dort braucht (Peter, 19.12.2026): Daten aus click-TT, Runde und Kompaktspieltage;
+        // gespeicherte Einstellungen, Kriterienreihenfolge und Erststart-Hinweise gehören zum Expertenmodus.
+        bool experte = IstExperte;
+        IReadOnlyList<string> abweichungen = experte ? neu.AbweichungenVomStandard() : [];
         if (abweichungen.Count > 0)
         {
             schritte.Add(new Einrichtungsschritt(
@@ -1612,22 +1619,12 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
                 ]));
         }
 
-        // Eigene Einteilung der Kriterien für den Automodus (Qualitätsansicht): wie die gespeicherten Einstellungen zur Wahl.
-        Einrichtungsschritt? stufenschritt = null;
-        if (!string.IsNullOrWhiteSpace(neu.Staffel.Kriterienstufen)
-            && Stufeneinteilung.Lesen(neu.Staffel.Kriterienstufen) is Stufeneinteilung gespeichert
-            && gespeichert.Text() != Stufeneinteilung.Standard.Text())
+        Einrichtungsschritt stufenschritt = KriterienschrittErstellen(neu, schritte.Count + 1, experte);
+        schritte.Add(stufenschritt);
+        Einrichtungsschritt? mindestschritt = MindestspielschrittErstellen(neu, schritte.Count + 1);
+        if (mindestschritt is not null)
         {
-            stufenschritt = new Einrichtungsschritt(
-                schritte.Count + 1,
-                "Gespeicherte Kriterienreihenfolge",
-                "Bei der letzten Verwendung wurde zu dieser Staffel folgende Einteilung der Kriterien hinterlegt. Nach ihr richtet sich der Automodus:",
-                Einteilungszeilen(gespeichert),
-                [
-                    new Einrichtungsoption("Diese Reihenfolge verwenden", "wie bei der letzten Verwendung"),
-                    new Einrichtungsoption("Standardreihenfolge verwenden", "nur für diese Sitzung; die gespeicherte bleibt erhalten"),
-                ]);
-            schritte.Add(stufenschritt);
+            schritte.Add(mindestschritt);
         }
 
         Rundenvorschlag vorschlag = neu.RundeVorschlagen(DateOnly.FromDateTime(DateTime.Today));
@@ -1644,20 +1641,21 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
             schritte.Add(kompaktschritt);
         }
 
-        if (neu.ErsterStart)
+        if (experte && neu.ErsterStart)
         {
             int bisher = schritte.Count;
             schritte.AddRange(neu.Erststarthinweise().Select((h, i) => new Einrichtungsschritt(bisher + i + 1, h)));
         }
 
-        return schritte.TrueForAll(s => s.Zustand == Schrittzustand.Erledigt)
+        // Im normalen Modus immer (Peter, 19.12.2026): Die Grundeinstellungen stehen stets zur Verfügung, erledigte Punkte mit Haken.
+        return experte && schritte.TrueForAll(s => s.Zustand == Schrittzustand.Erledigt)
             ? null
             : new EinrichtungViewModel(
                 neu.Staffel.Name + " einrichten",
                 schritte,
                 schritt => ReferenceEquals(schritt, kompaktschritt)
                     ? KompaktschrittUebernehmenAsync(neu, schritt)
-                    : EinrichtungsschrittUebernehmenAsync(neu, schritt, stufenschritt, rundenschritt, vorschlag),
+                    : EinrichtungsschrittUebernehmenAsync(neu, schritt, stufenschritt, mindestschritt, rundenschritt, vorschlag),
                 schritt => ReferenceEquals(schritt, zusatzschritt) ? ZusatzseiteErzeugen(neu) : SeiteErzeugen(neu, schritt),
                 EinrichtungAbschliessen,
                 SchliessenAsync);
@@ -1688,17 +1686,23 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
         return new DatenDialogViewModel(bearbeitung, [seite]);
     }
 
-    /// <summary>Übernimmt einen Punkt der Einrichtung: Kriterienreihenfolge, Rundenplanung (mit Vorschlag) oder einen anderen Punkt.</summary>
+    /// <summary>Übernimmt einen Punkt der Einrichtung: Kriterien, Mindestspiele, Rundenplanung (mit Vorschlag) oder einen anderen Punkt.</summary>
     private Task<bool> EinrichtungsschrittUebernehmenAsync(
         Plansitzung s,
         Einrichtungsschritt schritt,
         Einrichtungsschritt? stufenschritt,
+        Einrichtungsschritt? mindestschritt,
         Einrichtungsschritt? rundenschritt,
         Rundenvorschlag vorschlag)
     {
         if (ReferenceEquals(schritt, stufenschritt))
         {
             return Task.FromResult(KriterienschrittUebernehmen(s, schritt));
+        }
+
+        if (ReferenceEquals(schritt, mindestschritt))
+        {
+            return MindestspieleUebernehmenAsync(s, schritt);
         }
 
         return SchrittUebernehmenAsync(s, schritt, ReferenceEquals(schritt, rundenschritt) ? vorschlag : Rundenvorschlag.Keiner);
@@ -1712,14 +1716,133 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
             return false;
         }
 
-        if (schritt.Auswahl == 1)
+        // Zwei Optionen nur bei einer gespeicherten eigenen Einteilung: die zweite ist die des Verbands, nur für diese Sitzung.
+        if (schritt.Optionen.Count > 1 && schritt.Auswahl == 1)
         {
-            s.StandardKriterienstufenFuerDieseSitzung();
+            s.KriterienstufenFuerDieseSitzung(Sitzungstext(VerbandsEinteilung(s.Staffel)));
             AlleAnsichtenAktualisieren();
         }
 
         return true;
     }
+
+    /// <summary>
+    /// Der Punkt „Kriterien“ der Einrichtung (Peter, 20.12.2026): die Einteilung in A, B und C nach dem Verband zum Sichten und
+    /// Bestätigen. Ohne gespeicherte eigene Einteilung gilt die des Verbands gleich für diese Sitzung (sie ist der Vorschlag);
+    /// mit einer gespeicherten, die abweicht, stehen beide zur Wahl. Im normalen Modus ist der Punkt immer offen, im
+    /// Expertenmodus nur, wenn die Einteilung vom Standard oder vom Verband abweicht.
+    /// </summary>
+    private Einrichtungsschritt KriterienschrittErstellen(Plansitzung neu, int nummer, bool experte)
+    {
+        Verband verband = GewaehlterVerband;
+        Stufeneinteilung profil = VerbandsEinteilung(neu.Staffel);
+        string verbandText = "Einteilung des Verbands " + verband.Name;
+        if (experte
+            && !string.IsNullOrWhiteSpace(neu.Staffel.Kriterienstufen)
+            && Stufeneinteilung.Lesen(neu.Staffel.Kriterienstufen) is Stufeneinteilung gespeichert
+            && gespeichert.Vervollstaendigt().Text() != profil.Text())
+        {
+            return new Einrichtungsschritt(
+                nummer,
+                "Kriterien",
+                "Zu dieser Staffel ist eine eigene Einteilung der Kriterien gespeichert; nach ihr richtet sich der Automodus. Sie weicht von der des Verbands " + verband.Name + " ab:",
+                Einteilungszeilen(gespeichert),
+                [
+                    new Einrichtungsoption("Diese Einteilung verwenden", "wie bei der letzten Verwendung"),
+                    new Einrichtungsoption(verbandText + " verwenden", "nur für diese Sitzung; die gespeicherte bleibt erhalten"),
+                ]);
+        }
+
+        bool abweichend = profil.Text() != Stufeneinteilung.FuerStaffel(neu.Staffel).Text();
+        if (abweichend)
+        {
+            neu.KriterienstufenFuerDieseSitzung(Sitzungstext(profil));
+        }
+
+        var schritt = new Einrichtungsschritt(
+            nummer,
+            "Kriterien",
+            "So teilt das Programm die Kriterien für den Verband " + verband.Name + " ein: A muss eingehalten werden, B sind die Wünsche der Vereine, C der Feinschliff. Ändern lässt sich der Verband in den Einstellungen.",
+            Einteilungszeilen(profil),
+            [new Einrichtungsoption("Diese Einteilung verwenden", verbandText)]);
+        if (experte && !abweichend && profil.Text() == Stufeneinteilung.Standard.Vervollstaendigt().Text())
+        {
+            schritt.Zustand = Schrittzustand.Erledigt;
+        }
+
+        return schritt;
+    }
+
+    /// <summary>
+    /// Der Punkt „Mindestspiele“ der Einrichtung (Peter, 20.12.2026): die Mindestzahl an Spielen je Monat bzw. Zweimonatsblock
+    /// des Verbands als Pflichtspielzeiten; vorgewählt, damit sie auch beim Abschließen gelten. Schon eingetragen: erledigt.
+    /// Ohne Mindestspiele im Verband oder ohne Saisondaten gibt es den Punkt nicht.
+    /// </summary>
+    private Einrichtungsschritt? MindestspielschrittErstellen(Plansitzung neu, int nummer)
+    {
+        if (neu.Staffel.Beginn is not DateOnly beginn || neu.Staffel.Ende is not DateOnly ende)
+        {
+            return null;
+        }
+
+        Verband verband = GewaehlterVerband;
+        IReadOnlyList<Pflichtspielzeit> zeiten = Verbandsprofil.Mindestspielzeiten(verband, beginn, ende);
+        if (zeiten.Count == 0)
+        {
+            return null;
+        }
+
+        IReadOnlyList<Pflichtspielzeit> vorhanden = neu.DatenBearbeiten().Pflichtspielzeiten();
+        var schritt = new Einrichtungsschritt(
+            nummer,
+            "Mindestspiele",
+            "Der Verband " + verband.Name + " verlangt je Mannschaft eine Mindestzahl an Spielen je Zeitraum. Das Programm trägt sie als Pflichtspielzeiten ein (Kriterium Pflichtspieltage); vorhandene Pflichtspielzeiten bleiben:",
+            zeiten.Select(z => string.Create(Deutsch, $"{z.Bezeichnung}: mindestens {z.Anzahl} {(z.Anzahl == 1 ? "Spiel" : "Spiele")}")).ToList(),
+            [
+                new Einrichtungsoption("Mindestspiele eintragen", "als Pflichtspielzeiten"),
+                new Einrichtungsoption("Nicht eintragen", "nur die Pflichtspielzeiten aus click-TT"),
+            ]);
+        if (zeiten.All(z => vorhanden.Any(v => v.Von == z.Von && v.Bis == z.Bis)))
+        {
+            schritt.Zustand = Schrittzustand.Erledigt;
+        }
+        else
+        {
+            schritt.Vorwaehlen(0);
+        }
+
+        return schritt;
+    }
+
+    /// <summary>Einrichtung: die Mindestspiele des Verbands als Pflichtspielzeiten eintragen (gleiche Zeiträume nicht doppelt).</summary>
+    private async Task<bool> MindestspieleUebernehmenAsync(Plansitzung s, Einrichtungsschritt schritt)
+    {
+        if (!ReferenceEquals(s, sitzung))
+        {
+            return false;
+        }
+
+        if (schritt.Auswahl != 0 || s.Staffel.Beginn is not DateOnly beginn || s.Staffel.Ende is not DateOnly ende)
+        {
+            return true;
+        }
+
+        Datenbearbeitung bearbeitung = s.DatenBearbeiten();
+        List<Pflichtspielzeit> alle = [.. bearbeitung.Pflichtspielzeiten()];
+        alle.AddRange(Verbandsprofil.Mindestspielzeiten(GewaehlterVerband, beginn, ende).Where(z => !alle.Exists(v => v.Von == z.Von && v.Bis == z.Bis)).ToList());
+        bearbeitung.PflichtspielzeitenSpeichern(alle);
+        if (!await UebernehmenAsync(s, bearbeitung))
+        {
+            return false;
+        }
+
+        NachAenderung(s);
+        return true;
+    }
+
+    /// <summary>Die Einteilung des gewählten Verbands, mit der Wechselregel der Staffel.</summary>
+    private Stufeneinteilung VerbandsEinteilung(Staffel staffel) =>
+        (Verbandsprofil.Einteilung(GewaehlterVerband) with { Wechsel = Stufeneinteilung.FuerStaffel(staffel).Wechsel }).Vervollstaendigt();
 
     /// <summary>
     /// Übernimmt einen Punkt der Einrichtung (Original: „Ja“ bzw. OK im jeweiligen Dialog). <paramref name="vorschlag"/> ist

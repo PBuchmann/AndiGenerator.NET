@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 using AndiGenerator.Application;
+using AndiGenerator.Engine.Inseln;
 
 namespace AndiGenerator.Presentation.Tests;
 
@@ -83,12 +84,20 @@ public sealed class UeberTests
         {
             Assert.Equal(Verband.Rttvr, Programmeinstellungen.Laden(basis).GewaehlterVerband);
 
+            Assert.False(Programmeinstellungen.Laden(basis).VerbandFestgelegt);
+
+            // Ohne Wahl wird kein Verband gespeichert (dann fragt das Programm beim nächsten Start), mit Wahl schon.
             (Programmeinstellungen.Laden(basis) with { UpdatesSuchen = false }).Speichern(basis);
+            Assert.DoesNotContain(File.ReadAllLines(Path.Combine(basis, Programmeinstellungen.Dateiname)), z => z.StartsWith("verband=", StringComparison.Ordinal));
+            Assert.False(Programmeinstellungen.Laden(basis).VerbandFestgelegt);
+            (Programmeinstellungen.Laden(basis) with { VerbandKennung = Verband.Rttvr.Kennung }).Speichern(basis);
             Assert.Contains("verband=rttvr", File.ReadAllLines(Path.Combine(basis, Programmeinstellungen.Dateiname)));
+            Assert.True(Programmeinstellungen.Laden(basis).VerbandFestgelegt);
 
             // Eine unbekannte Kennung gilt als Standard, die übrigen Einstellungen bleiben.
             File.WriteAllLines(Path.Combine(basis, Programmeinstellungen.Dateiname), ["verband=unbekannt", "updates-suchen=nein"]);
             Assert.Equal(Verband.Standard, Programmeinstellungen.Laden(basis).GewaehlterVerband);
+            Assert.False(Programmeinstellungen.Laden(basis).VerbandFestgelegt);
             Assert.False(Programmeinstellungen.Laden(basis).UpdatesSuchen);
         }
         finally
@@ -98,6 +107,83 @@ public sealed class UeberTests
                 Directory.Delete(basis, recursive: true);
             }
         }
+    }
+
+    [Fact]
+    public async Task Verband_wird_beim_ersten_Start_einmal_gefragt()
+    {
+        var o = new TestOberflaeche { VerbandZumWaehlen = Verband.Alle[^1] };
+        string basis = Path.Combine(Path.GetTempPath(), "andigen-verbandswahl-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            using (var hf = new HauptfensterViewModel(o, () => throw new InvalidOperationException("Keine Fenster im Test"), basis, null))
+            {
+                await hf.VerbandBeimErstenStartAsync();
+                Assert.Equal(["Verband"], o.Aufrufe);
+                Assert.NotNull(o.Verbandswahl);
+                Assert.Equal(Verband.Alle[^1], Programmeinstellungen.Laden(basis).GewaehlterVerband);
+                Assert.Contains(VerbandswahlViewModel.Verbaende, v => v == Verband.Rttvr);
+                Assert.Contains("Einstellungen", VerbandswahlViewModel.Hinweis, StringComparison.Ordinal);
+            }
+
+            // Beim nächsten Start fragt es nicht wieder.
+            using (var hf = new HauptfensterViewModel(o, () => throw new InvalidOperationException("Keine Fenster im Test"), basis, null))
+            {
+                await hf.VerbandBeimErstenStartAsync();
+                Assert.Equal(["Verband"], o.Aufrufe);
+            }
+        }
+        finally
+        {
+            if (Directory.Exists(basis))
+            {
+                Directory.Delete(basis, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public void Verbandsprofile_teilen_jedes_Kriterium_genau_einmal_ein()
+    {
+        Assert.Equal(Stufeneinteilung.Standard.Vervollstaendigt().Text(), Verbandsprofil.Einteilung(Verband.Rttvr).Text());
+        foreach (Verband verband in Verband.Alle)
+        {
+            Stufeneinteilung e = Verbandsprofil.Einteilung(verband);
+            List<Kostenkriterium> alle = [.. e.A, .. e.B, .. e.C];
+            Assert.Equal(alle.Count, alle.Distinct().Count());
+            Assert.Equal(Enum.GetValues<Kostenkriterium>().Count(k => !Stufeneinteilung.Ersetzt(k)), alle.Count);
+            Assert.Contains(Kostenkriterium.Hallenbelegung, e.A);
+            Assert.Contains(Kostenkriterium.Sperrtermine, e.A);
+        }
+
+        // Meinl: „zusammen/im Wechsel mit“ ist im HTTV schwer, Pflichtspiele prüft der BTTV nicht (ganz hinten in C).
+        Verband httv = Verband.Alle.Single(v => v.Kennung == "httv");
+        Verband bttv = Verband.Alle.Single(v => v.Kennung == "bttv");
+        Assert.Contains(Kostenkriterium.GleicheHeimtermine, Verbandsprofil.Einteilung(httv).A);
+        Assert.Contains(Kostenkriterium.Heimkoppel, Verbandsprofil.Einteilung(bttv).A);
+        Assert.Contains(Kostenkriterium.Pflichtspieltage, Verbandsprofil.Einteilung(bttv).C.TakeLast(3));
+    }
+
+    [Fact]
+    public void Mindestspiele_des_Verbands_werden_Pflichtspielzeiten_in_der_Saison()
+    {
+        var beginn = new DateOnly(2025, 9, 5);
+        var ende = new DateOnly(2026, 5, 12);
+        Verband dttb = Verband.Alle.Single(v => v.Kennung == "dttb");
+        Verband battv = Verband.Alle.Single(v => v.Kennung == "battv");
+
+        Assert.Equal(
+            [
+                new Pflichtspielzeit(beginn, new DateOnly(2025, 10, 31), 3),
+                new Pflichtspielzeit(new DateOnly(2025, 11, 1), new DateOnly(2025, 12, 31), 3),
+                new Pflichtspielzeit(new DateOnly(2026, 1, 1), new DateOnly(2026, 2, 28), 3),
+                new Pflichtspielzeit(new DateOnly(2026, 3, 1), new DateOnly(2026, 4, 30), 3),
+            ],
+            Verbandsprofil.Mindestspielzeiten(dttb, beginn, ende));
+        IReadOnlyList<Pflichtspielzeit> baden = Verbandsprofil.Mindestspielzeiten(battv, beginn, ende);
+        Assert.Equal([1, 2, 1, 1, 1, 1, 1, 2], baden.Select(z => z.Anzahl));
+        Assert.Equal(new DateOnly(2026, 4, 30), baden[^1].Bis);
+        Assert.Empty(Verbandsprofil.Mindestspielzeiten(Verband.Rttvr, beginn, ende));
     }
 
     [Fact]

@@ -148,6 +148,9 @@ internal sealed class Fernoberflaeche : IOberflaeche
     public Task UeberAnzeigenAsync(UeberViewModel ueber) => Task.CompletedTask;
 
     /// <inheritdoc/>
+    public Task VerbandWaehlenAsync(VerbandswahlViewModel wahl) => Task.CompletedTask;
+
+    /// <inheritdoc/>
     public Task MeldenAsync(string titel, string text)
     {
         Merken($"{titel}: {text}");

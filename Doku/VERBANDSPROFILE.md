@@ -35,7 +35,7 @@ Die Einteilung in schwer und leicht ist die des Meinl-Generators. Ein Plan mit s
 
 ## Einstellungen mit Verbandsbezug
 
-- **Vorhandene Spieltermine anderer Ligen ignorieren:** nur BTTV.
+- **Vorhandene Spieltermine anderer Ligen ignorieren:** laut Anleitung nur BTTV; im Meinl-Generator ist die Einstellung auch beim HTTV wählbar (Screenshot 20.12.2026).
 - **Jugendligen:** im BTTV werden Vor- und Rückrunde getrennt geplant (Kurzsaison September–Dezember bzw. Januar–April, bei wenigen Mannschaften als Doppelrunde; Saisonmitte voreingestellt 15.10. bis 15.03.).
 - **Ohne Verbandsangabe, für alle:** Gewichtung der Kriterien per Regler, Koppelspiele verbieten trotz Wünschen, Mindestpause zwischen Heim- und Auswärtsspiel, Beginn und Ende der Runden, 60-km-Regel (einzelne Vereinsangaben außer Kraft setzen, was als Wochenende zählt), Mindestzahl Spiele je Monat bzw. Zweimonatsblock.
 - Laut Anleitung hängen die verfügbaren erweiterten Einstellungen vom Verband ab; welche genau, sagt sie nicht.
@@ -49,6 +49,30 @@ Nicht im Meinl-Generator; Peters Angaben:
 - Der Wechsel mit den Nachbarmannschaften ist wichtig.
 
 Offen: Einstufung der Nachbarmannschaften (A oder B), ob Ungleich H/A Pflicht ist und welche der Lücken (Sperrtermine, Ungleich H/A, Spielrhythmus) für die Vereine ein echtes Problem ist.
+
+## Voreinstellungen im Meinl-Generator je Verband
+
+Aus Screenshots der erweiterten Einstellungen (Peter, 20.12.2026; Reiter Gewichtungen, Spielabstände, Minimalspiele). „Spannende Spiele nicht am Ende der Runde“ (BaTTV) entspricht unserer `Setzliste`: Mannschaften ähnlicher Stärke sollen am Ende der Runde gegeneinander spielen.
+
+| Einstellung | DTTB | BTTV | BaTTV | HTTV | TTVWH |
+|---|---|---|---|---|---|
+| Minimalspiele | je Zweimonatsblock: Sep/Okt 3, Nov/Dez 3, Jan/Feb 3, Mär/Apr 3 | keine (kein Reiter) | je Monat: Sep 1, Okt 2, Nov 1, Dez 1, Jan 1, Feb 1, Mär 1, Apr 2 | je Zweimonatsblock: Sep/Okt 3, Nov/Dez 3, Jan/Feb 3, Mär/Apr 3 | keine (kein Reiter) |
+| Mindesttage zwischen zwei Spielen | 5 | 5 | 5 | – (abgeschaltet, weil „Wochenende dazwischen“ gilt; Wert 5) |  5 |
+| Maximaltage zwischen zwei Spielen | 14 | 14 | 21 | 14 |  14 |
+| Wochenende zwischen zwei Spielen | nein | nein | nein | **ja** |  nein |
+| Minimale Pause zwischen Heim- und Auswärtsspiel | 14 Stunden | 14 Stunden | 14 Stunden | 14 Stunden |  14 Stunden |
+| Auswärts-/Heimkoppelspiele generell verbieten | nein / nein | nein / nein | – (keine Einstellung) | – (keine Einstellung) |  nein / nein |
+| Ungleiche Heimspielanzahl, maximaler Unterschied | 0 | 0 | 0 | 0 |  0 |
+| Maximal aufeinanderfolgende gleiche Spiele | 2 | 2 | 2 | 2 |  2 |
+| Gewichtungen angeboten | unerwünschte Doppelspieltage, alternative Heimspieltage, Auswärtskoppel (mit „Spezialbehandlung“), ungleiche Heimspielanzahl, optionale Heimkoppel, Hin-/Rückspiel zu eng, dicht gedrängt, zu lange Pausen, H/A-Abwechslung, letzter Spieltag, Gerechtigkeit | Auswärtskoppel (mit „Spezialbehandlung“), ungleiche Heimspielanzahl, optionale Heimkoppel, Schwestermannschaft gleichzeitig, Hin-/Rückspiel zu eng, dicht gedrängt, zu lange Pausen, H/A-Abwechslung, letzter Spieltag, Gerechtigkeit (keine Doppelspieltage, keine alternativen Heimspieltage) | alternative Heimspieltage, ungleiche Heimspielanzahl, Hin-/Rückspiel zu eng, dicht gedrängt, zu lange Pausen, H/A-Abwechslung, letzter Spieltag, „Nichterfüllung von zusammen/im Wechsel mit ist leichter Verstoß“ (aus, also schwer), „Spannende Spiele nicht am Ende der Runde“, Gerechtigkeit (keine Koppel, keine Schwestermannschaften) | alternative Heimspieltage, ungleiche Heimspielanzahl, Hin-/Rückspiel zu eng, dicht gedrängt, zu lange Pausen, H/A-Abwechslung, letzter Spieltag, „Nichterfüllung von zusammen/im Wechsel mit ist leichter Verstoß“ (aus, also schwer), Gerechtigkeit (keine Koppel, keine Schwestermannschaften) |  unerwünschte Doppelspieltage, Auswärtskoppel (mit „Spezialbehandlung“), ungleiche Heimspielanzahl, optionale Heimkoppel, Hin-/Rückspiel zu eng, dicht gedrängt, zu lange Pausen, H/A-Abwechslung, letzter Spieltag, Gerechtigkeit (keine alternativen Heimspieltage, keine Schwestermannschaften) |
+| 60-km-Regel | – | eigener Reiter, Wochenende voreingestellt Freitag bis Sonntag | – | – |  – |
+| Weitere Reiter | – | – | „Vermutete Teamstärken“: Reihenfolge der Mannschaften nach Stärke (bei uns die Setzliste) | – („Termine aus anderen Ligen ignorieren“ wählbar, laut Anleitung nur BTTV) |  – |
+
+Hinweis zur offenen Frage „zu viele Spiele an einem Tag“: Meinl zählt zwei Spiele einer Mannschaft als „am selben Tag“, wenn zwischen Heim- und Auswärtsspiel weniger als die minimale Pause liegt – beim DTTB **14 Stunden**, bei uns 3:30 h am selben Tag. Ein Auswärtsspiel am Samstagabend und ein Heimspiel am Sonntagmorgen ist bei Meinl also ein Verstoß; das erklärt wahrscheinlich die 25/26 Fälle in unseren Verbandsliga-Plänen (noch nicht nachgezählt).
+
+### Umsetzung der Minimalspiele
+
+Umgesetzt am 20.12.2026 (`Verbandsprofil.Mindestspielzeiten`, Einrichtungspunkt „Mindestspiele“). Bei uns als Pflichtspielzeiten (`Pflichtspielzeit`: von, bis, Anzahl): je Block ein Zeitraum vom ersten bis zum letzten Tag der beiden Monate, auf die Runden der Staffel begrenzt, mit der Mindestzahl des Verbands. Die Einrichtung zeigt sie zum Bestätigen; vorhandene Pflichtspielzeiten aus click-TT bleiben.
 
 ## Planung: Was ein Verbandsprofil festlegen muss
 
@@ -97,7 +121,7 @@ Stand 19.12.2026, noch nicht umgesetzt. Ein Verbandsprofil ist eine Voreinstellu
 
 ### Vorschlag der Einstufung je Verband
 
-Aus der Meinl-Einteilung abgeleitet (schwer → A, leicht → B oder C, nicht markiert → aus); RTTVR ist die heutige Standardeinteilung. Zum Besprechen, nicht entschieden.
+Aus der Meinl-Einteilung abgeleitet (schwer → A, leicht → B oder C, nicht markiert → aus); RTTVR ist die heutige Standardeinteilung. Umgesetzt am 20.12.2026 in `Verbandsprofil.Einteilung` mit zwei Abweichungen: „aus“ heißt ganz hinten in C (eine Stufe „aus“ gibt es noch nicht), und die Hallenbelegung steht bei allen Verbänden in A.
 
 | Kriterium | RTTVR | BTTV | BaTTV | DTTB | HTTV | TTVWH |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|

@@ -140,6 +140,11 @@ public interface IOberflaeche
     /// <returns>Erledigt, sobald der Dialog geschlossen ist.</returns>
     Task UeberAnzeigenAsync(UeberViewModel ueber);
 
+    /// <summary>Zeigt beim ersten Start das kleine Fenster zur Wahl des Verbands modal an.</summary>
+    /// <param name="wahl">Die Wahl; nach dem Schließen steht der gewählte Verband darin.</param>
+    /// <returns>Erledigt, sobald das Fenster geschlossen ist.</returns>
+    Task VerbandWaehlenAsync(VerbandswahlViewModel wahl);
+
     /// <summary>Zeigt eine Meldung.</summary>
     /// <param name="titel">Titel des Dialogs.</param>
     /// <param name="text">Meldungstext.</param>

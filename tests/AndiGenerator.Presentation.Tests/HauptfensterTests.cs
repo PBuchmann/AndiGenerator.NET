@@ -101,7 +101,10 @@ public sealed class HauptfensterTests : IDisposable
         Assert.Null(lokale.Seite);
         Assert.NotSame(lokale, einrichtung.Aktiv);
         Assert.True(File.Exists(Path.ChangeExtension(datei, ".modifications")));
-        Assert.StartsWith("1 von ", einrichtung.FortschrittText, StringComparison.Ordinal);
+
+        // Erledigt: die Spiellokale und der Punkt „Kriterien“ (RTTVR mit Standardeinteilung, im Expertenmodus schon bestätigt).
+        Assert.Equal(Schrittzustand.Erledigt, einrichtung.Schritte.Single(s => s.Titel == "Kriterien").Zustand);
+        Assert.StartsWith("2 von ", einrichtung.FortschrittText, StringComparison.Ordinal);
 
         // Alle übrigen überspringen: nichts ändert sich, die Liste ist komplett bearbeitet.
         while (einrichtung.Schritte.Any(s => s.Zustand == Schrittzustand.Offen))
@@ -131,7 +134,7 @@ public sealed class HauptfensterTests : IDisposable
 
         await hf.OeffnenCommand.ExecuteAsync(null);
         EinrichtungViewModel einrichtung = hf.Einrichtung!;
-        Einrichtungsschritt stufen = einrichtung.Schritte.Single(s => s.Titel == "Gespeicherte Kriterienreihenfolge");
+        Einrichtungsschritt stufen = einrichtung.Schritte.Single(s => s.Titel == "Kriterien");
         Assert.Contains(stufen.Details, d => d.Text == "B1 " + halle);
         stufen.WaehlenCommand.Execute(null);
         Assert.Same(stufen, einrichtung.Aktiv);
@@ -151,7 +154,7 @@ public sealed class HauptfensterTests : IDisposable
         // Beim nächsten Öffnen mit „Diese Reihenfolge verwenden“ gilt die eigene Einteilung.
         await hf.OeffnenCommand.ExecuteAsync(null);
         einrichtung = hf.Einrichtung!;
-        stufen = einrichtung.Schritte.Single(s => s.Titel == "Gespeicherte Kriterienreihenfolge");
+        stufen = einrichtung.Schritte.Single(s => s.Titel == "Kriterien");
         stufen.WaehlenCommand.Execute(null);
         await einrichtung.UebernehmenCommand.ExecuteAsync(null);
         await einrichtung.AbschliessenCommand.ExecuteAsync(null);

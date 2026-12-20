@@ -18,9 +18,10 @@ namespace AndiGenerator.Application;
 /// </param>
 /// <param name="VerbandKennung">
 /// Der Verband der Staffeln (Peter, 19.12.2026: einmal gewählt und gespeichert, in den Einstellungen änderbar), als
-/// <see cref="Verband.Kennung"/>; aus ihm ergibt sich später die Einstufung der Kriterien.
+/// <see cref="Verband.Kennung"/>; aus ihm ergibt sich später die Einstufung der Kriterien. <c>null</c>, solange keiner gewählt
+/// ist: Dann fragt das Programm beim Start einmal danach und es gilt der <see cref="Verband.Standard"/>.
 /// </param>
-public sealed record Programmeinstellungen(bool UpdatesSuchen, bool Expertenmodus = false, bool VersuchSzenarien = true, string VerbandKennung = Verband.StandardKennung)
+public sealed record Programmeinstellungen(bool UpdatesSuchen, bool Expertenmodus = false, bool VersuchSzenarien = true, string? VerbandKennung = null)
 {
     /// <summary>Name der Datei im eigenen Ordner.</summary>
     public const string Dateiname = "programm-einstellungen.txt";
@@ -36,8 +37,11 @@ public sealed record Programmeinstellungen(bool UpdatesSuchen, bool Expertenmodu
     /// <summary>Holt die Standardeinstellungen (Update-Suche an).</summary>
     public static Programmeinstellungen Standard { get; } = new(UpdatesSuchen: true);
 
-    /// <summary>Holt den gewählten Verband.</summary>
+    /// <summary>Holt den gewählten Verband (ohne Wahl den <see cref="Verband.Standard"/>).</summary>
     public Verband GewaehlterVerband => Verband.Finden(VerbandKennung);
+
+    /// <summary>Holt einen Wert, der angibt, ob der Verband schon gewählt wurde.</summary>
+    public bool VerbandFestgelegt => VerbandKennung is not null;
 
     /// <summary>Liest die Einstellungen; fehlt die Datei oder ein Wert, gilt der Standard.</summary>
     /// <param name="basis">Der eigene Ordner.</param>
@@ -87,8 +91,12 @@ public sealed record Programmeinstellungen(bool UpdatesSuchen, bool Expertenmodu
     {
         ArgumentException.ThrowIfNullOrEmpty(basis);
         Directory.CreateDirectory(basis);
-        File.WriteAllLines(
-            Path.Combine(basis, Dateiname),
-            [SchluesselUpdates + "=" + (UpdatesSuchen ? "ja" : "nein"), SchluesselModus + "=" + (Expertenmodus ? "experte" : "normal"), SchluesselSzenarien + "=" + (VersuchSzenarien ? "ja" : "nein"), SchluesselVerband + "=" + VerbandKennung]);
+        List<string> zeilen = [SchluesselUpdates + "=" + (UpdatesSuchen ? "ja" : "nein"), SchluesselModus + "=" + (Expertenmodus ? "experte" : "normal"), SchluesselSzenarien + "=" + (VersuchSzenarien ? "ja" : "nein")];
+        if (VerbandKennung is not null)
+        {
+            zeilen.Add(SchluesselVerband + "=" + VerbandKennung);
+        }
+
+        File.WriteAllLines(Path.Combine(basis, Dateiname), zeilen);
     }
 }

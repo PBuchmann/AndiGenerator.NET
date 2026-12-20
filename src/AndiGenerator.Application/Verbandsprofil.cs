@@ -1,0 +1,96 @@
+// SPDX-FileCopyrightText: 2017 Andreas Hofmann
+// SPDX-FileCopyrightText: 2026 Peter Buchmann
+// SPDX-License-Identifier: GPL-3.0-only
+
+using AndiGenerator.Engine.Inseln;
+using K = AndiGenerator.Engine.Inseln.Kostenkriterium;
+
+namespace AndiGenerator.Application;
+
+/// <summary>
+/// Die Einteilung der Kriterien in A, B und C je Verband (Peter, 20.12.2026; Doku/VERBANDSPROFILE.md). Der RTTVR hat die
+/// Standardeinteilung. Für die Verbände des Meinl-Generators gilt dessen Einteilung: schwere Verletzungen in A, leichte in B
+/// oder C. Kriterien, die Meinl für einen Verband nicht prüft, stehen dort ganz hinten in C (es gibt keine Stufe „aus“).
+/// </summary>
+public static class Verbandsprofil
+{
+    private static readonly K[] Vorn = [K.WechselFenster, K.WechselSerie];
+
+    /// <summary>Die Einteilung der Kriterien für einen Verband.</summary>
+    /// <param name="verband">Der Verband.</param>
+    /// <returns>Die vollständige Einteilung.</returns>
+    public static Stufeneinteilung Einteilung(Verband verband)
+    {
+        ArgumentNullException.ThrowIfNull(verband);
+        return verband.Kennung switch
+        {
+            "bttv" => Bilden(
+                [K.VereinsinterneSpieleAmAnfang, K.Hallenbelegung, K.Heimkoppel, K.Sperrtermine],
+                [K.ParalleleSpiele, K.Auswaertskoppel, K.HeimkoppelWennMoeglich, K.UngleichHeimAuswaerts, K.SperrtermineViele, K.Ausweichtermine],
+                [K.Pflichtspieltage, K.GleicheHeimtermine]),
+            "battv" => Bilden(
+                [K.VereinsinterneSpieleAmAnfang, K.Hallenbelegung, K.Pflichtspieltage, K.GleicheHeimtermine, K.Sperrtermine],
+                [K.ParalleleSpiele, K.UngleichHeimAuswaerts, K.SperrtermineViele, K.Ausweichtermine],
+                [K.Heimkoppel, K.HeimkoppelWennMoeglich, K.Auswaertskoppel]),
+            "dttb" => Bilden(
+                [K.VereinsinterneSpieleAmAnfang, K.Hallenbelegung, K.Pflichtspieltage, K.Heimkoppel, K.Sperrtermine],
+                [K.Auswaertskoppel, K.HeimkoppelWennMoeglich, K.UngleichHeimAuswaerts, K.SperrtermineViele, K.Ausweichtermine],
+                [K.ParalleleSpiele, K.GleicheHeimtermine]),
+            "httv" => Bilden(
+                [K.VereinsinterneSpieleAmAnfang, K.Hallenbelegung, K.Pflichtspieltage, K.GleicheHeimtermine, K.Sperrtermine],
+                [K.ParalleleSpiele, K.UngleichHeimAuswaerts, K.SperrtermineViele, K.Ausweichtermine],
+                [K.Heimkoppel, K.HeimkoppelWennMoeglich, K.Auswaertskoppel]),
+            "ttvwh" => Bilden(
+                [K.VereinsinterneSpieleAmAnfang, K.Hallenbelegung, K.Heimkoppel, K.Sperrtermine],
+                [K.Auswaertskoppel, K.HeimkoppelWennMoeglich, K.UngleichHeimAuswaerts, K.DreiTageAbstand, K.SperrtermineViele, K.Ausweichtermine],
+                [K.Pflichtspieltage, K.ParalleleSpiele, K.GleicheHeimtermine]),
+            _ => Stufeneinteilung.Standard.Vervollstaendigt(),
+        };
+    }
+
+    /// <summary>
+    /// Die Mindestspiele des Verbands als Pflichtspielzeiten (Peter, 20.12.2026; Voreinstellungen des Meinl-Generators): DTTB und
+    /// HTTV je Zweimonatsblock (September/Oktober bis März/April) 3 Spiele, BaTTV je Monat (Oktober und April 2, sonst 1). Jeder
+    /// Zeitraum ist auf die Saison begrenzt; ohne Mindestspiele (RTTVR, BTTV, TTVWH) ist die Liste leer.
+    /// </summary>
+    /// <param name="verband">Der Verband.</param>
+    /// <param name="beginn">Erster Tag der Saison.</param>
+    /// <param name="ende">Letzter Tag der Saison.</param>
+    /// <returns>Die Zeiträume, nach Beginn geordnet.</returns>
+    public static IReadOnlyList<Pflichtspielzeit> Mindestspielzeiten(Verband verband, DateOnly beginn, DateOnly ende)
+    {
+        ArgumentNullException.ThrowIfNull(verband);
+        (int Monat, int Monate, int Anzahl)[] bloecke = verband.Kennung switch
+        {
+            "dttb" or "httv" => [(9, 2, 3), (11, 2, 3), (1, 2, 3), (3, 2, 3)],
+            "battv" => [(9, 1, 1), (10, 1, 2), (11, 1, 1), (12, 1, 1), (1, 1, 1), (2, 1, 1), (3, 1, 1), (4, 1, 2)],
+            _ => [],
+        };
+        var zeiten = new List<Pflichtspielzeit>();
+        for (int jahr = beginn.Year; jahr <= ende.Year; jahr++)
+        {
+            foreach ((int monat, int monate, int anzahl) in bloecke)
+            {
+                var von = new DateOnly(jahr, monat, 1);
+                DateOnly bis = von.AddMonths(monate).AddDays(-1);
+                if (bis >= beginn && von <= ende)
+                {
+                    zeiten.Add(new Pflichtspielzeit(von < beginn ? beginn : von, bis > ende ? ende : bis, anzahl));
+                }
+            }
+        }
+
+        return zeiten.OrderBy(z => z.Von).ToList();
+    }
+
+    /// <summary>
+    /// Bildet eine Einteilung: A und B wie genannt, C beginnt mit dem Heim-/Auswärtswechsel und folgt dann der Reihenfolge des
+    /// <see cref="Stufeneinteilung.Standard"/>; die nicht geprüften Kriterien stehen ganz hinten.
+    /// </summary>
+    private static Stufeneinteilung Bilden(K[] a, K[] b, K[] hinten)
+    {
+        List<K> c = [.. Vorn, .. Stufeneinteilung.Standard.Vervollstaendigt().C, .. Stufeneinteilung.Standard.A, .. Stufeneinteilung.Standard.B];
+        c = c.Distinct().Where(k => !a.Contains(k) && !b.Contains(k) && !hinten.Contains(k)).Concat(hinten).ToList();
+        return new Stufeneinteilung(a, b, c).Vervollstaendigt();
+    }
+}

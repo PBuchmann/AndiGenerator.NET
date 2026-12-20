@@ -99,12 +99,20 @@ public sealed class NormalmodusTests : IDisposable
         n.VerringernDauer = TimeSpan.FromSeconds(8);
         Assert.False(n.PlanErstellenCommand.CanExecute(null));
 
-        // Öffnen plant sofort: der Automodus, HiGHS daneben.
+        // Öffnen führt immer durch die Einrichtung (Peter, 19.12.2026); danach plant der Automodus, HiGHS daneben.
         await n.OeffnenCommand.ExecuteAsync(null);
         Assert.True(n.IstGeoeffnet);
         Assert.True(n.Dateien[0].Geladen);
         Assert.False(n.HatHinderung);
+        Assert.True(hf.ZeigtEinrichtung);
+        Assert.True(n.EinrichtungAnzeigen);
+        Assert.False(hf.ZeigtNormalAnsicht);
+        Assert.Contains(hf.Einrichtung!.Schritte, s => s.Titel == "Kriterien" && s.Zustand == Schrittzustand.Offen);
+        Assert.False(n.Laeuft);
+        await hf.Einrichtung.AbschliessenCommand.ExecuteAsync(null);
         Assert.False(hf.ZeigtEinrichtung);
+        Assert.False(n.EinrichtungAnzeigen);
+        await WartenAsync(() => n.Laeuft, 10);
         Assert.True(n.Laeuft);
         Assert.False(hf.Laeuft);
         Assert.Equal(Normalseite.Planung, n.Seite);
@@ -260,6 +268,8 @@ public sealed class NormalmodusTests : IDisposable
         n.Zeiten = Kurz;
         n.MitPlanwahl = false; // die alte Seite „Rechnen“ (bis zum Rückbau)
         await n.OeffnenCommand.ExecuteAsync(null);
+        await hf.Einrichtung!.AbschliessenCommand.ExecuteAsync(null);
+        await WartenAsync(() => n.Laeuft, 10);
         Assert.Equal(Normalseite.Planung, n.Seite);
         Assert.False(n.JetztBeendenCommand!.CanExecute(null));
 
@@ -334,6 +344,8 @@ public sealed class NormalmodusTests : IDisposable
             TimeSpan.FromSeconds(3),
             TimeSpan.FromSeconds(8));
         await n.OeffnenCommand.ExecuteAsync(null);
+        await hf.Einrichtung!.AbschliessenCommand.ExecuteAsync(null);
+        await WartenAsync(() => n.Laeuft, 10);
         Assert.Equal(Normalseite.Wahl, n.Seite);
         Assert.True(n.Laeuft);
 
