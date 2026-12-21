@@ -33,6 +33,12 @@ public sealed record Berechnungsoptionen(
     DateOnly? Mitte1,
     DateOnly? Mitte2)
 {
+    /// <summary>
+    /// Der Standard des Mindestabstands in Tagen (<see cref="Mindestabstand"/>): 4, also wie im Original höchstens drei Tage
+    /// zwischen zwei Spielen als Verstoß.
+    /// </summary>
+    public const int StandardMindestabstand = 4;
+
     /// <summary>Anzahl der Mannschafts-Kostenarten.</summary>
     public static readonly int AnzahlKostenarten = Enum.GetValues<MannschaftsKostenart>().Length;
 
@@ -67,6 +73,19 @@ public sealed record Berechnungsoptionen(
     /// zwangsläufig spielfreie Mannschaft immer.
     /// </summary>
     public bool SpielfreiAmPflichtspieltag { get; init; } = true;
+
+    /// <summary>
+    /// Holt den Mindestabstand in Tagen zwischen zwei Spielen einer Mannschaft (Peter, 20.12.2026; Kriterium „Mindestabstand“,
+    /// bis dahin fest der „3-Tage-Abstand“): Liegen weniger Tage dazwischen, ist es ein Verstoß (Meinl: „dicht gedrängte
+    /// Spiele“, dort 5). Element <c>game-distance</c>, Attribut <c>min-days</c>; Standard <see cref="StandardMindestabstand"/>.
+    /// </summary>
+    public int Mindestabstand { get; init; } = StandardMindestabstand;
+
+    /// <summary>
+    /// Holt einen Wert, der angibt, ob zwischen zwei Spielen einer Mannschaft ein Wochenende (Samstag oder Sonntag) liegen muss
+    /// (Peter, 20.12.2026; Meinl beim HTTV). Gilt statt des <see cref="Mindestabstand"/>s; Attribut <c>weekend-between</c>.
+    /// </summary>
+    public bool WochenendeDazwischen { get; init; }
 
     /// <summary>Gewichtung einer Kostenart für alle Mannschaften.</summary>
     /// <param name="art">Kostenart.</param>

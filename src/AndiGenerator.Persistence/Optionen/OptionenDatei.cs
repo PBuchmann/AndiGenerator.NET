@@ -178,6 +178,15 @@ public static class OptionenDatei
             text.Append("/>");
         }
 
+        // Abstände (Peter, 20.12.2026): ebenso nur bei Abweichung vom Standard.
+        if (optionen.Mindestabstand != Berechnungsoptionen.StandardMindestabstand || optionen.WochenendeDazwischen)
+        {
+            text.Append("<game-distance");
+            Attribut(text, "min-days", optionen.Mindestabstand.ToString(CultureInfo.InvariantCulture));
+            Attribut(text, "weekend-between", optionen.WochenendeDazwischen ? "true" : "false");
+            text.Append("/>");
+        }
+
         text.Append("</andigenerator-options>\r\n");
         return Iso885915.GetBytes(text.ToString());
     }
@@ -274,6 +283,18 @@ public static class OptionenDatei
         if (pflicht is not null)
         {
             o = o with { SpielfreiAmPflichtspieltag = AttributLesen(pflicht, "odd-team-free") != "false" };
+        }
+
+        XElement? abstand = wurzel.Elements("game-distance").FirstOrDefault();
+        if (abstand is not null)
+        {
+            o = o with
+            {
+                Mindestabstand = int.TryParse(AttributLesen(abstand, "min-days"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int tage) && tage is >= 1 and <= 14
+                    ? tage
+                    : Berechnungsoptionen.StandardMindestabstand,
+                WochenendeDazwischen = AttributLesen(abstand, "weekend-between") == "true",
+            };
         }
 
         return o;

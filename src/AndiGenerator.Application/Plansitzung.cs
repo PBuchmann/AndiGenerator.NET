@@ -373,6 +373,15 @@ public sealed class Plansitzung
     public void StandardoptionenFuerDieseSitzung() => Optionen = MitHalbrunde(Berechnungsoptionen.Standard);
 
     /// <summary>
+    /// Rechnet in dieser Sitzung mit den Abständen des Verbands (Peter, 20.12.2026), ohne die gespeicherten Optionen zu ändern;
+    /// gespeichert wird erst, wenn der Staffelleiter die Einstellungen ändert.
+    /// </summary>
+    /// <param name="mindestabstand">Mindestabstand in Tagen.</param>
+    /// <param name="wochenendeDazwischen">Zwischen zwei Spielen muss ein Wochenende liegen.</param>
+    public void AbstaendeFuerDieseSitzung(int mindestabstand, bool wochenendeDazwischen) =>
+        Optionen = Optionen with { Mindestabstand = mindestabstand, WochenendeDazwischen = wochenendeDazwischen };
+
+    /// <summary>
     /// Vorschlag zur Rundenplanung wie im Original beim Öffnen (ohne die fest einkodierte Corona-Abfrage 2020). Neu: Bei
     /// „(HR)“ bzw. „(FR)“ im Klassennamen ist die Halbrunde vorgegeben, es gibt also keinen Vorschlag.
     /// </summary>

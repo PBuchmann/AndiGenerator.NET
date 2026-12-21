@@ -351,7 +351,7 @@ public sealed class NormalmodusTests : IDisposable
 
         await WartenAsync(() => n.Kacheln.Any(k => k.HatPlan), 60);
         Assert.Contains(n.Kacheln, k => k.HatPlan);
-        Assert.Contains(n.Vergleich, z => z.Name == "3-Tage-Abstand" && z.Werte.Count == n.Kacheln.Count);
+        Assert.Contains(n.Vergleich, z => z.Name == "Mindestabstand" && z.Werte.Count == n.Kacheln.Count);
         Assert.NotEmpty(n.WahlStatus);
 
         // Nach der Rechenzeit fragt das Programm (oder alle sind schon fertig).
@@ -365,16 +365,16 @@ public sealed class NormalmodusTests : IDisposable
         Assert.False(n.Laeuft);
 
         // Ein Klick auf einen Wert zeigt das Diagramm des Kriteriums für alle Pläne, der angeklickte hervorgehoben.
-        Planvergleichszeile drei = n.Vergleich.First(z => z.Name == "3-Tage-Abstand");
+        Planvergleichszeile drei = n.Vergleich.First(z => z.Name == "Mindestabstand");
         Assert.True(drei.HatDiagramm);
         Planvergleichswert wert = drei.Werte.First(w => w.HatDiagramm);
         n.DiagrammCommand.Execute(wert);
         Assert.True(n.HatVergleichsdiagramme);
         Assert.Equal(n.Kacheln.Count(k => k.HatPlan), n.Vergleichsdiagramme.Count);
         Assert.Single(n.Vergleichsdiagramme, d => d.Hervorgehoben);
-        Assert.Contains("3-Tage-Abstand", n.DiagrammTitel, StringComparison.Ordinal);
+        Assert.Contains("Mindestabstand", n.DiagrammTitel, StringComparison.Ordinal);
         n.DiagrammCommand.Execute(n.Vergleich.First(z => z.Name == "Pflicht verletzt"));
-        Assert.Contains("3-Tage-Abstand", n.DiagrammTitel, StringComparison.Ordinal);
+        Assert.Contains("Mindestabstand", n.DiagrammTitel, StringComparison.Ordinal);
         n.DiagrammSchliessenCommand.Execute(null);
         Assert.False(n.HatVergleichsdiagramme);
 

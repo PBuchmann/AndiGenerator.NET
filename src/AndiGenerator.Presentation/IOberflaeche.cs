@@ -145,6 +145,11 @@ public interface IOberflaeche
     /// <returns>Erledigt, sobald das Fenster geschlossen ist.</returns>
     Task VerbandWaehlenAsync(VerbandswahlViewModel wahl);
 
+    /// <summary>Zeigt die Einstellungen der Staffel in einem eigenen Fenster modal an (normaler Modus).</summary>
+    /// <param name="einstellungen">Die Einstellungen.</param>
+    /// <returns>Erledigt, sobald das Fenster geschlossen ist.</returns>
+    Task EinstellungenAnzeigenAsync(OptionenAnsichtViewModel einstellungen);
+
     /// <summary>Zeigt eine Meldung.</summary>
     /// <param name="titel">Titel des Dialogs.</param>
     /// <param name="text">Meldungstext.</param>

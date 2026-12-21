@@ -67,6 +67,7 @@ public sealed partial class NormalmodusViewModel : ObservableObject, IDisposable
         OeffnenCommand = new AsyncRelayCommand(() => hauptfenster.OeffnenCommand.ExecuteAsync(null));
         PlanErstellenCommand = new AsyncRelayCommand(PlanungStartenAsync, () => hauptfenster.IstGeoeffnet && !Laeuft && hinderung.Length == 0);
         EinstellungenCommand = new AsyncRelayCommand(EinstellungenAsync, () => hauptfenster.IstGeoeffnet);
+        OptionenCommand = new AsyncRelayCommand(OptionenAsync, () => hauptfenster.IstGeoeffnet);
         FertigCommand = new AsyncRelayCommand(FertigAsync, () => Laeuft && GewaehlterPlan() is not null);
         PauseCommand = new RelayCommand(PauseUmschalten, () => suche is not null);
         PlanungsbefehleAnlegen();
@@ -290,6 +291,12 @@ public sealed partial class NormalmodusViewModel : ObservableObject, IDisposable
     /// <summary>Holt den Befehl „Einstellungen durchgehen“: hält an, führt durch die Einrichtung und plant danach weiter.</summary>
     public IAsyncRelayCommand EinstellungenCommand { get; }
 
+    /// <summary>
+    /// Holt den Befehl „Einstellungen“ (Peter, 20.12.2026): die Ansicht „Einstellungen“ des Expertenmodus in einem Fenster
+    /// (Verband, Abstände, Runden, Gewichtungen); eine laufende Planung hält dafür an und plant danach weiter.
+    /// </summary>
+    public IAsyncRelayCommand OptionenCommand { get; }
+
     /// <summary>Holt den Befehl „Fertig – Plan übernehmen“.</summary>
     public IAsyncRelayCommand FertigCommand { get; }
 
@@ -506,6 +513,7 @@ public sealed partial class NormalmodusViewModel : ObservableObject, IDisposable
         PlanErstellenCommand.NotifyCanExecuteChanged();
         DatenCommand.NotifyCanExecuteChanged();
         EinstellungenCommand.NotifyCanExecuteChanged();
+        OptionenCommand.NotifyCanExecuteChanged();
         if (hauptfenster.Sitzung is not Plansitzung s)
         {
             Dateien = [];
@@ -622,6 +630,19 @@ public sealed partial class NormalmodusViewModel : ObservableObject, IDisposable
         }
 
         await DatenAendernAsync().ConfigureAwait(true);
+    }
+
+    /// <summary>„Einstellungen“: hält an, zeigt die Einstellungen in einem Fenster und plant danach weiter, wenn geplant wurde.</summary>
+    private async Task OptionenAsync()
+    {
+        bool lief = Laeuft;
+        await UnterbrechenAsync().ConfigureAwait(true);
+        await hauptfenster.Oberflaeche.EinstellungenAnzeigenAsync(new OptionenAnsichtViewModel(hauptfenster)).ConfigureAwait(true);
+        StartAufbauen();
+        if (lief && hauptfenster.IstNormal && !HatHinderung)
+        {
+            await PlanungStartenAsync().ConfigureAwait(true);
+        }
     }
 
     /// <summary>„Wünsche der Vereine ändern“: hält an, öffnet die Spielplandaten und plant danach neu.</summary>

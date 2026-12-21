@@ -644,15 +644,28 @@ internal sealed partial class RefMannschaft
                 continue;
             }
 
-            int tage = DelphiDatum.Trunc(Spiele[i + 1].Datum) - DelphiDatum.Trunc(Spiele[i].Datum);
-            if (tage is <= 3 and >= 0 && !ReferenceEquals(Spiele[i + 1], GekoppeltesSpiel(i)))
+            int tag1 = DelphiDatum.Trunc(Spiele[i].Datum);
+            int tage = DelphiDatum.Trunc(Spiele[i + 1].Datum) - tag1;
+            int mindestabstand = plan.Optionen.Mindestabstand;
+            bool wochenende = plan.Optionen.WochenendeDazwischen;
+            if (Abstandsregel.ZuEng(tag1, tag1 + tage, mindestabstand, wochenende) && !ReferenceEquals(Spiele[i + 1], GekoppeltesSpiel(i)))
             {
                 kosten.Werte[(int)art].Anzahl++;
-                wert += Math.Pow(4.0 / (tage + 1), fehlerPotenz);
+                wert += Math.Pow(Abstandsregel.Basis(mindestabstand, wochenende) / (tage + 1), fehlerPotenz);
                 kosten.Fund(art, Spiele[i].Datum, Spiele[i + 1].Datum, $"nur {tage} Tage zwischen zwei Spielen ({DelphiDatum.Text(Spiele[i].Datum)} und {DelphiDatum.Text(Spiele[i + 1].Datum)})");
                 if (meldungen)
                 {
-                    kosten.Meldungen.Add($"Weniger als drei Tage Abstand: {DelphiDatum.Text(Spiele[i].Datum)} - {DelphiDatum.Text(Spiele[i + 1].Datum)}");
+                    string grund = $"Weniger als {mindestabstand} Tage Abstand";
+                    if (wochenende)
+                    {
+                        grund = "Kein Wochenende dazwischen";
+                    }
+                    else if (mindestabstand == Berechnungsoptionen.StandardMindestabstand)
+                    {
+                        grund = "Weniger als drei Tage Abstand";
+                    }
+
+                    kosten.Meldungen.Add($"{grund}: {DelphiDatum.Text(Spiele[i].Datum)} - {DelphiDatum.Text(Spiele[i + 1].Datum)}");
                 }
             }
         }

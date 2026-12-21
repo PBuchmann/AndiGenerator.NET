@@ -21,6 +21,8 @@ public sealed class OptionenAnsichtViewModel : Document
     private bool laden;
     private Verband verband;
     private bool freitag;
+    private int mindestabstand;
+    private bool wochenendeDazwischen;
     private bool spielfreiAmPflichtspieltag;
     private int rundenplanung;
     private bool doppelrunde;
@@ -56,6 +58,9 @@ public sealed class OptionenAnsichtViewModel : Document
     /// <summary>Holt die Verbände zur Auswahl.</summary>
     public static IReadOnlyList<Verband> Verbaende => Verband.Alle;
 
+    /// <summary>Holt die wählbaren Mindestabstände in Tagen.</summary>
+    public static IReadOnlyList<int> Mindestabstaende { get; } = [.. Enumerable.Range(1, 14)];
+
     /// <summary>
     /// Holt oder setzt den Verband der Staffeln (Peter, 19.12.2026). Die Wahl gilt für alle Staffeln und wird sofort in den
     /// Programmeinstellungen gespeichert.
@@ -71,6 +76,39 @@ public sealed class OptionenAnsichtViewModel : Document
             }
         }
     }
+
+    /// <summary>
+    /// Holt oder setzt den Mindestabstand in Tagen zwischen zwei Spielen einer Mannschaft (Peter, 20.12.2026; Kriterium
+    /// „Mindestabstand“, vorbelegt nach dem Verband).
+    /// </summary>
+    public int Mindestabstand
+    {
+        get => mindestabstand;
+        set
+        {
+            if (SetProperty(ref mindestabstand, value))
+            {
+                Aendern(o => o with { Mindestabstand = value });
+            }
+        }
+    }
+
+    /// <summary>Holt oder setzt einen Wert, der angibt, ob zwischen zwei Spielen ein Wochenende liegen muss (statt des Mindestabstands).</summary>
+    public bool WochenendeDazwischen
+    {
+        get => wochenendeDazwischen;
+        set
+        {
+            if (SetProperty(ref wochenendeDazwischen, value))
+            {
+                OnPropertyChanged(nameof(MindestabstandWaehlbar));
+                Aendern(o => o with { WochenendeDazwischen = value });
+            }
+        }
+    }
+
+    /// <summary>Holt einen Wert, der angibt, ob der Mindestabstand gilt (nicht, wenn ein Wochenende dazwischen liegen muss).</summary>
+    public bool MindestabstandWaehlbar => !WochenendeDazwischen;
 
     /// <summary>Holt oder setzt einen Wert, der angibt, ob Freitagsspiele bei der 60-km-Regel zulässig sind.</summary>
     public bool FreitagZaehltZumWochenende
@@ -229,6 +267,8 @@ public sealed class OptionenAnsichtViewModel : Document
         try
         {
             FreitagZaehltZumWochenende = o.FreitagZaehltZumWochenende;
+            Mindestabstand = o.Mindestabstand;
+            WochenendeDazwischen = o.WochenendeDazwischen;
             SpielfreiAmPflichtspieltag = o.SpielfreiAmPflichtspieltag;
             RundenplanungIndex = (int)o.Rundenplanung;
             OnPropertyChanged(nameof(RundenplanungWaehlbar));

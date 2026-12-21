@@ -11,7 +11,6 @@ namespace AndiGenerator.Rendering;
 public sealed partial class Diagrammzeichner
 {
     private const double Verteilungshoehe = 44;
-    private const int KurzBis = 3;
     private const int PauseAb = 22;
 
     private static readonly Farbe Grundlinie = new(0x9A, 0xA6, 0xB2);
@@ -41,6 +40,26 @@ public sealed partial class Diagrammzeichner
     }
 
     private static DateOnly Montagvon(DateOnly tag) => tag.AddDays(-(((int)tag.DayOfWeek + 6) % 7));
+
+    /// <summary>Ob zwei Spieltage zu eng beieinander liegen (wie das Kriterium „Mindestabstand“, Peter, 20.12.2026).</summary>
+    private static bool ZuEng(DateOnly frueher, DateOnly spaeter, int mindestabstand, bool wochenende)
+    {
+        int abstand = spaeter.DayNumber - frueher.DayNumber;
+        if (!wochenende)
+        {
+            return abstand < mindestabstand;
+        }
+
+        for (DateOnly tag = frueher.AddDays(1); tag < spaeter; tag = tag.AddDays(1))
+        {
+            if (tag.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
 
     private static string Tagetext(int tage) => tage == 1 ? "1 Tag" : string.Create(CultureInfo.InvariantCulture, $"{tage} Tage");
 
@@ -85,7 +104,7 @@ public sealed partial class Diagrammzeichner
 
     /// <summary>
     /// Je Mannschaft eine Linie mit einem Punkt je Spiel am genauen Tag (gefüllt Heim, hohl Auswärts); zwei Spiele am selben
-    /// Tag (Doppelspieltag) stehen übereinander in einer grünen Kapsel. Rot sind Spiele kurz nacheinander (1 bis 3 Tage),
+    /// Tag (Doppelspieltag) stehen übereinander in einer grünen Kapsel. Rot sind Spiele kurz nacheinander (unter dem Mindestabstand),
     /// orange lange Pausen (über drei Wochen, nicht über den Wechsel der Runde). Rechts Doppelspieltage, kürzester Abstand und
     /// längste Pause. Jeder Punkt hat einen Hinweis mit den Angaben des Spiels.
     /// </summary>
@@ -103,7 +122,7 @@ public sealed partial class Diagrammzeichner
         }
 
         double rechts = X(ende) + 20;
-        Text("≤ 3 Tage", rechts, y, Normal, Beschriftung);
+        Text(d.WochenendeDazwischen ? "ohne WE" : string.Create(CultureInfo.InvariantCulture, $"< {d.Mindestabstand} Tage"), rechts, y, Normal, Beschriftung);
         Text("2 je Woche", rechts + 70, y, Normal, Beschriftung);
         Text("Pausen", rechts + 140, y, Normal, Beschriftung);
         double breite = rechts + 200;
@@ -147,7 +166,7 @@ public sealed partial class Diagrammzeichner
         Doppel(x + 7, y + 8, [true, true]);
         x = Legendentext("Doppelspieltag (zwei Spiele am selben Tag)", x + 20, y);
         f?.Linie(x, y + 8, x + 30, y + 8, Schlecht, 4);
-        x = Legendentext("höchstens 3 Tage Abstand", x + 36, y);
+        x = Legendentext(d.WochenendeDazwischen ? "kein Wochenende dazwischen" : string.Create(CultureInfo.InvariantCulture, $"weniger als {d.Mindestabstand} Tage Abstand"), x + 36, y);
         f?.Linie(x, y + 8, x + 30, y + 8, Pausenorange, 4);
         x = Legendentext(d.Verstoesse is null ? "Pause über drei Wochen" : "zu lange Pause", x + 36, y);
         x = Legendentext("Rechts die Verstöße wie in der Qualitätsansicht", x, y);
@@ -188,7 +207,8 @@ public sealed partial class Diagrammzeichner
         {
             int abstand = tage[k].Tag.DayNumber - tage[k - 1].Tag.DayNumber;
             bool gekoppelt = tage[k - 1].Spiele[^1].Koppel && tage[k].Spiele[0].Koppel;
-            if (abstand <= KurzBis && !gekoppelt)
+            bool zuEng = ZuEng(tage[k - 1].Tag, tage[k].Tag, d.Mindestabstand, d.WochenendeDazwischen);
+            if (zuEng && !gekoppelt)
             {
                 eng++;
             }
@@ -204,7 +224,7 @@ public sealed partial class Diagrammzeichner
                 pausen.Add((tage[k - 1].Tag, tage[k].Tag));
             }
 
-            if (abstand <= KurzBis && !gekoppelt && engZaehlt)
+            if (zuEng && !gekoppelt && engZaehlt)
             {
                 double x1 = Tagesx(tage[k - 1].Tag);
                 double x2 = Tagesx(tage[k].Tag);

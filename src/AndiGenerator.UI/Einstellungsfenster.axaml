@@ -1,0 +1,18 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:p="using:AndiGenerator.Presentation"
+        xmlns:ansichten="using:AndiGenerator.UI.Ansichten"
+        x:Class="AndiGenerator.UI.Einstellungsfenster"
+        x:DataType="p:OptionenAnsichtViewModel"
+        Title="Einstellungen"
+        Width="1200" Height="800" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner" Classes="dialog">
+  <DockPanel>
+    <Border Classes="dialogfuss" DockPanel.Dock="Bottom">
+      <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right" Margin="16,0">
+        <Button x:Name="Schliessen" Classes="gross primaer" Content="Schließen" IsDefault="True" IsCancel="True" />
+      </StackPanel>
+    </Border>
+    <ansichten:OptionenAnsicht />
+  </DockPanel>
+</Window>

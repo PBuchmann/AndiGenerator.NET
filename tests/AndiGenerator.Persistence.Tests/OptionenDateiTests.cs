@@ -4,6 +4,7 @@
 
 using System.Text;
 using AndiGenerator.Domain.Optionen;
+using AndiGenerator.Engine.Referenz;
 using AndiGenerator.Persistence.Optionen;
 
 namespace AndiGenerator.Persistence.Tests;
@@ -182,6 +183,32 @@ public class OptionenDateiTests
         {
             Directory.Delete(ordner, recursive: true);
         }
+    }
+
+    [Fact]
+    public void Abstaende_werden_nur_bei_Abweichung_gespeichert_und_gelesen()
+    {
+        Assert.DoesNotContain("game-distance", Encoding.Latin1.GetString(OptionenDatei.ErzeugenBytes(Berechnungsoptionen.Standard)), StringComparison.Ordinal);
+        Berechnungsoptionen o = Berechnungsoptionen.Standard with { Mindestabstand = 5, WochenendeDazwischen = true };
+        Berechnungsoptionen gelesen = LadenAus(OptionenDatei.ErzeugenBytes(o));
+        Assert.Equal(5, gelesen.Mindestabstand);
+        Assert.True(gelesen.WochenendeDazwischen);
+        Assert.Equal(Berechnungsoptionen.StandardMindestabstand, AusText(Kopf + "<andigenerator-options><game-distance min-days=\"99\"/></andigenerator-options>").Mindestabstand);
+    }
+
+    [Fact]
+    public void Abstandsregel_wie_das_Original_und_mit_Wochenende()
+    {
+        // Standard 4: höchstens drei Tage dazwischen ist zu eng (Original mktEngeTermine).
+        Assert.True(Abstandsregel.ZuEng(100, 103, Berechnungsoptionen.StandardMindestabstand, wochenende: false));
+        Assert.False(Abstandsregel.ZuEng(100, 104, Berechnungsoptionen.StandardMindestabstand, wochenende: false));
+        Assert.True(Abstandsregel.ZuEng(100, 104, 5, wochenende: false));
+
+        // Mit Wochenende: Samstag 05.09.2026 und Sonntag 06.09.2026 zu eng, Samstag und der nächste Samstag nicht.
+        int samstag = (int)DelphiDatum.Wert(new DateOnly(2026, 9, 5));
+        Assert.True(Abstandsregel.ZuEng(samstag, samstag + 1, 5, wochenende: true));
+        Assert.False(Abstandsregel.ZuEng(samstag, samstag + 7, 5, wochenende: true));
+        Assert.True(Abstandsregel.ZuEng(samstag + 3, samstag + 5, 5, wochenende: true));
     }
 
     private static string Datei(string name) => Path.Combine(Testdaten.Datei(OptionenOrdner), name);

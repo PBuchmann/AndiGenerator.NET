@@ -703,10 +703,10 @@ internal sealed partial class KernPlan
             }
 
             int abstand = Tag[liste[i + 1]] - Tag[liste[i]];
-            if (abstand is <= 3 and >= 0 && liste[i + 1] != Gekoppelt(t, i))
+            if (Abstandsregel.ZuEng(Tag[liste[i]], Tag[liste[i + 1]], D.Mindestabstand, D.WochenendeDazwischen) && liste[i + 1] != Gekoppelt(t, i))
             {
                 KostenAnzahl[k]++;
-                wert += Math.Pow(4.0 / (abstand + 1), fehlerPotenz);
+                wert += Math.Pow(Abstandsregel.Basis(D.Mindestabstand, D.WochenendeDazwischen) / (abstand + 1), fehlerPotenz);
             }
         }
 

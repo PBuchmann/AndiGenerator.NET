@@ -1501,12 +1501,13 @@ public sealed partial class Ligaschranke
     }
 
     /// <summary>
-    /// Wie <c>KernPlan.EngeTermine</c>: aufeinanderfolgende Spieltage einer Mannschaft höchstens drei Tage auseinander, die
+    /// Wie <c>KernPlan.EngeTermine</c>: aufeinanderfolgende Spieltage einer Mannschaft zu eng (<see cref="Abstandsregel"/>), die
     /// nicht gekoppelt sind. „Spielt am Tag“ q ≥ halbe Zahl der Spiele des Tages (höchstens zwei).
     /// </summary>
     private List<(int Spalte, double Faktor)> DreiTageAbstand()
     {
         var ziel = new List<(int Spalte, double Faktor)>();
+        int reichweite = Abstandsregel.Reichweite(d.Mindestabstand, d.WochenendeDazwischen);
         for (int t = 0; t < d.N; t++)
         {
             List<(int Spalte, int Tag1, int Tag2)> paare = KoppelPaare(t);
@@ -1522,10 +1523,14 @@ public sealed partial class Ligaschranke
 
             for (int a = 0; a < tage.Count; a++)
             {
-                for (int b = a + 1; b < tage.Count && tage[b].Key - tage[a].Key <= 3; b++)
+                for (int b = a + 1; b < tage.Count && tage[b].Key - tage[a].Key <= reichweite; b++)
                 {
                     int d1 = tage[a].Key;
                     int d2 = tage[b].Key;
+                    if (!Abstandsregel.ZuEng(d1, d2, d.Mindestabstand, d.WochenendeDazwischen))
+                    {
+                        continue;
+                    }
 
                     // z ≥ q(d1) + q(d2) − 1 − Spieltage dazwischen − gekoppelte Paare dieser beiden Tage
                     int z = modell.Spalte(0);

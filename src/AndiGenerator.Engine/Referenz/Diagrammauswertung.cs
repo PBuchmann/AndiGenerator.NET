@@ -41,7 +41,9 @@ public static class Diagrammauswertung
             plan.HatSetzliste(),
             plan.Mannschaften.Count == 0 ? 0 : plan.Mannschaften.Max(m => m.Spiele.Count),
             Verstoesse: Verstoesse(Referenzbewertung.Bewerten(staffel, optionen), optionen),
-            Rundennamen: rundennamen);
+            Rundennamen: rundennamen,
+            Mindestabstand: optionen.Mindestabstand,
+            WochenendeDazwischen: optionen.WochenendeDazwischen);
     }
 
     /// <summary>Die Verstöße je Mannschaft und Spieltag aus der Bewertung, nur für berücksichtigte Kriterien.</summary>

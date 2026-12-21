@@ -51,6 +51,7 @@ public static class Planqualitaet
         Kostenkriterium.ParalleleSpiele => "Parallele Spiele",
         Kostenkriterium.GleicheHeimtermine => "Synchrone Heimspiele",
         Kostenkriterium.SechzigKilometerRegel => "60-km-Regel",
+        Kostenkriterium.DreiTageAbstand => "Mindestabstand",
         Kostenkriterium.ZweiSpieleProWoche => "2 Spiele pro Woche",
         Kostenkriterium.UngleichHeimAuswaerts => "Ungleich Heim/Auswärts",
         Kostenkriterium.WechselHeimAuswaerts => "Wechsel Heim/Auswärts",

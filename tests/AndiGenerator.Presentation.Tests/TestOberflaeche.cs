@@ -98,6 +98,12 @@ internal sealed class TestOberflaeche : IOberflaeche
     /// <summary>Holt das zuletzt angezeigte Fenster zur Wahl des Verbands.</summary>
     public VerbandswahlViewModel? Verbandswahl { get; private set; }
 
+    /// <summary>Holt die zuletzt im eigenen Fenster gezeigten Einstellungen.</summary>
+    public OptionenAnsichtViewModel? Einstellungen { get; private set; }
+
+    /// <summary>Holt oder setzt, was der Test im Fenster „Einstellungen“ ändert.</summary>
+    public Action<OptionenAnsichtViewModel>? EinstellungenAendern { get; set; }
+
     /// <summary>Holt oder setzt den Verband, den der Test im Fenster wählt (<c>null</c>: die Vorauswahl).</summary>
     public Verband? VerbandZumWaehlen { get; set; }
 
@@ -202,6 +208,14 @@ internal sealed class TestOberflaeche : IOberflaeche
     {
         Aufrufe.Add("Über");
         Ueber = ueber;
+        return Task.CompletedTask;
+    }
+
+    public Task EinstellungenAnzeigenAsync(OptionenAnsichtViewModel einstellungen)
+    {
+        Aufrufe.Add("Einstellungen");
+        Einstellungen = einstellungen;
+        EinstellungenAendern?.Invoke(einstellungen);
         return Task.CompletedTask;
     }
 

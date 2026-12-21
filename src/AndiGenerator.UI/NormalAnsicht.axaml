@@ -603,7 +603,8 @@
           </Button>
           <!-- Was man tun kann, sichtbar statt im Menü (Peter, 17.12.2026) -->
           <Button Classes="kopf" Command="{Binding Normal.OeffnenCommand}" Content="Staffel öffnen …" ToolTip.Tip="Eine andere click-TT-Datei öffnen." />
-          <Button Classes="kopf" Command="{Binding Normal.EinstellungenCommand}" Content="Einstellungen …" ToolTip.Tip="Die Rückfragen der Einrichtung noch einmal durchgehen." />
+          <Button Classes="kopf" Command="{Binding Normal.EinstellungenCommand}" Content="Einrichtung …" ToolTip.Tip="Die Rückfragen der Einrichtung noch einmal durchgehen." />
+          <Button Classes="kopf" Command="{Binding Normal.OptionenCommand}" Content="Einstellungen …" ToolTip.Tip="Verband, Abstände, Runden und Gewichtungen der Staffel." />
           <Button Classes="kopf" Command="{Binding Normal.DatenCommand}" Content="Wünsche der Vereine …" ToolTip.Tip="Spielplandaten: Mannschaften, Spiellokale, Koppeln, Sperrtermine usw. ändern." />
           <Button Classes="kopf" Command="{Binding SchliessenCommand}" Content="Schließen" ToolTip.Tip="Die Staffel schließen." />
           <Button Classes="kopf" Command="{Binding AnleitungCommand}" Content="Anleitung" />

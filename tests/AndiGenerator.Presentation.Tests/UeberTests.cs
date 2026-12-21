@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 using AndiGenerator.Application;
+using AndiGenerator.Domain.Optionen;
 using AndiGenerator.Engine.Inseln;
 
 namespace AndiGenerator.Presentation.Tests;
@@ -162,6 +163,16 @@ public sealed class UeberTests
         Assert.Contains(Kostenkriterium.GleicheHeimtermine, Verbandsprofil.Einteilung(httv).A);
         Assert.Contains(Kostenkriterium.Heimkoppel, Verbandsprofil.Einteilung(bttv).A);
         Assert.Contains(Kostenkriterium.Pflichtspieltage, Verbandsprofil.Einteilung(bttv).C.TakeLast(3));
+
+        // Ausweichtermine bieten BTTV und TTVWH nicht an (Screenshots 20.12.2026): ganz hinten in C.
+        Verband ttvwh = Verband.Alle.Single(v => v.Kennung == "ttvwh");
+        Assert.Equal(Kostenkriterium.Ausweichtermine, Verbandsprofil.Einteilung(bttv).C[^1]);
+        Assert.Equal(Kostenkriterium.Ausweichtermine, Verbandsprofil.Einteilung(ttvwh).C[^1]);
+
+        // Abstände nach Meinl: 5 Tage, beim HTTV ein Wochenende dazwischen; der RTTVR wie bisher.
+        Assert.Equal((5, true), Verbandsprofil.Abstaende(httv));
+        Assert.Equal((5, false), Verbandsprofil.Abstaende(bttv));
+        Assert.Equal((Berechnungsoptionen.StandardMindestabstand, false), Verbandsprofil.Abstaende(Verband.Rttvr));
     }
 
     [Fact]

@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Peter Buchmann
 // SPDX-License-Identifier: GPL-3.0-only
 
+using System.Globalization;
 using AndiGenerator.Domain.Optionen;
 using AndiGenerator.Domain.Stammdaten;
 
@@ -33,6 +34,17 @@ public static class Optionsabweichungen
         if (!optionen.FreitagZaehltZumWochenende)
         {
             ergebnis.Add("Freitag ist bei der 60km-Regel nicht erlaubt");
+            ergebnis.Add(string.Empty);
+        }
+
+        if (optionen.WochenendeDazwischen)
+        {
+            ergebnis.Add("Zwischen zwei Spielen muss ein Wochenende liegen");
+            ergebnis.Add(string.Empty);
+        }
+        else if (optionen.Mindestabstand != Berechnungsoptionen.StandardMindestabstand)
+        {
+            ergebnis.Add(string.Create(CultureInfo.InvariantCulture, $"Mindestabstand {optionen.Mindestabstand} Tage zwischen zwei Spielen"));
             ergebnis.Add(string.Empty);
         }
 

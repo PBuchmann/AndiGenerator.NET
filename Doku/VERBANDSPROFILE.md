@@ -121,7 +121,7 @@ Stand 19.12.2026, noch nicht umgesetzt. Ein Verbandsprofil ist eine Voreinstellu
 
 ### Vorschlag der Einstufung je Verband
 
-Aus der Meinl-Einteilung abgeleitet (schwer → A, leicht → B oder C, nicht markiert → aus); RTTVR ist die heutige Standardeinteilung. Umgesetzt am 20.12.2026 in `Verbandsprofil.Einteilung` mit zwei Abweichungen: „aus“ heißt ganz hinten in C (eine Stufe „aus“ gibt es noch nicht), und die Hallenbelegung steht bei allen Verbänden in A.
+Aus der Meinl-Einteilung abgeleitet (schwer → A, leicht → B oder C, nicht markiert → aus); RTTVR ist die heutige Standardeinteilung. Umgesetzt am 20.12.2026 in `Verbandsprofil.Einteilung` mit zwei Abweichungen: „aus“ heißt ganz hinten in C (eine Stufe „aus“ gibt es noch nicht), und die Hallenbelegung steht bei allen Verbänden in A. Nach den Screenshots (20.12.2026) stehen die Ausweichtermine bei BTTV und TTVWH ganz hinten in C, weil Meinl dort keine alternativen Heimspieltage anbietet.
 
 | Kriterium | RTTVR | BTTV | BaTTV | DTTB | HTTV | TTVWH |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|

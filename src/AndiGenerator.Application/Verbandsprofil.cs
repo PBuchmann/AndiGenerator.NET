@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Peter Buchmann
 // SPDX-License-Identifier: GPL-3.0-only
 
+using AndiGenerator.Domain.Optionen;
 using AndiGenerator.Engine.Inseln;
 using K = AndiGenerator.Engine.Inseln.Kostenkriterium;
 
@@ -26,8 +27,8 @@ public static class Verbandsprofil
         {
             "bttv" => Bilden(
                 [K.VereinsinterneSpieleAmAnfang, K.Hallenbelegung, K.Heimkoppel, K.Sperrtermine],
-                [K.ParalleleSpiele, K.Auswaertskoppel, K.HeimkoppelWennMoeglich, K.UngleichHeimAuswaerts, K.SperrtermineViele, K.Ausweichtermine],
-                [K.Pflichtspieltage, K.GleicheHeimtermine]),
+                [K.ParalleleSpiele, K.Auswaertskoppel, K.HeimkoppelWennMoeglich, K.UngleichHeimAuswaerts, K.SperrtermineViele],
+                [K.Pflichtspieltage, K.GleicheHeimtermine, K.Ausweichtermine]),
             "battv" => Bilden(
                 [K.VereinsinterneSpieleAmAnfang, K.Hallenbelegung, K.Pflichtspieltage, K.GleicheHeimtermine, K.Sperrtermine],
                 [K.ParalleleSpiele, K.UngleichHeimAuswaerts, K.SperrtermineViele, K.Ausweichtermine],
@@ -42,9 +43,26 @@ public static class Verbandsprofil
                 [K.Heimkoppel, K.HeimkoppelWennMoeglich, K.Auswaertskoppel]),
             "ttvwh" => Bilden(
                 [K.VereinsinterneSpieleAmAnfang, K.Hallenbelegung, K.Heimkoppel, K.Sperrtermine],
-                [K.Auswaertskoppel, K.HeimkoppelWennMoeglich, K.UngleichHeimAuswaerts, K.DreiTageAbstand, K.SperrtermineViele, K.Ausweichtermine],
-                [K.Pflichtspieltage, K.ParalleleSpiele, K.GleicheHeimtermine]),
+                [K.Auswaertskoppel, K.HeimkoppelWennMoeglich, K.UngleichHeimAuswaerts, K.DreiTageAbstand, K.SperrtermineViele],
+                [K.Pflichtspieltage, K.ParalleleSpiele, K.GleicheHeimtermine, K.Ausweichtermine]),
             _ => Stufeneinteilung.Standard.Vervollstaendigt(),
+        };
+    }
+
+    /// <summary>
+    /// Die Abstände zwischen zwei Spielen einer Mannschaft je Verband (Peter, 20.12.2026; Voreinstellungen des Meinl-Generators):
+    /// mindestens 5 Tage, beim HTTV statt dessen ein Wochenende dazwischen; der RTTVR wie bisher 4 Tage (höchstens drei dazwischen).
+    /// </summary>
+    /// <param name="verband">Der Verband.</param>
+    /// <returns>Mindestabstand in Tagen und ob ein Wochenende dazwischen liegen muss.</returns>
+    public static (int Mindestabstand, bool WochenendeDazwischen) Abstaende(Verband verband)
+    {
+        ArgumentNullException.ThrowIfNull(verband);
+        return verband.Kennung switch
+        {
+            "httv" => (5, true),
+            "bttv" or "battv" or "dttb" or "ttvwh" => (5, false),
+            _ => (Berechnungsoptionen.StandardMindestabstand, false),
         };
     }
 

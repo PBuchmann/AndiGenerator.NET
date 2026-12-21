@@ -600,7 +600,7 @@ Die Namen sind die des Originals (Gewichtungen, Kostentabelle). Qualitätsansich
 
 **60km Regel** – Ein Spiel, das wegen der weiten Anfahrt am Wochenende stattfinden soll, liegt unter der Woche. Ob der Freitag zum Wochenende zählt, legen Sie in den Einstellungen fest.
 
-**3-Tage-Abstand** – Zwischen zwei Spielen einer Mannschaft liegen weniger als drei Tage; bei nur einem Tag entsprechend teurer.
+**3-Tage-Abstand** (in Qualitätsansicht und normalem Modus **Mindestabstand**) – Zwischen zwei Spielen einer Mannschaft liegen weniger Tage als der Mindestabstand (Einstellungen, Bereich *Abstände*; Standard 4, also höchstens drei Tage dazwischen) oder, wenn so eingestellt, kein Wochenende; bei nur einem Tag entsprechend teurer. Vorbelegt nach dem Verband.
 
 **2-Spiele-die-Woche** – Eine Mannschaft hat zwei oder mehr Spiele in einer Woche. Koppeltermine sind ausgenommen.
 

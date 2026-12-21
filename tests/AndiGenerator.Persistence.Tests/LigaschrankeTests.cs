@@ -117,9 +117,10 @@ public sealed class LigaschrankeTests
             "A:Hallenbelegung,ParalleleSpiele,Pflichtspieltage,VereinsinterneSpieleAmAnfang;B:Auswaertskoppel,Heimkoppel,Sperrtermine,Ausweichtermine"));
 
         // Die Summe von B ist hier schwer zu beweisen; geprüft wird nur A – die Rechnung endet, sobald B beginnt (sonst rechnet
-        // die Kette mit dem besten gefundenen B weiter).
+        // die Kette mit dem besten gefundenen B weiter). 30 s statt 10 s (20.12.2026): im vollen Testlauf teilt sich HiGHS die
+        // Kerne und schaffte A in 10 s nicht immer.
         bool beiB = false;
-        Schrankenbericht bericht = Ligaschranke.Berechnen(staffel, Berechnungsoptionen.Standard, new Highsbruecke(), TimeSpan.FromSeconds(10), hinten, f => beiB |= f.Schritt >= 2, StufeC, () => beiB);
+        Schrankenbericht bericht = Ligaschranke.Berechnen(staffel, Berechnungsoptionen.Standard, new Highsbruecke(), TimeSpan.FromSeconds(30), hinten, f => beiB |= f.Schritt >= 2, StufeC, () => beiB);
 
         Assert.Equal(3, bericht.SchrankeA);
         Assert.Equal(0, bericht.Stufen.Single(s => s.Kriterium == Kostenkriterium.VereinsinterneSpieleAmAnfang).Einzeln);

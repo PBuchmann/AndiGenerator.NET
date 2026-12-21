@@ -138,7 +138,7 @@ public sealed class Bildschirmfotos : IDisposable
 
             await WartenAsync(o, TimeSpan.FromSeconds(1), () => false);
             Foto(ziel, "62-normal-wahl-fertig", fenster, o);
-            if (n.Vergleich.FirstOrDefault(z => z.Name == "3-Tage-Abstand")?.Werte.FirstOrDefault(w => w.HatDiagramm) is { } wert)
+            if (n.Vergleich.FirstOrDefault(z => z.Name == "Mindestabstand")?.Werte.FirstOrDefault(w => w.HatDiagramm) is { } wert)
             {
                 n.DiagrammCommand.Execute(wert);
                 await WartenAsync(o, TimeSpan.FromSeconds(1), () => false);

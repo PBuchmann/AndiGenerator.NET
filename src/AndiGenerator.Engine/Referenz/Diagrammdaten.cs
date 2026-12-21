@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Peter Buchmann
 // SPDX-License-Identifier: GPL-3.0-only
 
+using AndiGenerator.Domain.Optionen;
+
 namespace AndiGenerator.Engine.Referenz;
 
 /// <summary>Inhalt des Tabs „Diagramme“ im Original (<c>PaintVerteilung</c>).</summary>
@@ -21,6 +23,8 @@ namespace AndiGenerator.Engine.Referenz;
 /// </param>
 /// <param name="Verstoesse">Die Verstöße, wie die Bewertung sie zählt (rechte Spalten und Markierungen der Diagramme).</param>
 /// <param name="Rundennamen">Die Namen der Runden (Index wie <see cref="Diagrammspiel.Runde"/>); <c>null</c> = Vorrunde und Rückrunde.</param>
+/// <param name="Mindestabstand">Mindestabstand in Tagen (Peter, 20.12.2026; Diagramm „Spielverteilung“: was zu eng ist).</param>
+/// <param name="WochenendeDazwischen">Zwischen zwei Spielen muss ein Wochenende liegen (statt des Mindestabstands).</param>
 public sealed record Diagrammdaten(
     bool HatSpiele,
     DateTime Erster,
@@ -32,4 +36,6 @@ public sealed record Diagrammdaten(
     int MaxSpiele,
     IReadOnlyList<Ausrichtertag>? Kompakttage = null,
     Diagrammverstoesse? Verstoesse = null,
-    IReadOnlyList<string>? Rundennamen = null);
+    IReadOnlyList<string>? Rundennamen = null,
+    int Mindestabstand = Berechnungsoptionen.StandardMindestabstand,
+    bool WochenendeDazwischen = false);

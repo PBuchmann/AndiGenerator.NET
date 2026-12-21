@@ -37,7 +37,7 @@ public static class Kriteriumserklaerung
         Kostenkriterium.SechzigKilometerRegel =>
             "Ein Spiel mit mehr als 60 km Anfahrt liegt unter der Woche. So weite Fahrten sollen am Wochenende stattfinden (60-km-Regel).",
         Kostenkriterium.DreiTageAbstand =>
-            "Eine Mannschaft spielt zweimal innerhalb von drei Tagen. Das ist anstrengend und schwer zu besetzen.",
+            "Zwischen zwei Spielen einer Mannschaft liegt weniger als der Mindestabstand (eingestellt in den Einstellungen, Standard 4 Tage). Das ist anstrengend und schwer zu besetzen.",
         Kostenkriterium.ZweiSpieleProWoche =>
             "Eine Mannschaft spielt zweimal in derselben Woche.",
         Kostenkriterium.Spielverteilung =>
@@ -89,7 +89,7 @@ public static class Kriteriumserklaerung
         Kostenkriterium.SperrtermineViele => "Weniger Spiele an Sperrterminen (viele)",
         Kostenkriterium.Ausweichtermine => "Weniger Spiele an Ausweichterminen",
         Kostenkriterium.SechzigKilometerRegel => "Weniger weite Fahrten unter der Woche",
-        Kostenkriterium.DreiTageAbstand => "Weniger Spiele mit nur 3 Tagen Abstand",
+        Kostenkriterium.DreiTageAbstand => "Weniger Spiele unter dem Mindestabstand",
         Kostenkriterium.ZweiSpieleProWoche => "Weniger Wochen mit 2 Spielen",
         Kostenkriterium.Spielverteilung => "Gleichmäßiger verteilte Spiele",
         Kostenkriterium.Heimkoppel => "Mehr Heimkoppeltermine (unbedingt)",
@@ -126,7 +126,7 @@ public static class Kriteriumserklaerung
             Kostenkriterium.Sperrtermine or Kostenkriterium.SperrtermineViele => "Spiel auf einem Sperrtermin",
             Kostenkriterium.Ausweichtermine => "Heimspiel auf einem Ausweichtermin",
             Kostenkriterium.SechzigKilometerRegel => "weite Fahrt (über 60 km) unter der Woche",
-            Kostenkriterium.DreiTageAbstand => "zwei Spiele innerhalb von drei Tagen",
+            Kostenkriterium.DreiTageAbstand => "zwei Spiele unter dem Mindestabstand",
             Kostenkriterium.ZweiSpieleProWoche => "zwei Spiele in einer Woche",
             Kostenkriterium.Spielverteilung => "zu lange Spielpause",
             Kostenkriterium.Heimkoppel => "gemeldetes Doppelheimspiel (unbedingt) nicht eingeplant",
@@ -159,7 +159,7 @@ public static class Kriteriumserklaerung
         Kostenkriterium.Sperrtermine or Kostenkriterium.SperrtermineViele => "Kein Spiel auf einem Sperrtermin",
         Kostenkriterium.Ausweichtermine => "Kein Heimspiel auf einem Ausweichtermin",
         Kostenkriterium.SechzigKilometerRegel => "Weite Fahrten nur am Wochenende",
-        Kostenkriterium.DreiTageAbstand => "Nie zwei Spiele innerhalb von drei Tagen",
+        Kostenkriterium.DreiTageAbstand => "Nie zwei Spiele unter dem Mindestabstand",
         Kostenkriterium.ZweiSpieleProWoche => "Nie zwei Spiele in einer Woche",
         Kostenkriterium.Spielverteilung => "Keine zu langen Spielpausen",
         Kostenkriterium.Heimkoppel => "Alle gemeldeten Doppelheimspiele eingeplant",

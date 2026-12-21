@@ -32,6 +32,8 @@ internal sealed class KernDefinition
         FreitagZaehltZumWochenende = Optionen.FreitagZaehltZumWochenende;
         Korrekturen = Optionen.Korrekturen;
         SpielfreiAmPflichtspieltag = Optionen.SpielfreiAmPflichtspieltag && plan.Mannschaften.Count % 2 == 1;
+        Mindestabstand = Optionen.Mindestabstand;
+        WochenendeDazwischen = Optionen.WochenendeDazwischen;
 
         // Gleichheitsklassen der click-TT-Ids (das Original vergleicht Spiele und Paarungen über die Id).
         var idKlassen = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -278,6 +280,12 @@ internal sealed class KernDefinition
     /// davor gespielt hat (Befund #33); nur gesetzt, wenn die Einstellung an und die Mannschaftszahl ungerade ist.
     /// </summary>
     public bool SpielfreiAmPflichtspieltag { get; }
+
+    /// <summary>Holt den Mindestabstand in Tagen zwischen zwei Spielen einer Mannschaft (<see cref="Berechnungsoptionen.Mindestabstand"/>).</summary>
+    public int Mindestabstand { get; }
+
+    /// <summary>Holt einen Wert, der angibt, ob zwischen zwei Spielen ein Wochenende liegen muss (<see cref="Berechnungsoptionen.WochenendeDazwischen"/>).</summary>
+    public bool WochenendeDazwischen { get; }
 
     /// <summary>
     /// Spieltage des Rasters je Runde: beim Kreisverfahren n − 1 bei gerader, n bei ungerader Mannschaftszahl. Das Original
