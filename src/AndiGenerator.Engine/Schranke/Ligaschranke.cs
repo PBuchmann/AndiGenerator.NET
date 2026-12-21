@@ -1196,6 +1196,11 @@ public sealed partial class Ligaschranke
                     modell.Zeile(tag.Select(i => termine[i].Spalte), 0, 1);
                 }
             }
+
+            if (d.MindestpauseHeimAuswaerts > 0)
+            {
+                PauseHeimAuswaerts(t);
+            }
         }
 
         Paarungen();
@@ -1270,6 +1275,26 @@ public sealed partial class Ligaschranke
 
         Paare(hw, heim, HeimPasst, Wunschterminoptionen.KoppelZweitzeit);
         Paare(aw, aus, AusPasst, Wunschterminoptionen.AuswaertsKoppelZweitzeit);
+    }
+
+    /// <summary>
+    /// Wie <c>KernPlan.IstTerminFrei</c> (Peter, 21.12.2026): Ein Heim- und ein Auswärtsspiel der Mannschaft an aufeinanderfolgenden
+    /// Tagen, näher als die Mindestpause, schließen sich aus.
+    /// </summary>
+    private void PauseHeimAuswaerts(int t)
+    {
+        var termineJeWunsch = jeMannschaft[t].GroupBy(i => (termine[i].Wunsch, Heim: d.SpielHeim[termine[i].Spiel] == t))
+            .Select(g => (g.Key.Wunsch, g.Key.Heim, Spalten: g.Select(i => termine[i].Spalte).ToList()))
+            .ToList();
+        foreach ((int Wunsch, bool Heim, List<int> Spalten) h in termineJeWunsch.Where(e => e.Heim))
+        {
+            foreach ((int Wunsch, bool Heim, List<int> Spalten) a in termineJeWunsch.Where(e => !e.Heim
+                && Math.Abs(d.WunschTag[h.Wunsch] - d.WunschTag[e.Wunsch]) == 1
+                && Math.Abs(d.WunschDatum[h.Wunsch] - d.WunschDatum[e.Wunsch]) < d.MindestpauseHeimAuswaerts))
+            {
+                modell.Zeile([.. h.Spalten, .. a.Spalten], 0, 1);
+            }
+        }
     }
 
     private int Gastgeber(int w) => Array.FindLastIndex(d.WunschStart, start => start <= w);

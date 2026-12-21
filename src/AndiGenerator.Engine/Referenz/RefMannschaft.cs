@@ -223,6 +223,16 @@ internal sealed partial class RefMannschaft
             }
         }
 
+        // Mindestpause zwischen Heim- und Auswärtsspiel (Peter, 21.12.2026), wie KernPlan.IstTerminFrei.
+        double pause = plan.Optionen.MindestpauseHeimAuswaerts / 24.0;
+        if (pause > 0 && Spiele.Exists(s => !ReferenceEquals(s, ignorieren) && s.Datum > 0
+            && Math.Abs(DelphiDatum.Trunc(s.Datum) - DelphiDatum.Trunc(datum)) == 1
+            && ReferenceEquals(s.Heim, this) != ReferenceEquals(heim, this)
+            && Math.Abs(s.Datum - datum) < pause))
+        {
+            return false;
+        }
+
         foreach (RefSpiel spiel in Spiele)
         {
             if (ReferenceEquals(spiel, ignorieren) || DelphiDatum.Trunc(spiel.Datum) != DelphiDatum.Trunc(datum))

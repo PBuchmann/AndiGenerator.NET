@@ -179,11 +179,12 @@ public static class OptionenDatei
         }
 
         // Abstände (Peter, 20.12.2026): ebenso nur bei Abweichung vom Standard.
-        if (optionen.Mindestabstand != Berechnungsoptionen.StandardMindestabstand || optionen.WochenendeDazwischen)
+        if (optionen.Mindestabstand != Berechnungsoptionen.StandardMindestabstand || optionen.WochenendeDazwischen || optionen.MindestpauseHeimAuswaerts > 0)
         {
             text.Append("<game-distance");
             Attribut(text, "min-days", optionen.Mindestabstand.ToString(CultureInfo.InvariantCulture));
             Attribut(text, "weekend-between", optionen.WochenendeDazwischen ? "true" : "false");
+            Attribut(text, "min-pause-home-away", optionen.MindestpauseHeimAuswaerts.ToString(CultureInfo.InvariantCulture));
             text.Append("/>");
         }
 
@@ -294,6 +295,9 @@ public static class OptionenDatei
                     ? tage
                     : Berechnungsoptionen.StandardMindestabstand,
                 WochenendeDazwischen = AttributLesen(abstand, "weekend-between") == "true",
+                MindestpauseHeimAuswaerts = int.TryParse(AttributLesen(abstand, "min-pause-home-away"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int stunden) && stunden is >= 0 and <= 24
+                    ? stunden
+                    : 0,
             };
         }
 

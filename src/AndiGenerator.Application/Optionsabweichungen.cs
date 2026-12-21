@@ -48,6 +48,12 @@ public static class Optionsabweichungen
             ergebnis.Add(string.Empty);
         }
 
+        if (optionen.MindestpauseHeimAuswaerts > 0)
+        {
+            ergebnis.Add(string.Create(CultureInfo.InvariantCulture, $"Mindestens {optionen.MindestpauseHeimAuswaerts} Stunden zwischen Heim- und Auswärtsspiel"));
+            ergebnis.Add(string.Empty);
+        }
+
         if (!optionen.SpielfreiAmPflichtspieltag)
         {
             ergebnis.Add("Bei ungerader Mannschaftszahl wird die am Pflichtspieltag spielfreie Mannschaft bestraft (wie im Original)");

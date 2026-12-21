@@ -378,8 +378,9 @@ public sealed class Plansitzung
     /// </summary>
     /// <param name="mindestabstand">Mindestabstand in Tagen.</param>
     /// <param name="wochenendeDazwischen">Zwischen zwei Spielen muss ein Wochenende liegen.</param>
-    public void AbstaendeFuerDieseSitzung(int mindestabstand, bool wochenendeDazwischen) =>
-        Optionen = Optionen with { Mindestabstand = mindestabstand, WochenendeDazwischen = wochenendeDazwischen };
+    /// <param name="mindestpause">Mindestpause zwischen Heim- und Auswärtsspiel in Stunden (0 = aus).</param>
+    public void AbstaendeFuerDieseSitzung(int mindestabstand, bool wochenendeDazwischen, int mindestpause) =>
+        Optionen = Optionen with { Mindestabstand = mindestabstand, WochenendeDazwischen = wochenendeDazwischen, MindestpauseHeimAuswaerts = mindestpause };
 
     /// <summary>
     /// Vorschlag zur Rundenplanung wie im Original beim Öffnen (ohne die fest einkodierte Corona-Abfrage 2020). Neu: Bei

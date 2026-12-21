@@ -23,6 +23,7 @@ public sealed class OptionenAnsichtViewModel : Document
     private bool freitag;
     private int mindestabstand;
     private bool wochenendeDazwischen;
+    private int mindestpause;
     private bool spielfreiAmPflichtspieltag;
     private int rundenplanung;
     private bool doppelrunde;
@@ -60,6 +61,9 @@ public sealed class OptionenAnsichtViewModel : Document
 
     /// <summary>Holt die wählbaren Mindestabstände in Tagen.</summary>
     public static IReadOnlyList<int> Mindestabstaende { get; } = [.. Enumerable.Range(1, 14)];
+
+    /// <summary>Holt die wählbaren Mindestpausen in Stunden (0 = aus).</summary>
+    public static IReadOnlyList<int> Mindestpausen { get; } = [.. Enumerable.Range(0, 25)];
 
     /// <summary>
     /// Holt oder setzt den Verband der Staffeln (Peter, 19.12.2026). Die Wahl gilt für alle Staffeln und wird sofort in den
@@ -103,6 +107,22 @@ public sealed class OptionenAnsichtViewModel : Document
             {
                 OnPropertyChanged(nameof(MindestabstandWaehlbar));
                 Aendern(o => o with { WochenendeDazwischen = value });
+            }
+        }
+    }
+
+    /// <summary>
+    /// Holt oder setzt die Mindestpause in Stunden zwischen Heim- und Auswärtsspiel einer Mannschaft (Peter, 21.12.2026; 0 = aus);
+    /// kürzer ist ein ungültiger Termin.
+    /// </summary>
+    public int MindestpauseHeimAuswaerts
+    {
+        get => mindestpause;
+        set
+        {
+            if (SetProperty(ref mindestpause, value))
+            {
+                Aendern(o => o with { MindestpauseHeimAuswaerts = value });
             }
         }
     }
@@ -269,6 +289,7 @@ public sealed class OptionenAnsichtViewModel : Document
             FreitagZaehltZumWochenende = o.FreitagZaehltZumWochenende;
             Mindestabstand = o.Mindestabstand;
             WochenendeDazwischen = o.WochenendeDazwischen;
+            MindestpauseHeimAuswaerts = o.MindestpauseHeimAuswaerts;
             SpielfreiAmPflichtspieltag = o.SpielfreiAmPflichtspieltag;
             RundenplanungIndex = (int)o.Rundenplanung;
             OnPropertyChanged(nameof(RundenplanungWaehlbar));

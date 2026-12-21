@@ -34,6 +34,7 @@ internal sealed class KernDefinition
         SpielfreiAmPflichtspieltag = Optionen.SpielfreiAmPflichtspieltag && plan.Mannschaften.Count % 2 == 1;
         Mindestabstand = Optionen.Mindestabstand;
         WochenendeDazwischen = Optionen.WochenendeDazwischen;
+        MindestpauseHeimAuswaerts = Optionen.MindestpauseHeimAuswaerts / 24.0;
 
         // Gleichheitsklassen der click-TT-Ids (das Original vergleicht Spiele und Paarungen über die Id).
         var idKlassen = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -286,6 +287,12 @@ internal sealed class KernDefinition
 
     /// <summary>Holt einen Wert, der angibt, ob zwischen zwei Spielen ein Wochenende liegen muss (<see cref="Berechnungsoptionen.WochenendeDazwischen"/>).</summary>
     public bool WochenendeDazwischen { get; }
+
+    /// <summary>
+    /// Holt die Mindestpause zwischen einem Heim- und einem Auswärtsspiel einer Mannschaft in Tagen (Delphi-Datum;
+    /// <see cref="Berechnungsoptionen.MindestpauseHeimAuswaerts"/>); 0 = aus.
+    /// </summary>
+    public double MindestpauseHeimAuswaerts { get; }
 
     /// <summary>
     /// Spieltage des Rasters je Runde: beim Kreisverfahren n − 1 bei gerader, n bei ungerader Mannschaftszahl. Das Original

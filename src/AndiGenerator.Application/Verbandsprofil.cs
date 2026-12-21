@@ -51,18 +51,19 @@ public static class Verbandsprofil
 
     /// <summary>
     /// Die Abstände zwischen zwei Spielen einer Mannschaft je Verband (Peter, 20.12.2026; Voreinstellungen des Meinl-Generators):
-    /// mindestens 5 Tage, beim HTTV statt dessen ein Wochenende dazwischen; der RTTVR wie bisher 4 Tage (höchstens drei dazwischen).
+    /// mindestens 5 Tage, beim HTTV statt dessen ein Wochenende dazwischen, und 14 Stunden zwischen Heim- und Auswärtsspiel; der
+    /// RTTVR wie bisher 4 Tage (höchstens drei dazwischen) ohne Mindestpause.
     /// </summary>
     /// <param name="verband">Der Verband.</param>
-    /// <returns>Mindestabstand in Tagen und ob ein Wochenende dazwischen liegen muss.</returns>
-    public static (int Mindestabstand, bool WochenendeDazwischen) Abstaende(Verband verband)
+    /// <returns>Mindestabstand in Tagen, ob ein Wochenende dazwischen liegen muss, und die Mindestpause in Stunden.</returns>
+    public static (int Mindestabstand, bool WochenendeDazwischen, int MindestpauseHeimAuswaerts) Abstaende(Verband verband)
     {
         ArgumentNullException.ThrowIfNull(verband);
         return verband.Kennung switch
         {
-            "httv" => (5, true),
-            "bttv" or "battv" or "dttb" or "ttvwh" => (5, false),
-            _ => (Berechnungsoptionen.StandardMindestabstand, false),
+            "httv" => (5, true, 14),
+            "bttv" or "battv" or "dttb" or "ttvwh" => (5, false, 14),
+            _ => (Berechnungsoptionen.StandardMindestabstand, false, 0),
         };
     }
 

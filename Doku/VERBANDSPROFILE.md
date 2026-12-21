@@ -70,6 +70,10 @@ Aus Screenshots der erweiterten Einstellungen (Peter, 20.12.2026; Reiter Gewicht
 
 Hinweis zur offenen Frage „zu viele Spiele an einem Tag“: Meinl zählt zwei Spiele einer Mannschaft als „am selben Tag“, wenn zwischen Heim- und Auswärtsspiel weniger als die minimale Pause liegt – beim DTTB **14 Stunden**, bei uns 3:30 h am selben Tag. Ein Auswärtsspiel am Samstagabend und ein Heimspiel am Sonntagmorgen ist bei Meinl also ein Verstoß; das erklärt wahrscheinlich die 25/26 Fälle in unseren Verbandsliga-Plänen (noch nicht nachgezählt).
 
+### Umsetzung der Abstände
+
+Umgesetzt am 20./21.12.2026 als Einstellungen der Staffel (Bereich „Abstände“), vorbelegt nach dem Verband: Mindesttage (Kriterium „Mindestabstand“, Meinl 5, RTTVR 4 wie bisher), „Wochenende dazwischen“ (HTTV) und die Mindestpause zwischen Heim- und Auswärtsspiel (Meinl 14 Stunden, RTTVR aus) als ungültiger Termin. Die Höchstpause (14 bzw. 21 Tage) deckt die Spielverteilung ab (Entscheidung oben).
+
 ### Umsetzung der Minimalspiele
 
 Umgesetzt am 20.12.2026 (`Verbandsprofil.Mindestspielzeiten`, Einrichtungspunkt „Mindestspiele“). Bei uns als Pflichtspielzeiten (`Pflichtspielzeit`: von, bis, Anzahl): je Block ein Zeitraum vom ersten bis zum letzten Tag der beiden Monate, auf die Runden der Staffel begrenzt, mit der Mindestzahl des Verbands. Die Einrichtung zeigt sie zum Bestätigen; vorhandene Pflichtspielzeiten aus click-TT bleiben.

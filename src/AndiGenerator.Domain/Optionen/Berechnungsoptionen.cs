@@ -87,6 +87,13 @@ public sealed record Berechnungsoptionen(
     /// </summary>
     public bool WochenendeDazwischen { get; init; }
 
+    /// <summary>
+    /// Holt die Mindestpause in Stunden zwischen einem Heim- und einem Auswärtsspiel derselben Mannschaft (Peter, 21.12.2026; Meinl:
+    /// 14 Stunden, dort „zu viele Spiele an einem Tag“). Ein kürzerer Abstand ist ein ungültiger Termin wie zwei Spiele am selben
+    /// Tag ohne Koppel. 0 = aus (Standard, wie das Original); höchstens 24. Attribut <c>min-pause-home-away</c>.
+    /// </summary>
+    public int MindestpauseHeimAuswaerts { get; init; }
+
     /// <summary>Gewichtung einer Kostenart für alle Mannschaften.</summary>
     /// <param name="art">Kostenart.</param>
     /// <returns>Die Gewichtung dieser Kostenart.</returns>

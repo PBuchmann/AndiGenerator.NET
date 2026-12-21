@@ -170,9 +170,9 @@ public sealed class UeberTests
         Assert.Equal(Kostenkriterium.Ausweichtermine, Verbandsprofil.Einteilung(ttvwh).C[^1]);
 
         // Abstände nach Meinl: 5 Tage, beim HTTV ein Wochenende dazwischen; der RTTVR wie bisher.
-        Assert.Equal((5, true), Verbandsprofil.Abstaende(httv));
-        Assert.Equal((5, false), Verbandsprofil.Abstaende(bttv));
-        Assert.Equal((Berechnungsoptionen.StandardMindestabstand, false), Verbandsprofil.Abstaende(Verband.Rttvr));
+        Assert.Equal((5, true, 14), Verbandsprofil.Abstaende(httv));
+        Assert.Equal((5, false, 14), Verbandsprofil.Abstaende(bttv));
+        Assert.Equal((Berechnungsoptionen.StandardMindestabstand, false, 0), Verbandsprofil.Abstaende(Verband.Rttvr));
     }
 
     [Fact]

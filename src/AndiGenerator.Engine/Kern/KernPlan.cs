@@ -473,6 +473,11 @@ internal sealed partial class KernPlan
             }
         }
 
+        if (D.MindestpauseHeimAuswaerts > 0 && !PauseEingehalten(t, tag, datum, heim == t, ignorieren))
+        {
+            return false;
+        }
+
         // Schnellweg über den Belegungszähler: kein anderes Spiel der Mannschaft an diesem Tag → die Schleife fände nichts.
         int andere = tagBelegung[(t * D.AnzahlTage) + tag - D.ErsterTag];
         if (ignorieren >= 0 && ignorieren < anzahlAktiv && Tag[ignorieren] == tag && (Heim[ignorieren] == t || Gast[ignorieren] == t))
@@ -628,6 +633,35 @@ internal sealed partial class KernPlan
                 RueckspielNichtNotwendig(s);
             }
         }
+    }
+
+    /// <summary>
+    /// Mindestpause zwischen Heim- und Auswärtsspiel (Peter, 21.12.2026): Hat die Mannschaft am Vortag oder Folgetag ein Spiel
+    /// der anderen Art näher als die Pause, ist der Termin nicht frei (am selben Tag schließen sich Heim und auswärts ohnehin aus).
+    /// </summary>
+    private bool PauseEingehalten(int t, int tag, double datum, bool istHeim, int ignorieren)
+    {
+        int[] liste = Spiele[t];
+        for (int nachbar = tag - 1; nachbar <= tag + 1; nachbar += 2)
+        {
+            int index = nachbar - D.ErsterTag;
+            if (index < 0 || index >= D.AnzahlTage || tagBelegung[(t * D.AnzahlTage) + index] == 0)
+            {
+                continue;
+            }
+
+            for (int i = 0; i < SpieleAnzahl[t]; i++)
+            {
+                int s = liste[i];
+                if (s != ignorieren && Tag[s] == nachbar && Datum[s] > 0 && (Heim[s] == t) != istHeim
+                    && Math.Abs(Datum[s] - datum) < D.MindestpauseHeimAuswaerts)
+                {
+                    return false;
+                }
+            }
+        }
+
+        return true;
     }
 
     /// <summary>Setzt das Datum eines Spiels samt Tag, Runde und Belegungszählern.</summary>

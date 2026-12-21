@@ -181,7 +181,11 @@ public sealed partial class NormalmodusViewModel
     /// Serien, 3-Tage-Abstand, 2 Spiele pro Woche, Heim/Auswärts ausgeglichen – Teile und Seltenes nur, wenn ein Plan sie hat.
     /// </summary>
     /// <param name="plaene">Je Spalte der Plan und seine Kennzahlen, oder <c>null</c>, solange er keinen hat.</param>
-    private static List<Planvergleichszeile> Vergleichszeilen(IReadOnlyList<(Schwerpunkt Schwerpunkt, Planmerkmale? Merkmale)> plaene)
+    /// <param name="einteilung">
+    /// Die Einteilung der Staffel (Peter, 21.12.2026: nach dem Verband): Pflicht ist Stufe A, die Wünsche der Vereine sind Stufe
+    /// B, und die Teile darunter sind genau die Kriterien von B – so stimmt die Summe.
+    /// </param>
+    private static List<Planvergleichszeile> Vergleichszeilen(IReadOnlyList<(Schwerpunkt Schwerpunkt, Planmerkmale? Merkmale)> plaene, Stufeneinteilung einteilung)
     {
         var zeilen = new List<Planvergleichszeile>();
         if (plaene.All(p => p.Merkmale is null))
@@ -211,19 +215,44 @@ public sealed partial class NormalmodusViewModel
         }
 
         static int Je(Planmerkmale m, Kostenkriterium k) => m.Anzahl.GetValueOrDefault(k);
-        Kostenkriterium[] wuensche = [Kostenkriterium.ParalleleSpiele, Kostenkriterium.Heimkoppel, Kostenkriterium.SperrtermineViele, Kostenkriterium.Ausweichtermine, Kostenkriterium.GleicheHeimtermine];
-        Zeile("Pflicht verletzt", "Hallenbelegung, Pflichtspieltage, Auswärtskoppel und Sperrtermine von Mannschaften mit wenigen – das muss eingehalten werden. Dazu Spiele ohne gültigen Termin.", null, m => m.Pflicht);
-        Zeile("Wünsche der Vereine offen", "Wünsche, die die Vereine in click-TT gemeldet haben und die der Plan nicht erfüllt (die Teile stehen darunter).", null, m => m.Wuensche);
+        Kostenkriterium[] wechsel = [Kostenkriterium.WechselFenster, Kostenkriterium.WechselSerie];
+        Kostenkriterium[] pflicht = [.. einteilung.A.Except(wechsel).Where(Stufeneinteilung.HatAnzahl)];
+        Kostenkriterium[] wuensche = [.. einteilung.B.Except(wechsel).Where(Stufeneinteilung.HatAnzahl)];
+        Zeile("Pflicht verletzt", string.Join(", ", pflicht.Select(Planqualitaet.Name)) + " – das muss eingehalten werden. Dazu Spiele ohne gültigen Termin.", null, m => m.Pflicht);
+        Zeile("Wünsche der Vereine offen", "Wünsche, die der Plan nicht erfüllt (Stufe B nach dem Verband; die Teile stehen darunter).", null, m => m.Wuensche);
         foreach (Kostenkriterium k in wuensche)
         {
             Zeile(Planqualitaet.Name(k), Kriteriumserklaerung.Text(k), k, m => Je(m, k), unter: true, nurWennVorhanden: true);
         }
 
-        Zeile(Planqualitaet.Name(Kostenkriterium.WechselFenster), Kriteriumserklaerung.Text(Kostenkriterium.WechselFenster), Kostenkriterium.WechselFenster, m => Je(m, Kostenkriterium.WechselFenster));
-        Zeile(Planqualitaet.Name(Kostenkriterium.WechselSerie), Kriteriumserklaerung.Text(Kostenkriterium.WechselSerie), Kostenkriterium.WechselSerie, m => Je(m, Kostenkriterium.WechselSerie), nurWennVorhanden: true);
-        Zeile(Planqualitaet.Name(Kostenkriterium.DreiTageAbstand), Kriteriumserklaerung.Text(Kostenkriterium.DreiTageAbstand), Kostenkriterium.DreiTageAbstand, m => Je(m, Kostenkriterium.DreiTageAbstand));
-        Zeile(Planqualitaet.Name(Kostenkriterium.ZweiSpieleProWoche), Kriteriumserklaerung.Text(Kostenkriterium.ZweiSpieleProWoche), Kostenkriterium.ZweiSpieleProWoche, m => Je(m, Kostenkriterium.ZweiSpieleProWoche));
-        Zeile(Planqualitaet.Name(Kostenkriterium.UngleichHeimAuswaerts), Kriteriumserklaerung.Text(Kostenkriterium.UngleichHeimAuswaerts), Kostenkriterium.UngleichHeimAuswaerts, m => Je(m, Kostenkriterium.UngleichHeimAuswaerts), nurWennVorhanden: true);
+        // Die übrigen Zeilen nur, wenn sie nicht schon als Teil der Pflicht oder der Wünsche zählen.
+        bool Eigen(Kostenkriterium k) => !pflicht.Contains(k) && !wuensche.Contains(k);
+
+        if (Eigen(Kostenkriterium.WechselFenster))
+        {
+            Zeile(Planqualitaet.Name(Kostenkriterium.WechselFenster), Kriteriumserklaerung.Text(Kostenkriterium.WechselFenster), Kostenkriterium.WechselFenster, m => Je(m, Kostenkriterium.WechselFenster));
+        }
+
+        if (Eigen(Kostenkriterium.WechselSerie))
+        {
+            Zeile(Planqualitaet.Name(Kostenkriterium.WechselSerie), Kriteriumserklaerung.Text(Kostenkriterium.WechselSerie), Kostenkriterium.WechselSerie, m => Je(m, Kostenkriterium.WechselSerie), nurWennVorhanden: true);
+        }
+
+        if (Eigen(Kostenkriterium.DreiTageAbstand))
+        {
+            Zeile(Planqualitaet.Name(Kostenkriterium.DreiTageAbstand), Kriteriumserklaerung.Text(Kostenkriterium.DreiTageAbstand), Kostenkriterium.DreiTageAbstand, m => Je(m, Kostenkriterium.DreiTageAbstand));
+        }
+
+        if (Eigen(Kostenkriterium.ZweiSpieleProWoche))
+        {
+            Zeile(Planqualitaet.Name(Kostenkriterium.ZweiSpieleProWoche), Kriteriumserklaerung.Text(Kostenkriterium.ZweiSpieleProWoche), Kostenkriterium.ZweiSpieleProWoche, m => Je(m, Kostenkriterium.ZweiSpieleProWoche));
+        }
+
+        if (Eigen(Kostenkriterium.UngleichHeimAuswaerts))
+        {
+            Zeile(Planqualitaet.Name(Kostenkriterium.UngleichHeimAuswaerts), Kriteriumserklaerung.Text(Kostenkriterium.UngleichHeimAuswaerts), Kostenkriterium.UngleichHeimAuswaerts, m => Je(m, Kostenkriterium.UngleichHeimAuswaerts), nurWennVorhanden: true);
+        }
+
         return zeilen;
     }
 
@@ -475,7 +504,7 @@ public sealed partial class NormalmodusViewModel
         }
 
         Kacheln = liste;
-        Vergleich = Vergleichszeilen([.. liste.Select(k => (k.Schwerpunkt, st.Laeufe.First(l => l.Schwerpunkt == k.Schwerpunkt).Merkmale))]);
+        Vergleich = Vergleichszeilen([.. liste.Select(k => (k.Schwerpunkt, st.Laeufe.First(l => l.Schwerpunkt == k.Schwerpunkt).Merkmale))], hauptfenster.Einteilung);
         DiagrammeBilden();
         Zusammengelegt = weg.Count == 0 ? string.Empty : "Zusammengelegt, weil der andere Plan dasselbe erreicht: " + string.Join(", ", weg) + ".";
         WahlStatus = Statuszeile(st, laeuft, liste.Count(k => k.HatPlan), Wahlzeiten.Ruhe, Wahlzeiten.Mindestens);

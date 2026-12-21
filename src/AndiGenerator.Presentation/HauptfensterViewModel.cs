@@ -1739,16 +1739,20 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
         string verbandText = "Einteilung des Verbands " + verband.Name;
 
         // Die Abstände des Verbands gelten für diese Sitzung, solange die Staffel die Standardabstände hat (Peter, 20.12.2026).
-        (int tage, bool wochenende) = Verbandsprofil.Abstaende(verband);
-        bool standardabstaende = neu.Optionen.Mindestabstand == Berechnungsoptionen.StandardMindestabstand && !neu.Optionen.WochenendeDazwischen;
-        if (standardabstaende && (tage != Berechnungsoptionen.StandardMindestabstand || wochenende))
+        (int tage, bool wochenende, int pause) = Verbandsprofil.Abstaende(verband);
+        bool standardabstaende = neu.Optionen.Mindestabstand == Berechnungsoptionen.StandardMindestabstand && !neu.Optionen.WochenendeDazwischen
+            && neu.Optionen.MindestpauseHeimAuswaerts == 0;
+        if (standardabstaende && (tage != Berechnungsoptionen.StandardMindestabstand || wochenende || pause > 0))
         {
-            neu.AbstaendeFuerDieseSitzung(tage, wochenende);
+            neu.AbstaendeFuerDieseSitzung(tage, wochenende, pause);
         }
 
         string abstandszeile = neu.Optionen.WochenendeDazwischen
             ? "  Zwischen zwei Spielen ein Wochenende"
             : string.Create(Deutsch, $"  Mindestens {neu.Optionen.Mindestabstand} Tage zwischen zwei Spielen");
+        string pausenzeile = neu.Optionen.MindestpauseHeimAuswaerts > 0
+            ? string.Create(Deutsch, $"  Mindestens {neu.Optionen.MindestpauseHeimAuswaerts} Stunden zwischen Heim- und Auswärtsspiel (sonst ungültiger Termin)")
+            : "  Keine Mindestpause zwischen Heim- und Auswärtsspiel";
         if (experte
             && !string.IsNullOrWhiteSpace(neu.Staffel.Kriterienstufen)
             && Stufeneinteilung.Lesen(neu.Staffel.Kriterienstufen) is Stufeneinteilung gespeichert
@@ -1775,7 +1779,7 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
             nummer,
             "Kriterien",
             "So teilt das Programm die Kriterien für den Verband " + verband.Name + " ein: A muss eingehalten werden, B sind die Wünsche der Vereine, C der Feinschliff. Ändern lässt sich der Verband in den Einstellungen.",
-            [.. Einteilungszeilen(profil), string.Empty, "Abstände (änderbar in den Einstellungen)", abstandszeile],
+            [.. Einteilungszeilen(profil), string.Empty, "Abstände (änderbar in den Einstellungen)", abstandszeile, pausenzeile],
             [new Einrichtungsoption("Diese Einteilung verwenden", verbandText)]);
         if (experte && !abweichend && profil.Text() == Stufeneinteilung.Standard.Vervollstaendigt().Text())
         {

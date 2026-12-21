@@ -189,10 +189,11 @@ public class OptionenDateiTests
     public void Abstaende_werden_nur_bei_Abweichung_gespeichert_und_gelesen()
     {
         Assert.DoesNotContain("game-distance", Encoding.Latin1.GetString(OptionenDatei.ErzeugenBytes(Berechnungsoptionen.Standard)), StringComparison.Ordinal);
-        Berechnungsoptionen o = Berechnungsoptionen.Standard with { Mindestabstand = 5, WochenendeDazwischen = true };
+        Berechnungsoptionen o = Berechnungsoptionen.Standard with { Mindestabstand = 5, WochenendeDazwischen = true, MindestpauseHeimAuswaerts = 14 };
         Berechnungsoptionen gelesen = LadenAus(OptionenDatei.ErzeugenBytes(o));
         Assert.Equal(5, gelesen.Mindestabstand);
         Assert.True(gelesen.WochenendeDazwischen);
+        Assert.Equal(14, gelesen.MindestpauseHeimAuswaerts);
         Assert.Equal(Berechnungsoptionen.StandardMindestabstand, AusText(Kopf + "<andigenerator-options><game-distance min-days=\"99\"/></andigenerator-options>").Mindestabstand);
     }
 
