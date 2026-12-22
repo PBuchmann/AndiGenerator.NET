@@ -92,6 +92,27 @@ public sealed class PlansitzungTests : IDisposable
     }
 
     [Fact]
+    public void Was_der_Verband_nicht_prueft_faellt_nur_in_der_Sitzung_weg()
+    {
+        const MannschaftsKostenart Parallel = MannschaftsKostenart.ParalleleSpiele;
+        const MannschaftsKostenart Koppel = MannschaftsKostenart.Auswaertskoppel;
+        Plansitzung sitzung = Oeffnen(mitAenderungen: true);
+        sitzung.GewichtungAendern(new KostenartGewichtungsziel(Koppel), Gewichtung.Hoch);
+        sitzung.KostenartenWeglassenFuerDieseSitzung([Parallel, Koppel]);
+
+        // Eine eigene Gewichtung bleibt; gespeichert wird das Weglassen nicht, auch nicht mit einer anderen Änderung.
+        Assert.Equal((Gewichtung.NichtBeruecksichtigen, Gewichtung.Hoch), (sitzung.Optionen.Fuer(Parallel), sitzung.Optionen.Fuer(Koppel)));
+        sitzung.GewichtungAendern(new KostenartGewichtungsziel(MannschaftsKostenart.Sperrtermine), Gewichtung.ExtremHoch);
+        Assert.Equal(Gewichtung.NichtBeruecksichtigen, sitzung.Optionen.Fuer(Parallel));
+        Berechnungsoptionen datei = Oeffnen(mitAenderungen: true).Optionen;
+        Assert.Equal((Gewichtung.Normal, Gewichtung.ExtremHoch), (datei.Fuer(Parallel), datei.Fuer(MannschaftsKostenart.Sperrtermine)));
+
+        // Ein anderer Verband prüft sie wieder.
+        sitzung.KostenartenWeglassenFuerDieseSitzung([]);
+        Assert.Equal(Gewichtung.Normal, sitzung.Optionen.Fuer(Parallel));
+    }
+
+    [Fact]
     public void Gemerkte_Plaene_merken_laden_entfernen()
     {
         Plansitzung sitzung = Oeffnen(mitAenderungen: true);

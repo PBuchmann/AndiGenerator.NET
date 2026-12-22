@@ -1365,6 +1365,7 @@ public sealed partial class Ligaschranke
     /// </param>
     private List<(int Spalte, double Faktor)>? Ziel(Kostenkriterium k, bool naeherung = false) => k switch
     {
+        _ when !Stufeneinteilung.Beruecksichtigt(k, d.Optionen) => [],
         Kostenkriterium.AbstandHeimAuswaerts when naeherung => AbstandHeimAuswaerts(),
         Kostenkriterium.Setzliste when naeherung => Setzliste(),
         Kostenkriterium.AbstandHeimAuswaerts => genauMoeglich ? AbstandGenau() : null,
@@ -1391,9 +1392,8 @@ public sealed partial class Ligaschranke
         Kostenkriterium.DreiTageAbstand => DreiTageAbstand(),
         Kostenkriterium.UngleichHeimAuswaerts => UngleichHeimAuswaerts(),
         Kostenkriterium.WechselHeimAuswaerts => [],
-        Kostenkriterium.WechselFenster when d.Optionen.Fuer(MannschaftsKostenart.WechselHeimAuswaerts) == Gewichtung.NichtBeruecksichtigen => [],
         Kostenkriterium.WechselFenster => d.Wechselregel == Wechselregel.Streng ? StrengerWechsel() : [.. (fensterziele ??= WechselFenster()).Fenster],
-        Kostenkriterium.WechselSerie when d.Wechselregel == Wechselregel.Streng || d.Optionen.Fuer(MannschaftsKostenart.WechselHeimAuswaerts) == Gewichtung.NichtBeruecksichtigen => [],
+        Kostenkriterium.WechselSerie when d.Wechselregel == Wechselregel.Streng => [],
         Kostenkriterium.WechselSerie => [.. (fensterziele ??= WechselFenster()).Serie],
         _ => null,
     };

@@ -4,6 +4,7 @@
 
 using System.Globalization;
 using AndiGenerator.Application;
+using AndiGenerator.Domain.Optionen;
 using AndiGenerator.Domain.Stammdaten;
 using AndiGenerator.Engine.Inseln;
 using AndiGenerator.Engine.Referenz;
@@ -59,6 +60,7 @@ public static class Saisonmatrixbau
     /// <param name="vorher">Die Matrix des vorigen Plans (für das grüne Aufblitzen), oder <c>null</c>.</param>
     /// <param name="vorschlaege">Je Kriterium ein Vorschlag, es wichtiger zu machen (Pfeile), oder <c>null</c>.</param>
     /// <param name="vieleSperrtermine">Je Mannschaft, ob ihre Sperrtermine als Wunsch zählen (<see cref="Sperrterminregel"/>), oder <c>null</c>.</param>
+    /// <param name="optionen">Die Optionen (nicht berücksichtigte Kriterien erscheinen nicht), oder <c>null</c> für alle.</param>
     /// <returns>Die Matrix; leer, wenn kein Spiel einen Termin hat.</returns>
     public static Saisonmatrix Bauen(
         IReadOnlyList<Spiel> plan,
@@ -70,7 +72,8 @@ public static class Saisonmatrixbau
         IReadOnlySet<Kostenkriterium> ausgeblendet,
         Saisonmatrix? vorher,
         IReadOnlyDictionary<Kostenkriterium, Verschiebevorschlag>? vorschlaege = null,
-        IReadOnlyList<bool>? vieleSperrtermine = null)
+        IReadOnlyList<bool>? vieleSperrtermine = null,
+        Berechnungsoptionen? optionen = null)
     {
         ArgumentNullException.ThrowIfNull(plan);
         ArgumentNullException.ThrowIfNull(mannschaften);
@@ -167,7 +170,7 @@ public static class Saisonmatrixbau
         [
             .. einteilung.A.Concat(einteilung.B).Concat(einteilung.C)
                 .Distinct()
-                .Where(Stufeneinteilung.HatAnzahl)
+                .Where(k => Stufeneinteilung.HatAnzahl(k) && (optionen is null || Stufeneinteilung.Beruecksichtigt(k, optionen)))
                 .Select(k => new Saisonart(k, einteilung.StufeVon(k), Planqualitaet.Name(k), Math.Max(anzahlen.GetValueOrDefault(k), 0), MitTermin.GetValueOrDefault(k, Saisonzeichen.Rahmen), !ausgeblendet.Contains(k))
                 {
                     OhneTermin = !MitTermin.ContainsKey(k),

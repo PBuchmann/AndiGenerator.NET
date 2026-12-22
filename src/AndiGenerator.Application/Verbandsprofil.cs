@@ -11,7 +11,7 @@ namespace AndiGenerator.Application;
 /// <summary>
 /// Die Einteilung der Kriterien in A, B und C je Verband (Peter, 20.12.2026; Doku/VERBANDSPROFILE.md). Der RTTVR hat die
 /// Standardeinteilung. Für die Verbände des Meinl-Generators gilt dessen Einteilung: schwere Verletzungen in A, leichte in B
-/// oder C. Kriterien, die Meinl für einen Verband nicht prüft, stehen dort ganz hinten in C (es gibt keine Stufe „aus“).
+/// oder C. Kriterien, die Meinl für einen Verband nicht prüft, zählen dort nicht (<see cref="Unberuecksichtigt"/>).
 /// Beim DTTB stehen zum Test alle Sperrtermine in A (Peter, 22.12.2026), auch die von Mannschaften mit vielen: Meinl wertet
 /// jedes Spiel auf einem Sperrtermin als schwere Verletzung.
 /// </summary>
@@ -48,6 +48,26 @@ public static class Verbandsprofil
                 [K.Auswaertskoppel, K.HeimkoppelWennMoeglich, K.UngleichHeimAuswaerts, K.DreiTageAbstand, K.SperrtermineViele],
                 [K.Pflichtspieltage, K.ParalleleSpiele, K.GleicheHeimtermine, K.Ausweichtermine]),
             _ => Stufeneinteilung.Standard.Vervollstaendigt(),
+        };
+    }
+
+    /// <summary>
+    /// Die Kostenarten, die der Verband nicht prüft (Peter, 22.12.2026; vorher standen sie ganz hinten in C): Sie werden weder
+    /// gerechnet noch angezeigt. Pflichtspieltage bleiben überall, auch bei BTTV und TTVWH: Sie zählen nur, wenn in der Staffel welche
+    /// eingetragen sind, und dürfen dann nicht stillschweigend wegfallen.
+    /// </summary>
+    /// <param name="verband">Der Verband.</param>
+    /// <returns>Die Kostenarten; leer beim RTTVR.</returns>
+    public static IReadOnlyList<MannschaftsKostenart> Unberuecksichtigt(Verband verband)
+    {
+        ArgumentNullException.ThrowIfNull(verband);
+        return verband.Kennung switch
+        {
+            "bttv" => [MannschaftsKostenart.GleicheHeimtermine, MannschaftsKostenart.Ausweichtermine],
+            "battv" or "httv" => [MannschaftsKostenart.Heimkoppel, MannschaftsKostenart.Auswaertskoppel],
+            "dttb" => [MannschaftsKostenart.ParalleleSpiele, MannschaftsKostenart.GleicheHeimtermine],
+            "ttvwh" => [MannschaftsKostenart.ParalleleSpiele, MannschaftsKostenart.GleicheHeimtermine, MannschaftsKostenart.Ausweichtermine],
+            _ => [],
         };
     }
 

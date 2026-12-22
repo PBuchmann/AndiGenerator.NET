@@ -37,6 +37,7 @@ public sealed class Plansitzung
     private readonly Lock importSperre = new();
     private (DateTime Geaendert, DatenKnoten Knoten)? import;
     private string? sitzungsKriterienstufen;
+    private IReadOnlyList<MannschaftsKostenart> sitzungOhne = [];
 
     private Plansitzung(string pfad, DatenKnoten stand, bool istClickTt, bool ersterStart, string basisordner, string? uebernahmeAus, bool nurImSpeicher = false)
     {
@@ -363,7 +364,27 @@ public sealed class Plansitzung
             return;
         }
 
-        OptionenDatei.Speichern(Path.Combine(Staffelordner, OptionenDatei.Dateiname), Optionen);
+        // Was nur der Verband weglässt, wird nicht gespeichert: Nach einem Wechsel des Verbands zählte es sonst weiter nicht.
+        Berechnungsoptionen datei = Optionen with { JeKostenart = [.. Optionen.JeKostenart.Select((g, i) => g == Gewichtung.NichtBeruecksichtigen && sitzungOhne.Contains((MannschaftsKostenart)i) ? Gewichtung.Normal : g)] };
+        OptionenDatei.Speichern(Path.Combine(Staffelordner, OptionenDatei.Dateiname), datei);
+    }
+
+    /// <summary>
+    /// Lässt in dieser Sitzung die Kostenarten weg, die der Verband nicht prüft (Peter, 22.12.2026), ohne die gespeicherten Optionen
+    /// zu ändern. Eine Kostenart mit eigener Gewichtung (nicht „normal“) bleibt, wie der Staffelleiter sie eingestellt hat.
+    /// </summary>
+    /// <param name="arten">Die Kostenarten; leer, wenn alle zählen.</param>
+    public void KostenartenWeglassenFuerDieseSitzung(IReadOnlyList<MannschaftsKostenart> arten)
+    {
+        ArgumentNullException.ThrowIfNull(arten);
+        Gewichtung[] je = [.. Optionen.JeKostenart.Select((g, i) => g == Gewichtung.NichtBeruecksichtigen && sitzungOhne.Contains((MannschaftsKostenart)i) ? Gewichtung.Normal : g)];
+        sitzungOhne = [.. arten.Where(a => je[(int)a] == Gewichtung.Normal)];
+        foreach (MannschaftsKostenart a in sitzungOhne)
+        {
+            je[(int)a] = Gewichtung.NichtBeruecksichtigen;
+        }
+
+        Optionen = Optionen with { JeKostenart = je };
     }
 
     /// <summary>

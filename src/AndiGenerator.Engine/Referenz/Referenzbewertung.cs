@@ -55,7 +55,7 @@ public static class Referenzbewertung
             spieltag.LetzteUeberlappung,
             spieltag.LetzteBreite,
             plan.VereinsinterneSpieleAmAnfangKosten(),
-            Enum.GetValues<MannschaftsKostenart>().Where(plan.HatWerteFuer).ToList(),
+            Enum.GetValues<MannschaftsKostenart>().Where(a => plan.HatWerteFuer(a) && plan.Optionen.Fuer(a) != Gewichtung.NichtBeruecksichtigen).ToList(),
             mannschaften,
             plan.TeamsNichtAmAnfang(),
             new KernPlan(plan).ZusatzZaehlen(meldungen: true));

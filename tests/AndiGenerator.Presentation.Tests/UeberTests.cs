@@ -173,6 +173,14 @@ public sealed class UeberTests
         Assert.Equal(Kostenkriterium.Ausweichtermine, Verbandsprofil.Einteilung(bttv).C[^1]);
         Assert.Equal(Kostenkriterium.Ausweichtermine, Verbandsprofil.Einteilung(ttvwh).C[^1]);
 
+        // Der Mindestabstand ist beim TTVWH ein Wunsch (Peter, 22.12.2026).
+        Assert.All(Verband.Alle, v => Assert.Equal(v == ttvwh, Verbandsprofil.Einteilung(v).B.Contains(Kostenkriterium.DreiTageAbstand)));
+
+        // Was der Verband nicht prüft, steht in keiner anderen Stufe als C und zählt dort nicht (Peter, 22.12.2026).
+        Assert.Empty(Verbandsprofil.Unberuecksichtigt(Verband.Rttvr));
+        Assert.All(Verband.Alle, v => Assert.All(Verbandsprofil.Unberuecksichtigt(v), a => Assert.Equal(Stufe.C, Verbandsprofil.Einteilung(v).StufeVon((Kostenkriterium)(int)a))));
+        Assert.Contains(MannschaftsKostenart.ParalleleSpiele, Verbandsprofil.Unberuecksichtigt(dttb));
+
         // Abstände nach Meinl: 5 Tage, beim HTTV ein Wochenende dazwischen; der RTTVR wie bisher.
         Assert.Equal((5, true, 14), Verbandsprofil.Abstaende(httv));
         Assert.Equal((5, false, 14), Verbandsprofil.Abstaende(bttv));

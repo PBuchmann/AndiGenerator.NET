@@ -52,7 +52,7 @@ public static class Kernbewertung
             spieltag.LetzteUeberlappung,
             spieltag.LetzteBreite,
             kern.VereinsinterneSpieleAmAnfangKosten(),
-            Enum.GetValues<MannschaftsKostenart>().Where(plan.HatWerteFuer).ToList(),
+            Enum.GetValues<MannschaftsKostenart>().Where(a => plan.HatWerteFuer(a) && kern.D.Optionen.Fuer(a) != Domain.Optionen.Gewichtung.NichtBeruecksichtigen).ToList(),
             mannschaften,
             kern.TeamsNichtAmAnfang(),
             kern.ZusatzZaehlen(meldungen: false));

@@ -183,6 +183,27 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
     public static bool Ersetzt(Kostenkriterium k) => k == Kostenkriterium.WechselHeimAuswaerts;
 
     /// <summary>
+    /// Ob ein Kriterium zählt: nicht, wenn seine Kostenart in den Optionen auf „nicht berücksichtigen“ steht (Peter, 22.12.2026: so
+    /// lässt das Verbandsprofil Kriterien weg, die der Verband nicht prüft). Heimkoppel und Sperrtermine gelten für beide Arten.
+    /// </summary>
+    /// <param name="k">Das Kriterium.</param>
+    /// <param name="optionen">Die Optionen.</param>
+    /// <returns><c>true</c>, wenn es berücksichtigt wird.</returns>
+    public static bool Beruecksichtigt(Kostenkriterium k, Berechnungsoptionen optionen)
+    {
+        ArgumentNullException.ThrowIfNull(optionen);
+        MannschaftsKostenart? art = k switch
+        {
+            Kostenkriterium.HeimkoppelWennMoeglich => MannschaftsKostenart.Heimkoppel,
+            Kostenkriterium.SperrtermineViele => MannschaftsKostenart.Sperrtermine,
+            Kostenkriterium.WechselFenster or Kostenkriterium.WechselSerie => MannschaftsKostenart.WechselHeimAuswaerts,
+            < Kostenkriterium.VereinsinterneSpieleAmAnfang => (MannschaftsKostenart)(int)k,
+            _ => null,
+        };
+        return art is not { } a || optionen.Fuer(a) != Gewichtung.NichtBeruecksichtigen;
+    }
+
+    /// <summary>
     /// Die Verstöße und Kosten je Kriterium einer Bewertung (wie der Automodus): Anzahlen je Mannschafts-Kostenart über alle
     /// Mannschaften, vereinsinterne Spiele am Anfang je Spiel davor; Spielverteilung und Spieltage nach
     /// <see cref="Planbewertung.Zusatz"/>; der ersetzte Wechsel H/A zählt nicht (<see cref="Ersetzt"/>).
@@ -196,6 +217,12 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
         double[] kosten = new double[AnzahlKriterien];
         for (int k = 0; k < (int)Kostenkriterium.VereinsinterneSpieleAmAnfang; k++)
         {
+            // Nicht berücksichtigte Kostenarten zählen nicht (die Kostentabelle rechnet sie wie das Original trotzdem aus).
+            if (!bewertung.SichtbareKostenarten.Contains((MannschaftsKostenart)k))
+            {
+                continue;
+            }
+
             anzahl[k] = bewertung.Mannschaften.Sum(m => Math.Max(0, m.JeKostenart[k].Anzahl));
             kosten[k] = bewertung.Mannschaften.Sum(m => m.JeKostenart[k].Kosten);
         }
@@ -236,7 +263,7 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
             }
 
             // Sperrtermine von Mannschaften mit vielen als Wunsch für sich (Peter, 15.12.2026).
-            if (z.VieleSperrtermine is { } viele)
+            if (z.VieleSperrtermine is { } viele && bewertung.SichtbareKostenarten.Contains(MannschaftsKostenart.Sperrtermine))
             {
                 int s = (int)Kostenkriterium.Sperrtermine;
                 for (int t = 0; t < bewertung.Mannschaften.Count && t < viele.Count; t++)

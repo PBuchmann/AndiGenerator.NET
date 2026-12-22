@@ -82,7 +82,7 @@ Umgesetzt am 20.12.2026 (`Verbandsprofil.Mindestspielzeiten`, Einrichtungspunkt 
 
 Stand 19.12.2026, noch nicht umgesetzt. Ein Verbandsprofil ist eine Voreinstellung; die Staffel kann sie wie bisher überstimmen (Expertenmodus). Es besteht aus drei Teilen:
 
-1. **Einstufung je Kriterium:** A, B, C oder **aus** (neu). „Aus“ braucht es, weil Meinl manche Kriterien in einzelnen Verbänden gar nicht kennt (z. B. Heimkoppel im BaTTV und HTTV). Bisher gibt es nur A, B und C; „aus“ wäre C mit Gewicht 0 und ohne Anzeige.
+1. **Einstufung je Kriterium:** A, B, C oder **aus** (neu). „Aus“ braucht es, weil Meinl manche Kriterien in einzelnen Verbänden gar nicht kennt (z. B. Heimkoppel im BaTTV und HTTV). Umgesetzt am 22.12.2026 ohne vierte Stufe: `Verbandsprofil.Unberuecksichtigt` setzt die Gewichtung der Kostenart für die Sitzung auf „nicht berücksichtigen“; Suche, HiGHS und Anzeige lassen sie dann weg. Gespeichert wird das nicht, damit es nach einem Wechsel des Verbands nicht hängen bleibt; eine eigene Gewichtung des Staffelleiters (nicht „normal“) geht vor.
 2. **Reihenfolge** innerhalb der Stufen wie bei der `Stufeneinteilung`.
 3. **Parameter** der Kriterien (unten), die bisher fest im Code stehen oder fehlen.
 
@@ -125,28 +125,28 @@ Stand 19.12.2026, noch nicht umgesetzt. Ein Verbandsprofil ist eine Voreinstellu
 
 ### Vorschlag der Einstufung je Verband
 
-Aus der Meinl-Einteilung abgeleitet (schwer → A, leicht → B oder C, nicht markiert → aus); RTTVR ist die heutige Standardeinteilung. Umgesetzt am 20.12.2026 in `Verbandsprofil.Einteilung` mit zwei Abweichungen: „aus“ heißt ganz hinten in C (eine Stufe „aus“ gibt es noch nicht), und die Hallenbelegung steht bei allen Verbänden in A. Nach den Screenshots (20.12.2026) stehen die Ausweichtermine bei BTTV und TTVWH ganz hinten in C, weil Meinl dort keine alternativen Heimspieltage anbietet.
+Aus der Meinl-Einteilung abgeleitet (schwer → A, leicht → B oder C, nicht markiert → aus); RTTVR ist die heutige Standardeinteilung. Umgesetzt am 20.12.2026 in `Verbandsprofil.Einteilung` mit zwei Abweichungen: Die Hallenbelegung steht bei allen Verbänden in A, und die Pflichtspieltage zählen bei BTTV und TTVWH hinten in C statt gar nicht (sie zählen nur, wenn welche eingetragen sind, und dürfen dann nicht stillschweigend wegfallen). „aus“ zählt seit dem 22.12.2026 wirklich nicht mehr. Ausweichtermine sind bei BTTV und TTVWH aus, weil Meinl dort keine alternativen Heimspieltage anbietet (Screenshots 20.12.2026).
 
 | Kriterium | RTTVR | BTTV | BaTTV | DTTB | HTTV | TTVWH |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|
-| Pflichtspieltage | A | aus | A | A | A | aus |
-| Hallenbelegung | A | A | A | C | A | C |
+| Pflichtspieltage | A | C | A | A | A | C |
+| Hallenbelegung | A | A | A | A | A | A |
 | Heimkoppel (unbedingt) | B | A | aus | A | aus | A |
 | Heimkoppel wenn möglich | C | B | aus | B | aus | B |
 | Auswärtskoppel | A | B | aus | B | aus | B |
 | Gleiche Heimtermine / im Wechsel mit | C | aus | A | aus | A | aus |
 | Parallele Spiele | B | B | B | aus | B | aus |
 | Sperrtermine (wenige / viele) | A / B | A / B | A / B | A / A (Test seit 22.12.2026) | A / B | A / B |
-| Ausweichtermine | B | B | B | B | B | B |
+| Ausweichtermine | B | aus | B | B | B | aus |
 | Ungleich H/A | C | B | B | B | B | B |
 | Heim-/Auswärtswechsel | C | C | C | C | C | C |
-| Dicht gedrängt (Mindestabstand) | C | C | C | C | C | C |
-| Doppelspieltag Sa+So | C | C | C | C | C | B |
+| Dicht gedrängt (Mindestabstand) | C | C | C | C | C | B |
+| Doppelspieltag Sa+So trotz Ausschluss (zählt beim Mindestabstand) | C | C | C | C | C | B |
 | Spielverteilung (auch zu lange Pausen) | C | C | C | C | C | C |
 | Abstand H/A (auch Hin-/Rückspiel zu eng) | C | C | C | C | C | C |
 | Letzter Spieltag komplett | C | C | C | C | C | C |
 
-Anmerkungen: Sperrtermine stehen bei Meinl nicht als Zeile; dort sind sie fest (deshalb überall wie heute). „Hallenbelegung aus“ bei DTTB und TTVWH heißt nur, dass Meinl sie dort nicht prüft – da click-TT die Hallen trotzdem liefert, könnte man sie auch dort in A lassen.
+Anmerkungen: Sperrtermine stehen bei Meinl nicht als Zeile; dort sind sie fest (deshalb überall wie heute). Die Hallenbelegung prüft Meinl bei DTTB und TTVWH nicht; da click-TT die Hallen trotzdem liefert, bleibt sie dort in A.
 
 ## Entscheidung: keine neuen Kriterien
 

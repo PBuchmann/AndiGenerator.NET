@@ -1124,7 +1124,7 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
         [.. zeiten.Select(z => string.Create(Deutsch, $"{z.Bezeichnung}: mindestens {z.Anzahl} {(z.Anzahl == 1 ? "Spiel" : "Spiele")}"))];
 
     /// <summary>Die Einteilung als Aufzählung für die Einrichtung: je Stufe eine Überschrift, darunter die Kriterien mit Nummer.</summary>
-    private static List<string> Einteilungszeilen(Stufeneinteilung einteilung)
+    private static List<string> Einteilungszeilen(Stufeneinteilung einteilung, Berechnungsoptionen optionen)
     {
         Stufeneinteilung e = einteilung.Vervollstaendigt();
         var zeilen = new List<string> { "Stufe A", "  A1 Harte Fehler (fest)" };
@@ -1134,7 +1134,15 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
         zeilen.AddRange(e.B.Select((k, i) => string.Create(Deutsch, $"  B{i + 1} {Planqualitaet.Name(k)}")));
         zeilen.Add(string.Empty);
         zeilen.Add("Stufe C");
-        zeilen.AddRange(e.C.Select((k, i) => string.Create(Deutsch, $"  C{i + 1} {Planqualitaet.Name(k)}")));
+        zeilen.AddRange(e.C.Where(k => Stufeneinteilung.Beruecksichtigt(k, optionen)).Select((k, i) => string.Create(Deutsch, $"  C{i + 1} {Planqualitaet.Name(k)}")));
+        List<string> ohne = [.. e.C.Where(k => !Stufeneinteilung.Beruecksichtigt(k, optionen)).Select(k => "  " + Planqualitaet.Name(k))];
+        if (ohne.Count > 0)
+        {
+            zeilen.Add(string.Empty);
+            zeilen.Add("Nicht berücksichtigt");
+            zeilen.AddRange(ohne);
+        }
+
         return zeilen;
     }
 
@@ -1751,6 +1759,7 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
             neu.AbstaendeFuerDieseSitzung(tage, wochenende, pause);
         }
 
+        neu.KostenartenWeglassenFuerDieseSitzung(Verbandsprofil.Unberuecksichtigt(verband));
         string abstandszeile = neu.Optionen.WochenendeDazwischen
             ? "  Zwischen zwei Spielen ein Wochenende"
             : string.Create(Deutsch, $"  Mindestens {neu.Optionen.Mindestabstand} Tage zwischen zwei Spielen");
@@ -1766,7 +1775,7 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
                 nummer,
                 "Kriterien",
                 "Zu dieser Staffel ist eine eigene Einteilung der Kriterien gespeichert; nach ihr richtet sich der Automodus. Sie weicht von der des Verbands " + verband.Name + " ab:",
-                Einteilungszeilen(gespeichert),
+                Einteilungszeilen(gespeichert, neu.Optionen),
                 [
                     new Einrichtungsoption("Diese Einteilung verwenden", "wie bei der letzten Verwendung"),
                     new Einrichtungsoption(verbandText + " verwenden", "nur für diese Sitzung; die gespeicherte bleibt erhalten"),
@@ -1783,7 +1792,7 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
             nummer,
             "Kriterien",
             "So teilt das Programm die Kriterien für den Verband " + verband.Name + " ein: A muss eingehalten werden, B sind die Wünsche der Vereine, C der Feinschliff. Ändern lässt sich der Verband in den Einstellungen.",
-            [.. Einteilungszeilen(profil), string.Empty, "Abstände (änderbar in den Einstellungen)", abstandszeile, pausenzeile],
+            [.. Einteilungszeilen(profil, neu.Optionen), string.Empty, "Abstände (änderbar in den Einstellungen)", abstandszeile, pausenzeile],
             [new Einrichtungsoption("Diese Einteilung verwenden", verbandText)]);
         if (experte && !abweichend && profil.Text() == Stufeneinteilung.Standard.Vervollstaendigt().Text())
         {
@@ -1911,6 +1920,9 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
         {
             // Befund #34: nur für diese Sitzung, die gespeicherten Einstellungen bleiben erhalten.
             s.StandardoptionenFuerDieseSitzung();
+            (int tage, bool wochenende, int pause) = Verbandsprofil.Abstaende(GewaehlterVerband);
+            s.AbstaendeFuerDieseSitzung(tage, wochenende, pause);
+            s.KostenartenWeglassenFuerDieseSitzung(Verbandsprofil.Unberuecksichtigt(GewaehlterVerband));
         }
 
         NachAenderung(s);

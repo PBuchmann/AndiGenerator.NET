@@ -188,7 +188,7 @@ public sealed partial class NormalmodusViewModel
         }
 
         Dictionary<Kostenkriterium, Verschiebevorschlag> vorschlaege = Vorschlaege();
-        Saisonmatrix m = Saisonmatrixbau.Bauen(saisonPlan, saisonNamen, saisonFundstellen, saisonPausen, basisEinteilung, saisonAnzahlen, ausgeblendet, vorher, vorschlaege, saisonViele);
+        Saisonmatrix m = Saisonmatrixbau.Bauen(saisonPlan, saisonNamen, saisonFundstellen, saisonPausen, basisEinteilung, saisonAnzahlen, ausgeblendet, vorher, vorschlaege, saisonViele, hauptfenster.Sitzung?.Optionen);
         Saison = m;
         bool gefiltert = ausgeblendet.Count > 0;
         Saisongruppen =

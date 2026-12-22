@@ -87,6 +87,33 @@ public sealed class HeimkoppelTests
     }
 
     [HighsFact]
+    public void Nicht_beruecksichtigt_zaehlt_nirgends()
+    {
+        // Bewertung, Suche und HiGHS lassen ein Kriterium weg, das der Verband nicht prüft (Peter, 22.12.2026).
+        Staffel staffel = Laden(R21);
+        Gewichtung[] je = [.. Berechnungsoptionen.Standard.JeKostenart];
+        je[(int)MannschaftsKostenart.Heimkoppel] = Gewichtung.NichtBeruecksichtigen;
+        je[(int)MannschaftsKostenart.ParalleleSpiele] = Gewichtung.NichtBeruecksichtigen;
+        Berechnungsoptionen optionen = Berechnungsoptionen.Standard with { JeKostenart = je };
+        Kostenkriterium[] ohne = [Kostenkriterium.Heimkoppel, Kostenkriterium.HeimkoppelWennMoeglich, Kostenkriterium.ParalleleSpiele];
+        (double[] vorher, _) = Stufeneinteilung.Anzahlen(Referenzbewertung.Bewerten(staffel, Berechnungsoptionen.Standard));
+        Assert.All(ohne, k => Assert.True(vorher[(int)k] > 0, k.ToString()));
+
+        Planbewertung b = Referenzbewertung.Bewerten(staffel, optionen);
+        (double[] bewertung, _) = Stufeneinteilung.Anzahlen(b);
+        (double[] schnell, _) = Stufeneinteilung.Anzahlen(Kernbewertung.Bewerten(staffel, optionen));
+        double[] suche = new double[Stufeneinteilung.AnzahlKriterien];
+        new KernPlan(RefPlan.Laden(staffel, optionen)).StufenBewerten(Stufeneinteilung.Standard.Vervollstaendigt().AlsFeld(), suche, new double[Stufeneinteilung.AnzahlKriterien]);
+        Dictionary<Kostenkriterium, int>? modell = Ligaschranke.ImModellZaehlen(staffel, staffel.BestehenderSpielplan, optionen, new Highsbruecke(), [.. ohne, Kostenkriterium.UngleichHeimAuswaerts]);
+        Assert.NotNull(modell);
+        Assert.All(ohne, k => Assert.Equal((0, 0, 0, 0), ((int)bewertung[(int)k], (int)schnell[(int)k], (int)suche[(int)k], modell.GetValueOrDefault(k))));
+        Assert.Equal(vorher[(int)Kostenkriterium.Sperrtermine], bewertung[(int)Kostenkriterium.Sperrtermine]);
+
+        Stufeneinteilung inC = Stufeneinteilung.Standard with { A = [], B = [], C = ohne };
+        Assert.DoesNotContain(Planqualitaet.Kriterien(b, inC), q => q.Kriterium is { } k && ohne.Contains(k));
+    }
+
+    [HighsFact]
     public void Das_Modell_von_HiGHS_zaehlt_hoechstens_so_viele()
     {
         // Eine untere Schranke darf nie mehr Verstöße zählen als die Bewertung (sonst wäre sie falsch bewiesen).
