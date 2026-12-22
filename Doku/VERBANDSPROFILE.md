@@ -104,7 +104,7 @@ Stand 19.12.2026, noch nicht umgesetzt. Ein Verbandsprofil ist eine Voreinstellu
 | Unausgeglichene Heimspielanzahl | `UngleichHeimAuswaerts` | vorhanden; es gilt unsere Regel ohne Toleranz (Peter, 19.12.2026) |
 | Keine Heim-/Auswärtsabwechslung | `WechselFenster`, `WechselSerie` | vorhanden |
 | Dicht gedrängte Spiele | `DreiTageAbstand`, `ZweiSpieleProWoche` | teilweise: fester Abstand 3 Tage statt einstellbar (Meinl 5), „kein Wochenende dazwischen“ fehlt |
-| Unerwünschte Doppelspieltage Sa+So | `DreiTageAbstand` zählt Sa+So mit | teilweise; ob Meinl dafür `noDoubleDays` der Mannschaft auswertet, ist offen (wir lesen es nur für Heimkoppel) |
+| Unerwünschte Doppelspieltage Sa+So | `DreiTageAbstand` zählt Sa+So mit | teilweise; Meinl zählt nur Mannschaften mit `noDoubleDays="true"` (22.12.2026: bei sechs bewerteten Plänen der Verbandsliga, Konfiguration DTTB, genau so), wir lesen es bisher nur für die Heimkoppel |
 | Zu lange Spielpausen | `Spielverteilung` | vorhanden (Peter, 19.12.2026: kein eigenes Kriterium) |
 | Hin- und Rückspiel zu eng (< 90 Tage) | `AbstandHeimAuswaerts` | vorhanden (Peter, 19.12.2026: kein eigenes Kriterium) |
 | Kein kompletter letzter Spieltag | `LetzterSpieltagLaenge`, `LetzterSpieltagUeberlappung` | vorhanden (nur Kosten) |
