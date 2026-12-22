@@ -202,6 +202,25 @@ public sealed class UeberTests
     }
 
     [Fact]
+    public void Mindestspiele_eines_anderen_Verbands_bleiben_nach_dem_Wechsel_nicht_stehen()
+    {
+        var beginn = new DateOnly(2026, 9, 1);
+        var ende = new DateOnly(2027, 4, 30);
+        Verband dttb = Verband.Alle.Single(v => v.Kennung == "dttb");
+        Verband battv = Verband.Alle.Single(v => v.Kennung == "battv");
+        var woche = new Pflichtspielzeit(new DateOnly(2027, 4, 12), new DateOnly(2027, 4, 18), 1);
+        IReadOnlyList<Pflichtspielzeit> baden = Verbandsprofil.Mindestspielzeiten(battv, beginn, ende);
+        IReadOnlyList<Pflichtspielzeit> bund = Verbandsprofil.Mindestspielzeiten(dttb, beginn, ende);
+
+        // Der ganze Satz des anderen Verbands geht, der eigene und die Zeiten aus click-TT bleiben.
+        Assert.Equal([.. bund, woche], Verbandsprofil.OhneAndereVerbaende([.. bund, .. baden, woche], dttb, beginn, ende));
+        Assert.Equal([woche], Verbandsprofil.OhneAndereVerbaende([.. baden, woche], Verband.Rttvr, beginn, ende));
+
+        // Einzelne Zeiträume können vom Klassenleiter stammen: Sie bleiben.
+        Assert.Equal([baden[0], woche], Verbandsprofil.OhneAndereVerbaende([baden[0], woche], dttb, beginn, ende));
+    }
+
+    [Fact]
     public async Task Hauptfenster_zeigt_Ueber()
     {
         var o = new TestOberflaeche();

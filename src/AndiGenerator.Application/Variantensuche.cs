@@ -300,6 +300,19 @@ public sealed class Variantensuche : IDisposable
         }
     }
 
+    /// <summary>
+    /// Übernimmt eine bewiesene Grenze sofort in den Stand (22.12.2026; vorher erst, wenn HiGHS mit Wünschen und Feinschliff ganz
+    /// fertig war), damit die Anzeige sie gleich „bestmöglich“ nennt.
+    /// </summary>
+    private void SchrankenMelden(Schrankenfortschritt f)
+    {
+        lock (sperre)
+        {
+            schrankeA = f.Zwischenbericht?.SchrankeA ?? f.SchrankeA ?? schrankeA;
+            schrankeB = f.Zwischenbericht?.SchrankeB ?? schrankeB;
+        }
+    }
+
     private void Suchen()
     {
         try
@@ -386,6 +399,7 @@ public sealed class Variantensuche : IDisposable
                         f =>
                         {
                             rechnungen[0].Melden(f);
+                            SchrankenMelden(f);
                             haupt.HighsMelden(f);
                         },
                         startplan: () => haupt.Stand().Plan,
@@ -440,8 +454,8 @@ public sealed class Variantensuche : IDisposable
 
         lock (sperre)
         {
-            schrankeA = berichte[0]?.SchrankeA;
-            schrankeB = berichte[0]?.SchrankeB;
+            schrankeA = berichte[0]?.SchrankeA ?? schrankeA;
+            schrankeB = berichte[0]?.SchrankeB ?? schrankeB;
             tausch = tauschKandidaten;
             highsText = mitHighs ? $"{uhr.Elapsed.TotalSeconds:0}" : string.Empty;
             phase = 1;

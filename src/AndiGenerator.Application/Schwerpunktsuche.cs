@@ -336,7 +336,9 @@ public sealed class Schwerpunktsuche : IDisposable
         // Die Schwerpunkte brauchen vom Grundplan vor allem die Pflicht (sie steht in jedem allein in A): Sobald HiGHS sie bewiesen
         // hat, geht es los, spätestens nach GrundHoechstens (Peter, 18.12.2026: „Ein normaler Klassenleiter wird nicht 10 Minuten
         // warten“ – in der Kreisklasse waren Pflicht und Wünsche nach anderthalb Minuten bewiesen, die übrigen warteten trotzdem).
-        bool pflichtBewiesen = grund.SchrankeA is int a && grund.Merkmale is { } m && m.Pflicht <= a;
+        // Die Grenze steht seit 22.12.2026 schon da, bevor HiGHS mit den Wünschen fertig ist. Gestartet wird trotzdem erst danach: Auf
+        // zwei Kernen nahmen die Schwerpunkte HiGHS sonst die Rechenzeit, die Wünsche blieben bei 22 statt 11 Verstößen stehen.
+        bool pflichtBewiesen = grund.HighsFertig && grund.SchrankeA is int a && grund.Merkmale is { } m && m.Pflicht <= a;
         bool bereit = grund.Plan.Count > 0 && grund.Merkmale is not null
             && (pflichtBewiesen || jetzt >= zeiten.GrundHoechstens || (grund.HighsFertig && jetzt - grund.Verbessert >= zeiten.GrundRuhe) || grund.Zustand != Schwerpunktzustand.Rechnet);
         if (!bereit)

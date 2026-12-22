@@ -1119,6 +1119,10 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
     private static string Sitzungstext(Stufeneinteilung einteilung) =>
         einteilung.Text() == Stufeneinteilung.Standard.Vervollstaendigt().Text() ? string.Empty : einteilung.Text();
 
+    /// <summary>Die Mindestspiele als Zeilen der Einrichtung.</summary>
+    private static List<string> Mindestspielzeilen(IReadOnlyList<Pflichtspielzeit> zeiten) =>
+        [.. zeiten.Select(z => string.Create(Deutsch, $"{z.Bezeichnung}: mindestens {z.Anzahl} {(z.Anzahl == 1 ? "Spiel" : "Spiele")}"))];
+
     /// <summary>Die Einteilung als Aufzählung für die Einrichtung: je Stufe eine Überschrift, darunter die Kriterien mit Nummer.</summary>
     private static List<string> Einteilungszeilen(Stufeneinteilung einteilung)
     {
@@ -1803,17 +1807,33 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
 
         Verband verband = GewaehlterVerband;
         IReadOnlyList<Pflichtspielzeit> zeiten = Verbandsprofil.Mindestspielzeiten(verband, beginn, ende);
+        IReadOnlyList<Pflichtspielzeit> vorhanden = neu.DatenBearbeiten().Pflichtspielzeiten();
+        int andere = vorhanden.Count - Verbandsprofil.OhneAndereVerbaende(vorhanden, verband, beginn, ende).Count;
+        if (andere > 0)
+        {
+            var ersetzen = new Einrichtungsschritt(
+                nummer,
+                "Mindestspiele",
+                "In den gespeicherten Daten stehen noch die Mindestspiele eines anderen Verbands. Sie gelten zusätzlich und machen den Plan schlechter. Für den Verband " + verband.Name + " gelten:",
+                zeiten.Count == 0 ? ["keine Mindestspiele"] : Mindestspielzeilen(zeiten),
+                [
+                    new Einrichtungsoption("Ersetzen", string.Create(Deutsch, $"{andere} Zeiträume des anderen Verbands entfernen")),
+                    new Einrichtungsoption("Nichts ändern", "alle eingetragenen Pflichtspielzeiten behalten"),
+                ]);
+            ersetzen.Vorwaehlen(0);
+            return ersetzen;
+        }
+
         if (zeiten.Count == 0)
         {
             return null;
         }
 
-        IReadOnlyList<Pflichtspielzeit> vorhanden = neu.DatenBearbeiten().Pflichtspielzeiten();
         var schritt = new Einrichtungsschritt(
             nummer,
             "Mindestspiele",
             "Der Verband " + verband.Name + " verlangt je Mannschaft eine Mindestzahl an Spielen je Zeitraum. Das Programm trägt sie als Pflichtspielzeiten ein (Kriterium Pflichtspieltage); vorhandene Pflichtspielzeiten bleiben:",
-            zeiten.Select(z => string.Create(Deutsch, $"{z.Bezeichnung}: mindestens {z.Anzahl} {(z.Anzahl == 1 ? "Spiel" : "Spiele")}")).ToList(),
+            Mindestspielzeilen(zeiten),
             [
                 new Einrichtungsoption("Mindestspiele eintragen", "als Pflichtspielzeiten"),
                 new Einrichtungsoption("Nicht eintragen", "nur die Pflichtspielzeiten aus click-TT"),
@@ -1844,7 +1864,7 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
         }
 
         Datenbearbeitung bearbeitung = s.DatenBearbeiten();
-        List<Pflichtspielzeit> alle = [.. bearbeitung.Pflichtspielzeiten()];
+        List<Pflichtspielzeit> alle = [.. Verbandsprofil.OhneAndereVerbaende(bearbeitung.Pflichtspielzeiten(), GewaehlterVerband, beginn, ende)];
         alle.AddRange(Verbandsprofil.Mindestspielzeiten(GewaehlterVerband, beginn, ende).Where(z => !alle.Exists(v => v.Von == z.Von && v.Bis == z.Bis)).ToList());
         bearbeitung.PflichtspielzeitenSpeichern(alle);
         if (!await UebernehmenAsync(s, bearbeitung))

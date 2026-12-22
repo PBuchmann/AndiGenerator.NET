@@ -105,6 +105,32 @@ public static class Verbandsprofil
     }
 
     /// <summary>
+    /// Die Pflichtspielzeiten ohne die Mindestspiele anderer Verbände (22.12.2026): Nach einem Wechsel des Verbands blieben sie in den
+    /// gespeicherten Korrekturen stehen und galten zusätzlich. Entfernt wird nur ein vollständiger Satz eines anderen Verbands.
+    /// </summary>
+    /// <param name="vorhanden">Die eingetragenen Pflichtspielzeiten.</param>
+    /// <param name="verband">Der gewählte Verband.</param>
+    /// <param name="beginn">Erster Tag der Saison.</param>
+    /// <param name="ende">Letzter Tag der Saison.</param>
+    /// <returns>Die Pflichtspielzeiten, die bleiben.</returns>
+    public static IReadOnlyList<Pflichtspielzeit> OhneAndereVerbaende(IReadOnlyList<Pflichtspielzeit> vorhanden, Verband verband, DateOnly beginn, DateOnly ende)
+    {
+        ArgumentNullException.ThrowIfNull(vorhanden);
+        HashSet<Pflichtspielzeit> fremde = [];
+        foreach (Verband anderer in Verband.Alle)
+        {
+            IReadOnlyList<Pflichtspielzeit> satz = Mindestspielzeiten(anderer, beginn, ende);
+            if (satz.All(vorhanden.Contains))
+            {
+                fremde.UnionWith(satz);
+            }
+        }
+
+        fremde.ExceptWith(Mindestspielzeiten(verband, beginn, ende));
+        return [.. vorhanden.Where(z => !fremde.Contains(z))];
+    }
+
+    /// <summary>
     /// Bildet eine Einteilung: A und B wie genannt, C beginnt mit dem Heim-/Auswärtswechsel und folgt dann der Reihenfolge des
     /// <see cref="Stufeneinteilung.Standard"/>; die nicht geprüften Kriterien stehen ganz hinten.
     /// </summary>
