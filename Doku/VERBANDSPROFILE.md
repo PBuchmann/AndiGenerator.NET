@@ -140,8 +140,8 @@ Aus der Meinl-Einteilung abgeleitet (schwer → A, leicht → B oder C, nicht ma
 | Ausweichtermine | B | aus | B | B | B | aus |
 | Ungleich H/A | C | B | B | B | B | B |
 | Heim-/Auswärtswechsel | C | C | C | C | C | C |
-| Dicht gedrängt (Mindestabstand) | C | C | C | C | C | B |
-| Doppelspieltag Sa+So trotz Ausschluss (zählt beim Mindestabstand) | C | C | C | C | C | B |
+| Dicht gedrängt (Mindestabstand) | C | C | C | B (seit 22.12.2026) | C | B |
+| Doppelspieltag Sa+So trotz Ausschluss (zählt beim Mindestabstand) | C | C | C | B | C | B |
 | Spielverteilung (auch zu lange Pausen) | C | C | C | C | C | C |
 | Abstand H/A (auch Hin-/Rückspiel zu eng) | C | C | C | C | C | C |
 | Letzter Spieltag komplett | C | C | C | C | C | C |

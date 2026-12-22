@@ -173,8 +173,8 @@ public sealed class UeberTests
         Assert.Equal(Kostenkriterium.Ausweichtermine, Verbandsprofil.Einteilung(bttv).C[^1]);
         Assert.Equal(Kostenkriterium.Ausweichtermine, Verbandsprofil.Einteilung(ttvwh).C[^1]);
 
-        // Der Mindestabstand ist beim TTVWH ein Wunsch (Peter, 22.12.2026).
-        Assert.All(Verband.Alle, v => Assert.Equal(v == ttvwh, Verbandsprofil.Einteilung(v).B.Contains(Kostenkriterium.DreiTageAbstand)));
+        // Der Mindestabstand ist bei DTTB und TTVWH ein Wunsch (Peter, 22.12.2026).
+        Assert.All(Verband.Alle, v => Assert.Equal(v == dttb || v == ttvwh, Verbandsprofil.Einteilung(v).B.Contains(Kostenkriterium.DreiTageAbstand)));
 
         // Was der Verband nicht prüft, steht in keiner anderen Stufe als C und zählt dort nicht (Peter, 22.12.2026).
         Assert.Empty(Verbandsprofil.Unberuecksichtigt(Verband.Rttvr));
@@ -198,7 +198,7 @@ public sealed class UeberTests
         }
 
         Assert.Equal(
-            "Erst die Wünsche der Vereine (Koppeln, gleich viele Heim- und Auswärtsspiele, Ausweichtermine), dann Mindestabstand (5 Tage), wo es nichts kostet, dann der Rest.",
+            "Erst die Wünsche der Vereine (Koppeln, gleich viele Heim- und Auswärtsspiele, Mindestabstand (5 Tage), Ausweichtermine), dann der Rest.",
             Text("dttb", Schwerpunkt.Wuensche));
         Assert.Equal("Erst Heim-/Auswärtswechsel und Mindestabstand (4 Tage), dann die Wünsche der Vereine.", Text("rttvr", Schwerpunkt.Wechsel));
         Assert.Equal("Erst ein Wochenende zwischen zwei Spielen, dann die Wünsche der Vereine und 2 Spiele pro Woche gleich viel.", Text("httv", Schwerpunkt.WenigeDoppelbelastungen));

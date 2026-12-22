@@ -369,6 +369,21 @@ public sealed class LigaschrankeTests
     /// beginnt mit der besten Alternative und ist bewiesen.
     /// </summary>
     [HighsFact]
+    public void Mindestabstand_als_Wunsch_kommt_erst_nach_Stufe_A_ins_Modell_und_zaehlt_trotzdem()
+    {
+        // Beim DTTB und TTVWH ein Wunsch (Peter, 22.12.2026): Der Plan zählt im Modell so viele wie in der Bewertung.
+        Staffel staffel = Laden("R3_Damen_Bezirksoberliga_Rheinhessen (1).xml");
+        Stufeneinteilung einteilung = Stufeneinteilung.AusText("A:Hallenbelegung,Sperrtermine;B:DreiTageAbstand,UngleichHeimAuswaerts");
+        Schrankenbericht bericht = Ligaschranke.Berechnen(staffel, Berechnungsoptionen.Standard, new Highsbruecke(), TimeSpan.FromSeconds(10), einteilung, null, mitVarianten: false, mitStufeC: false);
+
+        Stufenwert wert = einteilung.Zaehlen(Referenzbewertung.Bewerten(staffel with { BestehenderSpielplan = bericht.Plan }, Berechnungsoptionen.Standard));
+        Assert.Equal(0, wert.Harte);
+        Assert.Contains(bericht.Stufen, x => x.Kriterium == Kostenkriterium.DreiTageAbstand && x.Stufe[0] == 'B');
+        Assert.True(bericht.SummeB!.Schranke <= wert.B, $"Schranke {bericht.SummeB.Schranke}, Plan {wert.B}");
+        Assert.Equal(bericht.SummeB.Gefunden, wert.B);
+    }
+
+    [HighsFact]
     public void Alternativen_in_B_halten_ein_Kriterium_bestmoeglich()
     {
         Staffel staffel = Laden("R16_Bezirksoberliga_Rheinhessen_Nord (1).xml");

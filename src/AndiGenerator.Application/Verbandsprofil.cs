@@ -37,7 +37,7 @@ public static class Verbandsprofil
                 [K.Heimkoppel, K.HeimkoppelWennMoeglich, K.Auswaertskoppel]),
             "dttb" => Bilden(
                 [K.VereinsinterneSpieleAmAnfang, K.Hallenbelegung, K.Pflichtspieltage, K.Heimkoppel, K.Sperrtermine, K.SperrtermineViele],
-                [K.Auswaertskoppel, K.HeimkoppelWennMoeglich, K.UngleichHeimAuswaerts, K.Ausweichtermine],
+                [K.Auswaertskoppel, K.HeimkoppelWennMoeglich, K.UngleichHeimAuswaerts, K.DreiTageAbstand, K.Ausweichtermine],
                 [K.ParalleleSpiele, K.GleicheHeimtermine]),
             "httv" => Bilden(
                 [K.VereinsinterneSpieleAmAnfang, K.Hallenbelegung, K.Pflichtspieltage, K.GleicheHeimtermine, K.Sperrtermine],

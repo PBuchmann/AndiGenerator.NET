@@ -35,9 +35,10 @@ public sealed partial class Ligaschranke
 
     /// <summary>
     /// Kriterien, deren Zeilen erst nach Stufe A ins Modell kommen, wenn sie in B stehen (sie würden Stufe A für HiGHS
-    /// verlangsamen, obwohl sie dort nicht zählen). Derzeit keine – so war es für die entfernte Heim/Auswärts-Bilanz.
+    /// verlangsamen, obwohl sie dort nicht zählen): der Mindestabstand (Wunsch bei DTTB und TTVWH, 22.12.2026). In der Verbandsliga
+    /// Süd-West stand der erste gute Plan mit ihm erst nach über anderthalb Minuten statt nach einer halben.
     /// </summary>
-    private static readonly Kostenkriterium[] SpaeteKriterien = [];
+    private static readonly Kostenkriterium[] SpaeteKriterien = [Kostenkriterium.DreiTageAbstand];
 
     private static readonly double Hallenfenster = DelphiDatum.EncodeTime(1, 29);
     private static readonly double Parallelfenster = DelphiDatum.EncodeTime(3, 59);
@@ -282,6 +283,12 @@ public sealed partial class Ligaschranke
     /// <summary>Kriterien, deren genaue Form das Modell für HiGHS schwer macht (Stufe B rechnet erst ohne sie).</summary>
     private static bool Schwer(Kostenkriterium k) => k is Kostenkriterium.AbstandHeimAuswaerts or Kostenkriterium.Setzliste;
 
+    /// <summary>
+    /// Kriterien, ohne die Stufe B zuerst rechnet: die schweren und der Mindestabstand (22.12.2026). Mit ihm im Modell fand HiGHS von
+    /// Anfang an kaum gute Pläne (Verbandsliga Süd-West: 26 offene Wünsche, möglich sind 13).
+    /// </summary>
+    private static bool SchwerInB(Kostenkriterium k) => Schwer(k) || k == Kostenkriterium.DreiTageAbstand;
+
     /// <summary>Die Kalenderwoche eines Tages (Montag bis Sonntag; Delphi-Tag 0 ist ein Samstag).</summary>
     private static int Woche(int tag) => (tag + 5) / 7;
 
@@ -353,7 +360,7 @@ public sealed partial class Ligaschranke
                 reihenfolge.AddRange(liste.Select((k, i) => (buchstabe + (i + erste).ToString(CultureInfo.InvariantCulture), k)));
             }
 
-            foreach ((string stufe, Kostenkriterium k) in reihenfolge.Where(e => Spaet(e.Stufe, e.Kriterium) == spaete).OrderBy(e => Schwer(e.Kriterium)))
+            foreach ((string stufe, Kostenkriterium k) in reihenfolge.Where(e => Spaet(e.Stufe, e.Kriterium) == spaete).OrderBy(e => SchwerInB(e.Kriterium)))
             {
                 int zeilen = modell.Zeilen;
                 if (Ziel(k) is not { } ziel)
@@ -363,7 +370,7 @@ public sealed partial class Ligaschranke
                     continue;
                 }
 
-                if (Schwer(k) && modell.Zeilen > zeilen)
+                if ((stufe[0] == 'B' ? SchwerInB(k) : Schwer(k)) && modell.Zeilen > zeilen)
                 {
                     schwereZeilen.Add((zeilen, modell.Zeilen));
                 }
@@ -549,7 +556,7 @@ public sealed partial class Ligaschranke
                 int[] index = Enumerable.Range(0, einzelne.Count).Where(i => einzelne[i].Stufe[0] == stufe[0]).ToArray();
                 List<List<(int Spalte, double Faktor)>> alleine = index.Select(i => Zusammenfassen(einzelne[i].Ziel)).ToList();
                 Ganzzahlmodell? leicht = stufe[0] == 'B' ? Leicht() : null;
-                Ganzzahlmodell Kopie(int j) => leicht is not null && !Schwer(einzelne[index[j]].Kriterium!.Value) ? leicht.Kopie() : modell.Kopie();
+                Ganzzahlmodell Kopie(int j) => leicht is not null && !SchwerInB(einzelne[index[j]].Kriterium!.Value) ? leicht.Kopie() : modell.Kopie();
                 if (stufe[0] == 'B')
                 {
                     mitA = modell.Kopie();
@@ -607,11 +614,11 @@ public sealed partial class Ligaschranke
                 {
                     // Erst leicht (ohne die schweren Kriterien): Varianten und Summe der übrigen B-Kriterien, dann die Pläne im
                     // vollen Modell ergänzt als Startlösungen – von dort aus senkt HiGHS auch Abstand und Setzliste, so weit es kommt.
-                    int[] leichte = Enumerable.Range(0, einzelne.Count).Where(i => einzelne[i].Stufe[0] == 'B' && !Schwer(einzelne[i].Kriterium!.Value)).ToArray();
+                    int[] leichte = Enumerable.Range(0, einzelne.Count).Where(i => einzelne[i].Stufe[0] == 'B' && !SchwerInB(einzelne[i].Kriterium!.Value)).ToArray();
                     List<(int Spalte, double Faktor)> summeLeicht = Zusammenfassen(leichte.SelectMany(i => einzelne[i].Ziel));
                     List<(int Index, double[] Werte)> leichtAlternativen = Alternativen(einzelne, alleinB, mitALeicht, summeLeicht, loeser, zeit, leichte);
                     double[]? leichtStart = leichtAlternativen.Select(e => e.Werte).Append(stufenstart).OfType<double[]>().MinBy(w => Wert(summeLeicht, w));
-                    string schwere = string.Join(", ", einzelne.Where(z => z.Stufe[0] == 'B' && Schwer(z.Kriterium!.Value)).Select(z => z.Kriterium == Kostenkriterium.AbstandHeimAuswaerts ? "Abstand H/A" : z.Name));
+                    string schwere = string.Join(", ", einzelne.Where(z => z.Stufe[0] == 'B' && SchwerInB(z.Kriterium!.Value)).Select(z => z.Kriterium switch { Kostenkriterium.AbstandHeimAuswaerts => "Abstand H/A", Kostenkriterium.DreiTageAbstand => "Mindestabstand", _ => z.Name }));
                     fortschritt(new Schrankenfortschritt($"Summe B ohne {schwere}", n, Stufen + 1, beste is null ? null : Plan(beste)));
                     double[]? leichtSumme = Minimieren(mitALeicht, summeLeicht, loeser, zeit, leichtStart, aufhoeren, laufzeit).Werte ?? leichtStart;
                     List<double[]> leichtePlaene = [.. leichtAlternativen.Select(e => e.Werte), .. leichtSumme is null ? Array.Empty<double[]>() : [leichtSumme]];
