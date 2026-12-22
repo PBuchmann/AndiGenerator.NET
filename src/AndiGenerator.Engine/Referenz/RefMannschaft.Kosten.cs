@@ -491,6 +491,8 @@ internal sealed partial class RefMannschaft
             optimum[i] = hoch[i] + (weich[i] * niedrig);
         }
 
+        // Ein Koppelwunsch für einen Tag: nur zwei Heimspiele an diesem Tag, kein Doppelwochenende (Peter, 22.12.2026).
+        bool nurSelberTag = plan.Optionen.Korrekturen.HeimkoppelNurAmSelbenTag;
         for (int i = 0; i < Spiele.Count; i++)
         {
             if (!Spiele[i].DatumGueltig || !plan.IstInZuPlanenderRunde(Spiele[i].Datum))
@@ -504,7 +506,10 @@ internal sealed partial class RefMannschaft
                 continue;
             }
 
-            if (Terminoptionen.IstKoppel(koppel) && GekoppeltesSpielDanach(i) is not null)
+            bool erfuellt = nurSelberTag && Terminoptionen.IstKoppelAmTag(koppel)
+                ? i + 1 < Spiele.Count && DelphiDatum.Trunc(Spiele[i + 1].Datum) == DelphiDatum.Trunc(Spiele[i].Datum) && IstGekoppelt(Spiele[i], Spiele[i + 1])
+                : Terminoptionen.IstKoppel(koppel) && GekoppeltesSpielDanach(i) is not null;
+            if (erfuellt)
             {
                 int runde = plan.RundeZuDatum(Spiele[i].Datum);
                 if (Terminoptionen.Hat(koppel, Wunschterminoptionen.KoppelHart) || Terminoptionen.Hat(koppel, Wunschterminoptionen.DoppelHart))

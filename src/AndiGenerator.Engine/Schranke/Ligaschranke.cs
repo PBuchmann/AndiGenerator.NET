@@ -1922,7 +1922,8 @@ public sealed partial class Ligaschranke
     /// gekoppelte Heimspiel-Paare, mindestens 0 (negative Zahlen zählt die Qualität nicht). Als Paar zählt jedes Paar belegter
     /// Koppel-Wunschtermine höchstens einen Tag auseinander (Lockerung: ohne Reihenfolge und Ausschlüsse). Getrennt nach
     /// „unbedingt“ und „wenn möglich“ (Peter, 12.11.2026): Ein Paar zählt für „unbedingt“, wenn einer seiner Termine so gemeldet
-    /// ist, für „wenn möglich“, wenn nicht beide – so bleibt es eine Lockerung der Zählung je Art.
+    /// ist, für „wenn möglich“, wenn nicht beide – so bleibt es eine Lockerung der Zählung je Art. Nur mögliche Koppeln und
+    /// Doppelwochenenden zählen nicht (<see cref="KoppelZaehlt"/>).
     /// </summary>
     /// <param name="hart"><c>true</c> für „unbedingt“, <c>false</c> für „wenn möglich“.</param>
     private List<(int Spalte, double Faktor)> Heimkoppel(bool hart)
@@ -1996,7 +1997,7 @@ public sealed partial class Ligaschranke
                     bool beideHart = Terminoptionen.IstKoppelHart(d.WunschOptionen[w1]) && Terminoptionen.IstKoppelHart(d.WunschOptionen[w2]);
                     bool einerHart = Terminoptionen.IstKoppelHart(d.WunschOptionen[w1]) || Terminoptionen.IstKoppelHart(d.WunschOptionen[w2]);
                     if (Math.Abs(d.WunschTag[w1] - d.WunschTag[w2]) > 1 || Math.Abs(d.WunschDatum[w1] - d.WunschDatum[w2]) < DelphiDatum.MinGameDistance
-                        || (hart ? !einerHart : beideHart))
+                        || (hart ? !einerHart : beideHart) || !KoppelZaehlt(w1, w2))
                     {
                         continue;
                     }
@@ -2013,6 +2014,18 @@ public sealed partial class Ligaschranke
         }
 
         return ziel;
+    }
+
+    /// <summary>
+    /// Ob ein Paar von Koppelterminen einen Heimkoppelwunsch erfüllen kann: Es zählt der frühere Termin. Ist er nur „möglich“, zählt
+    /// das Paar nicht; ist er ein Wunsch für einen Tag, müssen beide Spiele an diesem Tag sein (Peter, 22.12.2026).
+    /// </summary>
+    private bool KoppelZaehlt(int w1, int w2)
+    {
+        Wunschterminoptionen erster = d.WunschOptionen[d.WunschDatum[w1] <= d.WunschDatum[w2] ? w1 : w2];
+        bool nurMoeglich = Terminoptionen.Hat(erster, Wunschterminoptionen.DoppelMoeglich) || Terminoptionen.Hat(erster, Wunschterminoptionen.KoppelMoeglich);
+        bool andererTag = d.Optionen.Korrekturen.HeimkoppelNurAmSelbenTag && Terminoptionen.IstKoppelAmTag(erster) && d.WunschTag[w1] != d.WunschTag[w2];
+        return !nurMoeglich && !andererTag;
     }
 
     /// <summary>

@@ -559,6 +559,8 @@ internal sealed partial class KernPlan
             optimum[i] = hoch[i] + (weich[i] * niedrig);
         }
 
+        // Ein Koppelwunsch für einen Tag: nur zwei Heimspiele an diesem Tag, kein Doppelwochenende (Peter, 22.12.2026).
+        bool nurSelberTag = D.Optionen.Korrekturen.HeimkoppelNurAmSelbenTag;
         int[] liste = Spiele[t];
         for (int i = 0; i < SpieleAnzahl[t]; i++)
         {
@@ -574,7 +576,10 @@ internal sealed partial class KernPlan
                 continue;
             }
 
-            if (Terminoptionen.IstKoppel(koppel) && GekoppeltDanach(t, i) >= 0)
+            bool erfuellt = nurSelberTag && Terminoptionen.IstKoppelAmTag(koppel)
+                ? i + 1 < SpieleAnzahl[t] && Tag[liste[i + 1]] == Tag[s] && IstGekoppelt(t, s, liste[i + 1])
+                : Terminoptionen.IstKoppel(koppel) && GekoppeltDanach(t, i) >= 0;
+            if (erfuellt)
             {
                 int runde = Runde[s];
                 if (Terminoptionen.Hat(koppel, Wunschterminoptionen.KoppelHart) || Terminoptionen.Hat(koppel, Wunschterminoptionen.DoppelHart))

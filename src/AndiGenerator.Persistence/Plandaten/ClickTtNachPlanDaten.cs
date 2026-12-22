@@ -18,13 +18,15 @@ public static class ClickTtNachPlanDaten
 
     /// <summary>Liest eine click-TT-Datei und erzeugt den Basisbaum.</summary>
     /// <param name="pfad">Pfad der click-TT-Exportdatei.</param>
+    /// <param name="doppelspieltageWieOriginal">Erlaubte Doppelspieltage wie das Original als „gewünscht“ statt „möglich“ (Vergleichstests).</param>
     /// <returns>Der Wurzelknoten <c>plan</c>.</returns>
-    public static DatenKnoten Laden(string pfad) => Erzeugen(ClickTtLeser.Lesen(pfad));
+    public static DatenKnoten Laden(string pfad, bool doppelspieltageWieOriginal = false) => Erzeugen(ClickTtLeser.Lesen(pfad), doppelspieltageWieOriginal);
 
     /// <summary>Erzeugt den Basisbaum (<c>plan</c>) aus dem gelesenen Export.</summary>
     /// <param name="staffel">Gelesene click-TT-Staffel.</param>
+    /// <param name="doppelspieltageWieOriginal">Erlaubte Doppelspieltage wie das Original als „gewünscht“ statt „möglich“ (Vergleichstests).</param>
     /// <returns>Der Wurzelknoten <c>plan</c>.</returns>
-    public static DatenKnoten Erzeugen(ClickTtStaffel staffel)
+    public static DatenKnoten Erzeugen(ClickTtStaffel staffel, bool doppelspieltageWieOriginal = false)
     {
         ArgumentNullException.ThrowIfNull(staffel);
         DateOnly rueckrunde = staffel.Rueckrundenbeginn
@@ -40,7 +42,7 @@ public static class ClickTtNachPlanDaten
 
         foreach (ClickTtMannschaft mannschaft in staffel.Mannschaften)
         {
-            MannschaftAnlegen(plan, mannschaft);
+            MannschaftAnlegen(plan, mannschaft, doppelspieltageWieOriginal);
         }
 
         if (staffel.VorgegebeneSpiele.Count > 0)
@@ -71,7 +73,7 @@ public static class ClickTtNachPlanDaten
 
     internal static string DatumZeit(DateTime zeitpunkt) => zeitpunkt.ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture);
 
-    private static void MannschaftAnlegen(DatenKnoten plan, ClickTtMannschaft mannschaft)
+    private static void MannschaftAnlegen(DatenKnoten plan, ClickTtMannschaft mannschaft, bool doppelspieltageWieOriginal)
     {
         var team = new DatenKnoten("team", plan);
         team.Setzen("clubid", mannschaft.VereinsId);
@@ -118,7 +120,11 @@ public static class ClickTtNachPlanDaten
             new DatenKnoten("noweekgames", team).Setzen("teamname", gegner);
         }
 
-        if (!mannschaft.KeineDoppelspieltage)
+        if (!mannschaft.KeineDoppelspieltage && doppelspieltageWieOriginal)
+        {
+            DoppelspieltageWieOriginal(team);
+        }
+        else if (!mannschaft.KeineDoppelspieltage)
         {
             DoppelspieltageMarkieren(team);
         }
@@ -160,11 +166,32 @@ public static class ClickTtNachPlanDaten
     }
 
     /// <summary>
-    /// Zwei Heimtermine ohne Koppel-/Doppelmarkierung an aufeinanderfolgenden Tagen werden Doppelspieltage (Prio 1).
-    /// Exakt wie im Original: Die Bedingung für den ersten Termin wird nur einmal vor der inneren Schleife geprüft,
-    /// und es zählt nur „zweiter Termin genau 1 Tag nach dem ersten“.
+    /// Sind Doppelspieltage erlaubt (<c>noDoubleDays="false"</c>), werden Heimtermine mit einem Heimtermin am Vortag oder Folgetag
+    /// als Doppelspieltag „möglich“ markiert (Prio 0): Er ist erlaubt, aber kein Wunsch (Peter, 22.12.2026; so wertet auch der
+    /// Meinl-Generator). Das Original markierte sie als „gewünscht“ (Prio 1) und ließ Tage neben einem Koppeltag aus; ein Koppeltag
+    /// behält auch hier seine Markierung.
     /// </summary>
     private static void DoppelspieltageMarkieren(DatenKnoten team)
+    {
+        List<DatenKnoten> tage = team.KinderMitNamen("homegameday").ToList();
+        HashSet<int> heim = [.. tage.Select(t => TagAus(t).DayNumber)];
+        foreach (DatenKnoten tag in tage.Where(t => !t.LesenBool("couplegameday")))
+        {
+            int nummer = TagAus(tag).DayNumber;
+            if (heim.Contains(nummer - 1) || heim.Contains(nummer + 1))
+            {
+                tag.Setzen("doublegameday", true);
+                tag.Setzen("coupleprio", 0);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Wie im Original (Vergleichstests): Zwei Heimtermine ohne Koppel-/Doppelmarkierung an aufeinanderfolgenden Tagen werden
+    /// Doppelspieltage (Prio 1). Die Bedingung für den ersten Termin wird nur einmal vor der inneren Schleife geprüft,
+    /// und es zählt nur „zweiter Termin genau 1 Tag nach dem ersten“.
+    /// </summary>
+    private static void DoppelspieltageWieOriginal(DatenKnoten team)
     {
         List<DatenKnoten> tage = team.KinderMitNamen("homegameday").ToList();
         foreach (DatenKnoten tag1 in tage)

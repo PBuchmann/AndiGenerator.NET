@@ -31,16 +31,21 @@ namespace AndiGenerator.Domain.Optionen;
 /// einer Nachbar- oder Vereinsmannschaft nur bei gleicher Halle. Das Original vergleicht nur die Spiellokal-Nummer, die
 /// bei Nachbarspielen immer leer ist – jedes Heimspiel des Vereins in der Nähe des Termins gilt dort als Belegung.
 /// </param>
+/// <param name="HeimkoppelNurAmSelbenTag">
+/// Heimkoppel (<c>KoppelTermine</c>, Peter, 22.12.2026): Einen Wunsch nach zwei Heimspielen an einem Tag erfüllen nur zwei
+/// Heimspiele an diesem Tag. Das Original rechnet auch Heimspiele an zwei aufeinanderfolgenden Koppeltagen an.
+/// </param>
 public sealed record Korrekturen(
     bool WunschterminNurVomEigentuemerFreigeben,
     bool LetzteUeberlappungSummieren,
     bool VollstaendigesRaster,
     bool AuswaertskoppelNurOffeneSpiele,
-    bool HallenNachNamen)
+    bool HallenNachNamen,
+    bool HeimkoppelNurAmSelbenTag)
 {
     /// <summary>Alle Korrekturen (Standard).</summary>
-    public static Korrekturen Alle { get; } = new(true, true, true, true, true);
+    public static Korrekturen Alle { get; } = new(true, true, true, true, true, true);
 
     /// <summary>Keine Korrektur: wie das Original.</summary>
-    public static Korrekturen Keine { get; } = new(false, false, false, false, false);
+    public static Korrekturen Keine { get; } = new(false, false, false, false, false, false);
 }

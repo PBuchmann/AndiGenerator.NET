@@ -606,7 +606,7 @@ Die Namen sind die des Originals (Gewichtungen, Kostentabelle). Qualitätsansich
 
 **Spielverteilung** – Die Abstände zwischen den Spielen einer Mannschaft sollen ähnlich sein. Dabei zählen die gemeldeten Wunschtermine im Zeitraum: Bei vielen möglichen Terminen soll der Abstand kürzer sein, bei wenigen länger. Ferien gelten so nicht als Spielpause. Bei großen Staffeln ergibt sich eine gute Verteilung meist von allein; wichtig ist die Kostenart vor allem bei Staffeln mit wenigen Mannschaften.
 
-**Heimkoppel** – Ein gewünschter Heimkoppeltermin oder Doppelspieltag wurde nicht eingeplant. Je Halbrunde wird höchstens ein Viertel der Staffelgröße als Koppeltermin vergeben: In einer Zehnerstaffel hat eine Mannschaft vier bis fünf Heimspiele je Halbrunde, möglich sind also zwei Koppeltermine. Wünsche „unbedingt“ (hohe Priorität) zählen voll, Wünsche „wenn möglich“ ein Viertel; der Automodus zählt beide getrennt (**Heimkoppel unbedingt** und **Heimkoppel wenn möglich**, siehe Abschnitt [5.8](#58-qualität)).
+**Heimkoppel** – Ein gewünschter Heimkoppeltermin wurde nicht eingeplant. Nur zwei Heimspiele an diesem Tag erfüllen den Wunsch, ein Doppelwochenende (Samstag und Sonntag je ein Heimspiel) nicht. Hat die Mannschaft Doppelspieltage in click-TT erlaubt, sind sie möglich: Sie zählen nicht als Wunsch und verletzen den Mindestabstand nicht. Wer einen Doppelspieltag ausdrücklich wünscht, stellt ihn in den Spielplandaten auf „gewünscht“. Je Halbrunde wird höchstens ein Viertel der Staffelgröße als Koppeltermin vergeben: In einer Zehnerstaffel hat eine Mannschaft vier bis fünf Heimspiele je Halbrunde, möglich sind also zwei Koppeltermine. Wünsche „unbedingt“ (hohe Priorität) zählen voll, Wünsche „wenn möglich“ ein Viertel; der Automodus zählt beide getrennt (**Heimkoppel unbedingt** und **Heimkoppel wenn möglich**, siehe Abschnitt [5.8](#58-qualität)).
 
 **Auswärtskoppel** – Ein Auswärtskoppelwunsch wurde nicht erfüllt. Je mehr solcher Wünsche eine Mannschaft meldet, desto weniger zählt der einzelne.
 
@@ -923,7 +923,7 @@ Je Mannschaft tragen Sie das **Standardspiellokal** ein („nur eines“, wenn d
 Vor allem in höheren Ligen möchten Mannschaften an einem Wochenende zwei Spiele bestreiten. Die Meldungen dazu sind kompliziert und nicht immer eindeutig; das Programm leitet ab, was vermutlich gemeint ist. **Bitte immer kontrollieren.**
 
 - **Heimkoppel:** zwei Heimspiele an einem Tag. click-TT erlaubt je Tag nur eine Uhrzeit; das Programm legt deshalb automatisch einen zweiten Termin vier Stunden davor oder danach an. Die tatsächliche Uhrzeit des zweiten Spiels tragen Sie später in click-TT nach.
-- **Doppelspieltag:** zwei Heimspiele an zwei aufeinanderfolgenden Tagen, meist Samstag und Sonntag. Möglich ist das, wenn die Mannschaft an beiden Tagen einen Wunschtermin hat. Je Terminpaar legen Sie fest, ob der Doppelspieltag gewünscht, möglich oder nicht gewünscht ist; vorbelegt ist, was die Mannschaft in click-TT angegeben hat.
+- **Doppelspieltag:** zwei Heimspiele an zwei aufeinanderfolgenden Tagen, meist Samstag und Sonntag. Möglich ist das, wenn die Mannschaft an beiden Tagen einen Wunschtermin hat. Je Terminpaar legen Sie fest, ob der Doppelspieltag gewünscht, möglich oder nicht gewünscht ist; vorbelegt ist „möglich“, wenn die Mannschaft Doppelspieltage in click-TT erlaubt hat.
 
 Diese Seite fasst die Koppeloptionen aller Wunschtermine zusammen. Neue Koppeltermine und die zweite Anfangszeit legen Sie in den **Wunschterminen** an.
 

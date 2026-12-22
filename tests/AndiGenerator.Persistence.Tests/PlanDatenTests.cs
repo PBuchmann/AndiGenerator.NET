@@ -94,19 +94,37 @@ public class PlanDatenTests
     }
 
     [Fact]
-    public void Doppelspieltage_nur_bei_noDoubleDays_false_und_nur_vorwaerts()
+    public void Erlaubte_Doppelspieltage_sind_moeglich_und_kein_Wunsch()
+    {
+        // Sa+So, daneben ein Koppeltag am So mit Heimtermin am Sa, ein einzelner Termin (Peter, 22.12.2026).
+        const string termine = """
+            <homeGame day="05.09.2026" time="18:00"/>
+            <homeGame day="06.09.2026" time="10:00"/>
+            <homeGame day="12.09.2026" time="18:00"/>
+            <homeGame day="13.09.2026" time="10:00" coupleGame="soft"/>
+            <homeGame day="19.09.2026" time="18:00"/>
+            """;
+        List<DatenKnoten> mit = [.. AusXml(Mannschaft(termine, noDoubleDays: "false")).ErstesKind("team")!.KinderMitNamen("homegameday")];
+        DatenKnoten ohne = AusXml(Mannschaft(termine));
+
+        Assert.Equal(new[] { "true", "true", "true", "false", "false" }, mit.Select(t => t.Lesen("doublegameday")));
+        Assert.Equal(new[] { "0", "0", "0", "1" }, mit.Take(4).Select(t => t.Lesen("coupleprio")));
+        Assert.Equal("true", mit[3].Lesen("couplegameday"));
+        Assert.All(ohne.ErstesKind("team")!.KinderMitNamen("homegameday"), t => Assert.Equal("false", t.Lesen("doublegameday")));
+    }
+
+    [Fact]
+    public void Doppelspieltage_wie_im_Original_nur_vorwaerts()
     {
         const string termine = """
             <homeGame day="04.09.2026" time="20:00"/>
             <homeGame day="05.09.2026" time="18:00"/>
             <homeGame day="06.09.2026" time="10:00"/>
             """;
-        DatenKnoten mit = AusXml(Mannschaft(termine, noDoubleDays: "false"));
-        DatenKnoten ohne = AusXml(Mannschaft(termine));
+        DatenKnoten mit = AusXml(Mannschaft(termine, noDoubleDays: "false"), wieOriginal: true);
 
         // Fr+Sa werden gepaart; So findet keinen Folgetag und kein unmarkiertes Vortagspaar (Original-Verhalten).
         Assert.Equal(new[] { "true", "true", "false" }, mit.ErstesKind("team")!.KinderMitNamen("homegameday").Select(t => t.Lesen("doublegameday")));
-        Assert.All(ohne.ErstesKind("team")!.KinderMitNamen("homegameday"), t => Assert.Equal("false", t.Lesen("doublegameday")));
     }
 
     [Fact]
@@ -149,13 +167,13 @@ public class PlanDatenTests
         <team clubId="1" id="100" number="2" noDoubleDays="{noDoubleDays}"><name> Testverein II </name><gameDays>{spieltage}</gameDays></team>
         """;
 
-    private static DatenKnoten AusXml(string mannschaften, string weiteres = "")
+    private static DatenKnoten AusXml(string mannschaften, string weiteres = "", bool wieOriginal = false)
     {
         string xml = $"""
             <?xml version="1.0" encoding="utf-8"?>
             <TT name="Test" id="1" gender="Erwachsene" from="17.08.2026" until="09.05.2027" mid="07.12.2026"><teams>{mannschaften}</teams>{weiteres}</TT>
             """;
-        return ClickTtNachPlanDaten.Erzeugen(ClickTtLeser.Lesen(new MemoryStream(Encoding.UTF8.GetBytes(xml))));
+        return ClickTtNachPlanDaten.Erzeugen(ClickTtLeser.Lesen(new MemoryStream(Encoding.UTF8.GetBytes(xml))), wieOriginal);
     }
 
     private static string Ausschnitt(byte[] daten, int stelle) =>

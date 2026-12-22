@@ -43,9 +43,9 @@ public static class Kriteriumserklaerung
         Kostenkriterium.Spielverteilung =>
             "Zwischen zwei Spielen einer Mannschaft liegt eine zu lange Pause. Die Spiele sollen sich gleichmäßig über die Runde verteilen.",
         Kostenkriterium.Heimkoppel =>
-            "Ein Heimkoppeltermin oder Doppelspieltag, den der Verein in click-TT als „unbedingt“ gemeldet hat (zwei Heimspiele am selben Termin bzw. an zwei Tagen hintereinander), wurde nicht eingeplant.",
+            "Ein Heimkoppeltermin, den der Verein in click-TT als „unbedingt“ gemeldet hat (zwei Heimspiele am selben Tag), wurde nicht eingeplant. Ein Doppelwochenende (Samstag und Sonntag je ein Heimspiel) erfüllt ihn nicht.",
         Kostenkriterium.HeimkoppelWennMoeglich =>
-            "Ein Heimkoppeltermin oder Doppelspieltag, den der Verein nur „wenn möglich“ gemeldet hat, wurde nicht eingeplant. Das ist ein Wunsch, kein Muss – deshalb ist es nur ein Kann-Kriterium.",
+            "Ein Heimkoppeltermin, den der Verein nur „wenn möglich“ gemeldet hat (zwei Heimspiele am selben Tag), wurde nicht eingeplant. Ein Doppelwochenende erfüllt ihn nicht. Das ist ein Wunsch, kein Muss – deshalb ist es nur ein Kann-Kriterium.",
         Kostenkriterium.Auswaertskoppel =>
             "Ein Wunsch, gemeinsam auswärts zu fahren (Auswärtskoppel, z. B. Fahrgemeinschaft zu zwei Gegnern am selben Ort), wurde nicht erfüllt.",
         Kostenkriterium.UngleichHeimAuswaerts =>

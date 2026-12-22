@@ -88,7 +88,7 @@ public class ParitaetTests
     {
         string ordner = Path.Combine(Referenzordner(), "eingabe");
         string xml = Directory.GetFiles(ordner, fall + "_*.xml").Single();
-        DatenKnoten stand = ClickTtNachPlanDaten.Laden(xml);
+        DatenKnoten stand = ClickTtNachPlanDaten.Laden(xml, doppelspieltageWieOriginal: true);
         string modifikationen = Path.ChangeExtension(xml, ".modifications");
         if (File.Exists(modifikationen))
         {

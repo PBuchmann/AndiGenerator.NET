@@ -105,6 +105,41 @@ public sealed class HeimkoppelTests
         Assert.True(modell[Kostenkriterium.HeimkoppelWennMoeglich] <= echt[(int)Kostenkriterium.HeimkoppelWennMoeglich]);
     }
 
+    [HighsTheory]
+    [InlineData("false", "13.09.2026 10:00;12.09.2026 18:00", 1, 0)]
+    [InlineData("false", "05.09.2026 18:00;06.09.2026 10:00", 1, 0)]
+    [InlineData("true", "05.09.2026 18:00;06.09.2026 10:00", 1, 1)]
+    [InlineData("false", "13.09.2026 10:00;13.09.2026 14:00", 0, 0)]
+    [InlineData("false", "12.09.2026 18:00;13.09.2026 10:00;13.09.2026 14:00", 0, null)]
+    public void Nur_zwei_Heimspiele_an_einem_Tag_erfuellen_den_Wunsch(string noDoubleDays, string spiele, int verfehlt, int? zuKurz)
+    {
+        // Ein Doppelwochenende erfüllt keinen Koppelwunsch, zwei Heimspiele am gewünschten Tag schon – auch mit einem weiteren am
+        // Tag davor. Erlaubt ist es trotzdem und dann kein Verstoß gegen den Mindestabstand (Peter, 22.12.2026).
+        string[] gegner = ["B", "C", "D", "E"];
+        string plan = string.Concat(spiele.Split(';').Select((z, i) => $"""<game day="{z[..10]}" time="{z[11..]}" homeTeam="A" guestTeam="{gegner[i]}"/>"""));
+        string teams = string.Concat(gegner.Select((g, i) => $"""<team clubId="{i + 2}" id="{i + 2}" number="1"><name>{g}</name><gameDays><homeGame day="{3 + i:00}.10.2026" time="18:00"/></gameDays></team>"""));
+        string xml = $"""
+            <?xml version="1.0" encoding="utf-8"?>
+            <TT name="Test" id="1" gender="Erwachsene" from="17.08.2026" until="09.05.2027" mid="07.12.2026"><existingSchedule>{plan}</existingSchedule><teams>
+            <team clubId="1" id="1" number="1" noDoubleDays="{noDoubleDays}"><name>A</name><gameDays>
+            <homeGame day="05.09.2026" time="18:00"/><homeGame day="06.09.2026" time="10:00"/>
+            <homeGame day="12.09.2026" time="18:00"/><homeGame day="13.09.2026" time="10:00" coupleGame="soft"/>
+            </gameDays></team>{teams}</teams></TT>
+            """;
+        Staffel staffel = StaffelAbbildung.AusPlanDaten(ClickTtNachPlanDaten.Erzeugen(ClickTtLeser.Lesen(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(xml)))));
+        Planbewertung b = Referenzbewertung.Bewerten(staffel, Berechnungsoptionen.Standard);
+
+        Assert.Equal(new Koppelstand(0, verfehlt, 0, 1), b.Zusatz!.Koppeln![0]);
+        Assert.Equal(verfehlt, b.Mannschaften[0].JeKostenart[(int)MannschaftsKostenart.Heimkoppel].Anzahl);
+        if (zuKurz is int erwartet)
+        {
+            Assert.Equal(erwartet, b.Mannschaften[0].JeKostenart[(int)MannschaftsKostenart.DreiTageAbstand].Anzahl);
+        }
+
+        Dictionary<Kostenkriterium, int>? modell = Ligaschranke.ImModellZaehlen(staffel, staffel.BestehenderSpielplan, Berechnungsoptionen.Standard, new Highsbruecke(), [Kostenkriterium.HeimkoppelWennMoeglich]);
+        Assert.True(modell is null || modell[Kostenkriterium.HeimkoppelWennMoeglich] == verfehlt);
+    }
+
     private static Staffel Laden(string datei)
     {
         string pfad = Path.Combine(Testdaten.Referenz, "eingabe", datei);
