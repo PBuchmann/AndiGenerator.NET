@@ -4,6 +4,7 @@
 
 using System.Globalization;
 using AndiGenerator.Application;
+using AndiGenerator.Domain.Optionen;
 using AndiGenerator.Domain.Stammdaten;
 using AndiGenerator.Engine.Inseln;
 using CommunityToolkit.Mvvm.Input;
@@ -142,7 +143,7 @@ public sealed partial class NormalmodusViewModel
         return s;
     }
 
-    private static Plankachel Kachel(Schwerpunktstand st, Schwerpunktlauf l, Planwahl? wahl, bool laeuft)
+    private static Plankachel Kachel(Schwerpunktstand st, Schwerpunktlauf l, Planwahl? wahl, bool laeuft, string beschreibung)
     {
         Planmerkmale? m = l.Merkmale;
         string aehnlich = (wahl?.WieBei ?? l.WieBei) is Schwerpunkt wie ? $"ähnlich wie „{Schwerpunkte.Name(Bleibender(st, wie))}“" : "ähnlich wie ein anderer";
@@ -163,7 +164,7 @@ public sealed partial class NormalmodusViewModel
         return new Plankachel(
             l.Schwerpunkt,
             Schwerpunkte.Name(l.Schwerpunkt),
-            Schwerpunkte.Beschreibung(l.Schwerpunkt),
+            beschreibung,
             zustand,
             stufen,
             Kurve(l.Verlauf.Select(v => (v.Zeit.TotalSeconds, (double)wert(v.Merkmale))).ToList()),
@@ -178,7 +179,7 @@ public sealed partial class NormalmodusViewModel
     /// <summary>
     /// Die Vergleichstabelle (Peter, 17.12.2026: „die Vergleichsmöglichkeiten direkt auf der ersten Seite, am besten tabellarisch“,
     /// mit den Namen der Kriterien wie im Programm): Pflicht, Wünsche der Vereine mit ihren Teilen, Heim-/Auswärtswechsel, lange
-    /// Serien, 3-Tage-Abstand, 2 Spiele pro Woche, Heim/Auswärts ausgeglichen – Teile und Seltenes nur, wenn ein Plan sie hat.
+    /// Serien, Mindestabstand, 2 Spiele pro Woche, Heim/Auswärts ausgeglichen – Teile und Seltenes nur, wenn ein Plan sie hat.
     /// </summary>
     /// <param name="plaene">Je Spalte der Plan und seine Kennzahlen, oder <c>null</c>, solange er keinen hat.</param>
     /// <param name="einteilung">
@@ -271,7 +272,7 @@ public sealed partial class NormalmodusViewModel
     /// <summary>Die Zahl, die die Kurve eines Schwerpunkts zeigt (die, die er vor allem drückt).</summary>
     private static (Func<Planmerkmale, int> Wert, string Name) Hauptzahl(Schwerpunkt s) => s switch
     {
-        Schwerpunkt.WenigeDoppelbelastungen => (m => m.Doppelbelastungen, "3-Tage-Abstand und 2 Spiele pro Woche"),
+        Schwerpunkt.WenigeDoppelbelastungen => (m => m.Doppelbelastungen, "Mindestabstand und 2 Spiele pro Woche"),
         Schwerpunkt.Wechsel or Schwerpunkt.KeineLangenSerien => (m => m.Wechsel, "Heim-/Auswärtswechsel"),
         Schwerpunkt.Ausgewogen => (m => m.Wuensche + m.Wechsel + m.Doppelbelastungen, "alles zusammen"),
         _ => (m => m.Wuensche, "offene Wünsche"),
@@ -500,7 +501,7 @@ public sealed partial class NormalmodusViewModel
                 continue;
             }
 
-            liste.Add(Kachel(st, l, wahl, laeuft));
+            liste.Add(Kachel(st, l, wahl, laeuft, Schwerpunkte.Beschreibung(l.Schwerpunkt, basisEinteilung, wahlSitzung?.Optionen ?? Berechnungsoptionen.Standard)));
         }
 
         Kacheln = liste;

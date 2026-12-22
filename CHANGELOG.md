@@ -6,6 +6,7 @@ Was sich von Version zu Version für Anwender ändert. Die Einzelheiten stehen i
 
 ### Neu
 
+- **Pläne zur Wahl: Beschreibungen nach dem Verband (Peter, 22.12.2026):** Über den Plänen stand immer „3-Tage-Abstand“ und eine feste Aufzählung der Wünsche. Jetzt stehen dort der eingestellte Mindestabstand (beim HTTV das Wochenende dazwischen) und die Wünsche, die für den Verband in Stufe B zählen.
 - **Heimkoppel: Doppelwochenenden zählen nicht mehr als erfüllter Wunsch (Peter, 22.12.2026):** Samstag und Sonntag je ein Heimspiel galt bisher als Heimkoppel „wenn möglich“, wie im alten AndiGenerator. Jetzt erfüllen nur zwei Heimspiele am selben Tag den Wunsch. Hat die Mannschaft Doppelspieltage in click-TT erlaubt, bleiben sie möglich und zählen nicht gegen den Mindestabstand, auch neben einem gemeldeten Koppeltag. Auch der Meinl-Generator rechnet sie nicht als Heimkoppel an. Pläne können dadurch mehr offene Wünsche zeigen als vorher.
 - **Mindestspiele nach einem Verbandswechsel (22.12.2026):** Mindestspiele eines früher gewählten Verbands blieben in den gespeicherten Korrekturen stehen und galten zusätzlich. Die Einrichtung erkennt sie jetzt und bietet an, sie zu ersetzen (vorgewählt).
 - **Pläne zur Wahl: bewiesene Pflicht sofort anzeigen (22.12.2026):** „Pflicht ✓ bestmöglich“ erschien erst, wenn HiGHS auch mit Wünschen und Feinschliff fertig war, oft Minuten zu spät. Jetzt steht es da, sobald die Pflicht bewiesen ist. Wann die übrigen Pläne beginnen, bleibt gleich.

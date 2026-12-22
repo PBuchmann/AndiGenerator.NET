@@ -37,7 +37,7 @@ public static class Kriteriumserklaerung
         Kostenkriterium.SechzigKilometerRegel =>
             "Ein Spiel mit mehr als 60 km Anfahrt liegt unter der Woche. So weite Fahrten sollen am Wochenende stattfinden (60-km-Regel).",
         Kostenkriterium.DreiTageAbstand =>
-            "Zwischen zwei Spielen einer Mannschaft liegt weniger als der Mindestabstand (eingestellt in den Einstellungen, Standard 4 Tage). Das ist anstrengend und schwer zu besetzen.",
+            "Zwischen zwei Spielen einer Mannschaft liegt weniger als der Mindestabstand oder, wenn so eingestellt, kein Wochenende (Einstellungen, Bereich „Abstände“; vorbelegt nach dem Verband). Das ist anstrengend und schwer zu besetzen.",
         Kostenkriterium.ZweiSpieleProWoche =>
             "Eine Mannschaft spielt zweimal in derselben Woche.",
         Kostenkriterium.Spielverteilung =>

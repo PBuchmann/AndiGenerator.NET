@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Peter Buchmann
 // SPDX-License-Identifier: GPL-3.0-only
 
+using AndiGenerator.Domain.Optionen;
 using AndiGenerator.Domain.Stammdaten;
 using AndiGenerator.Engine.Inseln;
 
@@ -87,17 +88,54 @@ public static class Schwerpunkte
         _ => s.ToString(),
     };
 
-    /// <summary>Was der Schwerpunkt bedeutet, in einem Satz.</summary>
+    /// <summary>
+    /// Was der Schwerpunkt bedeutet, in einem Satz: mit den Wünschen und dem Abstand, die für den Verband der Staffel gelten (Peter,
+    /// 22.12.2026; vorher stand überall „3-Tage-Abstand“ und eine feste Aufzählung der Wünsche).
+    /// </summary>
     /// <param name="s">Der Schwerpunkt.</param>
+    /// <param name="basis">Die Einteilung der Staffel.</param>
+    /// <param name="optionen">Die Optionen (Mindestabstand oder Wochenende dazwischen).</param>
     /// <returns>Der Satz.</returns>
-    public static string Beschreibung(Schwerpunkt s) => s switch
+    public static string Beschreibung(Schwerpunkt s, Stufeneinteilung basis, Berechnungsoptionen optionen)
     {
-        Schwerpunkt.Wuensche => "Erst die Wünsche der Vereine (Koppeln, parallele Spiele, Sperrtermine), dann 3-Tage-Abstand, wo es nichts kostet, dann der Rest.",
-        Schwerpunkt.WenigeDoppelbelastungen => "Erst 3-Tage-Abstand, dann die Wünsche der Vereine und 2 Spiele pro Woche gleich viel.",
-        Schwerpunkt.Ausgewogen => "Wünsche der Vereine, Heim-/Auswärtswechsel und 3-Tage-Abstand zählen gleich viel; 2 Spiele pro Woche, wo es nichts kostet.",
-        Schwerpunkt.KeineLangenSerien => "Wie „Wünsche der Vereine zuerst“, aber keine langen Heim- oder Auswärtsserien.",
-        Schwerpunkt.Wechsel => "Erst Heim-/Auswärtswechsel und 3-Tage-Abstand, dann die Wünsche der Vereine.",
-        _ => string.Empty,
+        ArgumentNullException.ThrowIfNull(basis);
+        ArgumentNullException.ThrowIfNull(optionen);
+        string abstand = Abstandstext(optionen);
+        string[] teile = [.. basis.B.Where(Stufeneinteilung.HatAnzahl).Select(k => Wunschname(k, basis, abstand)).Where(n => n.Length > 0).Distinct()];
+        string wuensche = teile.Length == 0 ? "die Wünsche der Vereine" : $"die Wünsche der Vereine ({string.Join(", ", teile)})";
+
+        // Zählt der Abstand schon als Wunsch (TTVWH), steht er in der Aufzählung und nicht noch einmal für sich.
+        bool abstandIstWunsch = basis.B.Contains(Kostenkriterium.DreiTageAbstand);
+        string uebrige = abstandIstWunsch ? "die übrigen Wünsche der Vereine" : "die Wünsche der Vereine";
+        bool woche = basis.StufeVon(Kostenkriterium.ZweiSpieleProWoche) == Stufe.C;
+        return s switch
+        {
+            Schwerpunkt.Wuensche => $"Erst {wuensche}{(abstandIstWunsch ? string.Empty : $", dann {abstand}, wo es nichts kostet")}, dann der Rest.",
+            Schwerpunkt.WenigeDoppelbelastungen => $"Erst {abstand}, dann {uebrige}{(woche ? " und 2 Spiele pro Woche gleich viel" : string.Empty)}.",
+            Schwerpunkt.Ausgewogen => $"Wünsche der Vereine{(abstandIstWunsch ? " und Heim-/Auswärtswechsel" : $", Heim-/Auswärtswechsel und {abstand}")} zählen gleich viel{(woche ? "; 2 Spiele pro Woche, wo es nichts kostet" : string.Empty)}.",
+            Schwerpunkt.KeineLangenSerien => "Wie „Wünsche der Vereine zuerst“, aber keine langen Heim- oder Auswärtsserien.",
+            Schwerpunkt.Wechsel => $"Erst Heim-/Auswärtswechsel und {abstand}, dann {uebrige}.",
+            _ => string.Empty,
+        };
+    }
+
+    /// <summary>Der Abstand zwischen zwei Spielen einer Mannschaft, wie er eingestellt ist.</summary>
+    private static string Abstandstext(Berechnungsoptionen optionen) => optionen.WochenendeDazwischen
+        ? "ein Wochenende zwischen zwei Spielen"
+        : string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Mindestabstand ({optionen.Mindestabstand} Tage)");
+
+    /// <summary>Ein Kriterium der Stufe B als Wunsch in der Aufzählung; leer für den Wechsel, der eine eigene Zeile hat.</summary>
+    private static string Wunschname(Kostenkriterium k, Stufeneinteilung basis, string abstand) => k switch
+    {
+        Kostenkriterium.WechselFenster or Kostenkriterium.WechselSerie => string.Empty,
+        Kostenkriterium.Heimkoppel or Kostenkriterium.HeimkoppelWennMoeglich => basis.B.Contains(Kostenkriterium.Auswaertskoppel) ? "Koppeln" : "Heimkoppeln",
+        Kostenkriterium.Auswaertskoppel => basis.B.Contains(Kostenkriterium.Heimkoppel) || basis.B.Contains(Kostenkriterium.HeimkoppelWennMoeglich) ? "Koppeln" : "Auswärtskoppeln",
+        Kostenkriterium.Sperrtermine => "Sperrtermine",
+        Kostenkriterium.SperrtermineViele => basis.B.Contains(Kostenkriterium.Sperrtermine) ? "Sperrtermine" : "Sperrtermine bei Mannschaften mit vielen",
+        Kostenkriterium.ParalleleSpiele => "parallele Spiele",
+        Kostenkriterium.UngleichHeimAuswaerts => "gleich viele Heim- und Auswärtsspiele",
+        Kostenkriterium.DreiTageAbstand => abstand,
+        _ => Planqualitaet.Name(k),
     };
 
     /// <summary>Die Kriterien als Wunsch neben den Wünschen der Vereine.</summary>

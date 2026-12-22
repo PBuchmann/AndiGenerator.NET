@@ -62,7 +62,7 @@ public sealed class LeitstandAnsichtViewModel : Document
         + "rechnet in Schritten (A, dann B, dann C); nach jedem Schritt wird ihr Plan sofort angeboten. Nach der Basisoptimierung "
         + "plant die Teilneuplanung (im Schaubild rechts) fortlaufend die Spiele einiger Mannschaften des besten Plans neu "
         + "(der Ausschnitt, zuerst zwei Mannschaften; bringt eine Größe eine Weile nichts, eine mehr): A und B dürfen nicht "
-        + "schlechter werden, C soll besser werden (Ungleich und Wechsel H/A, 3-Tage-Abstand, 2 Spiele pro Woche, gleiche "
+        + "schlechter werden, C soll besser werden (Ungleich und Wechsel H/A, Mindestabstand, 2 Spiele pro Woche, gleiche "
         + "Heimtermine, 60-km-Regel, genähert auch Abstand H/A, Setzliste und Pausen der Spielverteilung). Ein besserer Ausschnitt "
         + "geht sofort an den Automodus und wird bester Plan (ein orangefarbener Punkt wandert dorthin), die schlechteste Insel rechnet "
         + "von ihm aus weiter. Haben die Inseln inzwischen einen besseren Plan, plant HiGHS ab dem nächsten Ausschnitt von diesem "

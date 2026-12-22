@@ -180,6 +180,29 @@ public sealed class UeberTests
     }
 
     [Fact]
+    public void Plaene_zur_Wahl_beschreiben_Abstand_und_Wuensche_des_Verbands()
+    {
+        static string Text(string kennung, Schwerpunkt s)
+        {
+            Verband v = Verband.Alle.Single(x => x.Kennung == kennung);
+            (int tage, bool wochenende, _) = Verbandsprofil.Abstaende(v);
+            return Schwerpunkte.Beschreibung(s, Verbandsprofil.Einteilung(v), Berechnungsoptionen.Standard with { Mindestabstand = tage, WochenendeDazwischen = wochenende });
+        }
+
+        Assert.Equal(
+            "Erst die Wünsche der Vereine (Koppeln, gleich viele Heim- und Auswärtsspiele, Ausweichtermine), dann Mindestabstand (5 Tage), wo es nichts kostet, dann der Rest.",
+            Text("dttb", Schwerpunkt.Wuensche));
+        Assert.Equal("Erst Heim-/Auswärtswechsel und Mindestabstand (4 Tage), dann die Wünsche der Vereine.", Text("rttvr", Schwerpunkt.Wechsel));
+        Assert.Equal("Erst ein Wochenende zwischen zwei Spielen, dann die Wünsche der Vereine und 2 Spiele pro Woche gleich viel.", Text("httv", Schwerpunkt.WenigeDoppelbelastungen));
+
+        // Beim TTVWH ist der Abstand selbst ein Wunsch: Er steht in der Aufzählung, nicht noch einmal für sich.
+        Assert.Equal(
+            "Erst die Wünsche der Vereine (Koppeln, gleich viele Heim- und Auswärtsspiele, Mindestabstand (5 Tage), Sperrtermine bei Mannschaften mit vielen), dann der Rest.",
+            Text("ttvwh", Schwerpunkt.Wuensche));
+        Assert.Equal("Wünsche der Vereine und Heim-/Auswärtswechsel zählen gleich viel; 2 Spiele pro Woche, wo es nichts kostet.", Text("ttvwh", Schwerpunkt.Ausgewogen));
+    }
+
+    [Fact]
     public void Mindestspiele_des_Verbands_werden_Pflichtspielzeiten_in_der_Saison()
     {
         var beginn = new DateOnly(2025, 9, 5);
