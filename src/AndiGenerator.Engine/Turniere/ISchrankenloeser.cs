@@ -10,6 +10,12 @@ namespace AndiGenerator.Engine.Turniere;
 /// </summary>
 public interface ISchrankenloeser
 {
+    /// <summary>
+    /// Holt, mit wie vielen Fäden der Löser an einem Modell rechnet. Bei mehr als einem bekommt er die Stufen A und B gleich als
+    /// Ganzes, ohne Kriterien einzeln, Varianten und Stufe C (<see cref="Schranke.Ligaschranke"/>).
+    /// </summary>
+    int Faeden => 1;
+
     /// <summary>Löst das Modell bis zur Zeitgrenze.</summary>
     /// <param name="modell">Das Modell.</param>
     /// <param name="zeitgrenze">Zeitgrenze.</param>

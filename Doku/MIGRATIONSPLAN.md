@@ -1224,6 +1224,13 @@ Spieltag). **Entscheidung Peter:** CP-SAT raus (90 MB native Bibliotheken je Pla
 Vergleichs: Zwei grundverschiedene Löser landen im selben Bereich – der einfache Modus ist in 2 Minuten nahe an dem, was mit
 diesem Modell erreichbar ist.
 
+**CP-SAT erneut (22.12.2026, Entscheidung Peter: Versuch auf dem Branch):** In der Verbandsoberliga (Profil DTTB) blieb der normale
+Modus mit HiGHS bei 18 bis 20 offenen Wünschen stehen. CP-SAT kam mit demselben Modell auf 3 (Schranke 2, 400 s, zwei Kerne),
+im Programm auf 5 nach 108 s. Beim Wechsel im Fenster ist er dagegen kaum besser als die eigene Suche. Er löst deshalb nur die
+Stufen A und B (`ISchrankenloeser.Faeden` > 1: gleich die Summen, ohne Einzelkriterien, Varianten und Stufe C). Arbeitsspeicher wie
+HiGHS (245 gegen 265 MB). `highs.dll` unter Windows: nur das von OR-Tools bleibt (`Directory.Build.targets`). **Offen vor einem
+Release:** eigener Bau nur mit CP-SAT – das fertige Paket enthält Cbc und Clp unter EPL-2.0 (nicht GPL-verträglich, gegen E11).
+
 **Bilanz raus, Wechsel steigend? (29.10.2026)** – Befund: Die Heim/Auswärts-Bilanz bringt keinen eigenen Nutzen (kein
 Stellvertreter für den Wechsel, in B schädlich, ihr Zweck – etwas für HiGHS Leichtes – entfällt, weil die Teilneuplanung den
 Wechsel genau kennt; lange Serien zählt schon der Wechsel, den Ausgleich Ungleich H/A). Vorschlag (Peter: „ja, perfekt“):

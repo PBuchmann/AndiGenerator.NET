@@ -1,0 +1,10 @@
+<Project>
+  <!-- OR-Tools bringt unter Windows sein eigenes highs.dll mit und braucht genau dieses; beide Pakete legen es an dieselbe Stelle.
+       Dort bleibt nur das von OR-Tools – unsere C-Schnittstelle (HighsLoeser) hat es auch. Andere Systeme: verschiedene Namen. -->
+  <Target Name="HighsVonOrTools" AfterTargets="ResolvePackageAssets">
+    <ItemGroup>
+      <NativeCopyLocalItems Remove="@(NativeCopyLocalItems)" Condition="'%(NativeCopyLocalItems.NuGetPackageId)' == 'Highs.Native' and $([System.String]::Copy('%(FullPath)').Replace('\', '/').Contains('/win-x64/'))" />
+      <RuntimeTargetsCopyLocalItems Remove="@(RuntimeTargetsCopyLocalItems)" Condition="'%(RuntimeTargetsCopyLocalItems.NuGetPackageId)' == 'Highs.Native' and '%(RuntimeTargetsCopyLocalItems.RuntimeIdentifier)' == 'win-x64'" />
+    </ItemGroup>
+  </Target>
+</Project>

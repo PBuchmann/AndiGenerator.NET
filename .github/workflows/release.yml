@@ -36,6 +36,11 @@ jobs:
         shell: pwsh
         run: echo "version=$('${{ github.ref_name }}'.TrimStart('v'))" >> $env:GITHUB_OUTPUT
 
+      - name: Lizenzen der Löser prüfen
+        # Das fertige Paket Google.OrTools enthält Cbc und Clp (EPL-2.0) und darf nicht mit dem Programm ausgeliefert werden.
+        shell: pwsh
+        run: if (Select-String -Path Directory.Packages.props -Pattern 'Include="Google.OrTools"' -Quiet) { throw 'Google.OrTools (mit EPL-2.0-Teilen) ist noch eingebunden - vor dem Release durch den eigenen Bau nur mit CP-SAT ersetzen.' }
+
       - name: Bauen und testen
         # Auf dem Runner starten vier Testprojekte gleichzeitig; 90 s reichen dem Testhost dann nicht immer zum Verbinden.
         env:

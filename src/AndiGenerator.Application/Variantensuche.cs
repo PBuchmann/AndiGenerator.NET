@@ -58,7 +58,7 @@ public sealed class Variantensuche : IDisposable
         this.staffel = staffel with { BestehenderSpielplan = Vorrunde.Festhalten(staffel, optionen, null) };
         this.optionen = optionen;
         this.zeiten = zeiten;
-        this.loeser = loeser ?? (() => new Highsbruecke());
+        this.loeser = loeser ?? (() => Cpsatbruecke.FuerKerne(this.kerne));
         gesamt = zeiten.Gesamt;
         uhr.Start();
     }
@@ -108,7 +108,7 @@ public sealed class Variantensuche : IDisposable
     /// <param name="staffel">Die Staffel (mit Einteilung und Grenzen des Klassenleiters).</param>
     /// <param name="optionen">Die Optionen.</param>
     /// <param name="zeiten">Die Zeiten, oder <c>null</c> für <see cref="Variantenzeiten.Standard"/>.</param>
-    /// <param name="loeser">Der Löser für HiGHS, oder <c>null</c> für HiGHS selbst.</param>
+    /// <param name="loeser">Der Löser für HiGHS, oder <c>null</c> für CP-SAT bzw. HiGHS (<see cref="Cpsatbruecke.FuerKerne"/>).</param>
     /// <returns>Die laufende Suche.</returns>
     /// <param name="ausgleich">Ob der Hauptlauf nach Pflicht und Wünschen einen ausgewogenen Plan sucht (<see cref="Ausgleich"/>).</param>
     /// <param name="kerne">So viele Kerne für den Hauptlauf, oder <c>null</c> für alle (<see cref="Schwerpunktsuche"/>: ein Teil je Schwerpunkt).</param>

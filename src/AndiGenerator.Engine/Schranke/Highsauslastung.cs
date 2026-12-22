@@ -21,7 +21,7 @@ public static class Highsauslastung
 
     private static int laufend;
 
-    /// <summary>Holt die Zahl der laufenden HiGHS-Rechnungen.</summary>
+    /// <summary>Holt die Zahl der Fäden, auf denen HiGHS und CP-SAT gerade rechnen.</summary>
     public static int Laufend => Volatile.Read(ref laufend);
 
     /// <summary>
@@ -46,8 +46,10 @@ public static class Highsauslastung
     internal static void Freigeben() => Plaetze.Release();
 
     /// <summary>Eine Rechnung beginnt.</summary>
-    internal static void Beginnt() => Interlocked.Increment(ref laufend);
+    /// <param name="faeden">So viele Fäden nutzt sie.</param>
+    internal static void Beginnt(int faeden) => Interlocked.Add(ref laufend, faeden);
 
     /// <summary>Eine Rechnung endet.</summary>
-    internal static void Endet() => Interlocked.Decrement(ref laufend);
+    /// <param name="faeden">So viele Fäden hat sie genutzt.</param>
+    internal static void Endet(int faeden) => Interlocked.Add(ref laufend, -faeden);
 }

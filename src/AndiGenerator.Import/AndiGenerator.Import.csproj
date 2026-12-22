@@ -7,6 +7,8 @@
     <PackageReference Include="PdfPig" />
     <!-- Löser HiGHS für die Kompaktspieltage, MIT: nur die native Bibliothek über die C-Schnittstelle (HighsLoeser.cs). -->
     <PackageReference Include="Highs.Native" ExcludeAssets="compile" />
+    <!-- Löser CP-SAT (Versuch, siehe Directory.Packages.props: so nicht veröffentlichen). -->
+    <PackageReference Include="Google.OrTools" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\AndiGenerator.Persistence\AndiGenerator.Persistence.csproj" />

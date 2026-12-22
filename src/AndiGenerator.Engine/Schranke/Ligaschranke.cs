@@ -256,7 +256,7 @@ public sealed partial class Ligaschranke
             return (0, null, null, false);
         }
 
-        Highsauslastung.Beginnt();
+        Highsauslastung.Beginnt(loeser.Faeden);
         Schrankenloesung l;
         try
         {
@@ -264,7 +264,7 @@ public sealed partial class Ligaschranke
         }
         finally
         {
-            Highsauslastung.Endet();
+            Highsauslastung.Endet(loeser.Faeden);
             Highsauslastung.Freigeben();
         }
 
@@ -336,6 +336,11 @@ public sealed partial class Ligaschranke
     private Schrankenbericht Rechnen(ISchrankenloeser loeser, TimeSpan zeit, TimeSpan zeitC, Stufeneinteilung einteilung, Action<Schrankenfortschritt> fortschritt)
     {
         List<(int Spalte, double Faktor)> a1 = ohneTermin.Select(u => (u.Spalte, 1.0)).ToList();
+
+        // Ein Löser mit mehreren Fäden (CP-SAT) braucht die Vorarbeit für HiGHS nicht: Er rechnet nur die Summen von A und B.
+        bool nurSummen = loeser.Faeden > 1;
+        mitVarianten &= !nurSummen;
+        mitStufeC &= !nurSummen;
 
         // Die Kette läuft nacheinander, jede Stufe wird für die nächste festgehalten: A1 (Spiele ohne Termin), dann die Summe
         // aller A-Verstöße, dann die Summe aller B-Verstöße – wie der Automodus vergleicht (innerhalb einer Stufe zählt jeder
@@ -537,7 +542,7 @@ public sealed partial class Ligaschranke
             // und fand in der Zeit oft nur schlechte Pläne (Verbandsoberliga: A 72 statt 10, nicht bewiesen).
             double[]? vomPlan = VomPlan();
             double[]? stufenstart = new[] { vomPlan, beste }.OfType<double[]>().Where(w => w.Length == modell.Spalten).MinBy(w => Wert(ziel, w));
-            if (stufe == "B" && ziel.Count > 0 && Rechnerausstattung.HighsGleichzeitig >= FruehAb - 1 && aufhoeren?.Invoke() != true)
+            if (!nurSummen && stufe == "B" && ziel.Count > 0 && Rechnerausstattung.HighsGleichzeitig >= FruehAb - 1 && aufhoeren?.Invoke() != true)
             {
                 Ganzzahlmodell frueh = modell.Kopie();
                 List<(int Spalte, double Faktor)> zielB = ziel;
@@ -548,7 +553,7 @@ public sealed partial class Ligaschranke
                 summeFrueh = Task.Run(() => Minimieren(frueh, zielB, loeser, zeit, fruehStart, () => Volatile.Read(ref hauptBeginnt.Value) || aufhoeren?.Invoke() == true, fruehRegel, Zwischen("Summe B früh")).Werte);
             }
 
-            if (n > 0)
+            if (n > 0 && !nurSummen)
             {
                 // Vor der Summe einer Stufe ihre Kriterien einzeln (auf Kopien, gleichzeitig): Ihre Summe ist eine untere
                 // Schranke der Summe; als Bedingung im Modell beweist HiGHS die Summe damit oft sofort. Bei A gelten die Werte für
@@ -667,6 +672,12 @@ public sealed partial class Ligaschranke
             // Stufe A mit mehr Geduld: Mit der Regel für die übrigen Schritte brach sie nach 27 s mit A 66 ab, wenige Sekunden bevor
             // HiGHS A 10 gefunden und bewiesen hätte (Verbandsoberliga).
             Laufzeitregel? regel = n == 1 && laufzeit is not null ? Geduldig(laufzeit) : laufzeit;
+            if (n == 2 && nurSummen && laufzeit is not null)
+            {
+                // CP-SAT findet auch nach einer Minute ohne Fortschritt noch deutlich bessere Pläne (Verbandsoberliga, 22.12.2026).
+                regel = new Laufzeitregel(laufzeit.Mindestens, TimeSpan.FromMinutes(5), TimeSpan.FromSeconds(75));
+            }
+
             string kettensinn = Sinn(festSinn.ToString(), Kettennamen(n));
             (int schranke, int? gefunden, double[]? werte, bool unloesbar) = AusVorrat(kettensinn, ziel)
                 ?? Minimieren(modell, ziel, loeser, zeit, start, aufhoeren, regel, Zwischen(n == 0 ? $"{stufe} {name}" : name));

@@ -33,7 +33,10 @@ public sealed class Highsbruecke(Highsvorgabe? vorgabe = null) : IGanzzahlloeser
         return new Schrankenloesung(werte, wert, schranke, optimal, unloesbar);
     }
 
-    private static Ganzzahlproblem Problem(Ganzzahlmodell modell) => new(
+    /// <summary>Das Modell in der Form des Bausteins Import.</summary>
+    /// <param name="modell">Das Modell.</param>
+    /// <returns>Das Problem.</returns>
+    internal static Ganzzahlproblem Problem(Ganzzahlmodell modell) => new(
         [.. modell.Kosten],
         [.. modell.SpalteOben],
         [.. modell.ZeileUnten],

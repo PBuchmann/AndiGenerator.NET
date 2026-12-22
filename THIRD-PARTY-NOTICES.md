@@ -17,6 +17,7 @@ Die Umrisse der Bundesländer `src/AndiGenerator.Persistence/Geo/umrisse-de.json
 | CommunityToolkit.Mvvm | MIT | ViewModels (E3) |
 | PdfPig (UglyToad.PdfPig) | Apache-2.0 | Bericht „Terminwünsche“ aus click-TT lesen (nur im Baustein `AndiGenerator.Import`) |
 | HiGHS (Paket Highs.Native, © die HiGHS-Entwickler, University of Edinburgh) | MIT | Löser für die gezielte Konstruktion der Kompaktspieltage (ganzzahlige Optimierung, nur die native Bibliothek über die C-Schnittstelle, im Baustein `AndiGenerator.Import`; der Rechenkern kennt nur seine Schnittstelle); https://highs.dev |
+| Google OR-Tools (Paket Google.OrTools, © Google LLC), nur CP-SAT genutzt | Apache-2.0; das fertige Paket enthält auch Cbc, Clp, CoinUtils, Osi und Cgl (COIN-OR, **EPL-2.0**) | **Versuch, nicht veröffentlichen:** Löser für Pflicht und Wünsche im normalen Modus. Vor einem Release durch einen eigenen Bau ohne die EPL-Teile ersetzen (der Release-Workflow bricht sonst ab) |
 | Velopack | MIT | Installation und Updates über GitHub Releases (E12); Version gemeinsam mit `VPK_VERSION` in `release.yml` |
 | ModelContextProtocol (mit ModelContextProtocol.Core), © Anthropic und Mitwirkende | Apache-2.0 | MCP-Server `andigen-mcp` (`tools/AndiGenerator.Mcp`, liegt den Installationspaketen bei): Steuerung durch eine KI-Anwendung über stdio |
 | Microsoft.Extensions.Hosting und Microsoft.Extensions.AI.Abstractions (mit weiteren Microsoft.Extensions-/System-Paketen) | MIT | Rahmen des MCP-Servers (`andigen-mcp`, liegt den Installationspaketen bei) |
