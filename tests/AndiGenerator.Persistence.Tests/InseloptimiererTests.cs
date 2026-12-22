@@ -35,6 +35,7 @@ public class InseloptimiererTests
     [InlineData("R26_Liga mit Koppelterminen.xml")]
     [InlineData("R25_Liga mit 2 Mannschaften aus einem Verein.xml")]
     [InlineData("R24_Liga mit 11 Mannschaften und 40km Regel.xml")]
+    [Trait("Kategorie", "Lang")]
     public void Rechnen_liefert_einen_gueltigen_besseren_Plan(string datei)
     {
         Staffel staffel = LeereStaffel(datei);
@@ -49,6 +50,7 @@ public class InseloptimiererTests
     [Theory]
     [InlineData(R2)]
     [InlineData("R26_Liga mit Koppelterminen.xml")]
+    [Trait("Kategorie", "Lang")]
     public void Automodus_liefert_reproduzierbar_einen_gueltigen_Plan_nicht_schlechter_als_der_Grundlauf(string datei)
     {
         // Ausgangspunkt ist ein schon optimierter Plan: Die Basisoptimierung endet erst, wenn die Suche steht; aus einem
@@ -294,6 +296,7 @@ public class InseloptimiererTests
     }
 
     [Fact]
+    [Trait("Kategorie", "Lang")]
     public void Schlechteste_Insel_wird_neu_gestartet()
     {
         Staffel staffel = LeereStaffel(R2);
@@ -309,6 +312,7 @@ public class InseloptimiererTests
     }
 
     [Fact]
+    [Trait("Kategorie", "Lang")]
     public void Spezial_Insel_startet_und_ihre_Loesung_startet_Inseln_neu()
     {
         Staffel staffel = LeereStaffel(R2);
@@ -455,6 +459,7 @@ public class InseloptimiererTests
     /// Plan sie erreicht (hier eine Schranke, die jeder Plan ohne harte Fehler erreicht).
     /// </summary>
     [Fact]
+    [Trait("Kategorie", "Lang")]
     public void Schranke_aus_HiGHS_beendet_das_Draengen_und_der_Plan_wird_eingespielt()
     {
         const string R3 = "R3_Damen_Bezirksoberliga_Rheinhessen (1).xml";
@@ -487,6 +492,7 @@ public class InseloptimiererTests
     /// Inseln vom besten Plan weg, bis zu Spielen ohne Termin), sondern schützt A und sucht zählend weiter.
     /// </summary>
     [Fact]
+    [Trait("Kategorie", "Lang")]
     public void Ohne_Schranke_sucht_der_Automodus_nach_Stufe_A_zaehlend()
     {
         const string R3 = "R3_Damen_Bezirksoberliga_Rheinhessen (1).xml";

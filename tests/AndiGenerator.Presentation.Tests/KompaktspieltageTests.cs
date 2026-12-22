@@ -163,6 +163,7 @@ public sealed class KompaktspieltageTests : IDisposable
     /// </summary>
     /// <returns>Der Testlauf.</returns>
     [Fact]
+    [Trait("Kategorie", "Lang")]
     public async Task Berechnen_anhalten_beenden_und_Plaene_nutzen()
     {
         KompaktspieltageAnsichtViewModel ansicht = await AnsichtOeffnenAsync();
@@ -234,6 +235,7 @@ public sealed class KompaktspieltageTests : IDisposable
     /// </summary>
     /// <returns>Der Testlauf.</returns>
     [HighsFact]
+    [Trait("Kategorie", "Lang")]
     public async Task Plaene_schon_waehrend_der_Rechnung_und_danach_ihre_Qualitaet()
     {
         KompaktspieltageAnsichtViewModel ansicht = await AnsichtOeffnenAsync();

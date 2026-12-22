@@ -14,7 +14,7 @@ Entscheidungen mit Begründung stehen ausführlich im [MIGRATIONSPLAN](MIGRATION
 - **Antworten** auf Deutsch, knapp; bei Fragen zur Gestaltung lieber einmal kurz nachfragen als groß umbauen.
 - **Branches:** Gearbeitet wird auf Feature-Branches (derzeit `feature/highs-schranke`); Peter führt sie über Pull
   Requests auf GitHub nach `main` zusammen und pusht selbst.
-- **Werkzeuge:** `bauen.cmd` (Build + Tests, Protokoll `build-log.txt`), `bildschirmfotos.cmd` (Bilder der Anleitung,
+- **Werkzeuge:** `bauen.cmd` (Build + schnelle Tests, Protokoll `build-log.txt`; `bauen.cmd alles` mit den langen der Kategorie `Lang`), `bildschirmfotos.cmd` (Bilder der Anleitung,
   Protokoll `bildschirmfotos-log.txt`), `anleitung.cmd` (PDF der Anleitung), `starten.cmd` (Programm starten), `abdeckung.cmd` (Testabdeckung).
 - **Langsame/zeitabhängige Tests:** HiGHS- und Kompaktplaner-Tests (`KompaktplanerTests`, Sammlung `MessungenSammlung`)
   laufen seriell und hängen von der Rechnerlast ab. Zeitgrenzen nur erhöhen, wenn die Suche dann von selbst früher endet
@@ -163,4 +163,3 @@ Entscheidungen mit Begründung stehen ausführlich im [MIGRATIONSPLAN](MIGRATION
 - Kompaktspieltage: Zeitwünsche aus den Bemerkungen, Routenplaner statt Luftlinie.
 - Testabdeckung der Presentation-Schicht (Bearbeiten im Raster) könnte höher sein.
 - Optional: Im Wunschtermin-Dialog „Standard“ statt 00:00 anzeigen.
-- Optional: Langsame Planer-Tests als eigene Kategorie, damit `bauen.cmd` schneller ist.

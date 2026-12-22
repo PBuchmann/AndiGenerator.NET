@@ -18,6 +18,7 @@ namespace AndiGenerator.Presentation.Tests;
 /// rechtzeitig fertig wird; auf win-arm64 übersprungen (kein HiGHS).
 /// </summary>
 [Collection(AlleinSammlung.Name)]
+[Trait("Kategorie", "Lang")]
 public sealed class HauptfensterHighsTests : IDisposable
 {
     private readonly string ordner = Path.Combine(Path.GetTempPath(), "andigen-hf-highs-" + Guid.NewGuid().ToString("N"));

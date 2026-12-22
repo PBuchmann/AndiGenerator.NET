@@ -87,6 +87,7 @@ public sealed class NormalmodusTests : IDisposable
     /// </summary>
     /// <returns>Erledigt.</returns>
     [HighsFact]
+    [Trait("Kategorie", "Lang")]
     public async Task Oeffnen_rechnet_und_zeigt_danach_die_Bewertung_mit_dem_Stern()
     {
         // Wie auf dem echten UI-Thread: Aufrufe der Oberfläche laufen erst beim Warten, auf dem Thread des Tests.
@@ -330,6 +331,7 @@ public sealed class NormalmodusTests : IDisposable
     /// </summary>
     /// <returns>Erledigt.</returns>
     [HighsFact]
+    [Trait("Kategorie", "Lang")]
     public async Task Plaene_zur_Wahl_als_Kacheln_waehlen_und_zurueck()
     {
         o.Sammeln = true;

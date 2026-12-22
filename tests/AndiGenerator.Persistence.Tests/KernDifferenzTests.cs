@@ -118,6 +118,7 @@ public class KernDifferenzTests
 
     [Theory]
     [MemberData(nameof(VerlaufDaten))]
+    [Trait("Kategorie", "Lang")]
     public void Optimierung_verlaeuft_wie_im_Referenzmodell(string datei, string strategie, int optionsStartwert)
     {
         Staffel staffel = Laden(datei) with { BestehenderSpielplan = [] };

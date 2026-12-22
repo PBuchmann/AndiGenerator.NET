@@ -52,6 +52,7 @@ public sealed class HalbeDoppelrundeTests
     }
 
     [HighsFact]
+    [Trait("Kategorie", "Lang")]
     public void Vorgabespiele_bleiben_bei_der_Halbrunde_am_Termin()
     {
         Staffel staffel = Laden("R3_Damen_Bezirksoberliga_Rheinhessen (1).xml");

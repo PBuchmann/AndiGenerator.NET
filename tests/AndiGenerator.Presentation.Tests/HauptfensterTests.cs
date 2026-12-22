@@ -704,6 +704,7 @@ public sealed class HauptfensterTests : IDisposable
     }
 
     [Fact]
+    [Trait("Kategorie", "Lang")]
     public async Task Vor_einem_Neustart_wird_der_Plan_gesichert_und_danach_gefragt()
     {
         await OeffnenAsync();
@@ -1010,6 +1011,7 @@ public sealed class HauptfensterTests : IDisposable
     }
 
     [Fact]
+    [Trait("Kategorie", "Lang")]
     public async Task Oeffnen_beendet_die_Generierung_der_bisherigen_Staffel()
     {
         await OeffnenAsync();
@@ -1224,6 +1226,7 @@ public sealed class HauptfensterTests : IDisposable
     }
 
     [Fact]
+    [Trait("Kategorie", "Lang")]
     public async Task Nach_dem_Oeffnen_liegen_die_Terminwuensche_vorn_und_der_zuletzt_gespeicherte_Plan_wird_angezeigt()
     {
         // Erstes Öffnen: noch nichts gespeichert – leerer Plan, vorn die Terminwünsche.

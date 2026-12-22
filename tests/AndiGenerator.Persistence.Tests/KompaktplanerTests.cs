@@ -14,6 +14,7 @@ namespace AndiGenerator.Persistence.Tests;
 /// würden sich sonst die Kerne mit anderen Tests teilen und unter Last schlechter abschneiden).
 /// </summary>
 [Collection(MessungenSammlung.Name)]
+[Trait("Kategorie", "Lang")]
 public class KompaktplanerTests
 {
     private static readonly DateOnly Erster = new(2026, 9, 6);

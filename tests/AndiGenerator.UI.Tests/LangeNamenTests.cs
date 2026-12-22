@@ -55,6 +55,7 @@ public sealed class LangeNamenTests : IDisposable
     }
 
     [Fact]
+    [Trait("Kategorie", "Lang")]
     public Task Normale_Runde_mit_sehr_langem_Namen() => oberflaeche.Ausfuehren(async () =>
     {
         string datei = Vorbereiten("Liga mit Koppelterminen", null);
@@ -99,6 +100,7 @@ public sealed class LangeNamenTests : IDisposable
     });
 
     [Fact]
+    [Trait("Kategorie", "Lang")]
     public Task Kompaktspieltage_mit_sehr_langem_Namen() => oberflaeche.Ausfuehren(async () =>
     {
         string datei = Vorbereiten("Jugend 19 Hessenliga (HR)", "TTC OE Clarity Telefonie-Systeme Bad Homburg e.V.");

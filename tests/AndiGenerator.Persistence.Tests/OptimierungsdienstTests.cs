@@ -90,6 +90,7 @@ public class OptimierungsdienstTests
     }
 
     [Fact]
+    [Trait("Kategorie", "Lang")]
     public void Anhalten_stellt_den_vorherigen_Zustand_wieder_her()
     {
         Plansitzung sitzung = Sitzung();
@@ -106,6 +107,7 @@ public class OptimierungsdienstTests
     }
 
     [Fact]
+    [Trait("Kategorie", "Lang")]
     public async Task Datenaenderung_rechnet_vom_besten_Plan_weiter()
     {
         Plansitzung sitzung = Sitzung();

@@ -410,6 +410,7 @@ public sealed class FernsteuerungTests : IDisposable
     [Theory]
     [InlineData("jugend 19 hessenliga (hr)", 10)]
     [InlineData("Jugend 19 NRW-Liga 1 (HR)", 8)]
+    [Trait("Kategorie", "Lang")]
     public async Task Kompaktbeispiel_oeffnen_und_planen(string name, int mannschaften)
     {
         Aktionsergebnis geoeffnet = await w.BeispielOeffnen(name);
@@ -442,6 +443,7 @@ public sealed class FernsteuerungTests : IDisposable
     }
 
     [Fact]
+    [Trait("Kategorie", "Lang")]
     public async Task Kompaktspieltage_berechnen_und_einen_Plan_waehlen()
     {
         Assert.True((await w.StaffelOeffnen(Kompaktklasse.Vorbereiten(ordner))).Erfolg);

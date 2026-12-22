@@ -19,6 +19,7 @@ namespace AndiGenerator.Persistence.Tests;
 /// Unter Last beweist HiGHS eine Stufe sonst nicht rechtzeitig.
 /// </summary>
 [Collection(MessungenSammlung.Name)]
+[Trait("Kategorie", "Lang")]
 public sealed class LigaschrankeTests
 {
     /// <summary>Zeitgrenze je Stufe der Kette (endet, sobald die Stufe bewiesen ist – meist nach Sekundenbruchteilen).</summary>

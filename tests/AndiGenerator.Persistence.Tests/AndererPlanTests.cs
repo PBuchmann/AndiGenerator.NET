@@ -21,6 +21,7 @@ namespace AndiGenerator.Persistence.Tests;
 public sealed class AndererPlanTests
 {
     [HighsFact]
+    [Trait("Kategorie", "Lang")]
     public void Anderer_Plan_haelt_A_und_B_und_ist_ein_anderer()
     {
         Staffel staffel = Laden("R3_Damen_Bezirksoberliga_Rheinhessen (1).xml");

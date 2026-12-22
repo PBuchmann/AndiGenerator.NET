@@ -1,5 +1,6 @@
 @echo off
-rem Baut die Solution und fuehrt alle Tests aus. Protokoll: build-log.txt (wird von Claude gelesen).
+rem Baut die Solution und fuehrt die schnellen Tests aus. Protokoll: build-log.txt (wird von Claude gelesen).
+rem Mit "bauen.cmd alles" auch die langen (Kategorie Lang: Optimierung, HiGHS, Kompaktplaner); GitHub fuehrt immer alle aus.
 rem Am Ende steht eine Zusammenfassung im Fenster: Fehler, Warnungen und fehlgeschlagene Tests.
 chcp 65001 >nul
 cd /d "%~dp0"
@@ -10,6 +11,12 @@ if not errorlevel 1 (
   pause
 )
 set TESTRC=-
+set "FILTER=Kategorie!=Messung&Kategorie!=Lang"
+set "UMFANG=schnelle Tests"
+if /I "%~1"=="alles" (
+  set "FILTER=Kategorie!=Messung"
+  set "UMFANG=alle Tests"
+)
 echo ===== START %date% %time% > "%LOG%"
 echo ----- dotnet --list-sdks >> "%LOG%"
 dotnet --list-sdks >> "%LOG%" 2>&1
@@ -19,9 +26,9 @@ dotnet build AndiGenerator.slnx -c Release -nologo -v:minimal >> "%LOG%" 2>&1
 set BUILDRC=%ERRORLEVEL%
 echo ----- BUILD Exitcode %BUILDRC% >> "%LOG%"
 if not "%BUILDRC%"=="0" goto ende
-echo Teste ...
-echo ----- TEST >> "%LOG%"
-dotnet test AndiGenerator.slnx -c Release --no-build -nologo --filter "Kategorie!=Messung" --logger "console;verbosity=normal" >> "%LOG%" 2>&1
+echo Teste - %UMFANG% ...
+echo ----- TEST - %UMFANG% >> "%LOG%"
+dotnet test AndiGenerator.slnx -c Release --no-build -nologo --filter "%FILTER%" --logger "console;verbosity=normal" >> "%LOG%" 2>&1
 set TESTRC=%ERRORLEVEL%
 echo ----- TEST Exitcode %TESTRC% >> "%LOG%"
 :ende
@@ -54,10 +61,10 @@ if not "%TESTRC%"=="0" (
   goto warten
 )
 findstr /C:": warning " "%LOG%" >nul && (
-  echo ERGEBNIS: Gebaut, alle Tests gruen - aber mit Warnungen.
+  echo ERGEBNIS: Gebaut, %UMFANG% gruen - aber mit Warnungen.
   goto warten
 )
-echo ERGEBNIS: ALLES OK - gebaut ohne Warnungen, alle Tests gruen.
+echo ERGEBNIS: ALLES OK - gebaut ohne Warnungen, %UMFANG% gruen.
 echo Das Protokoll steht in build-log.txt - Claude kann es jetzt lesen.
 timeout /t 10 >nul
 goto :eof

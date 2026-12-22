@@ -236,6 +236,7 @@ public sealed class BedienungTests : IDisposable
     });
 
     [Fact]
+    [Trait("Kategorie", "Lang")]
     public Task Leitstand_und_Verlauf_zeigen_die_laufende_Generierung() => oberflaeche.Ausfuehren(async () =>
     {
         Directory.CreateDirectory(Path.Combine(ordner, "daten"));

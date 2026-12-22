@@ -17,6 +17,7 @@ public class ReferenzoptimierungTests
     [InlineData("R18_Damen_Bezirksliga_Rheinhessen (1).xml", "S1,25")]
     [InlineData("R18_Damen_Bezirksliga_Rheinhessen (1).xml", "M1,25")]
     [InlineData("R3_Damen_Bezirksoberliga_Rheinhessen (1).xml", "5")]
+    [Trait("Kategorie", "Lang")]
     public void Optimierung_erzeugt_einen_vollstaendigen_gueltigen_Plan(string datei, string strategie)
     {
         Staffel staffel = OhnePlan(Laden(datei));

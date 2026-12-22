@@ -181,6 +181,7 @@ public sealed class SchnellplanerTests
     }
 
     [HighsFact]
+    [Trait("Kategorie", "Lang")]
     public void Der_einfache_Modus_liefert_einen_gueltigen_Plan_an_der_Grenze_und_folgt_Wahl_und_Hebel()
     {
         Staffel staffel = Laden("R3_Damen_Bezirksoberliga_Rheinhessen (1).xml");

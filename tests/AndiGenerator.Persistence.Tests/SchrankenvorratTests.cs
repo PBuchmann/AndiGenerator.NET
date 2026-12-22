@@ -49,6 +49,7 @@ public sealed class SchrankenvorratTests
     }
 
     [HighsFact]
+    [Trait("Kategorie", "Lang")]
     public void R3_Szenario_ohne_Nachteil_und_die_neue_Stufe_A_aus_dem_Gedaechtnis()
     {
         Staffel staffel = Laden("R3_Damen_Bezirksoberliga_Rheinhessen (1).xml");
