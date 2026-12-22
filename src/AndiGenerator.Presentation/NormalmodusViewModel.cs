@@ -72,6 +72,7 @@ public sealed partial class NormalmodusViewModel : ObservableObject, IDisposable
         PauseCommand = new RelayCommand(PauseUmschalten, () => suche is not null);
         PlanungsbefehleAnlegen();
         ExportierenCommand = new AsyncRelayCommand(() => ergebnisQuelle is PlanQuelle q ? hauptfenster.PlanExportierenAsync(q) : Task.CompletedTask, () => ergebnisQuelle is not null);
+        XmlExportierenCommand = new AsyncRelayCommand(() => ergebnisQuelle is PlanQuelle q ? hauptfenster.PlanXmlExportierenAsync(q) : Task.CompletedTask, () => ergebnisQuelle is not null && hauptfenster.Sitzung is { IstClickTtDatei: true });
         DruckenCommand = new AsyncRelayCommand(() => hauptfenster.PlanDruckenAsync(ergebnisQuelle), () => ergebnisQuelle is not null);
         DatenCommand = new AsyncRelayCommand(DatenAendernAsync, () => hauptfenster.IstGeoeffnet);
         ZurueckCommand = new RelayCommand(() => Seite = Normalseite.Start, () => !Laeuft);
@@ -305,6 +306,12 @@ public sealed partial class NormalmodusViewModel : ObservableObject, IDisposable
 
     /// <summary>Holt den Befehl „Für click-TT exportieren“.</summary>
     public IAsyncRelayCommand ExportierenCommand { get; }
+
+    /// <summary>
+    /// Holt den Befehl „Als click-TT-Datei“ (Peter, 22.12.2026): die click-TT-Datei mit dem Plan als bestehendem Spielplan, etwa zur
+    /// Bewertung im Meinl-Generator.
+    /// </summary>
+    public IAsyncRelayCommand XmlExportierenCommand { get; }
 
     /// <summary>Holt den Befehl „Für die Vereine drucken (PDF)“.</summary>
     public IAsyncRelayCommand DruckenCommand { get; }
@@ -779,6 +786,7 @@ public sealed partial class NormalmodusViewModel : ObservableObject, IDisposable
         }
 
         ExportierenCommand.NotifyCanExecuteChanged();
+        XmlExportierenCommand.NotifyCanExecuteChanged();
         DruckenCommand.NotifyCanExecuteChanged();
     }
 

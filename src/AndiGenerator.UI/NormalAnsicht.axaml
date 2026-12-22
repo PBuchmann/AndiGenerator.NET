@@ -1116,6 +1116,8 @@
                       ToolTip.Tip="Beginnt eine neue Planung. Dieser Plan bleibt gespeichert, bis Sie einen neuen übernehmen." />
               <Button Classes="gross" Height="40" Command="{Binding Normal.VerbessernCommand}" Content="{Binding Normal.VerbessernText}"
                       ToolTip.Tip="Zeigt je Kriterium, was noch ginge und was es kosten würde. Einzelne Arten: Klick auf einen Schalter unter den Tachos." />
+              <Button Classes="gross" Height="40" Command="{Binding Normal.XmlExportierenCommand}" Content="Als click-TT-Datei …"
+                      ToolTip.Tip="Die click-TT-Datei der Staffel mit diesem Plan als vorhandenem Spielplan, z. B. zur Bewertung im Meinl-Generator („vorhandenen Spielplan bewerten“)." />
               <Button Classes="gross primaer" Height="40" Command="{Binding Normal.ExportierenCommand}" Content="Zufrieden – für click-TT exportieren" />
             </StackPanel>
           </Grid>

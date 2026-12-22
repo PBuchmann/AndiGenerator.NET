@@ -595,6 +595,24 @@ public sealed class Plansitzung
         return meldungen;
     }
 
+    /// <summary>
+    /// Exportiert einen Plan als click-TT-Datei der Staffel mit dem Plan als bestehendem Spielplan, etwa zur Bewertung im
+    /// Meinl-Generator (Peter, 22.12.2026). Nur für click-TT-Dateien.
+    /// </summary>
+    /// <param name="pfad">Zieldatei.</param>
+    /// <param name="spiele">Spiele des Plans.</param>
+    /// <exception cref="InvalidOperationException">Die Staffel ist keine click-TT-Datei.</exception>
+    public void XmlExportieren(string pfad, IReadOnlyList<Spiel> spiele)
+    {
+        ArgumentNullException.ThrowIfNull(spiele);
+        if (!IstClickTtDatei)
+        {
+            throw new InvalidOperationException("Nur click-TT-Dateien lassen sich als XML exportieren.");
+        }
+
+        ClickTtPlanexport.Schreiben(Pfad, pfad, spiele.Select(s => (s.Zeitpunkt, s.Heim, s.Gast)));
+    }
+
     /// <summary>Exportiert einen Plan als CSV für den Import in click-TT (Windows-1252, wie das Original).</summary>
     /// <param name="pfad">Zieldatei.</param>
     /// <param name="spiele">Spiele des Plans.</param>

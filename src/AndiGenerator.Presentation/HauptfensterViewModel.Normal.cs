@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 using AndiGenerator.Application;
+using AndiGenerator.Persistence.ClickTt;
 using AndiGenerator.Persistence.Gemeinsam;
 using CommunityToolkit.Mvvm.Input;
 
@@ -85,6 +86,42 @@ public sealed partial class HauptfensterViewModel
     /// <param name="quelle">Der Plan.</param>
     /// <returns>Erledigt nach dem Export.</returns>
     internal Task PlanExportierenAsync(PlanQuelle quelle) => CsvExportierenAsync(quelle);
+
+    /// <summary>
+    /// Exportiert einen Plan als click-TT-Datei mit dem Plan als bestehendem Spielplan (Peter, 22.12.2026: zur Bewertung im
+    /// Meinl-Generator, „vorhandenen Spielplan bewerten“).
+    /// </summary>
+    /// <param name="quelle">Der Plan.</param>
+    /// <returns>Erledigt nach dem Export (oder Abbruch).</returns>
+    internal async Task PlanXmlExportierenAsync(PlanQuelle quelle)
+    {
+        if (sitzung is not Plansitzung s || !s.IstClickTtDatei || PlanFuer(quelle) is not Planstand stand)
+        {
+            return;
+        }
+
+        string? pfad = await oberflaeche.DateiSpeichernAsync("Als click-TT-Datei exportieren", s.Staffel.Name + " Plan.xml", new Dateifilter("click-TT-Dateien", ["*.xml"]));
+        if (pfad is null)
+        {
+            return;
+        }
+
+        if (string.Equals(Path.GetFullPath(pfad), Path.GetFullPath(s.Pfad), StringComparison.OrdinalIgnoreCase))
+        {
+            await oberflaeche.MeldenAsync("Als click-TT-Datei exportieren", "Bitte einen anderen Namen wählen: Die click-TT-Datei der Staffel bleibt unverändert.");
+            return;
+        }
+
+        try
+        {
+            s.XmlExportieren(pfad, stand.Spiele);
+            Statuszeile = "Plan als click-TT-Datei exportiert: " + pfad;
+        }
+        catch (Exception fehler) when (fehler is IOException or UnauthorizedAccessException or ClickTtFormatException)
+        {
+            await oberflaeche.MeldenAsync("Als click-TT-Datei exportieren", fehler.Message);
+        }
+    }
 
     /// <summary>Druckt als PDF; der Plan steht in der Auswahl vorn.</summary>
     /// <param name="quelle">Der Plan.</param>
