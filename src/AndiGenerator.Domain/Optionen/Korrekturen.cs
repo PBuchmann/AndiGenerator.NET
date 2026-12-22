@@ -33,7 +33,8 @@ namespace AndiGenerator.Domain.Optionen;
 /// </param>
 /// <param name="HeimkoppelNurAmSelbenTag">
 /// Heimkoppel (<c>KoppelTermine</c>, Peter, 22.12.2026): Einen Wunsch nach zwei Heimspielen an einem Tag erfüllen nur zwei
-/// Heimspiele an diesem Tag. Das Original rechnet auch Heimspiele an zwei aufeinanderfolgenden Koppeltagen an.
+/// Heimspiele an diesem Tag. Das Original rechnet auch Heimspiele an zwei aufeinanderfolgenden Koppeltagen an. Gezählt werden so
+/// viele Wünsche, wie die Heimspiele hergeben (6 und 5 bei 12 Mannschaften: 3 und 2); das Original nimmt je Halbrunde (N − 1) / 4.
 /// </param>
 public sealed record Korrekturen(
     bool WunschterminNurVomEigentuemerFreigeben,

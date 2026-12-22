@@ -1941,7 +1941,6 @@ public sealed partial class Ligaschranke
             return ziel;
         }
 
-        int maxJeRunde = (d.N - 1) / 4;
         for (int t = 0; t < d.N; t++)
         {
             var hoch = new int[d.Runden.Length];
@@ -1966,24 +1965,10 @@ public sealed partial class Ligaschranke
                 weich[runde] += Terminoptionen.IstKoppelWeich(o) ? 1 : 0;
             }
 
-            int soll = 0;
-            for (int r = 0; r < d.Runden.Length; r++)
-            {
-                int h = hoch[r] / 2;
-                int g = weich[r] / 2;
-                if (h >= maxJeRunde)
-                {
-                    h = maxJeRunde;
-                    g = maxJeRunde;
-                }
-
-                if (g + h > maxJeRunde)
-                {
-                    g = maxJeRunde - h;
-                }
-
-                soll += hart ? h : g;
-            }
+            hoch = [.. hoch.Select(h => h / 2)];
+            weich = [.. weich.Select(g => g / 2)];
+            Koppelgrenze.Deckeln(hoch, weich, d.N, !d.Korrekturen.HeimkoppelNurAmSelbenTag);
+            int soll = (hart ? hoch : weich).Sum();
 
             if (soll <= 0)
             {

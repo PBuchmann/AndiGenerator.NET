@@ -472,22 +472,15 @@ internal sealed partial class RefMannschaft
             return;
         }
 
-        int maxJeRunde = (plan.Mannschaften.Count - 1) / 4;
         for (int i = 0; i < plan.Runden.Count; i++)
         {
             hoch[i] /= 2;
             weich[i] /= 2;
-            if (hoch[i] >= maxJeRunde)
-            {
-                hoch[i] = maxJeRunde;
-                weich[i] = maxJeRunde;
-            }
+        }
 
-            if (weich[i] + hoch[i] > maxJeRunde)
-            {
-                weich[i] = maxJeRunde - hoch[i];
-            }
-
+        Koppelgrenze.Deckeln(hoch.AsSpan(0, plan.Runden.Count), weich.AsSpan(0, plan.Runden.Count), plan.Mannschaften.Count, !plan.Optionen.Korrekturen.HeimkoppelNurAmSelbenTag);
+        for (int i = 0; i < plan.Runden.Count; i++)
+        {
             optimum[i] = hoch[i] + (weich[i] * niedrig);
         }
 

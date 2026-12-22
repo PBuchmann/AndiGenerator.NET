@@ -540,22 +540,15 @@ internal sealed partial class KernPlan
             return null;
         }
 
-        int maxJeRunde = (D.N - 1) / 4;
         for (int i = 0; i < D.Runden.Length; i++)
         {
             hoch[i] /= 2;
             weich[i] /= 2;
-            if (hoch[i] >= maxJeRunde)
-            {
-                hoch[i] = maxJeRunde;
-                weich[i] = maxJeRunde;
-            }
+        }
 
-            if (weich[i] + hoch[i] > maxJeRunde)
-            {
-                weich[i] = maxJeRunde - hoch[i];
-            }
-
+        Koppelgrenze.Deckeln(hoch[..D.Runden.Length], weich[..D.Runden.Length], D.N, !D.Korrekturen.HeimkoppelNurAmSelbenTag);
+        for (int i = 0; i < D.Runden.Length; i++)
+        {
             optimum[i] = hoch[i] + (weich[i] * niedrig);
         }
 

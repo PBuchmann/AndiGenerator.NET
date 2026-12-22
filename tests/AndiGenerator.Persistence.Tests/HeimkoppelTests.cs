@@ -75,6 +75,20 @@ public sealed class HeimkoppelTests
         Assert.Equal((stufenwert.Harte * 1e12) + (stufenwert.A * 1e9) + (stufenwert.B * 1e6) + stufenwert.CAnzahl, Math.Floor(wert));
     }
 
+    // Mannschaften, Koppeln „unbedingt“ und „wenn möglich“ in Vor- und Rückrunde, erwartet dieselben gedeckelt.
+    [Theory]
+    [InlineData(12, false, new[] { 3, 4 }, new[] { 0, 0 }, new[] { 3, 2 }, new[] { 0, 0 })]
+    [InlineData(12, true, new[] { 3, 4 }, new[] { 0, 0 }, new[] { 2, 2 }, new[] { 0, 0 })]
+    [InlineData(12, false, new[] { 2, 2 }, new[] { 2, 2 }, new[] { 2, 2 }, new[] { 1, 0 })]
+    [InlineData(10, false, new[] { 3, 3 }, new[] { 1, 1 }, new[] { 2, 2 }, new[] { 0, 0 })]
+    [InlineData(8, false, new[] { 0, 1 }, new[] { 3, 3 }, new[] { 0, 1 }, new[] { 2, 0 })]
+    public void Nicht_mehr_Koppeln_als_Heimspiele_hergeben(int mannschaften, bool wieOriginal, int[] hoch, int[] weich, int[] hochErwartet, int[] weichErwartet)
+    {
+        Koppelgrenze.Deckeln(hoch, weich, mannschaften, wieOriginal);
+        Assert.Equal(hochErwartet, hoch);
+        Assert.Equal(weichErwartet, weich);
+    }
+
     [Fact]
     public void Wenn_moeglich_steht_im_Standard_in_C()
     {
