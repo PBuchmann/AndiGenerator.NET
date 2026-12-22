@@ -68,7 +68,7 @@ Aus Screenshots der erweiterten Einstellungen (Peter, 20.12.2026; Reiter Gewicht
 | 60-km-Regel | – | eigener Reiter, Wochenende voreingestellt Freitag bis Sonntag | – | – |  – |
 | Weitere Reiter | – | – | „Vermutete Teamstärken“: Reihenfolge der Mannschaften nach Stärke (bei uns die Setzliste) | – („Termine aus anderen Ligen ignorieren“ wählbar, laut Anleitung nur BTTV) |  – |
 
-Hinweis zur offenen Frage „zu viele Spiele an einem Tag“: Meinl zählt zwei Spiele einer Mannschaft als „am selben Tag“, wenn zwischen Heim- und Auswärtsspiel weniger als die minimale Pause liegt – beim DTTB **14 Stunden**, bei uns 3:30 h am selben Tag. Ein Auswärtsspiel am Samstagabend und ein Heimspiel am Sonntagmorgen ist bei Meinl also ein Verstoß; das erklärt wahrscheinlich die 25/26 Fälle in unseren Verbandsliga-Plänen (noch nicht nachgezählt).
+„Zu viele Spiele an einem Tag“ zählt bei Meinl vor allem **Spiele auf Sperrterminen** (geklärt am 22.12.2026 mit sieben bewerteten Plänen der Verbandsliga, Konfiguration DTTB): Jeder Tag, an dem eine Mannschaft trotz Sperrtermin spielt, zählt 2; dazu kommen in diesen Plänen 0 bis 2 weitere Fälle, deren Ursache offen ist. Koppeln und die Mindestpause von 14 Stunden erklären die Zahl nicht. Sperrtermine sind bei Meinl also ein schwerer Verstoß, haben aber keine eigene Zeile.
 
 ### Umsetzung der Abstände
 
@@ -136,7 +136,7 @@ Aus der Meinl-Einteilung abgeleitet (schwer → A, leicht → B oder C, nicht ma
 | Auswärtskoppel | A | B | aus | B | aus | B |
 | Gleiche Heimtermine / im Wechsel mit | C | aus | A | aus | A | aus |
 | Parallele Spiele | B | B | B | aus | B | aus |
-| Sperrtermine (wenige / viele) | A / B | A / B | A / B | A / B | A / B | A / B |
+| Sperrtermine (wenige / viele) | A / B | A / B | A / B | A / A (Test seit 22.12.2026) | A / B | A / B |
 | Ausweichtermine | B | B | B | B | B | B |
 | Ungleich H/A | C | B | B | B | B | B |
 | Heim-/Auswärtswechsel | C | C | C | C | C | C |

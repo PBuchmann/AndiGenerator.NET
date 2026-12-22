@@ -12,6 +12,8 @@ namespace AndiGenerator.Application;
 /// Die Einteilung der Kriterien in A, B und C je Verband (Peter, 20.12.2026; Doku/VERBANDSPROFILE.md). Der RTTVR hat die
 /// Standardeinteilung. Für die Verbände des Meinl-Generators gilt dessen Einteilung: schwere Verletzungen in A, leichte in B
 /// oder C. Kriterien, die Meinl für einen Verband nicht prüft, stehen dort ganz hinten in C (es gibt keine Stufe „aus“).
+/// Beim DTTB stehen zum Test alle Sperrtermine in A (Peter, 22.12.2026), auch die von Mannschaften mit vielen: Meinl wertet
+/// jedes Spiel auf einem Sperrtermin als schwere Verletzung.
 /// </summary>
 public static class Verbandsprofil
 {
@@ -34,8 +36,8 @@ public static class Verbandsprofil
                 [K.ParalleleSpiele, K.UngleichHeimAuswaerts, K.SperrtermineViele, K.Ausweichtermine],
                 [K.Heimkoppel, K.HeimkoppelWennMoeglich, K.Auswaertskoppel]),
             "dttb" => Bilden(
-                [K.VereinsinterneSpieleAmAnfang, K.Hallenbelegung, K.Pflichtspieltage, K.Heimkoppel, K.Sperrtermine],
-                [K.Auswaertskoppel, K.HeimkoppelWennMoeglich, K.UngleichHeimAuswaerts, K.SperrtermineViele, K.Ausweichtermine],
+                [K.VereinsinterneSpieleAmAnfang, K.Hallenbelegung, K.Pflichtspieltage, K.Heimkoppel, K.Sperrtermine, K.SperrtermineViele],
+                [K.Auswaertskoppel, K.HeimkoppelWennMoeglich, K.UngleichHeimAuswaerts, K.Ausweichtermine],
                 [K.ParalleleSpiele, K.GleicheHeimtermine]),
             "httv" => Bilden(
                 [K.VereinsinterneSpieleAmAnfang, K.Hallenbelegung, K.Pflichtspieltage, K.GleicheHeimtermine, K.Sperrtermine],

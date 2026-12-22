@@ -164,6 +164,10 @@ public sealed class UeberTests
         Assert.Contains(Kostenkriterium.Heimkoppel, Verbandsprofil.Einteilung(bttv).A);
         Assert.Contains(Kostenkriterium.Pflichtspieltage, Verbandsprofil.Einteilung(bttv).C.TakeLast(3));
 
+        // Beim DTTB zum Test alle Sperrtermine in A (Peter, 22.12.2026), bei den übrigen die von Mannschaften mit vielen in B.
+        Verband dttb = Verband.Alle.Single(v => v.Kennung == "dttb");
+        Assert.All(Verband.Alle, v => Assert.Contains(Kostenkriterium.SperrtermineViele, v == dttb ? Verbandsprofil.Einteilung(v).A : Verbandsprofil.Einteilung(v).B));
+
         // Ausweichtermine bieten BTTV und TTVWH nicht an (Screenshots 20.12.2026): ganz hinten in C.
         Verband ttvwh = Verband.Alle.Single(v => v.Kennung == "ttvwh");
         Assert.Equal(Kostenkriterium.Ausweichtermine, Verbandsprofil.Einteilung(bttv).C[^1]);
