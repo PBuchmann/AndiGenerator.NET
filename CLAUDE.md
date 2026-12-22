@@ -8,11 +8,12 @@ Zu Beginn jeder Sitzung auch `Doku/PROJEKTWISSEN.md` lesen (Arbeitsweise, Vorlie
 ## Bauen und Testen
 - Vor dem Bauen prüfen, dass `AndiGenerator.NET.exe` nicht läuft (sonst schlägt der Build fehl) – ggf. Peter bitten, sie zu schließen.
 - Bauen wie `bauen.cmd`: `dotnet build AndiGenerator.slnx -c Release -nologo -v:minimal` (immer die ganze Solution).
-- Testen gezielt: Bei lokalen Änderungen nur die Tests, die betroffen sein können – betroffenes Testprojekt und
-  `--filter "FullyQualifiedName~Klasse1|FullyQualifiedName~Klasse2"` (z. B. Karte: `Kartenbau|Kompaktdruck`). Vor jedem
-  Commit die schnellen Tests (`--filter "Kategorie!=Messung&Kategorie!=Lang"`), dazu die langen, die betroffen sein können
-  (Peter, 22.12.2026: Der volle Lauf dauert zu lange). Alle Tests (`--filter "Kategorie!=Messung"`) laufen auf GitHub und
-  mit `bauen.cmd alles`. Tests über etwa 10 Sekunden bekommen `[Trait("Kategorie", "Lang")]`. Im Bericht sagen, was gelaufen ist.
+- Testen gezielt: nur die Tests, die mit dem geänderten Code zusammenhängen, auch vor einem Commit – betroffenes Testprojekt
+  und `--filter "FullyQualifiedName~Klasse1|FullyQualifiedName~Klasse2"` (z. B. Karte: `Kartenbau|Kompaktdruck`). Lange Tests
+  (Kategorie `Lang`) nur einzeln und nur, wenn sie genau die Änderung prüfen. Kein Gesamttest von Claude aus (Peter,
+  22.12.2026): Den startet Peter selbst vor dem Push mit `bauen.cmd alles`; GitHub führt ebenfalls alle aus.
+- Tests sollen schnell sein. Was über etwa 10 Sekunden braucht, bekommt `[Trait("Kategorie", "Lang")]`. Im Bericht sagen,
+  was gelaufen ist.
 - StyleCop-, Sonar-, .NET-Analyzer- (AnalysisMode Recommended) und VS-Threading-Befunde sind Build-Fehler. Häufig: SA1515 (Leerzeile vor Kommentar), SA1513 (Leerzeile nach `}`),
   SA1636 (Dateikopf, siehe unten), SA1201/SA1202/SA1204 (Reihenfolge der Member), S3358 (keine verschachtelten
   Bedingungsausdrücke), S3267 (Schleifen mit Bedingung → LINQ), S1117/CS0136 (Namen verdecken), S2234 (Argumentreihenfolge),
