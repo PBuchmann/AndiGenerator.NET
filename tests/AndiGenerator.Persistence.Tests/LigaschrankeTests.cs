@@ -36,6 +36,40 @@ public sealed class LigaschrankeTests
     ];
 
     /// <summary>
+    /// CP-SAT senkt nach A und B den Wechsel bei festen Wünschen: A und B bleiben, der Wechsel wird nicht schlechter; A und B stehen
+    /// schon vorher als Zwischenbericht fest.
+    /// </summary>
+    [HighsFact]
+    public void CP_SAT_senkt_den_Wechsel_bei_festen_Wuenschen()
+    {
+        Staffel staffel = Laden("R3_Damen_Bezirksoberliga_Rheinhessen (1).xml");
+        Stufeneinteilung einteilung = Stufeneinteilung.Standard.Vervollstaendigt();
+        Schrankenbericht? vorher = null;
+        Schrankenbericht nachher = Ligaschranke.Berechnen(
+            staffel,
+            Berechnungsoptionen.Standard,
+            new Cpsatbruecke(4),
+            TimeSpan.FromSeconds(20),
+            einteilung,
+            f => vorher ??= f.Zwischenbericht,
+            danach: [[Kostenkriterium.WechselFenster, Kostenkriterium.WechselSerie]]);
+
+        Assert.NotNull(vorher);
+        double[] alt = Werte(vorher);
+        double[] neu = Werte(nachher);
+        Assert.Equal(alt[..2], neu[..2]);
+        Assert.True(neu[2] <= alt[2], $"Wechsel {alt[2]} -> {neu[2]}");
+
+        double[] Werte(Schrankenbericht b)
+        {
+            Planbewertung bewertung = Referenzbewertung.Bewerten(staffel with { BestehenderSpielplan = b.Plan }, Berechnungsoptionen.Standard);
+            Stufenwert w = einteilung.Zaehlen(bewertung);
+            double[] anzahl = Stufeneinteilung.Anzahlen(bewertung).Anzahl;
+            return [w.A, w.B, anzahl[(int)Kostenkriterium.WechselFenster] + anzahl[(int)Kostenkriterium.WechselSerie]];
+        }
+    }
+
+    /// <summary>
     /// Die Setzliste hat im Original keine Meldungen; hier je verletztem Spiel eine (für die Einzelheiten in der Qualitätsansicht
     /// und die Unterschiede der B-Varianten) – so viele, wie die Bewertung zählt.
     /// </summary>

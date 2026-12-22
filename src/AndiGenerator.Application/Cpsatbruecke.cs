@@ -17,10 +17,20 @@ public sealed class Cpsatbruecke(int faeden) : ISchrankenloeser
     /// <inheritdoc/>
     public int Faeden => faeden;
 
-    /// <summary>Der Löser für Pflicht und Wünsche: CP-SAT mit drei Vierteln der Kerne (2 bis 16 Fäden), wo es ihn nicht gibt, HiGHS.</summary>
+    /// <inheritdoc/>
+    public ISchrankenloeser Nebenher => new Cpsatbruecke(Math.Max(2, faeden / 2));
+
+    /// <summary>
+    /// Der Löser für Pflicht und Wünsche: CP-SAT mit drei Vierteln der Kerne (höchstens 16 Fäden), wo es ihn nicht gibt, HiGHS. Hat die
+    /// Suche den ganzen Rechner, sind es mindestens 8 Fäden: Erst damit nutzt CP-SAT alle seine Verfahren nebeneinander.
+    /// </summary>
     /// <param name="kerne">So viele Kerne hat die Suche.</param>
     /// <returns>Der Löser.</returns>
-    public static ISchrankenloeser FuerKerne(int kerne) => Verfuegbar ? new Cpsatbruecke(Math.Clamp(kerne * 3 / 4, 2, 16)) : new Highsbruecke();
+    public static ISchrankenloeser FuerKerne(int kerne)
+    {
+        int mindestens = kerne >= Environment.ProcessorCount ? 8 : 2;
+        return Verfuegbar ? new Cpsatbruecke(Math.Clamp(kerne * 3 / 4, mindestens, 16)) : new Highsbruecke();
+    }
 
     /// <inheritdoc/>
     public Schrankenloesung Loesen(Ganzzahlmodell modell, TimeSpan zeitgrenze, double[]? start = null, Func<bool>? aufhoeren = null, Laufzeitregel? regel = null, Action<double[]>? zwischenloesung = null)

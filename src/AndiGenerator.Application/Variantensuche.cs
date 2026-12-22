@@ -310,6 +310,12 @@ public sealed class Variantensuche : IDisposable
         {
             schrankeA = f.Zwischenbericht?.SchrankeA ?? f.SchrankeA ?? schrankeA;
             schrankeB = f.Zwischenbericht?.SchrankeB ?? schrankeB;
+
+            // Pflicht und Wünsche stehen: Die übrigen Pläne zur Wahl dürfen beginnen, auch wenn der Löser noch feilt.
+            if (f.Zwischenbericht is not null && nurBasis)
+            {
+                phase = Math.Max(phase, 1);
+            }
         }
     }
 
@@ -404,7 +410,8 @@ public sealed class Variantensuche : IDisposable
                         },
                         startplan: () => haupt.Stand().Plan,
                         aufhoeren: () => beendet || haupt.Stand().Fertig,
-                        laufzeit: Stufenschranke.Laufzeit);
+                        laufzeit: Stufenschranke.Laufzeit,
+                        danach: [[.. weiche?.Keys ?? []], [Kostenkriterium.WechselFenster, Kostenkriterium.WechselSerie]]);
                     berichte[0] = b0;
                     rechnungen[0].Fertig(b0);
                     haupt.BerichtEinspielen(b0);

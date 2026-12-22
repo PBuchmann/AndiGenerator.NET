@@ -102,6 +102,9 @@ public sealed partial class Ligaschranke
     /// </summary>
     private Schrankenvorrat? vorrat;
 
+    /// <summary>Gruppen von Kriterien der Stufe C, die ein Löser mit mehreren Fäden nach A und B der Reihe nach senkt, oder <c>null</c>.</summary>
+    private IReadOnlyList<IReadOnlyList<Kostenkriterium>>? gruppenDanach;
+
     /// <summary>Mit Stufe C und Feinschliff nach der Kette; ohne sie endet die Rechnung nach der Summe B.</summary>
     private bool mitStufeC = true;
 
@@ -151,8 +154,12 @@ public sealed partial class Ligaschranke
     /// bisher.
     /// </param>
     /// <param name="mitStufeC">Mit Stufe C und Feinschliff; <c>false</c> = Ende nach der Summe B (Vergleich der Szenarien).</param>
+    /// <param name="danach">
+    /// Nur mit einem Löser mit mehreren Fäden: Gruppen von Kriterien der Stufe C, die er nach A und B der Reihe nach senkt (die
+    /// früheren festgehalten), z. B. den Wechsel bei festen Wünschen; <c>null</c> = Ende nach der Summe B.
+    /// </param>
     /// <returns>Der Bericht.</returns>
-    public static Schrankenbericht Berechnen(Staffel staffel, Berechnungsoptionen optionen, ISchrankenloeser loeser, TimeSpan zeitJeStufe, Stufeneinteilung? einteilung = null, Action<Schrankenfortschritt>? fortschritt = null, TimeSpan? zeitStufeC = null, Func<bool>? aufhoeren = null, Func<IReadOnlyList<Spiel>?>? startplan = null, Laufzeitregel? laufzeit = null, bool mitVarianten = true, Schrankenvorrat? vorrat = null, bool mitStufeC = true)
+    public static Schrankenbericht Berechnen(Staffel staffel, Berechnungsoptionen optionen, ISchrankenloeser loeser, TimeSpan zeitJeStufe, Stufeneinteilung? einteilung = null, Action<Schrankenfortschritt>? fortschritt = null, TimeSpan? zeitStufeC = null, Func<bool>? aufhoeren = null, Func<IReadOnlyList<Spiel>?>? startplan = null, Laufzeitregel? laufzeit = null, bool mitVarianten = true, Schrankenvorrat? vorrat = null, bool mitStufeC = true, IReadOnlyList<IReadOnlyList<Kostenkriterium>>? danach = null)
     {
         ArgumentNullException.ThrowIfNull(staffel);
         ArgumentNullException.ThrowIfNull(optionen);
@@ -166,7 +173,7 @@ public sealed partial class Ligaschranke
             return new Schrankenbericht(0, 0, [], [grund], []);
         }
 
-        return new Ligaschranke(d) { aufhoeren = aufhoeren, startplan = startplan, laufzeit = laufzeit, mitVarianten = mitVarianten, vorrat = vorrat, mitStufeC = mitStufeC }.Rechnen(loeser, zeitJeStufe, zeitStufeC ?? zeitJeStufe, (einteilung ?? Stufeneinteilung.Standard).Vervollstaendigt(), fortschritt ?? (_ => { }));
+        return new Ligaschranke(d) { aufhoeren = aufhoeren, startplan = startplan, laufzeit = laufzeit, mitVarianten = mitVarianten, vorrat = vorrat, mitStufeC = mitStufeC, gruppenDanach = danach }.Rechnen(loeser, zeitJeStufe, zeitStufeC ?? zeitJeStufe, (einteilung ?? Stufeneinteilung.Standard).Vervollstaendigt(), fortschritt ?? (_ => { }));
     }
 
     /// <summary>
@@ -965,6 +972,79 @@ public sealed partial class Ligaschranke
             return Fertig(Bericht(beste, []) with { Alternativen = [], Proben = Proben(einteilung, beste, loeser, zeitC) });
         }
 
+        // Die Zeilen, die eine Gruppe des Feinschliffs festhalten.
+        var feinzeilen = new List<int>();
+
+        // Nach A und B eine Gruppe der Stufe C senken; begonnen wird mit dem besseren aus dem Plan bisher und dem der Generierung.
+        double[] Senken(double[] plan, IReadOnlyList<Kostenkriterium> gruppe)
+        {
+            List<(int Spalte, double Faktor)> ziel = Zusammenfassen(gruppe
+                .Where(k => einteilung.StufeVon(k) == Stufe.C && Stufeneinteilung.HatAnzahl(k) && !ZuSchwerInC(k))
+                .SelectMany(k => Ziel(k) ?? []));
+            if (ziel.Count == 0 || aufhoeren?.Invoke() == true)
+            {
+                return plan;
+            }
+
+            double[] jetzt = MitHilfsspalten(plan, ziel, loeser, zeit) ?? plan;
+            double[]? generiert = VomPlan() is { } g ? MitHilfsspalten(g, ziel, loeser, zeit) : null;
+            double[]? start = new[] { jetzt, generiert }.OfType<double[]>().Where(w => w.Length == modell.Spalten).MinBy(w => Wert(ziel, w));
+            Laufzeitregel? regel = laufzeit is null ? null : new Laufzeitregel(laufzeit.Mindestens, TimeSpan.FromMinutes(4), TimeSpan.FromSeconds(60));
+            double[]? werte = Minimieren(modell, ziel, loeser.Nebenher, zeit, start, aufhoeren, regel, Zwischen("Feinschliff bei festen Wünschen")).Werte ?? start;
+            if (werte is null)
+            {
+                return plan;
+            }
+
+            feinzeilen.Add(modell.Zeilen);
+            modell.Zeile(ziel, double.NegativeInfinity, Math.Round(Wert(ziel, werte)));
+            return werte;
+        }
+
+        // Die Wünsche noch einmal, solange ihr Bestwert nicht bewiesen ist (die Zeilen des Feinschliffs gelten
+        // dafür nicht); null, wenn sie nicht besser werden.
+        double[]? WuenscheWeiter(double[] plan)
+        {
+            foreach (int z in feinzeilen)
+            {
+                modell.ZeileGrenzen(z, double.NegativeInfinity, double.PositiveInfinity);
+            }
+
+            feinzeilen.Clear();
+
+            List<(int Spalte, double Faktor)> ziel = kettenziele[2].Ziel;
+            Laufzeitregel? regel = laufzeit is null ? null : new Laufzeitregel(laufzeit.Mindestens, TimeSpan.FromMinutes(5), TimeSpan.FromSeconds(90));
+            (int schranke, int? gefunden, double[]? werte, _) = Minimieren(modell, ziel, loeser.Nebenher, zeit, plan, aufhoeren, regel, Zwischen("Stufe B noch einmal"));
+            (int Schranke, int? Gefunden, bool Bewiesen, double Sekunden) alt = kette[2];
+            bool besser = werte is not null && gefunden < alt.Gefunden;
+            int? bestes = besser ? gefunden : alt.Gefunden;
+            int untere = Math.Max(schranke, alt.Schranke);
+            kette[2] = (untere, bestes, bestes == untere, alt.Sekunden);
+            summeB = Summe(2);
+            if (besser)
+            {
+                modell.Zeile(ziel, double.NegativeInfinity, bestes!.Value);
+            }
+
+            return besser ? werte : null;
+        }
+
+        if (nurSummen && gruppenDanach is not null && kette.Count == Stufen && beste is not null && !schnell)
+        {
+            fortschritt(new Schrankenfortschritt("Feinschliff bei festen Wünschen", Stufen, Stufen + 1, Plan(beste), Bericht(beste, [])));
+            double[]? naechster = beste;
+            while (naechster is not null)
+            {
+                beste = naechster;
+                foreach (IReadOnlyList<Kostenkriterium> gruppe in gruppenDanach)
+                {
+                    beste = Senken(beste, gruppe);
+                }
+
+                naechster = kette[2].Bewiesen || aufhoeren?.Invoke() == true ? null : WuenscheWeiter(beste);
+            }
+        }
+
         if (kette.Count == Stufen && beste is not null && mitStufeC)
         {
             // A und B sind fertig: Bericht mit den Varianten schon jetzt (zum Wählen, während C rechnet).
@@ -1016,6 +1096,22 @@ public sealed partial class Ligaschranke
     }
 
     /// <summary>
+    /// Ein Plan mit den Hilfsspalten eines neuen Ziels (Ansetzungen fest); <c>null</c>, wenn er die festgehaltenen Stufen nicht
+    /// einhält.
+    /// </summary>
+    private double[]? MitHilfsspalten(double[] plan, List<(int Spalte, double Faktor)> ziel, ISchrankenloeser loeser, TimeSpan zeit)
+    {
+        Ganzzahlmodell kopie = modell.Kopie();
+        foreach (int spalte in termine.Select(t => t.Spalte).Concat(ohneTermin.Select(u => u.Spalte)))
+        {
+            double wert = Math.Round(plan[spalte]);
+            kopie.Zeile([spalte], wert, wert);
+        }
+
+        return Minimieren(kopie, ziel, loeser, zeit, aufhoeren: aufhoeren).Werte;
+    }
+
+    /// <summary>
     /// Die Proben der schnellen Schranke: je Kriterium der Stufe C, das das Modell kennt und im Plan Verstöße hat, so wenige wie
     /// möglich bei festgehaltenem A und B (gleichzeitig auf Kopien, Start ist der beste Plan).
     /// </summary>
@@ -1041,14 +1137,7 @@ public sealed partial class Ligaschranke
         double[] start = beste;
         if (start.Length < modell.Spalten)
         {
-            Ganzzahlmodell kopie = modell.Kopie();
-            foreach (int spalte in termine.Select(t => t.Spalte).Concat(ohneTermin.Select(u => u.Spalte)))
-            {
-                double wert = Math.Round(start[spalte]);
-                kopie.Zeile([spalte], wert, wert);
-            }
-
-            start = Minimieren(kopie, Zusammenfassen(ziele.SelectMany(z => z.Ziel)), loeser, zeit, aufhoeren: aufhoeren).Werte ?? start;
+            start = MitHilfsspalten(start, Zusammenfassen(ziele.SelectMany(z => z.Ziel)), loeser, zeit) ?? start;
         }
 
         if (start.Length < modell.Spalten)

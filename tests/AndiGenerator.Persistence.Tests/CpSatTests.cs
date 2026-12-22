@@ -54,7 +54,9 @@ public sealed class CpSatTests
     public void Die_Faeden_richten_sich_nach_den_Kernen()
     {
         Assert.True(CpSatLoeser.Verfuegbar);
-        Assert.Equal([2, 2, 6, 12, 16], new[] { 1, 2, 8, 16, 32 }.Select(k => Cpsatbruecke.FuerKerne(k).Faeden));
+        Assert.Equal(Environment.ProcessorCount > 1 ? 2 : 8, Cpsatbruecke.FuerKerne(1).Faeden);
+        Assert.InRange(Cpsatbruecke.FuerKerne(Environment.ProcessorCount).Faeden, 8, 16);
+        Assert.Equal(16, Cpsatbruecke.FuerKerne(1000).Faeden);
         Assert.Equal(1, ((ISchrankenloeser)new Highsbruecke()).Faeden);
     }
 }
