@@ -8,8 +8,9 @@ namespace AndiGenerator.Application;
 
 /// <summary>
 /// Welche Pläne der normale Modus zur Wahl stellt (Peter, 16.12.2026): Ein Plan, den ein anderer in allem erreicht (Pflicht
-/// nicht schlechter, Wünsche, Wechsel, 3-Tage-Abstand und 2 Spiele pro Woche je höchstens um die Toleranz schlechter), fällt weg – so bleiben nur
-/// Pläne, die sich wirklich unterscheiden. Erreichen sich zwei gegenseitig, bleibt der mit dem früheren <see cref="Schwerpunkt"/>.
+/// nicht schlechter, Wünsche, Wechsel, 3-Tage-Abstand, 2 Spiele pro Woche und lange Spielpausen je höchstens um die Toleranz schlechter), fällt
+/// weg – so bleiben nur Pläne, die sich wirklich unterscheiden. Alle Wünsche zu erfüllen ist ein eigener Vorteil ohne Toleranz (Peter,
+/// 23.12.2026: In der Kreisliga B hörte „Wünsche zuerst“ mit 0 offenen Wünschen und Pausen 4 wegen „Ausgewogen“ mit 2 und 10 auf). Erreichen sich zwei gegenseitig, bleibt der mit dem früheren <see cref="Schwerpunkt"/>.
 /// Hat ein Plan fast keine Verstöße mehr, ist er eindeutig der beste: Dann bleibt nur er.
 /// </summary>
 public static class Planauswahl
@@ -28,10 +29,11 @@ public static class Planauswahl
         ArgumentNullException.ThrowIfNull(a);
         ArgumentNullException.ThrowIfNull(b);
         return a.Pflicht <= b.Pflicht
-            && a.Wuensche <= b.Wuensche + Toleranz(b.Wuensche)
+            && (b.Wuensche == 0 ? a.Wuensche == 0 : a.Wuensche <= b.Wuensche + Toleranz(b.Wuensche))
             && a.Wechsel <= b.Wechsel + Toleranz(b.Wechsel)
             && Je(a, Kostenkriterium.DreiTageAbstand) <= Je(b, Kostenkriterium.DreiTageAbstand) + Toleranz(Je(b, Kostenkriterium.DreiTageAbstand))
-            && Je(a, Kostenkriterium.ZweiSpieleProWoche) <= Je(b, Kostenkriterium.ZweiSpieleProWoche) + Toleranz(Je(b, Kostenkriterium.ZweiSpieleProWoche));
+            && Je(a, Kostenkriterium.ZweiSpieleProWoche) <= Je(b, Kostenkriterium.ZweiSpieleProWoche) + Toleranz(Je(b, Kostenkriterium.ZweiSpieleProWoche))
+            && Je(a, Kostenkriterium.Spielverteilung) <= Je(b, Kostenkriterium.Spielverteilung) + Toleranz(Je(b, Kostenkriterium.Spielverteilung));
 
         // 3-Tage-Abstand und 2 Spiele pro Woche getrennt (Peter, 18.12.2026: die Pläne drücken sie unterschiedlich stark).
         static int Je(Planmerkmale m, Kostenkriterium k) => m.Anzahl.GetValueOrDefault(k);
@@ -40,11 +42,12 @@ public static class Planauswahl
     /// <summary>Ob ein Plan fast keine Verstöße hat (dann ist er eindeutig der beste).</summary>
     /// <param name="m">Der Plan.</param>
     /// <param name="mannschaften">Die Zahl der Mannschaften.</param>
-    /// <returns><c>true</c> bei Pflicht 0, höchstens 2 Wünschen und höchstens einem Wechsel- und einem halben Abstandsverstoß je Mannschaft.</returns>
+    /// <returns><c>true</c> bei Pflicht 0, höchstens 2 Wünschen höchstens einem Wechsel- und je einem halben Abstands- und Pausenverstoß je Mannschaft.</returns>
     public static bool FastOhneVerstoesse(Planmerkmale m, int mannschaften)
     {
         ArgumentNullException.ThrowIfNull(m);
-        return m.Pflicht == 0 && m.Wuensche <= Toleranz(0) && m.Wechsel <= mannschaften && m.Doppelbelastungen <= mannschaften / 2;
+        return m.Pflicht == 0 && m.Wuensche <= Toleranz(0) && m.Wechsel <= mannschaften && m.Doppelbelastungen <= mannschaften / 2
+            && m.Anzahl.GetValueOrDefault(Kostenkriterium.Spielverteilung) <= mannschaften / 2;
     }
 
     /// <summary>Wählt die Pläne aus.</summary>
@@ -55,7 +58,10 @@ public static class Planauswahl
     {
         ArgumentNullException.ThrowIfNull(plaene);
         var sortiert = plaene.OrderBy(p => p.Schwerpunkt).ToList();
-        if (sortiert.FirstOrDefault(p => FastOhneVerstoesse(p.Merkmale, mannschaften)) is { Merkmale: not null } eindeutig)
+
+        // Mit offenen Wünschen ist ein Plan nicht eindeutig der beste, solange ein anderer alle erfüllt.
+        bool alleErfuellt = sortiert.Exists(p => p.Merkmale is { Pflicht: 0, Wuensche: 0 });
+        if (sortiert.FirstOrDefault(p => FastOhneVerstoesse(p.Merkmale, mannschaften) && (p.Merkmale.Wuensche == 0 || !alleErfuellt)) is { Merkmale: not null } eindeutig)
         {
             return [.. sortiert.Select(p => p.Schwerpunkt == eindeutig.Schwerpunkt
                 ? new Planwahl(p.Schwerpunkt, true, null, "fast ohne Verstöße")

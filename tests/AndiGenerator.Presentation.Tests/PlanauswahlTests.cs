@@ -69,5 +69,26 @@ public sealed class PlanauswahlTests
         Assert.Equal([Schwerpunkt.Wuensche], wahl.Where(w => w.Bleibt).Select(w => w.Schwerpunkt));
     }
 
+    /// <summary>
+    /// Alle Wünsche zu erfüllen ist ein eigener Vorteil, und lange Pausen zählen mit (Peter, 23.12.2026, Zahlen aus der Kreisliga B):
+    /// „Ausgewogen“ mit 2 offenen Wünschen und besserem Wechsel ersetzt „Wünsche zuerst“ nicht.
+    /// </summary>
+    [Fact]
+    public void Alle_Wuensche_erfuellt_und_weniger_lange_Pausen_bleiben_zur_Wahl()
+    {
+        Planmerkmale erfuellt = MitPausen(M(0, 0, 30, 0), 4);
+
+        IReadOnlyList<Planwahl> wahl = Planauswahl.Auswaehlen(
+            [(Schwerpunkt.Wuensche, erfuellt), (Schwerpunkt.WenigeDoppelbelastungen, MitPausen(M(0, 0, 32, 0), 4)), (Schwerpunkt.Ausgewogen, MitPausen(M(0, 2, 10, 2), 4))],
+            10);
+
+        Assert.Equal([Schwerpunkt.Wuensche, Schwerpunkt.Ausgewogen], wahl.Where(w => w.Bleibt).Select(w => w.Schwerpunkt));
+        Assert.False(Planauswahl.Erreicht(MitPausen(M(0, 0, 21, 0), 10), erfuellt));
+        Assert.True(Planauswahl.Erreicht(MitPausen(M(0, 0, 21, 0), 6), erfuellt));
+    }
+
+    private static Planmerkmale MitPausen(Planmerkmale m, int pausen) =>
+        m with { Anzahl = new Dictionary<Kostenkriterium, int>(m.Anzahl) { [Kostenkriterium.Spielverteilung] = pausen } };
+
     private static Planmerkmale M(int p, int w, int h, int d) => new(p, w, h, d, new Dictionary<Kostenkriterium, int> { [Kostenkriterium.DreiTageAbstand] = d });
 }
