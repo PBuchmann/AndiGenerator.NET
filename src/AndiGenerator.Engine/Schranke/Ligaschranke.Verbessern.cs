@@ -41,8 +41,8 @@ public sealed partial class Ligaschranke
     {
         double[] x = Abbilden(plan, out _);
         List<(int Spalte, double Faktor)> geaendert = [.. termine.Where(e => x[e.Spalte] < 0.5).Select(e => (e.Spalte, 1.0))];
-        double[]? nah = Minimieren(modell.Kopie(), geaendert, loeser, Stockt, aufhoeren: aufhoeren).Werte;
-        return nah is null ? null : MitHilfsspalten(nah, ziel, loeser, Stockt);
+        double[]? nah = Minimieren(modell.Kopie(), geaendert, loeser, Stockt, aufhoeren: aufhoeren, ohneWarten: true).Werte;
+        return nah is null ? null : MitHilfsspalten(nah, ziel, loeser, Stockt, ohneWarten: true);
     }
 
     /// <summary>
@@ -148,7 +148,7 @@ public sealed partial class Ligaschranke
         (double[]? Werte, bool Bewiesen) Loesen(double[] von, TimeSpan hoechstens, TimeSpan? stillstand)
         {
             Laufzeitregel? grenze = stillstand is { } s ? new Laufzeitregel(TimeSpan.FromSeconds(5), hoechstens, s) : null;
-            (int schranke, int? gefunden, double[]? werte, _) = Minimieren(modell, ziel, loeser, hoechstens, von, aufhoeren, grenze, Uebernehmen);
+            (int schranke, int? gefunden, double[]? werte, _) = Minimieren(modell, ziel, loeser, hoechstens, von, aufhoeren, grenze, Uebernehmen, ohneWarten: true);
             if (werte is not null)
             {
                 Uebernehmen(werte);

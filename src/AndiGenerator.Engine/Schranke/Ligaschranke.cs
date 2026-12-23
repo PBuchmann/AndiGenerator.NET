@@ -243,7 +243,7 @@ public sealed partial class Ligaschranke
     }
 
     /// <summary>Minimiert die Zielfunktion im Modell (mit den dort festgehaltenen Stufen).</summary>
-    private static (int Schranke, int? Gefunden, double[]? Werte, bool Unloesbar) Minimieren(Ganzzahlmodell m, List<(int Spalte, double Faktor)> ziel, ISchrankenloeser loeser, TimeSpan zeit, double[]? start = null, Func<bool>? aufhoeren = null, Laufzeitregel? regel = null, Action<double[]>? zwischen = null)
+    private static (int Schranke, int? Gefunden, double[]? Werte, bool Unloesbar) Minimieren(Ganzzahlmodell m, List<(int Spalte, double Faktor)> ziel, ISchrankenloeser loeser, TimeSpan zeit, double[]? start = null, Func<bool>? aufhoeren = null, Laufzeitregel? regel = null, Action<double[]>? zwischen = null, bool ohneWarten = false)
     {
         if (ziel.Count == 0)
         {
@@ -261,7 +261,9 @@ public sealed partial class Ligaschranke
         }
 
         // Höchstens so viele Rechnungen gleichzeitig, wie der Rechner trägt (Rechnerausstattung); abgebrochen beim Warten: nichts bewiesen.
-        if (!Highsauslastung.PlatzNehmen(aufhoeren))
+        // Die vielen kurzen Rechnungen des Feinschliffs (ohneWarten) stellen sich nicht an: Hinter den langen der anderen Pläne warteten sie
+        // bis zu 45 s, und „Wünsche zuerst“ blieb stehen (Peter, 23.12.2026). Je Plan läuft davon immer nur eine.
+        if (!ohneWarten && !Highsauslastung.PlatzNehmen(aufhoeren))
         {
             return (0, null, null, false);
         }
@@ -275,7 +277,10 @@ public sealed partial class Ligaschranke
         finally
         {
             Highsauslastung.Endet(loeser.Faeden);
-            Highsauslastung.Freigeben();
+            if (!ohneWarten)
+            {
+                Highsauslastung.Freigeben();
+            }
         }
 
         int schranke = double.IsFinite(l.Schranke) ? Math.Max(0, (int)Math.Ceiling(l.Schranke - 1e-6)) : 0;
@@ -1144,7 +1149,7 @@ public sealed partial class Ligaschranke
     /// Ein Plan mit den Hilfsspalten eines neuen Ziels (Ansetzungen fest); <c>null</c>, wenn er die festgehaltenen Stufen nicht
     /// einhält.
     /// </summary>
-    private double[]? MitHilfsspalten(double[] plan, List<(int Spalte, double Faktor)> ziel, ISchrankenloeser loeser, TimeSpan zeit)
+    private double[]? MitHilfsspalten(double[] plan, List<(int Spalte, double Faktor)> ziel, ISchrankenloeser loeser, TimeSpan zeit, bool ohneWarten = false)
     {
         Ganzzahlmodell kopie = modell.Kopie();
         foreach (int spalte in termine.Select(t => t.Spalte).Concat(ohneTermin.Select(u => u.Spalte)))
@@ -1153,7 +1158,7 @@ public sealed partial class Ligaschranke
             kopie.Zeile([spalte], wert, wert);
         }
 
-        return Minimieren(kopie, ziel, loeser, zeit, aufhoeren: aufhoeren).Werte;
+        return Minimieren(kopie, ziel, loeser, zeit, aufhoeren: aufhoeren, ohneWarten: ohneWarten).Werte;
     }
 
     /// <summary>
