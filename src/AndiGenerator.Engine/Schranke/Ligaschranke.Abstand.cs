@@ -147,6 +147,10 @@ public sealed partial class Ligaschranke
     /// erlauben die Lücke (in [E2, E3): eines der beiden, ab E3 bis E4,5: beide; danach keines). Liegt bis E4,5 kein Spiel, ist
     /// p 1 (ebenso am Rundenende ab anderthalb bzw. 2,25 Spieltagen); zu Beginn der Runde ebenso mit anderthalb Spieltagen.
     /// </para>
+    /// <para>
+    /// Längere Pausen zählen mehr (Peter, 23.12.2026, <c>KernPlan.Pausenstufe</c>): dasselbe je Stufe mit einer höheren Schwelle. Ohne
+    /// Koppelpaare genügt je Spieltag a eine Zeile „kein Spiel bis zur Schwelle“.
+    /// </para>
     /// </summary>
     private List<(int Spalte, double Faktor)> Pausen()
     {
@@ -184,9 +188,6 @@ public sealed partial class Ligaschranke
     {
         List<(int Spalte, int Tag1, int Tag2)> paare = KoppelPaare(t);
         int[] tage = spalten.Select(e => e.Tag).Distinct().Order().ToArray();
-        List<(int Spalte, double Faktor)> Beginnt(int n) => paare.Where(p => p.Tag1 == n).Select(p => (p.Spalte, 1.0)).ToList();
-        List<(int Spalte, double Faktor)> Endet(int a) => paare.Where(p => p.Tag2 == a).Select(p => (p.Spalte, 1.0)).ToList();
-        List<(int Spalte, double Faktor)> Zwischen(double von, double bis) => spalten.Where(e => e.Tag > von && e.Tag < bis).Select(e => (e.Spalte, 1.0)).ToList();
 
         // „Spielt am Tag“ q je Tag (eine Mannschaft hat je Tag viele mögliche Spiele, je Gegner eines; gespielt werden höchstens
         // zwei, bei Koppelterminen): 2q ≥ Σ Spiele des Tages und q ≤ Σ.
@@ -199,10 +200,35 @@ public sealed partial class Ligaschranke
             modell.Zeile([(q, 1.0), .. tag.Select(c => (c, -1.0))], double.NegativeInfinity, 0);
         }
 
+        for (int stufe = 0; stufe < KernPlan.LueckeHoechstens; stufe++)
+        {
+            Pausenstufe(ziel, r, spalten, tage, spielt, paare, KernPlan.LueckeAb + (stufe * KernPlan.LueckeJe), rundeVon, rundeBis);
+        }
+    }
+
+    /// <summary>Die Pausen einer Mannschaft in einer Runde ab einer Schwelle in Spieltagen (siehe <see cref="Pausen"/>, dort mit 2).</summary>
+    private void Pausenstufe(
+        List<(int Spalte, double Faktor)> ziel,
+        int r,
+        List<(int Tag, int Spalte)> spalten,
+        int[] tage,
+        Dictionary<int, int> spielt,
+        List<(int Spalte, int Tag1, int Tag2)> paare,
+        double schwelle,
+        double rundeVon,
+        double rundeBis)
+    {
+        // Mit Koppelpaaren teilt das Original je Seite durch 1,5; am Rand der Runde zählt ein halber Spieltag dazu.
+        double rand = schwelle - 0.5;
+        double randGekoppelt = 1.5 * rand;
+        List<(int Spalte, double Faktor)> Beginnt(int n) => paare.Where(p => p.Tag1 == n).Select(p => (p.Spalte, 1.0)).ToList();
+        List<(int Spalte, double Faktor)> Endet(int a) => paare.Where(p => p.Tag2 == a).Select(p => (p.Spalte, 1.0)).ToList();
+        List<(int Spalte, double Faktor)> Zwischen(double von, double bis) => spalten.Where(e => e.Tag > von && e.Tag < bis).Select(e => (e.Spalte, 1.0)).ToList();
+
         // Zu Beginn der Runde: p ≥ x(n) − Spiele davor − „n beginnt ein Paar“ für jeden ersten Spieltag n ab anderthalb
         // Spieltagen; ab 2,25 Spieltagen ohne Spiel in jedem Fall.
-        double anfang = Fensterende(r, rundeVon, 1.5, rundeBis);
-        double anfangGekoppelt = Fensterende(r, rundeVon, 2.25, rundeBis);
+        double anfang = Fensterende(r, rundeVon, rand, rundeBis);
+        double anfangGekoppelt = paare.Count == 0 ? anfang : Fensterende(r, rundeVon, randGekoppelt, rundeBis);
         if (anfang <= rundeBis)
         {
             int p = modell.Spalte(0);
@@ -220,9 +246,9 @@ public sealed partial class Ligaschranke
 
         foreach (int tag in tage)
         {
-            double e2 = Fensterende(r, tag, 2, rundeBis);
-            double e3 = Fensterende(r, tag, 3, rundeBis);
-            double e45 = Fensterende(r, tag, 4.5, rundeBis);
+            double e2 = Fensterende(r, tag, schwelle, rundeBis);
+            double e3 = paare.Count == 0 ? e2 : Fensterende(r, tag, 1.5 * schwelle, rundeBis);
+            double e45 = paare.Count == 0 ? e2 : Fensterende(r, tag, 2.25 * schwelle, rundeBis);
             List<(int Spalte, double Faktor)> endet = Endet(tag);
             int p = -1;
             int Pause()
@@ -266,12 +292,12 @@ public sealed partial class Ligaschranke
                 rest = [];
                 e45 = Math.Min(e45, rundeBis);
             }
-            else if (soll >= 2.25)
+            else if (soll >= randGekoppelt)
             {
                 rest = [];
                 e45 = rundeBis;
             }
-            else if (soll >= 1.5)
+            else if (soll >= rand)
             {
                 rest = endet;
                 e45 = rundeBis;

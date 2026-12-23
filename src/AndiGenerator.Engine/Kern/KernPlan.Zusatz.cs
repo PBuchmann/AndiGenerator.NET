@@ -19,6 +19,15 @@ internal sealed partial class KernPlan
     /// </summary>
     public const double LueckeAb = 2.0;
 
+    /// <summary>
+    /// Je so vielen weiteren Spieltagen (etwa eine Woche ohne Ferien) zählt eine zu lange Pause 1 mehr (Peter, 23.12.2026: Sechs Wochen
+    /// zählten so viel wie drei, der Ausreißer fiel nicht auf).
+    /// </summary>
+    public const double LueckeJe = 0.5;
+
+    /// <summary>Höchstens so viel zählt eine Pause (ab vier Spieltagen); das Modell hat je Stufe eigene Zeilen.</summary>
+    public const int LueckeHoechstens = 5;
+
     /// <summary>Ein Spieltag gilt als zu lang ab dieser Dauer (Tage, auf 10 Mannschaften bezogen wie im Original).</summary>
     internal const double SpieltagTage = 6.0;
 
@@ -58,13 +67,14 @@ internal sealed partial class KernPlan
             pausen[t] = [];
             foreach ((double start, double ende, double soll) in Luecken(t).Where(l => l.Soll >= LueckeAb))
             {
-                verteilung[t]++;
+                int zaehlt = Pausenstufe(soll);
+                verteilung[t] += zaehlt;
                 pausen[t].Add((start, ende));
                 if (meldungen)
                 {
                     verteilungsmeldungen[t].Add(string.Create(
                         CultureInfo.GetCultureInfo("de-DE"),
-                        $"Pause von {DelphiDatum.Text(start)} bis {DelphiDatum.Text(ende)} – in der Zeit liegen im Mittel {soll:0.0} Spieltage"));
+                        $"Pause von {DelphiDatum.Text(start)} bis {DelphiDatum.Text(ende)} – in der Zeit liegen im Mittel {soll:0.0} Spieltage{(zaehlt > 1 ? $", zählt {zaehlt}" : string.Empty)}"));
                 }
             }
         }
@@ -362,6 +372,20 @@ internal sealed partial class KernPlan
         return zuschlag;
     }
 
+    /// <summary>Was eine Lücke zählt: 0, wenn sie nicht zu lang ist, sonst 1 und je <see cref="LueckeJe"/> weitere Spieltage 1 mehr.</summary>
+    /// <param name="soll">So viele Spieltage liegen im Mittel darin.</param>
+    /// <returns>0 bis <see cref="LueckeHoechstens"/>.</returns>
+    private static int Pausenstufe(double soll)
+    {
+        int stufe = 0;
+        while (stufe < LueckeHoechstens && soll >= LueckeAb + (stufe * LueckeJe))
+        {
+            stufe++;
+        }
+
+        return stufe;
+    }
+
     /// <summary>Fensterverstöße und Serienzuschlag einer Mannschaft (siehe <see cref="WechselImFenster"/>).</summary>
     private (int Fenster, int Serie) FensterUndSerie(int t)
     {
@@ -484,9 +508,9 @@ internal sealed partial class KernPlan
         {
             for (int i = -1; D.RundeZuPlanen[runde] && i < SpieleAnzahl[t]; i++)
             {
-                if (Luecke(t, runde, i, out _, out _, out double soll) && soll >= LueckeAb)
+                if (Luecke(t, runde, i, out _, out _, out double soll))
                 {
-                    pausen++;
+                    pausen += Pausenstufe(soll);
                 }
             }
         }
