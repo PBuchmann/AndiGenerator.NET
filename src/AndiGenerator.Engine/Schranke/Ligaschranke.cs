@@ -1015,9 +1015,12 @@ public sealed partial class Ligaschranke
             double[] jetzt = MitHilfsspalten(plan, ziel, loeser, zeit) ?? plan;
             double[]? generiert = VomPlan() is { } g ? MitHilfsspalten(g, ziel, loeser, zeit) : null;
             double[]? start = new[] { jetzt, generiert }.OfType<double[]>().Where(w => w.Length == modell.Spalten).MinBy(w => Wert(ziel, w));
-            TimeSpan stillstand = TimeSpan.FromSeconds(erneut ? 60 : 100);
+            TimeSpan stillstand = TimeSpan.FromSeconds(erneut ? 80 : 120);
             Laufzeitregel? regel = laufzeit is null ? null : new Laufzeitregel(laufzeit.Mindestens, TimeSpan.FromMinutes(6), stillstand);
-            double[]? werte = Minimieren(modell, ziel, loeser.Nebenher, zeit, start, aufhoeren, regel, Zwischen("Feinschliff: " + Name(gruppe[0]))).Werte ?? start;
+            Action<double[]>? zwischen = Zwischen("Feinschliff: " + Name(gruppe[0]));
+            double[]? werte = regel is not null && start is not null
+                ? Verbessern(ziel, loeser.Nebenher, start, regel, () => startplan?.Invoke() is { Count: > 0 } p ? Reparieren(p, ziel, loeser.Nebenher) : null, zwischen)
+                : Minimieren(modell, ziel, loeser.Nebenher, zeit, start, aufhoeren, regel, zwischen).Werte ?? start;
             if (werte is null)
             {
                 return plan;
