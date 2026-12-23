@@ -162,11 +162,14 @@ public static class Rechenfaeden
         public long Nanosekunden;
     }
 
-    /// <summary>Ein Lauf von HiGHS: Beim Freigeben kommt seine Rechenzeit zu den beendeten Läufen.</summary>
+    /// <summary>Ein Lauf von HiGHS: Er rechnet mit niedriger Priorität; beim Freigeben kommt seine Rechenzeit zu den beendeten Läufen.</summary>
     private sealed class Lauf(int? nummer) : IDisposable
     {
+        private readonly Ruecksicht.Fadenvorrang vorrang = new();
+
         public void Dispose()
         {
+            vorrang.Dispose();
             if (nummer is int n && Highs.TryRemove(n, out long beginn))
             {
                 Interlocked.Add(ref highsFertig, Math.Max(0, EigeneZeit() - beginn));

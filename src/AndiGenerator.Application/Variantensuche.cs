@@ -150,6 +150,16 @@ public sealed class Variantensuche : IDisposable
         return suche;
     }
 
+    /// <summary>Lässt die laufenden Suchen höchstens so viele Inseln nutzen (<see cref="Schwerpunktsuche"/>: neben dem Grundplan rechnen die übrigen).</summary>
+    /// <param name="anzahl">So viele Kerne.</param>
+    public void KerneBegrenzen(int anzahl)
+    {
+        lock (sperre)
+        {
+            laeufe.ForEach(l => l.KerneBegrenzen(anzahl));
+        }
+    }
+
     /// <summary>Der Stand der Suche.</summary>
     /// <returns>Phase, Grenzen aus HiGHS und je Lauf der beste Plan.</returns>
     public Suchstand Stand()
@@ -705,6 +715,8 @@ public sealed class Variantensuche : IDisposable
                 optimierer.PlanEinspielen(plan, $"Zwischenplan aus HiGHS (vor {f.Text})", inselnNachziehen: true);
             }
         }
+
+        public void KerneBegrenzen(int anzahl) => optimierer.Kerngrenze = anzahl;
 
         /// <summary>Schranke und Plan von HiGHS einspielen, dazu seine Varianten.</summary>
         /// <param name="bericht">Der Bericht.</param>

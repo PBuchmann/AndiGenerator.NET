@@ -210,6 +210,13 @@ public sealed class Schwerpunktsuche : IDisposable
     {
         while (!beendet)
         {
+            // Nur das Warten zählt als Lücke: Dauerte ein Schritt bei hoher Last lange, sprang die Zeit sonst zurück und mit ihr die
+            // Kurve (Peter, 23.12.2026).
+            lock (sperre)
+            {
+                letzterTakt = uhr.Elapsed;
+            }
+
             aufwachen.Wait(Takt);
             aufwachen.Reset();
             if (beendet)
@@ -228,8 +235,6 @@ public sealed class Schwerpunktsuche : IDisposable
                 {
                     pause += seit - Takt;
                 }
-
-                letzterTakt = uhr.Elapsed;
             }
 
             if (!halt && Schritt())
@@ -356,6 +361,12 @@ public sealed class Schwerpunktsuche : IDisposable
         int warten = eintraege.Count(e => e.Zustand == Schwerpunktzustand.Wartet);
         gleichzeitig = warten + eintraege.Count(e => e.Zustand == Schwerpunktzustand.Rechnet);
         kerneJe = Math.Max(1, kerne / Math.Max(1, warten + 1));
+        if (warten > 0)
+        {
+            // Der Grundplan gibt seine Kerne an die übrigen ab (seine Wünsche und den Wechsel verbessert vor allem CP-SAT).
+            grund.Suche?.KerneBegrenzen(kerneJe);
+        }
+
         Nachruecken(jetzt);
     }
 

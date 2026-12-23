@@ -57,6 +57,7 @@ public sealed partial class Inseloptimierer : IDisposable
     private readonly Lock startStopp = new();
     private Suchplatz[][] kernPlaetze = [];
     private int ruhend;
+    private int kerngrenze;
 
     /// <summary>Suchfäden, die gerade in der Pause warten (für Tests: erst dann steht die Rechnung wirklich).</summary>
     private int wartend;
@@ -302,6 +303,16 @@ public sealed partial class Inseloptimierer : IDisposable
     }
 
     /// <summary>
+    /// Holt oder setzt, wie viele Inseln höchstens rechnen, 0 = alle (Peter, 23.12.2026: Mit allen Plänen zur Wahl rechneten sonst weit mehr
+    /// Fäden, als der Rechner Kerne hat). Gilt ab dem nächsten Setzen von <see cref="Ruhend"/>.
+    /// </summary>
+    public int Kerngrenze
+    {
+        get => Volatile.Read(ref kerngrenze);
+        set => Volatile.Write(ref kerngrenze, Math.Max(0, value));
+    }
+
+    /// <summary>
     /// Holt oder setzt, wie viele Rechen-Threads ruhen (Vorrang für HiGHS: solange es Stufe A, B und die Alternativen rechnet,
     /// bekommen die Inseln nur die übrigen Kerne). Höchstens die Hälfte ruht (die Inseln suchen immer weiter): Nach einer
     /// geänderten Einteilung rechnet HiGHS neu, und die Inseln müssen dann ebenso dem neuen Ziel folgen.
@@ -311,9 +322,11 @@ public sealed partial class Inseloptimierer : IDisposable
         get => Volatile.Read(ref ruhend);
         set
         {
-            // Höchstens die Hälfte: Ruhten drei Viertel, kamen die Inseln kaum noch voran und brachten fast nichts mehr bei
+            // Mit einer Kerngrenze ruhen die Inseln darüber immer; von den übrigen höchstens die Hälfte: Ruhten drei Viertel, kamen die Inseln kaum noch voran und brachten fast nichts mehr bei
             // (Verbandsoberliga ohne Linien: B 32 statt 26 nach 10 Minuten).
-            Volatile.Write(ref ruhend, Math.Clamp(value, 0, Math.Max(0, einstellungen.Kerne / 2)));
+            int grenze = Kerngrenze is > 0 and int g ? Math.Min(g, einstellungen.Kerne) : einstellungen.Kerne;
+            int darueber = einstellungen.Kerne - grenze;
+            Volatile.Write(ref ruhend, darueber + Math.Clamp(value, 0, grenze / 2));
             if (Volatile.Read(ref ruhend) == 0)
             {
                 freigabe.Set();

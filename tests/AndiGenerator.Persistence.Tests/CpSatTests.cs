@@ -39,6 +39,14 @@ public sealed class CpSatTests
         Assert.Contains(zwischen, w => w.SequenceEqual(cpSat.Werte));
     }
 
+    [Theory]
+    [InlineData(2, 0L)]
+    [InlineData(4, 0b1110L)]
+    [InlineData(8, 0b1111_1100L)]
+    [InlineData(64, ~3L)]
+    [InlineData(128, 0L)]
+    public void Fuer_die_Oberflaeche_bleiben_Kerne_frei(int kerne, long maske) => Assert.Equal(maske, Ruecksicht.Rechenkerne(kerne));
+
     [HighsFact]
     public void CP_SAT_erkennt_ein_unloesbares_Modell()
     {

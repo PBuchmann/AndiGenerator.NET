@@ -377,6 +377,13 @@ public class InseloptimiererTests
         using var achtKerne = new Inseloptimierer(LeereStaffel(R2), Berechnungsoptionen.Standard, Optimierungseinstellungen.Standard with { Kerne = 8 });
         achtKerne.Ruhend = 8;
         Assert.Equal(4, achtKerne.Ruhend);
+
+        // Mit einer Grenze von 4 Kernen ruhen die 4 darüber immer, von den übrigen höchstens die Hälfte.
+        achtKerne.Kerngrenze = 4;
+        achtKerne.Ruhend = 0;
+        Assert.Equal(4, achtKerne.Ruhend);
+        achtKerne.Ruhend = 8;
+        Assert.Equal(6, achtKerne.Ruhend);
     }
 
     /// <summary>
