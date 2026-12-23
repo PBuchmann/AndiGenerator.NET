@@ -337,7 +337,7 @@ public sealed partial class Ligaschranke
     /// Ob HiGHS ein Kriterium der Stufe C in Proben und Feinschliff auslässt: der strenge Heim/Auswärts-Wechsel (Zustände je
     /// Spieltag; in 20 s keine Verbesserung, viel Speicher) – ihn glättet der Automodus. Seine Grenze und B bleiben unberührt.
     /// </summary>
-    private bool ZuSchwerInC(Kostenkriterium k) => k == Kostenkriterium.WechselFenster && d.Wechselregel == Wechselregel.Streng;
+    private bool ZuSchwerInC(Kostenkriterium k) => k is Kostenkriterium.WechselFenster or Kostenkriterium.WechselSerie && d.Wechselregel == Wechselregel.Streng;
 
     /// <summary>Die Kriterien mit Anzahl, die das Modell nicht kennt (legt dabei ihre Hilfsspalten an).</summary>
     private List<Kostenkriterium> Unbekannt() =>
@@ -1540,9 +1540,8 @@ public sealed partial class Ligaschranke
         Kostenkriterium.DreiTageAbstand => DreiTageAbstand(),
         Kostenkriterium.UngleichHeimAuswaerts => UngleichHeimAuswaerts(),
         Kostenkriterium.WechselHeimAuswaerts => [],
-        Kostenkriterium.WechselFenster => d.Wechselregel == Wechselregel.Streng ? StrengerWechsel() : [.. (fensterziele ??= WechselFenster()).Fenster],
-        Kostenkriterium.WechselSerie when d.Wechselregel == Wechselregel.Streng => [],
-        Kostenkriterium.WechselSerie => [.. (fensterziele ??= WechselFenster()).Serie],
+        Kostenkriterium.WechselFenster => [.. (fensterziele ??= Wechselziele()).Fenster],
+        Kostenkriterium.WechselSerie => [.. (fensterziele ??= Wechselziele()).Serie],
         _ => null,
     };
 
@@ -1895,9 +1894,10 @@ public sealed partial class Ligaschranke
     /// aufeinanderfolgende Spiele derselben Art (heim–heim, auswärts–auswärts), die nicht gekoppelt sind – das k-te solche Spiel
     /// einer Folge zählt k. Je Spieltag der Mannschaft: heim h, auswärts a, „schon gespielt“ G, „letztes Spiel heim“ L und die
     /// Länge F der laufenden Folge (gekoppelte Spiele und Tage ohne Spiel lassen sie stehen, ein Wechsel setzt sie auf 0).
-    /// Die strenge Wechselregel (<c>KernPlan.StrengerWechsel</c>, Peter, 14.12.2026).
+    /// Die strenge Wechselregel (<c>KernPlan.StrengerWechsel</c>, Peter, 14.12.2026), getrennt nach Wiederholungen und Serien (ab dem
+    /// dritten Spiel derselben Art; Peter, 23.12.2026).
     /// </summary>
-    private List<(int Spalte, double Faktor)> StrengerWechsel()
+    private (List<(int Spalte, double Faktor)> Fenster, List<(int Spalte, double Faktor)> Serie) StrengerWechsel()
     {
         if (straff)
         {
@@ -1905,6 +1905,7 @@ public sealed partial class Ligaschranke
         }
 
         var ziel = new List<(int Spalte, double Faktor)>();
+        var serie = new List<(int Spalte, double Faktor)>();
         for (int t = 0; t < d.N; t++)
         {
             List<(int Spalte, int Tag1, int Tag2)> paare = KoppelPaare(t);
@@ -1952,7 +1953,7 @@ public sealed partial class Ligaschranke
                     modell.Zeile([(w2, 1.0), (a, -1.0)], double.NegativeInfinity, 0);
                     modell.Zeile([(w2, 1.0), (vorL, -1.0)], double.NegativeInfinity, 0);
 
-                    // F ≥ F(vorher) + sh + sa − m·(w1 + w2); das Spiel kostet F, wenn es eins derselben Art ist.
+                    // F ≥ F(vorher) + sh + sa − m·(w1 + w2); das Spiel kostet F − 1 als Serie, wenn es eins derselben Art ist.
                     int f = modell.Zahl(0, m);
                     List<(int Spalte, double Faktor)> folge = [(f, 1.0), (sh, -1.0), (sa, -1.0), (w1, m), (w2, m)];
                     if (vorF >= 0)
@@ -1962,8 +1963,10 @@ public sealed partial class Ligaschranke
 
                     modell.Zeile(folge, 0, double.PositiveInfinity);
                     int kosten = modell.Zahl(0, m);
-                    modell.Zeile([(kosten, 1.0), (f, -1.0), (sh, -m), (sa, -m)], -m, double.PositiveInfinity);
-                    ziel.Add((kosten, 1));
+                    modell.Zeile([(kosten, 1.0), (f, -1.0), (sh, -m), (sa, -m)], -m - 1, double.PositiveInfinity);
+                    ziel.Add((sh, 1));
+                    ziel.Add((sa, 1));
+                    serie.Add((kosten, 1));
 
                     vorF = f;
                 }
@@ -1973,8 +1976,12 @@ public sealed partial class Ligaschranke
             }
         }
 
-        return ziel;
+        return (ziel, serie);
     }
+
+    /// <summary>Wechsel und lange Serien nach der Regel der Klasse.</summary>
+    private (List<(int Spalte, double Faktor)> Fenster, List<(int Spalte, double Faktor)> Serie) Wechselziele() =>
+        d.Wechselregel == Wechselregel.Streng ? StrengerWechsel() : WechselFenster();
 
     /// <summary>
     /// Der strenge Wechsel wie <see cref="StrengerWechsel"/>, aber nur mit Ja/Nein-Spalten und Zeilen aus je zwei bis vier davon
@@ -1983,9 +1990,10 @@ public sealed partial class Ligaschranke
     /// Wiederholung derselben Art“. Ab der dritten Wiederholung zählt jede weitere 3 (sonst 4, 5 …); so lange Folgen kommen in guten
     /// Plänen nicht vor.
     /// </summary>
-    private List<(int Spalte, double Faktor)> StrafferWechsel()
+    private (List<(int Spalte, double Faktor)> Fenster, List<(int Spalte, double Faktor)> Serie) StrafferWechsel()
     {
         var ziel = new List<(int Spalte, double Faktor)>();
+        var serie = new List<(int Spalte, double Faktor)>();
         for (int t = 0; t < d.N; t++)
         {
             List<(int Spalte, int Tag1, int Tag2)> paare = KoppelPaare(t);
@@ -2027,9 +2035,9 @@ public sealed partial class Ligaschranke
             }
         }
 
-        return ziel;
+        return (ziel, serie);
 
-        // Kostet 1, wenn beide 1 sind.
+        // Kostet als Serie 1, wenn beide 1 sind.
         int Zusammen(int eine, int andere)
         {
             if (andere < 0)
@@ -2039,7 +2047,7 @@ public sealed partial class Ligaschranke
 
             int beide = modell.Spalte(0);
             modell.Zeile([(beide, 1.0), (eine, -1.0), (andere, -1.0)], -1, double.PositiveInfinity);
-            ziel.Add((beide, 1));
+            serie.Add((beide, 1));
             return beide;
         }
 

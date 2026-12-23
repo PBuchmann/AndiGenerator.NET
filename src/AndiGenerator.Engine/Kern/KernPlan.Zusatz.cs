@@ -243,16 +243,18 @@ internal sealed partial class KernPlan
     }
 
     /// <summary>
-    /// Der strenge Heim/Auswärts-Wechsel einer Mannschaft (Peter, 14.12.2026): wie der Wechsel H/A mit seinem Zuschlag – jedes
-    /// weitere Spiel derselben Art in Folge zählt die Länge der Folge bis dahin (H H 1, H H H 3, H H H H 6); gekoppelte Spiele
-    /// zählen nicht und unterbrechen die Folge nicht, ebenso wenig Spieltage ohne Spiel.
+    /// Der strenge Heim/Auswärts-Wechsel einer Mannschaft (Peter, 14.12.2026): Jedes weitere Spiel derselben Art in Folge zählt 1 –
+    /// und als lange Serie (Peter, 23.12.2026, <see cref="WechselSerie(int)"/>) ab dem dritten die Länge der Folge minus 2: H H 1 und 0,
+    /// H H H 2 und 1, H H H H 3 und 3; zusammen wie der Wechsel H/A mit seinem Zuschlag (1, 3, 6). Gekoppelte Spiele zählen nicht
+    /// und unterbrechen die Folge nicht, ebenso wenig Spieltage ohne Spiel.
     /// </summary>
     /// <param name="t">Die Mannschaft.</param>
-    /// <returns>Die Verstöße.</returns>
-    public int StrengerWechsel(int t)
+    /// <returns>Die Wiederholungen und der Serienzuschlag.</returns>
+    public (int Wiederholungen, int Serie) StrengerWechsel(int t)
     {
         int gleich = 0;
         int summe = 0;
+        int serie = 0;
         bool letztesHeim = false;
         int[] liste = Spiele[t];
         for (int i = 0; i < SpieleAnzahl[t]; i++)
@@ -271,15 +273,16 @@ internal sealed partial class KernPlan
                 }
                 else if (liste[i - 1] != Gekoppelt(t, i))
                 {
+                    serie += gleich;
                     gleich++;
-                    summe += gleich;
+                    summe++;
                 }
             }
 
             letztesHeim = heim;
         }
 
-        return summe;
+        return (summe, serie);
     }
 
     /// <summary>
@@ -299,11 +302,12 @@ internal sealed partial class KernPlan
     /// Der Serienzuschlag einer Mannschaft (Peter, 15. und 16.12.2026, <see cref="Inseln.Kostenkriterium.WechselSerie"/>): In der
     /// Folge ihrer Wochen mit Spiel (spielfreie Wochen zählen nicht, eine Woche mit Heim- und Auswärtstermin beendet jede Serie)
     /// kostet jede reine Heim- bzw. Auswärtswoche ab der <see cref="SerieFrei"/> + 1. in Folge ihre Länge minus
-    /// <see cref="SerieFrei"/>: vier in Folge 1, fünf 3 (1 + 2), sechs 6. Bei der strengen Wechselregel 0.
+    /// <see cref="SerieFrei"/>: vier in Folge 1, fünf 3 (1 + 2), sechs 6. Bei der strengen Wechselregel
+    /// zählt sie schon ab dem dritten Spiel derselben Art in Folge (<see cref="StrengerWechsel"/>).
     /// </summary>
     /// <param name="t">Die Mannschaft.</param>
     /// <returns>Der Zuschlag.</returns>
-    public int WechselSerie(int t) => D.Wechselregel == Inseln.Wechselregel.Streng ? 0 : FensterUndSerie(t).Serie;
+    public int WechselSerie(int t) => D.Wechselregel == Inseln.Wechselregel.Streng ? StrengerWechsel(t).Serie : FensterUndSerie(t).Serie;
 
     /// <summary>Summe von <see cref="WechselSerie(int)"/> über alle Mannschaften.</summary>
     /// <returns>Der Zuschlag.</returns>
@@ -324,7 +328,7 @@ internal sealed partial class KernPlan
     /// </summary>
     /// <param name="t">Die Mannschaft.</param>
     /// <returns>Die Verstöße.</returns>
-    public int WechselFenster(int t) => D.Wechselregel == Inseln.Wechselregel.Streng ? StrengerWechsel(t) : WechselImFenster(t);
+    public int WechselFenster(int t) => D.Wechselregel == Inseln.Wechselregel.Streng ? StrengerWechsel(t).Wiederholungen : WechselImFenster(t);
 
     /// <summary>Summe von <see cref="WechselFenster(int)"/> über alle Mannschaften.</summary>
     /// <returns>Die Verstöße.</returns>

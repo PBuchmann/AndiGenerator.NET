@@ -57,7 +57,8 @@ public sealed class WechselSteigendTests
         (double[] anzahl, _) = Stufeneinteilung.Anzahlen(b);
         Assert.Equal(0, anzahl[(int)Kostenkriterium.WechselHeimAuswaerts]);
         Assert.Equal(Wechselregel.Streng, Wechselregeln.Wirksam(staffel)); // keine Koppeltermine: streng (Peter, 14.12.2026)
-        Assert.Equal(steigend, anzahl[(int)Kostenkriterium.WechselFenster]);
+        Assert.Equal(ohneZuschlag, anzahl[(int)Kostenkriterium.WechselFenster]);
+        Assert.Equal(steigend - ohneZuschlag, anzahl[(int)Kostenkriterium.WechselSerie]); // ab dem dritten in Folge (Peter, 23.12.2026)
         Staffel imFenster = staffel with { Kriterienstufen = (Stufeneinteilung.Standard with { Wechsel = Wechselregel.Fenster }).Text() };
         (double[] fensterAnzahl, _) = Stufeneinteilung.Anzahlen(Referenzbewertung.Bewerten(imFenster, Berechnungsoptionen.Standard));
         Assert.Equal(fenster, fensterAnzahl[(int)Kostenkriterium.WechselFenster] + fensterAnzahl[(int)Kostenkriterium.WechselSerie]); // Serien für sich seit 16.12.2026

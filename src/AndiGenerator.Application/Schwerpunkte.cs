@@ -58,13 +58,18 @@ public static class Schwerpunkte
     /// </summary>
     /// <param name="s">Der Schwerpunkt.</param>
     /// <param name="basis">Die Einteilung der Staffel.</param>
+    /// <param name="regel">
+    /// Die Wechselregel der Klasse: Bei der strengen kommen im Schwerpunkt „Wünsche zuerst“ die langen Serien (drei Heim- oder
+    /// Auswärtsspiele in Folge) vor dem übrigen Wechsel (Peter, 23.12.2026).
+    /// </param>
     /// <returns>Je Kriterium die Grenze 0 (leer, wenn keine).</returns>
-    public static IReadOnlyDictionary<Kostenkriterium, int> Vorgaben(Schwerpunkt s, Stufeneinteilung basis)
+    public static IReadOnlyDictionary<Kostenkriterium, int> Vorgaben(Schwerpunkt s, Stufeneinteilung basis, Wechselregel regel = Wechselregel.Fenster)
     {
         ArgumentNullException.ThrowIfNull(basis);
         IEnumerable<Kostenkriterium> wuensche = basis.B;
         IEnumerable<Kostenkriterium> kriterien = s switch
         {
+            Schwerpunkt.Wuensche when regel == Wechselregel.Streng => [Kostenkriterium.DreiTageAbstand, Kostenkriterium.WechselSerie],
             Schwerpunkt.Wuensche => [Kostenkriterium.DreiTageAbstand],
             Schwerpunkt.Ausgewogen => [Kostenkriterium.ZweiSpieleProWoche],
             Schwerpunkt.Wechsel => wuensche,

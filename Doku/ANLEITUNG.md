@@ -616,7 +616,7 @@ Die Namen sind die des Originals (Gewichtungen, Kostentabelle). Qualitätsansich
 
 **Heim-/Auswärtswechsel** (Automodus, Qualitätsansicht und normaler Modus; ersetzt dort den Wechsel H/A) – Heim- und Auswärtsspiele sollen sich abwechseln. Es gibt zwei **Wechselregeln**, und es gilt immer genau eine:
 
-- **Streng (1:1)** für einfache Klassen: Jedes zweite Heim- oder Auswärtsspiel in Folge zählt, und zwar steigend wie beim Wechsel H/A: H H zählt 1, H H H 3 (1 + 2), H H H H 6. Gekoppelte Spiele zählen als ein Termin. HiGHS berechnet seine Grenze, lässt ihn im Feinschliff aber aus (zu schwer); ihn glättet der Automodus.
+- **Streng (1:1)** für einfache Klassen: Jedes weitere Heim- oder Auswärtsspiel in Folge zählt 1: H H zählt 1, H H H 2, H H H H 3. Ab dem dritten in Folge zählt es zusätzlich bei „Lange Heim-/Auswärtsserien“: H H H 1, H H H H 3. Der Plan „Wünsche der Vereine zuerst“ vermeidet solche Serien vor dem übrigen Wechsel. Gekoppelte Spiele zählen als ein Termin. HiGHS berechnet seine Grenze, lässt ihn im Feinschliff aber aus (zu schwer); ihn glättet der Automodus.
 - **Im Fenster** für Klassen mit vielen Koppelterminen (wie unten beschrieben).
 
 In beiden Fällen steht der Wechsel **vorn in C**: Bei gerader Mannschaftszahl hat jede Runde unvermeidbare Doppel, und als Wunsch in B tauschte die Suche Sperrtermine gegen Wechsel.

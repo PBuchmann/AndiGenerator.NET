@@ -71,7 +71,7 @@ public sealed class Schwerpunktsuche : IDisposable
         mannschaften = staffel.Mannschaften.Count;
         foreach (Schwerpunkt s in schwerpunkte)
         {
-            eintraege.Add(new Eintrag(s, Schwerpunkte.Einteilung(s, massstab)) { Vorgaben = Schwerpunkte.Vorgaben(s, massstab) });
+            eintraege.Add(new Eintrag(s, Schwerpunkte.Einteilung(s, massstab)) { Vorgaben = Schwerpunkte.Vorgaben(s, massstab, Wechselregeln.Wirksam(staffel)) });
         }
 
         // Der Grundplan ist die Kachel „Wünsche der Vereine zuerst“ (oder die erste, wenn es sie nicht gibt).

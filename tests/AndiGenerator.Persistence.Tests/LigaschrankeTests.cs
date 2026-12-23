@@ -311,7 +311,7 @@ public sealed class LigaschrankeTests
         Assert.NotNull(modell);
         Assert.Equal(b.Zusatz!.WechselFenster!.Sum(), echt);
         Assert.Equal(echt - weniger, modell[Kostenkriterium.WechselFenster]);
-        Assert.Equal(regel == Wechselregel.Streng ? 0 : b.Zusatz.WechselSerie!.Sum(), serien);
+        Assert.Equal(b.Zusatz.WechselSerie!.Sum(), serien);
         Assert.Equal(serien, modell[Kostenkriterium.WechselSerie]);
     }
 
