@@ -105,6 +105,9 @@ public sealed partial class Ligaschranke
     /// <summary>Gruppen von Kriterien der Stufe C, die ein Löser mit mehreren Fäden nach A und B der Reihe nach senkt, oder <c>null</c>.</summary>
     private IReadOnlyList<IReadOnlyList<Kostenkriterium>>? gruppenDanach;
 
+    /// <summary>Für CP-SAT: der strenge Wechsel in der straffen Form (<see cref="StrafferWechsel"/>).</summary>
+    private bool straff;
+
     /// <summary>Mit Stufe C und Feinschliff nach der Kette; ohne sie endet die Rechnung nach der Summe B.</summary>
     private bool mitStufeC = true;
 
@@ -173,7 +176,7 @@ public sealed partial class Ligaschranke
             return new Schrankenbericht(0, 0, [], [grund], []);
         }
 
-        return new Ligaschranke(d) { aufhoeren = aufhoeren, startplan = startplan, laufzeit = laufzeit, mitVarianten = mitVarianten, vorrat = vorrat, mitStufeC = mitStufeC, gruppenDanach = danach }.Rechnen(loeser, zeitJeStufe, zeitStufeC ?? zeitJeStufe, (einteilung ?? Stufeneinteilung.Standard).Vervollstaendigt(), fortschritt ?? (_ => { }));
+        return new Ligaschranke(d) { aufhoeren = aufhoeren, startplan = startplan, laufzeit = laufzeit, mitVarianten = mitVarianten, vorrat = vorrat, mitStufeC = mitStufeC, gruppenDanach = danach, straff = loeser.Faeden > 1 }.Rechnen(loeser, zeitJeStufe, zeitStufeC ?? zeitJeStufe, (einteilung ?? Stufeneinteilung.Standard).Vervollstaendigt(), fortschritt ?? (_ => { }));
     }
 
     /// <summary>
@@ -972,46 +975,67 @@ public sealed partial class Ligaschranke
             return Fertig(Bericht(beste, []) with { Alternativen = [], Proben = Proben(einteilung, beste, loeser, zeitC) });
         }
 
-        // Die Zeilen, die eine Gruppe des Feinschliffs festhalten.
-        var feinzeilen = new List<int>();
+        // Die Zeilen, die eine Gruppe des Feinschliffs festhalten, und die Ziele der Gruppen.
+        var feinzeilen = new List<(int Gruppe, int Zeile)>();
+        var feinziele = new Dictionary<int, List<(int Spalte, double Faktor)>>();
 
-        // Nach A und B eine Gruppe der Stufe C senken (den Abstand von Hin- und Rückspiel genähert, genau ist er zu schwer); begonnen wird mit dem besseren aus dem Plan bisher und dem der Generierung.
-        double[] Senken(double[] plan, IReadOnlyList<Kostenkriterium> gruppe)
+        // Gibt die Gruppen ab der angegebenen wieder frei.
+        void Freigeben(int abGruppe)
         {
-            List<(int Spalte, double Faktor)> ziel = Zusammenfassen(gruppe
-                .Where(k => einteilung.StufeVon(k) == Stufe.C && Stufeneinteilung.HatAnzahl(k))
-                .SelectMany(k => Ziel(k, naeherung: true) ?? []));
+            foreach ((_, int z) in feinzeilen.Where(e => e.Gruppe >= abGruppe))
+            {
+                modell.ZeileGrenzen(z, double.NegativeInfinity, double.PositiveInfinity);
+            }
+
+            feinzeilen.RemoveAll(e => e.Gruppe >= abGruppe);
+        }
+
+        // Nach A und B eine Gruppe der Stufe C senken (den Abstand von Hin- und Rückspiel genähert, genau ist er zu schwer); begonnen
+        // wird mit dem besseren aus dem Plan bisher und dem der Generierung. Die späteren Gruppen gelten dafür nicht.
+        double[] Senken(double[] plan, int nummer, bool erneut)
+        {
+            IReadOnlyList<Kostenkriterium> gruppe = gruppenDanach[nummer];
+            if (!feinziele.TryGetValue(nummer, out List<(int Spalte, double Faktor)>? ziel))
+            {
+                ziel = Zusammenfassen(gruppe
+                    .Where(k => einteilung.StufeVon(k) == Stufe.C && Stufeneinteilung.HatAnzahl(k))
+                    .SelectMany(k => Ziel(k, naeherung: true) ?? []));
+                feinziele[nummer] = ziel;
+            }
+
             if (ziel.Count == 0 || aufhoeren?.Invoke() == true)
             {
                 return plan;
             }
 
+            Freigeben(nummer + 1);
+
             double[] jetzt = MitHilfsspalten(plan, ziel, loeser, zeit) ?? plan;
             double[]? generiert = VomPlan() is { } g ? MitHilfsspalten(g, ziel, loeser, zeit) : null;
             double[]? start = new[] { jetzt, generiert }.OfType<double[]>().Where(w => w.Length == modell.Spalten).MinBy(w => Wert(ziel, w));
-            Laufzeitregel? regel = laufzeit is null ? null : new Laufzeitregel(laufzeit.Mindestens, TimeSpan.FromMinutes(6), TimeSpan.FromSeconds(100));
+            TimeSpan stillstand = TimeSpan.FromSeconds(erneut ? 60 : 100);
+            Laufzeitregel? regel = laufzeit is null ? null : new Laufzeitregel(laufzeit.Mindestens, TimeSpan.FromMinutes(6), stillstand);
             double[]? werte = Minimieren(modell, ziel, loeser.Nebenher, zeit, start, aufhoeren, regel, Zwischen("Feinschliff: " + Name(gruppe[0]))).Werte ?? start;
             if (werte is null)
             {
                 return plan;
             }
 
-            feinzeilen.Add(modell.Zeilen);
+            feinzeilen.Add((nummer, modell.Zeilen));
             modell.Zeile(ziel, double.NegativeInfinity, Math.Round(Wert(ziel, werte)));
             return werte;
         }
+
+        // Ob eine Gruppe des Feinschliffs im neuen Plan besser ist (nach einer früheren zählt keine spätere mehr); nach der ersten
+        // Runde fehlen dem Plan davor noch die Hilfsspalten, dann gilt er als schlechter.
+        bool Besser(double[] vorher, double[] neu) => vorher.Length < neu.Length
+            || feinziele.OrderBy(e => e.Key).Select(e => Wert(e.Value, neu).CompareTo(Wert(e.Value, vorher))).FirstOrDefault(v => v != 0) < 0;
 
         // Die Wünsche noch einmal, solange ihr Bestwert nicht bewiesen ist (die Zeilen des Feinschliffs gelten
         // dafür nicht); null, wenn sie nicht besser werden.
         double[]? WuenscheWeiter(double[] plan)
         {
-            foreach (int z in feinzeilen)
-            {
-                modell.ZeileGrenzen(z, double.NegativeInfinity, double.PositiveInfinity);
-            }
-
-            feinzeilen.Clear();
-
+            Freigeben(0);
             List<(int Spalte, double Faktor)> ziel = kettenziele[2].Ziel;
             Laufzeitregel? regel = laufzeit is null ? null : new Laufzeitregel(laufzeit.Mindestens, TimeSpan.FromMinutes(5), TimeSpan.FromSeconds(90));
             (int schranke, int? gefunden, double[]? werte, _) = Minimieren(modell, ziel, loeser.Nebenher, zeit, plan, aufhoeren, regel, Zwischen("Stufe B noch einmal"));
@@ -1032,14 +1056,31 @@ public sealed partial class Ligaschranke
         if (nurSummen && gruppenDanach is not null && kette.Count == Stufen && beste is not null && !schnell)
         {
             fortschritt(new Schrankenfortschritt("Feinschliff bei festen Wünschen", Stufen, Stufen + 1, Plan(beste), Bericht(beste, [])));
+            if (kette[2].Gefunden == 0 && einteilung.StufeVon(Kostenkriterium.DreiTageAbstand) == Stufe.B)
+            {
+                NieZuEng();
+            }
+
             double[]? naechster = beste;
             while (naechster is not null)
             {
                 beste = naechster;
-                foreach (IReadOnlyList<Kostenkriterium> gruppe in gruppenDanach)
+
+                // Nach den Pausen zurück zum Wechsel, solange eine Runde noch etwas bringt (Peter, 23.12.2026: Der Wechsel blieb bei
+                // 46 stehen, möglich sind 22). Eine frühere Gruppe geht vor: Für sie darf eine spätere wieder schlechter werden.
+                double[] vorher;
+                bool erneut = false;
+                do
                 {
-                    beste = Senken(beste, gruppe);
+                    vorher = beste;
+                    for (int i = 0; i < gruppenDanach.Count; i++)
+                    {
+                        beste = Senken(beste, i, erneut);
+                    }
+
+                    erneut = true;
                 }
+                while (aufhoeren?.Invoke() != true && Besser(vorher, beste));
 
                 naechster = kette[2].Bewiesen || aufhoeren?.Invoke() == true ? null : WuenscheWeiter(beste);
             }
@@ -1679,6 +1720,31 @@ public sealed partial class Ligaschranke
     }
 
     /// <summary>
+    /// Nur wenn alle Wünsche erfüllt sind (B = 0, auch der Mindestabstand): höchstens ein Spiel in jeder Folge von Tagen, die
+    /// untereinander zu eng liegen. Das folgt schon aus den Zeilen von <see cref="DreiTageAbstand"/>, hilft dem Löser aber sehr
+    /// (23.12.2026). Mannschaften mit möglichen Paaren bleiben außen vor.
+    /// </summary>
+    private void NieZuEng()
+    {
+        for (int t = 0; t < d.N; t++)
+        {
+            if (KoppelPaare(t).Count > 0)
+            {
+                continue;
+            }
+
+            var tage = jeMannschaft[t].GroupBy(i => d.WunschTag[termine[i].Wunsch]).OrderBy(g => g.Key).ToList();
+            for (int a = 0; a < tage.Count; a++)
+            {
+                IEnumerable<int> folge = tage.Skip(a)
+                    .TakeWhile(g => g.Key == tage[a].Key || Abstandsregel.ZuEng(tage[a].Key, g.Key, d.Mindestabstand, d.WochenendeDazwischen))
+                    .SelectMany(g => g.Select(i => termine[i].Spalte));
+                modell.Zeile([.. folge], double.NegativeInfinity, 1);
+            }
+        }
+    }
+
+    /// <summary>
     /// Heim/Auswärts-Wechsel im Fenster wie <c>KernPlan.WechselFenster</c> (Peter, 01.12.2026,
     /// <see cref="Kostenkriterium.WechselFenster"/>): je Kalenderwoche der Mannschaft ihre Heimtermine H und Auswärtstermine A
     /// (spielt an einem Tag zu Hause bzw. auswärts, ohne das zweite Spiel eines gekoppelten Paars über zwei Tage), die Zwischensumme
@@ -1833,6 +1899,11 @@ public sealed partial class Ligaschranke
     /// </summary>
     private List<(int Spalte, double Faktor)> StrengerWechsel()
     {
+        if (straff)
+        {
+            return StrafferWechsel();
+        }
+
         var ziel = new List<(int Spalte, double Faktor)>();
         for (int t = 0; t < d.N; t++)
         {
@@ -1905,14 +1976,99 @@ public sealed partial class Ligaschranke
         return ziel;
     }
 
+    /// <summary>
+    /// Der strenge Wechsel wie <see cref="StrengerWechsel"/>, aber nur mit Ja/Nein-Spalten und Zeilen aus je zwei bis vier davon
+    /// (23.12.2026): Mit der gezählten Folge und ihren großen Faktoren blieb CP-SAT in der Kreisliga B bei 45 stehen, so findet er 22 in
+    /// Sekunden. Je Spieltag der Mannschaft: L „letztes Spiel heim“ und W1, W2 „letztes Spiel war mindestens die erste bzw. zweite
+    /// Wiederholung derselben Art“. Ab der dritten Wiederholung zählt jede weitere 3 (sonst 4, 5 …); so lange Folgen kommen in guten
+    /// Plänen nicht vor.
+    /// </summary>
+    private List<(int Spalte, double Faktor)> StrafferWechsel()
+    {
+        var ziel = new List<(int Spalte, double Faktor)>();
+        for (int t = 0; t < d.N; t++)
+        {
+            List<(int Spalte, int Tag1, int Tag2)> paare = KoppelPaare(t);
+            int vorL = -1;
+            int vorW1 = -1;
+            int vorW2 = -1;
+            foreach (IGrouping<int, int> tag in jeMannschaft[t].GroupBy(i => d.WunschTag[termine[i].Wunsch]).OrderBy(g => g.Key))
+            {
+                // Ohne mögliches Paar an diesem Tag gibt es höchstens ein Spiel, dann ist die Spalte genau die Summe.
+                bool einzeln = !paare.Exists(p => p.Tag1 == tag.Key && p.Tag2 == tag.Key);
+                int h = Tagesart(tag.Where(i => d.SpielHeim[termine[i].Spiel] == t), einzeln);
+                int a = Tagesart(tag.Where(i => d.SpielGast[termine[i].Spiel] == t), einzeln);
+                int l = modell.Spalte(0);
+                modell.Zeile([(l, 1.0), (h, -1.0)], 0, double.PositiveInfinity);
+                modell.Zeile([(l, 1.0), (a, 1.0)], double.NegativeInfinity, 1);
+                if (vorL < 0)
+                {
+                    // Vor dem ersten Spiel gibt es keine Wiederholung; die Art davor darf der Löser frei wählen.
+                    vorL = l;
+                    continue;
+                }
+
+                modell.Zeile([(l, 1.0), (vorL, -1.0), (a, 1.0)], 0, double.PositiveInfinity);
+                modell.Zeile([(l, 1.0), (vorL, -1.0), (h, -1.0)], double.NegativeInfinity, 0);
+
+                // Wiederholung: dieselbe Art wie das letzte Spiel, außer bei einem gekoppelten Paar, das heute endet.
+                List<(int Spalte, double Faktor)> gekoppelt = [.. paare.Where(p => p.Tag2 == tag.Key && p.Tag1 < p.Tag2).Select(p => (p.Spalte, 1.0))];
+                int w = modell.Spalte(0);
+                modell.Zeile([(w, 1.0), (h, -1.0), (vorL, -1.0), .. gekoppelt], -1, double.PositiveInfinity);
+                modell.Zeile([(w, 1.0), (a, -1.0), (vorL, 1.0), .. gekoppelt], 0, double.PositiveInfinity);
+                ziel.Add((w, 1));
+
+                // Die zweite und jede weitere Wiederholung in Folge zählen je 1 mehr.
+                int zweite = Zusammen(w, vorW1);
+                _ = Zusammen(w, vorW2);
+                vorW1 = Merken(w, vorW1, h, a, gekoppelt);
+                vorW2 = zweite < 0 ? -1 : Merken(zweite, vorW2, h, a, gekoppelt);
+                vorL = l;
+            }
+        }
+
+        return ziel;
+
+        // Kostet 1, wenn beide 1 sind.
+        int Zusammen(int eine, int andere)
+        {
+            if (andere < 0)
+            {
+                return -1;
+            }
+
+            int beide = modell.Spalte(0);
+            modell.Zeile([(beide, 1.0), (eine, -1.0), (andere, -1.0)], -1, double.PositiveInfinity);
+            ziel.Add((beide, 1));
+            return beide;
+        }
+
+        // 1 nach dem auslösenden Spiel und danach an Tagen ohne Spiel und bei gekoppelten Spielen, bis die Art wechselt.
+        int Merken(int ausloeser, int vorher, int h, int a, List<(int Spalte, double Faktor)> gekoppelt)
+        {
+            int merker = modell.Spalte(0);
+            modell.Zeile([(merker, 1.0), (ausloeser, -1.0)], 0, double.PositiveInfinity);
+            if (vorher >= 0)
+            {
+                modell.Zeile([(merker, 1.0), (vorher, -1.0), (h, 1.0), (a, 1.0)], 0, double.PositiveInfinity);
+                if (gekoppelt.Count > 0)
+                {
+                    modell.Zeile([(merker, 1.0), (vorher, -1.0), .. gekoppelt.Select(g => (g.Spalte, -1.0))], -1, double.PositiveInfinity);
+                }
+            }
+
+            return merker;
+        }
+    }
+
     /// <summary>Spalte „spielt heute (in dieser Art)“: 1, sobald eines der Spiele stattfindet (höchstens zwei am Tag).</summary>
-    private int Tagesart(IEnumerable<int> termineDerArt)
+    private int Tagesart(IEnumerable<int> termineDerArt, bool einzeln = false)
     {
         int[] spalten = termineDerArt.Select(i => termine[i].Spalte).ToArray();
         int q = modell.Spalte(0, spalten.Length > 0);
         if (spalten.Length > 0)
         {
-            modell.Zeile([(q, 2.0), .. spalten.Select(c => (c, -1.0))], 0, double.PositiveInfinity);
+            modell.Zeile([(q, einzeln ? 1.0 : 2.0), .. spalten.Select(c => (c, -1.0))], 0, double.PositiveInfinity);
             modell.Zeile([(q, 1.0), .. spalten.Select(c => (c, -1.0))], double.NegativeInfinity, 0);
         }
 

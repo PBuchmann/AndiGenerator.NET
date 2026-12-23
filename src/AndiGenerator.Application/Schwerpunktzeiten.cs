@@ -24,6 +24,15 @@ public sealed record Schwerpunktzeiten(TimeSpan Rueckfrage, TimeSpan Mindestens,
     public int? Kerne { get; init; }
 
     /// <summary>
+    /// Holt, wie lange der Grundplan nach Pflicht und Wünschen höchstens noch allein Wechsel und Pausen senkt, bevor die übrigen
+    /// beginnen (Peter, 23.12.2026: Sie nahmen ihm die Rechenzeit, der Wechsel blieb bei 46 bis 68 stehen).
+    /// </summary>
+    public TimeSpan Vorlauf { get; init; } = TimeSpan.FromMinutes(2);
+
+    /// <summary>Holt, nach welcher Zeit ohne Verbesserung der Vorlauf früher endet.</summary>
+    public TimeSpan VorlaufRuhe { get; init; } = TimeSpan.FromSeconds(25);
+
+    /// <summary>
     /// Holt die Zeiten des normalen Modus. Beurteilt wird frühestens vier Minuten nach dem Grundplan (Peter, 17.12.2026: in der
     /// Verbandsoberliga fiel „Heim und Auswärts im Wechsel“ nach zwei Minuten mit kaum verändertem Plan weg).
     /// </summary>

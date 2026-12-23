@@ -344,9 +344,17 @@ public sealed class Schwerpunktsuche : IDisposable
         // warten“ – in der Kreisklasse waren Pflicht und Wünsche nach anderthalb Minuten bewiesen, die übrigen warteten trotzdem).
         // Die Grenze steht seit 22.12.2026 schon da, bevor HiGHS mit den Wünschen fertig ist. Gestartet wird trotzdem erst danach: Auf
         // zwei Kernen nahmen die Schwerpunkte HiGHS sonst die Rechenzeit, die Wünsche blieben bei 22 statt 11 Verstößen stehen.
-        bool pflichtBewiesen = grund.HighsFertig && grund.SchrankeA is int a && grund.Merkmale is { } m && m.Pflicht <= a;
+        // Danach senkt CP-SAT am Grundplan zuerst allein den Wechsel, davon gehen dann alle aus (Peter, 23.12.2026).
+        if (grund.HighsFertig)
+        {
+            grund.FertigSeit ??= jetzt;
+        }
+
+        bool vorlaufVorbei = !grund.LoeserRechnet || (grund.FertigSeit is TimeSpan seit
+            && (jetzt - seit >= zeiten.Vorlauf || (jetzt - seit >= zeiten.VorlaufRuhe && jetzt - grund.Verbessert >= zeiten.VorlaufRuhe)));
+        bool pflichtBewiesen = vorlaufVorbei && grund.HighsFertig && grund.SchrankeA is int a && grund.Merkmale is { } m && m.Pflicht <= a;
         bool bereit = grund.Plan.Count > 0 && grund.Merkmale is not null
-            && (pflichtBewiesen || jetzt >= zeiten.GrundHoechstens || (grund.HighsFertig && jetzt - grund.Verbessert >= zeiten.GrundRuhe) || grund.Zustand != Schwerpunktzustand.Rechnet);
+            && (pflichtBewiesen || jetzt >= zeiten.GrundHoechstens || (grund.HighsFertig && vorlaufVorbei && jetzt - grund.Verbessert >= zeiten.GrundRuhe) || grund.Zustand != Schwerpunktzustand.Rechnet);
         if (!bereit)
         {
             return;
@@ -359,6 +367,17 @@ public sealed class Schwerpunktsuche : IDisposable
         // alle gleich von ihm aus und teilen sich die Kerne – auf langsamen Rechnern mit je einem; eine Warteschlange ließ dort die
         // Alternativen erst nach vielen Minuten beginnen (Peter, 18.12.2026).
         int kerne = Math.Max(1, zeiten.Kerne ?? Environment.ProcessorCount);
+
+        // Sind alle Wünsche erfüllt und gibt es keine kurzen Abstände, kann „Keine Spiele kurz hintereinander“ nichts mehr verbessern:
+        // Er gilt gleich als erreicht und nimmt den übrigen keine Kerne weg (Peter, 23.12.2026).
+        if (grund.Merkmale is { Pflicht: 0, Wuensche: 0, Doppelbelastungen: 0 }
+            && eintraege.FirstOrDefault(e => e.Schwerpunkt == Schwerpunkt.WenigeDoppelbelastungen && e.Zustand == Schwerpunktzustand.Wartet) is { } unnoetig)
+        {
+            unnoetig.Plan = grund.Plan;
+            unnoetig.Merkmale = grund.Merkmale;
+            unnoetig.Zustand = Schwerpunktzustand.Ueberholt;
+        }
+
         int warten = eintraege.Count(e => e.Zustand == Schwerpunktzustand.Wartet);
         gleichzeitig = warten + eintraege.Count(e => e.Zustand == Schwerpunktzustand.Rechnet);
         kerneJe = Math.Max(1, kerne / Math.Max(1, warten + 1));
@@ -479,6 +498,9 @@ public sealed class Schwerpunktsuche : IDisposable
         public int? SchrankeB { get; set; }
 
         public bool HighsFertig { get; set; }
+
+        /// <summary>Holt oder setzt, seit wann Pflicht und Wünsche des Lösers feststehen, oder <c>null</c>.</summary>
+        public TimeSpan? FertigSeit { get; set; }
 
         /// <summary>Holt oder setzt einen Wert, der angibt, ob der Löser (CP-SAT bzw. HiGHS) für diesen Schwerpunkt noch rechnet.</summary>
         public bool LoeserRechnet { get; set; }

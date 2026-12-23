@@ -24,6 +24,9 @@ public static class CpSatLoeser
 
     private static readonly Lazy<bool> Geladen = new(Laden);
 
+    /// <summary>Jeder Lauf sucht mit anderen Zufallszahlen, sonst bliebe eine Wiederholung an derselben Stelle stehen.</summary>
+    private static int laeufe;
+
     /// <summary>Holt einen Wert, der angibt, ob CP-SAT auf diesem Rechner geladen werden kann.</summary>
     public static bool Verfuegbar => Geladen.Value;
 
@@ -42,7 +45,7 @@ public static class CpSatLoeser
         using IDisposable ruecksicht = Ruecksicht.Nehmen();
         CpModel modell = Modell(problem, start);
         using var loeser = new CpSolver();
-        loeser.StringParameters = string.Create(CultureInfo.InvariantCulture, $"max_time_in_seconds:{zeitgrenze.TotalSeconds} num_workers:{Math.Max(1, faeden)}");
+        loeser.StringParameters = string.Create(CultureInfo.InvariantCulture, $"max_time_in_seconds:{zeitgrenze.TotalSeconds} num_workers:{Math.Max(1, faeden)} random_seed:{Interlocked.Increment(ref laeufe)}");
 
         // Fortschritt ist eine bessere Lösung oder eine höhere Schranke.
         var uhr = Stopwatch.StartNew();
