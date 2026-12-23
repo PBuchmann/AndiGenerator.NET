@@ -12,27 +12,33 @@ namespace AndiGenerator.Import;
 /// Hält die Oberfläche und andere Programme flüssig, solange CP-SAT rechnet (Peter, 23.12.2026: Selbst die Uhr der Anzeige blieb
 /// stehen). CP-SAT startet eigene Fäden mit normaler Priorität; sie verdrängten die Oberfläche und auch Fäden der Suche, die gerade
 /// eine Sperre hielten. Deshalb bekommen unter Windows alle Rechenfäden dieselbe niedrige Priorität, und ein bis zwei Kerne bleiben
-/// für die Oberfläche frei. Andere Systeme verteilen die Rechenzeit von selbst gleichmäßig.
+/// von Anfang an für die Oberfläche frei (<see cref="Kernreserve"/>). Andere Systeme verteilen die Rechenzeit von selbst gleichmäßig.
 /// </summary>
 internal static class Ruecksicht
 {
     /// <summary>Ab diesem Anteil eines Kerns gilt ein neuer Faden als Rechenfaden.</summary>
     private const double AnteilRechenfaden = 0.15;
 
-    private static readonly TimeSpan Takt = TimeSpan.FromMilliseconds(400);
+    private static readonly TimeSpan Takt = TimeSpan.FromMilliseconds(200);
+
+    /// <summary>So lange nach dem letzten Lauf wacht der Wächter weiter: Im Feinschliff folgt ein kurzer Lauf auf den anderen.</summary>
+    private static readonly TimeSpan Nachlauf = TimeSpan.FromSeconds(5);
     private static readonly Lock Sperre = new();
 
-    /// <summary>Je Faden die zuletzt gemessene Rechenzeit.</summary>
-    private static readonly Dictionary<int, TimeSpan> Zeiten = [];
+    /// <summary>Je Faden sein Beginn und die zuletzt gemessene Rechenzeit.</summary>
+    private static readonly Dictionary<int, (DateTime Beginn, TimeSpan Zeit)> Zeiten = [];
 
     /// <summary>Die angepassten Fäden mit ihrem Beginn: Windows vergibt die Nummern beendeter Fäden neu.</summary>
     private static readonly Dictionary<int, DateTime> Angepasst = [];
 
+    private static readonly DateTime Uhrbeginn = DateTime.Now;
     private static readonly Stopwatch Uhr = Stopwatch.StartNew();
     private static DateTime? ersterLauf;
     private static TimeSpan letzteMessung;
     private static Timer? waechter;
     private static int laufend;
+    private static TimeSpan ruheSeit;
+    private static bool eingerichtet;
 
     /// <summary>CP-SAT beginnt; beim Freigeben endet er.</summary>
     /// <returns>Zum Freigeben (auf demselben Faden).</returns>
@@ -40,8 +46,15 @@ internal static class Ruecksicht
     {
         lock (Sperre)
         {
-            if (laufend++ == 0 && OperatingSystem.IsWindows())
+            laufend++;
+            if (waechter is null && OperatingSystem.IsWindows())
             {
+                if (!eingerichtet)
+                {
+                    eingerichtet = true;
+                    Kernreserve.Einrichten(Rechenkerne(Environment.ProcessorCount));
+                }
+
                 // Etwas früher, damit die Fäden dieses Laufs sicher dazugehören.
                 ersterLauf ??= DateTime.Now.AddMilliseconds(-50);
                 Zeiten.Clear();
@@ -83,6 +96,12 @@ internal static class Ruecksicht
             {
                 Anpassen();
             }
+            else if (Uhr.Elapsed - ruheSeit >= Nachlauf)
+            {
+                waechter?.Dispose();
+                waechter = null;
+                Angepasst.Clear();
+            }
         }
         catch (Exception fehler) when (fehler is Win32Exception or InvalidOperationException or NotSupportedException)
         {
@@ -108,15 +127,9 @@ internal static class Ruecksicht
             {
                 try
                 {
-                    if (!(Angepasst.TryGetValue(faden.Id, out DateTime beginn) && beginn == faden.StartTime) && Rechnet(faden, vergangen))
+                    if (!(Angepasst.TryGetValue(faden.Id, out DateTime beginn) && beginn == faden.StartTime))
                     {
-                        faden.PriorityLevel = ThreadPriorityLevel.BelowNormal;
-                        if (maske != 0)
-                        {
-                            faden.ProcessorAffinity = checked((IntPtr)maske);
-                        }
-
-                        Angepasst[faden.Id] = faden.StartTime;
+                        Anpassen(faden, vergangen, maske);
                     }
                 }
                 catch (Exception fehler) when (fehler is Win32Exception or InvalidOperationException)
@@ -127,19 +140,43 @@ internal static class Ruecksicht
         }
     }
 
-    /// <summary>Ein Faden der Suche (niedrige Priorität) oder einer, der seit dem ersten Lauf entstand und viel rechnet.</summary>
+    /// <summary>
+    /// Die Fäden der Suche haben schon eine niedrige Priorität und dürfen auf alle Kerne: Räumt einer von ihnen den Speicher auf, steht so
+    /// lange das ganze Programm, also auch die Oberfläche. Die Fäden der Löser bleiben auf den Kernen zum Rechnen.
+    /// </summary>
     [SupportedOSPlatform("windows")]
-    private static bool Rechnet(ProcessThread faden, double vergangen)
+    private static void Anpassen(ProcessThread faden, double vergangen, long maske)
     {
         if (faden.PriorityLevel == ThreadPriorityLevel.BelowNormal)
         {
-            return true;
+            Kernreserve.AlleKerne(faden.Id);
+        }
+        else if (Rechnet(faden, vergangen))
+        {
+            faden.PriorityLevel = ThreadPriorityLevel.BelowNormal;
+            if (maske != 0)
+            {
+                faden.ProcessorAffinity = checked((IntPtr)maske);
+            }
+        }
+        else
+        {
+            return;
         }
 
+        Angepasst[faden.Id] = faden.StartTime;
+    }
+
+    /// <summary>Ein Faden, der seit dem ersten Lauf entstand und viel rechnet – ein neuer gemessen an seiner bisherigen Lebenszeit.</summary>
+    [SupportedOSPlatform("windows")]
+    private static bool Rechnet(ProcessThread faden, double vergangen)
+    {
         TimeSpan zeit = faden.TotalProcessorTime;
-        TimeSpan vorher = Zeiten.GetValueOrDefault(faden.Id);
-        Zeiten[faden.Id] = zeit;
-        return faden.StartTime >= ersterLauf && (zeit - vorher).TotalMilliseconds >= AnteilRechenfaden * vergangen;
+        DateTime beginn = faden.StartTime;
+        TimeSpan vorher = Zeiten.TryGetValue(faden.Id, out (DateTime Beginn, TimeSpan Zeit) alt) && alt.Beginn == beginn ? alt.Zeit : TimeSpan.Zero;
+        Zeiten[faden.Id] = (beginn, zeit);
+        double spanne = Math.Min(vergangen, Math.Max(1, (Uhrbeginn + Uhr.Elapsed - beginn).TotalMilliseconds));
+        return beginn >= ersterLauf && zeit > vorher && (zeit - vorher).TotalMilliseconds >= AnteilRechenfaden * spanne;
     }
 
     /// <summary>Senkt die Priorität des Fadens, der den Löser aufruft, und stellt sie beim Freigeben wieder her.</summary>
@@ -173,11 +210,7 @@ internal static class Ruecksicht
             {
                 if (--laufend == 0)
                 {
-                    waechter?.Dispose();
-                    waechter = null;
-
-                    // Windows vergibt die Nummern beendeter Fäden neu.
-                    Angepasst.Clear();
+                    ruheSeit = Uhr.Elapsed;
                 }
             }
         }
