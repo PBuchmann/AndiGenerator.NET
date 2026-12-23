@@ -43,6 +43,7 @@ public sealed class Variantensuche : IDisposable
     private readonly IReadOnlyList<Spiel>? start;
     private readonly IReadOnlyDictionary<Kostenkriterium, int>? weiche;
     private int phase;
+    private bool loeserRechnet;
     private int? schrankeA;
     private int? schrankeB;
     private string highsText = string.Empty;
@@ -170,6 +171,7 @@ public sealed class Variantensuche : IDisposable
             bool fertig = phase == 2 || (phase == 1 && faden is null && staende.All(s => s.Fertig));
             return new Suchstand(fertig ? 2 : phase, uhr.Elapsed, gesamt, schrankeA, schrankeB, highsText, tausch, staende, pausiert)
             {
+                LoeserRechnet = loeserRechnet,
                 Highs = [.. highs.Select(h => h.Stand())],
             };
         }
@@ -406,6 +408,7 @@ public sealed class Variantensuche : IDisposable
             {
                 if (i == 0)
                 {
+                    Volatile.Write(ref loeserRechnet, true);
                     Schrankenbericht b0 = Ligaschranke.Berechnen(
                         staffel,
                         optionen,
@@ -421,7 +424,8 @@ public sealed class Variantensuche : IDisposable
                         startplan: () => haupt.Stand().Plan,
                         aufhoeren: () => beendet || haupt.Stand().Fertig,
                         laufzeit: Stufenschranke.Laufzeit,
-                        danach: [[.. weiche?.Keys ?? []], [Kostenkriterium.WechselFenster, Kostenkriterium.WechselSerie]]);
+                        danach: [[.. weiche?.Keys ?? []], [Kostenkriterium.WechselFenster, Kostenkriterium.WechselSerie], [Kostenkriterium.Spielverteilung, Kostenkriterium.AbstandHeimAuswaerts]]);
+                    Volatile.Write(ref loeserRechnet, false);
                     berichte[0] = b0;
                     rechnungen[0].Fertig(b0);
                     haupt.BerichtEinspielen(b0);

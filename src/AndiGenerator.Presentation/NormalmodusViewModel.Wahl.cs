@@ -254,6 +254,17 @@ public sealed partial class NormalmodusViewModel
             Zeile(Planqualitaet.Name(Kostenkriterium.UngleichHeimAuswaerts), Kriteriumserklaerung.Text(Kostenkriterium.UngleichHeimAuswaerts), Kostenkriterium.UngleichHeimAuswaerts, m => Je(m, Kostenkriterium.UngleichHeimAuswaerts), nurWennVorhanden: true);
         }
 
+        // Peter, 23.12.2026: Diese beiden zählt auch der Meinl-Generator, und in einfachen Klassen entscheiden sie.
+        if (Eigen(Kostenkriterium.Spielverteilung))
+        {
+            Zeile("Lange Spielpausen", Kriteriumserklaerung.Text(Kostenkriterium.Spielverteilung), Kostenkriterium.Spielverteilung, m => Je(m, Kostenkriterium.Spielverteilung), nurWennVorhanden: true);
+        }
+
+        if (Eigen(Kostenkriterium.AbstandHeimAuswaerts))
+        {
+            Zeile("Abstand Hin-/Rückspiel", Kriteriumserklaerung.Text(Kostenkriterium.AbstandHeimAuswaerts), Kostenkriterium.AbstandHeimAuswaerts, m => Je(m, Kostenkriterium.AbstandHeimAuswaerts), nurWennVorhanden: true);
+        }
+
         return zeilen;
     }
 

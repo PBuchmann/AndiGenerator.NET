@@ -308,6 +308,7 @@ public sealed class Schwerpunktsuche : IDisposable
         e.SchrankeA = st.SchrankeA ?? e.SchrankeA;
         e.SchrankeB = st.SchrankeB ?? e.SchrankeB;
         e.HighsFertig = st.Phase >= 1;
+        e.LoeserRechnet = st.LoeserRechnet;
         if (plan is not null && b is not null)
         {
             // Die Kriterien mit weicher Grenze 0 zählen nach B und vor dem übrigen C (wie im Automodus).
@@ -427,8 +428,10 @@ public sealed class Schwerpunktsuche : IDisposable
                 e.WieBei = wahl?.WieBei;
                 Abschliessen(e.Suche!);
             }
-            else if (jetzt - e.Verbessert >= zeiten.Ruhe)
+            else if (jetzt - e.Verbessert >= (e.LoeserRechnet ? 2 * zeiten.Ruhe : zeiten.Ruhe))
             {
+                // Solange der Löser noch Schritte vor sich hat (Wechsel, dann Pausen), ist der Plan nicht ausgereizt; die doppelte
+                // Ruhe begrenzt das (Peter, 23.12.2026).
                 e.Zustand = Schwerpunktzustand.Ausgereizt;
                 Abschliessen(e.Suche!);
             }
@@ -476,6 +479,9 @@ public sealed class Schwerpunktsuche : IDisposable
         public int? SchrankeB { get; set; }
 
         public bool HighsFertig { get; set; }
+
+        /// <summary>Holt oder setzt einen Wert, der angibt, ob der Löser (CP-SAT bzw. HiGHS) für diesen Schwerpunkt noch rechnet.</summary>
+        public bool LoeserRechnet { get; set; }
 
         public Stufenwert? StartWert { get; set; }
 

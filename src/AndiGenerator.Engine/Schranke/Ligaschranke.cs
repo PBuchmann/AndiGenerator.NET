@@ -975,12 +975,12 @@ public sealed partial class Ligaschranke
         // Die Zeilen, die eine Gruppe des Feinschliffs festhalten.
         var feinzeilen = new List<int>();
 
-        // Nach A und B eine Gruppe der Stufe C senken; begonnen wird mit dem besseren aus dem Plan bisher und dem der Generierung.
+        // Nach A und B eine Gruppe der Stufe C senken (den Abstand von Hin- und Rückspiel genähert, genau ist er zu schwer); begonnen wird mit dem besseren aus dem Plan bisher und dem der Generierung.
         double[] Senken(double[] plan, IReadOnlyList<Kostenkriterium> gruppe)
         {
             List<(int Spalte, double Faktor)> ziel = Zusammenfassen(gruppe
                 .Where(k => einteilung.StufeVon(k) == Stufe.C && Stufeneinteilung.HatAnzahl(k))
-                .SelectMany(k => Ziel(k) ?? []));
+                .SelectMany(k => Ziel(k, naeherung: true) ?? []));
             if (ziel.Count == 0 || aufhoeren?.Invoke() == true)
             {
                 return plan;
@@ -990,7 +990,7 @@ public sealed partial class Ligaschranke
             double[]? generiert = VomPlan() is { } g ? MitHilfsspalten(g, ziel, loeser, zeit) : null;
             double[]? start = new[] { jetzt, generiert }.OfType<double[]>().Where(w => w.Length == modell.Spalten).MinBy(w => Wert(ziel, w));
             Laufzeitregel? regel = laufzeit is null ? null : new Laufzeitregel(laufzeit.Mindestens, TimeSpan.FromMinutes(6), TimeSpan.FromSeconds(100));
-            double[]? werte = Minimieren(modell, ziel, loeser.Nebenher, zeit, start, aufhoeren, regel, Zwischen("Feinschliff bei festen Wünschen")).Werte ?? start;
+            double[]? werte = Minimieren(modell, ziel, loeser.Nebenher, zeit, start, aufhoeren, regel, Zwischen("Feinschliff: " + Name(gruppe[0]))).Werte ?? start;
             if (werte is null)
             {
                 return plan;

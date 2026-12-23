@@ -21,6 +21,9 @@ public sealed record Suchstand(int Phase, TimeSpan Zeit, TimeSpan Gesamt, int? S
     /// <summary>Holt die Rechnungen von HiGHS in Phase 1 (Basis zuerst; leer ohne HiGHS).</summary>
     public IReadOnlyList<Highsstand> Highs { get; init; } = [];
 
+    /// <summary>Holt einen Wert, der angibt, ob der Löser (CP-SAT bzw. HiGHS) an der Einteilung der Staffel noch rechnet.</summary>
+    public bool LoeserRechnet { get; init; }
+
     /// <summary>Holt einen Wert, der angibt, ob die Suche zu Ende ist.</summary>
     public bool Fertig => Phase == 2;
 }

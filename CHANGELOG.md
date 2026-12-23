@@ -6,6 +6,7 @@ Was sich von Version zu Version für Anwender ändert. Die Einzelheiten stehen i
 
 ### Neu
 
+- **Pläne zur Wahl: lange Spielpausen und Abstand Hin-/Rückspiel (Peter, 23.12.2026):** Beide stehen als Zeilen in der Tabelle. Nach dem Wechsel senkt CP-SAT sie zusammen, ohne dass Wünsche oder Wechsel schlechter werden (Kreisliga B: Pausen 9 auf 5, Hin-/Rückspiel 34 auf 28). Solange CP-SAT für einen Plan noch rechnet, gilt er erst nach vier statt zwei Minuten ohne Verbesserung als ausgereizt.
 - **Halle bei vereinsinternen Spielen belegt (23.12.2026):** Ein Spiel zweier Nachbarmannschaften gegeneinander zählte nicht als Hallenbelegung, wenn click-TT zuerst die Gastmannschaft nennt (Fehler des Originals). In der Kreisliga B kam so ein drittes Spiel in eine Halle für zwei.
 - **Rechner bleibt benutzbar (23.12.2026):** Solange CP-SAT rechnet, haben unter Windows alle Rechenfäden niedrige Priorität, und ein bis zwei Kerne bleiben für die Oberfläche frei. Sobald alle Pläne zur Wahl rechnen, gibt „Wünsche zuerst“ Kerne ab. Bei hoher Last sprang außerdem die Zeit zurück, und die Verlaufskurve lief rückwärts.
 - **Strenger Heim-/Auswärtswechsel mit CP-SAT (23.12.2026):** Auch in einfachen Klassen senkt CP-SAT jetzt den Wechsel bei festen Wünschen. Kreisliga B: alle Wünsche erfüllt, Wechsel 34 statt 48 (zwei Kerne, 7 min).
