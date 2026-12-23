@@ -88,7 +88,9 @@ public class GewichtungTests
         Assert.Equal(4, kriterien.Single(k => k.Kriterium == Kostenkriterium.Spieltagueberlappung).Anzahl);
         Assert.Equal(1, kriterien.Single(k => k.Kriterium == Kostenkriterium.LetzterSpieltagLaenge).Anzahl);
         Assert.Equal(0, kriterien.Single(k => k.Kriterium == Kostenkriterium.LetzterSpieltagUeberlappung).Anzahl);
-        Assert.Equal(3 + 3 + 4 + 1, Stufeneinteilung.Standard.Zaehlen(bewertung).CAnzahl);
+
+        // Je vier Tage zu langer Pausen zählen in der Summe wie ein Verstoß (Peter, 23.12.2026): 3 Tage zählen 1.
+        Assert.Equal(1 + 3 + 4 + 1, Stufeneinteilung.Standard.Zaehlen(bewertung).CAnzahl);
     }
 
     [Fact]

@@ -424,7 +424,7 @@ public sealed class Variantensuche : IDisposable
                         startplan: () => haupt.Stand().Plan,
                         aufhoeren: () => beendet || haupt.Stand().Fertig,
                         laufzeit: Stufenschranke.Laufzeit,
-                        danach: [[.. weiche?.Keys ?? []], [Kostenkriterium.WechselFenster, Kostenkriterium.WechselSerie], [Kostenkriterium.Spielverteilung, Kostenkriterium.AbstandHeimAuswaerts]]);
+                        danach: [[.. weiche?.Keys ?? []], [Kostenkriterium.WechselFenster, Kostenkriterium.WechselSerie, Kostenkriterium.Spielverteilung], [Kostenkriterium.AbstandHeimAuswaerts]]);
                     Volatile.Write(ref loeserRechnet, false);
                     berichte[0] = b0;
                     rechnungen[0].Fertig(b0);

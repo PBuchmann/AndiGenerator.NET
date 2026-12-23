@@ -225,8 +225,9 @@ public static class Normalurteil
             Kostenkriterium.HeimkoppelWennMoeglich => bewertung.Zusatz?.Koppeln?.Sum(x => x.SollWeich) ?? 0,
             Kostenkriterium.Auswaertskoppel or Kostenkriterium.Pflichtspieltage or Kostenkriterium.VereinsinterneSpieleAmAnfang => mannschaften,
             Kostenkriterium.UngleichHeimAuswaerts or Kostenkriterium.Spieltaglaenge or Kostenkriterium.Spieltagueberlappung => 2 * mannschaften,
+            Kostenkriterium.Spielverteilung => 4 * 7 * mannschaften, // zwei Wochen je Mannschaft und Runde
             Kostenkriterium.LetzterSpieltagLaenge or Kostenkriterium.LetzterSpieltagUeberlappung => 1,
-            Kostenkriterium.DreiTageAbstand or Kostenkriterium.ZweiSpieleProWoche or Kostenkriterium.Spielverteilung
+            Kostenkriterium.DreiTageAbstand or Kostenkriterium.ZweiSpieleProWoche
                 or Kostenkriterium.WechselHeimAuswaerts or Kostenkriterium.AbstandHeimAuswaerts or Kostenkriterium.Setzliste => 2 * spiele,
             _ => spiele,
         };

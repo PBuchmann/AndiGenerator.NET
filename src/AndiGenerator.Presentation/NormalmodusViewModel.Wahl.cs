@@ -258,7 +258,7 @@ public sealed partial class NormalmodusViewModel
         // Peter, 23.12.2026: Diese beiden zählt auch der Meinl-Generator, und in einfachen Klassen entscheiden sie.
         if (Eigen(Kostenkriterium.Spielverteilung))
         {
-            Zeile("Lange Spielpausen", Kriteriumserklaerung.Text(Kostenkriterium.Spielverteilung), Kostenkriterium.Spielverteilung, m => Je(m, Kostenkriterium.Spielverteilung), nurWennVorhanden: true);
+            Zeile("Lange Spielpausen (Tage)", Kriteriumserklaerung.Text(Kostenkriterium.Spielverteilung), Kostenkriterium.Spielverteilung, m => Je(m, Kostenkriterium.Spielverteilung), nurWennVorhanden: true);
         }
 
         if (Eigen(Kostenkriterium.AbstandHeimAuswaerts))

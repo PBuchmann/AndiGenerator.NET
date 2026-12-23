@@ -16,6 +16,9 @@ internal sealed class KernDefinition
 {
     public const int AnzahlArten = 16;
 
+    /// <summary>Mehr Tage zwischen zwei Spielen einer Mannschaft zählen als zu lange Pause (Peter, 23.12.2026).</summary>
+    public const int PauseAb = 14;
+
     private readonly Dictionary<string, int> lokale = new(StringComparer.Ordinal) { [string.Empty] = 0 };
     private readonly Dictionary<string, int> hallen = new(StringComparer.OrdinalIgnoreCase) { [string.Empty] = 0 };
     private readonly int[][] sollJeTag;
@@ -190,6 +193,7 @@ internal sealed class KernDefinition
         AnzahlWunschtage = plan.AnzahlWunschtage();
         ErstesEchtesDatum = Enumerable.Range(0, Runden.Length).Select(plan.ErstesEchtesDatumInRunde).ToArray();
         LetztesEchtesDatum = Enumerable.Range(0, Runden.Length).Select(plan.LetztesEchtesDatumInRunde).ToArray();
+        Pausengrenze = [.. ErstesEchtesDatum.Zip(LetztesEchtesDatum, (von, bis) => Math.Max(PauseAb, (int)Math.Ceiling((bis - von) / Math.Max(1, N - 1))))];
 
         Faktor = new double[N * AnzahlArten];
         for (int t = 0; t < N; t++)
@@ -415,6 +419,12 @@ internal sealed class KernDefinition
     public double[] ErstesEchtesDatum { get; }
 
     public double[] LetztesEchtesDatum { get; }
+
+    /// <summary>
+    /// Gets je Runde die längste Pause in Tagen, die nicht als zu lang zählt: 14 (Peter, 23.12.2026, wie der Meinl-Generator); in
+    /// kleinen Klassen, die nicht so oft spielen können, der mittlere Abstand der Spiele.
+    /// </summary>
+    public int[] Pausengrenze { get; }
 
     public double[] Faktor { get; }
 

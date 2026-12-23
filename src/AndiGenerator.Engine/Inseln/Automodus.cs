@@ -841,7 +841,7 @@ internal sealed class Automodus
         {
             if (liste![k] >= 0 && anzahl[k] > liste[k])
             {
-                ueber += (int)Math.Ceiling(anzahl[k] - liste[k]) * (vorrang?.Contains(k) == true ? Vorranggewicht : 1);
+                ueber += (int)Math.Ceiling(Stufeneinteilung.ImVergleich((Kostenkriterium)k, anzahl[k] - liste[k])) * (vorrang?.Contains(k) == true ? Vorranggewicht : 1);
             }
         }
 

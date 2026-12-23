@@ -41,7 +41,7 @@ public static class Kriteriumserklaerung
         Kostenkriterium.ZweiSpieleProWoche =>
             "Eine Mannschaft spielt zweimal in derselben Woche.",
         Kostenkriterium.Spielverteilung =>
-            "Zwischen zwei Spielen einer Mannschaft liegt eine zu lange Pause. Die Spiele sollen sich gleichmäßig über die Runde verteilen. Eine zu lange Pause zählt 1, jede weitere Woche etwa 1 mehr; Ferien zählen nicht mit.",
+            "Zwischen zwei Spielen einer Mannschaft liegt eine zu lange Pause. Die Spiele sollen sich gleichmäßig über die Runde verteilen. Gezählt werden die Tage über 14 (in kleinen Klassen über dem mittleren Abstand der Spiele), auch in den Ferien, aber nicht zwischen Vor- und Rückrunde.",
         Kostenkriterium.Heimkoppel =>
             "Ein Heimkoppeltermin, den der Verein in click-TT als „unbedingt“ gemeldet hat (zwei Heimspiele am selben Tag), wurde nicht eingeplant. Ein Doppelwochenende (Samstag und Sonntag je ein Heimspiel) erfüllt ihn nicht.",
         Kostenkriterium.HeimkoppelWennMoeglich =>

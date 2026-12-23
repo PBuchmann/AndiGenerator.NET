@@ -42,12 +42,12 @@ public static class Planauswahl
     /// <summary>Ob ein Plan fast keine Verstöße hat (dann ist er eindeutig der beste).</summary>
     /// <param name="m">Der Plan.</param>
     /// <param name="mannschaften">Die Zahl der Mannschaften.</param>
-    /// <returns><c>true</c> bei Pflicht 0, höchstens 2 Wünschen höchstens einem Wechsel- und je einem halben Abstands- und Pausenverstoß je Mannschaft.</returns>
+    /// <returns><c>true</c> bei Pflicht 0, höchstens 2 Wünschen höchstens einem Wechsel-, einem halben Abstandsverstoß und einer Woche zu langer Pausen je Mannschaft.</returns>
     public static bool FastOhneVerstoesse(Planmerkmale m, int mannschaften)
     {
         ArgumentNullException.ThrowIfNull(m);
         return m.Pflicht == 0 && m.Wuensche <= Toleranz(0) && m.Wechsel <= mannschaften && m.Doppelbelastungen <= mannschaften / 2
-            && m.Anzahl.GetValueOrDefault(Kostenkriterium.Spielverteilung) <= mannschaften / 2;
+            && m.Anzahl.GetValueOrDefault(Kostenkriterium.Spielverteilung) <= 7 * mannschaften;
     }
 
     /// <summary>Wählt die Pläne aus.</summary>

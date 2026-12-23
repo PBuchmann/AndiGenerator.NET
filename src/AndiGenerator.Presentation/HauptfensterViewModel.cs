@@ -893,10 +893,10 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
         if (kriterium is Kostenkriterium.Spielverteilung && s.Zusatzverstoesse(angezeigt.Spiele) is { } verteilung)
         {
             return angezeigt.Bewertung.Mannschaften
-                .Select((m, t) => (m.Name, Texte: t < verteilung.Verteilungsmeldungen.Count ? verteilung.Verteilungsmeldungen[t] : []))
+                .Select((m, t) => (m.Name, Tage: t < verteilung.Spielverteilung.Count ? verteilung.Spielverteilung[t] : 0, Texte: t < verteilung.Verteilungsmeldungen.Count ? verteilung.Verteilungsmeldungen[t] : []))
                 .Where(x => x.Texte.Count > 0)
-                .OrderByDescending(x => x.Texte.Count)
-                .Select(x => new Meldungsgruppe(x.Name, Anzahltext(x.Texte.Count, x.Texte.Count), x.Texte))
+                .OrderByDescending(x => x.Tage)
+                .Select(x => new Meldungsgruppe(x.Name, Anzahltext(x.Tage, x.Tage), x.Texte))
                 .ToList();
         }
 

@@ -997,9 +997,11 @@ public sealed partial class Ligaschranke
             IReadOnlyList<Kostenkriterium> gruppe = gruppenDanach[nummer];
             if (!feinziele.TryGetValue(nummer, out List<(int Spalte, double Faktor)>? ziel))
             {
+                // Neben Pausentagen zählt jeder andere Verstoß entsprechend mehr (wie in der Summe der Stufe).
+                int faktor = gruppe.Contains(Kostenkriterium.Spielverteilung) ? Stufeneinteilung.PausentageJeVerstoss : 1;
                 ziel = Zusammenfassen(gruppe
                     .Where(k => einteilung.StufeVon(k) == Stufe.C && Stufeneinteilung.HatAnzahl(k))
-                    .SelectMany(k => Ziel(k, naeherung: true) ?? []));
+                    .SelectMany(k => (Ziel(k, naeherung: true) ?? []).Select(e => (e.Spalte, k == Kostenkriterium.Spielverteilung ? e.Faktor : e.Faktor * faktor))));
                 feinziele[nummer] = ziel;
             }
 

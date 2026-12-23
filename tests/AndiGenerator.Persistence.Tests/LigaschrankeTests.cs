@@ -280,7 +280,11 @@ public sealed class LigaschrankeTests
         Dictionary<Kostenkriterium, int>? modell = Ligaschranke.ImModellZaehlen(staffel, staffel.BestehenderSpielplan, optionen, new Highsbruecke(), kriterien);
 
         Assert.NotNull(modell);
-        Assert.Equal(Echt(staffel, optionen, kriterien), kriterien.Select(k => modell.GetValueOrDefault(k, -1)));
+        Assert.Equal(Echt(staffel, optionen, Genau), Genau.Select(k => modell.GetValueOrDefault(k, -1)));
+
+        // Ein Spiel an einem ungültigen Termin (R26) kennt das Modell nicht: Für die Pausen zählt der Plan dann ohne es.
+        Staffel ohneFremde = OhneUngueltige(staffel, optionen);
+        Assert.Equal(Echt(ohneFremde, optionen, [Kostenkriterium.Spielverteilung]), [modell[Kostenkriterium.Spielverteilung]]);
     }
 
     /// <summary>
@@ -562,6 +566,14 @@ public sealed class LigaschrankeTests
             Kostenkriterium.AbstandHeimAuswaerts => z.HinRueckAusserhalb!.Sum(),
             _ => b.Mannschaften.Sum(m => Math.Max(0, m.JeKostenart[(int)k].Anzahl)),
         });
+    }
+
+    private static Staffel OhneUngueltige(Staffel staffel, Berechnungsoptionen optionen)
+    {
+        double Ungueltig(IReadOnlyList<Spiel> plan) => Referenzbewertung.Bewerten(staffel with { BestehenderSpielplan = plan }, optionen).UngueltigeSpiele;
+        IReadOnlyList<Spiel> alle = staffel.BestehenderSpielplan;
+        double voll = Ungueltig(alle);
+        return voll == 0 ? staffel : staffel with { BestehenderSpielplan = [.. alle.Where(s => Ungueltig([.. alle.Where(x => !ReferenceEquals(x, s))]) >= voll)] };
     }
 
     private static Staffel Laden(string datei, bool mitPlan = false)

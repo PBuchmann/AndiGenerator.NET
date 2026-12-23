@@ -169,7 +169,7 @@ internal sealed class Zaehlziel
 
         // Wie der Automodus (KernPlan.StufenBewerten): Pausen der Spielverteilung und die Spieltage zählen mit.
         (int pausen, int laenge, int ueberlappung, bool letzteLaenge, bool letzteUeberlappung, _) = plan.ZusatzAnzahlen();
-        Zuordnen(Kostenkriterium.Spielverteilung, optionen.Fuer(MannschaftsKostenart.Spielverteilung) != Gewichtung.NichtBeruecksichtigen ? pausen : 0, ref a, ref b, ref c);
+        Zuordnen(Kostenkriterium.Spielverteilung, optionen.Fuer(MannschaftsKostenart.Spielverteilung) != Gewichtung.NichtBeruecksichtigen ? (int)Stufeneinteilung.ImVergleich(Kostenkriterium.Spielverteilung, pausen) : 0, ref a, ref b, ref c);
         Zuordnen(Kostenkriterium.Spieltaglaenge, optionen.Spieltag != Gewichtung.NichtBeruecksichtigen ? laenge : 0, ref a, ref b, ref c);
         Zuordnen(Kostenkriterium.Spieltagueberlappung, optionen.SpieltagUeberlappung != Gewichtung.NichtBeruecksichtigen ? ueberlappung : 0, ref a, ref b, ref c);
         Zuordnen(Kostenkriterium.LetzterSpieltagLaenge, optionen.LetzterSpieltag != Gewichtung.NichtBeruecksichtigen && letzteLaenge ? 1 : 0, ref a, ref b, ref c);

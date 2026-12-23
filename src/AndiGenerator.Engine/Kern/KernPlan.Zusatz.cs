@@ -13,21 +13,6 @@ namespace AndiGenerator.Engine.Kern;
 /// </summary>
 internal sealed partial class KernPlan
 {
-    /// <summary>
-    /// Ab so vielen Spieltagen (im Mittel) zwischen zwei Spielen einer Mannschaft gilt die Lücke als Verstoß gegen die
-    /// Spielverteilung – normal ist 1 (am Rand der Runde 1,5).
-    /// </summary>
-    public const double LueckeAb = 2.0;
-
-    /// <summary>
-    /// Je so vielen weiteren Spieltagen (etwa eine Woche ohne Ferien) zählt eine zu lange Pause 1 mehr (Peter, 23.12.2026: Sechs Wochen
-    /// zählten so viel wie drei, der Ausreißer fiel nicht auf).
-    /// </summary>
-    public const double LueckeJe = 0.5;
-
-    /// <summary>Höchstens so viel zählt eine Pause (ab vier Spieltagen); das Modell hat je Stufe eigene Zeilen.</summary>
-    public const int LueckeHoechstens = 5;
-
     /// <summary>Ein Spieltag gilt als zu lang ab dieser Dauer (Tage, auf 10 Mannschaften bezogen wie im Original).</summary>
     internal const double SpieltagTage = 6.0;
 
@@ -65,16 +50,23 @@ internal sealed partial class KernPlan
         {
             verteilungsmeldungen[t] = [];
             pausen[t] = [];
-            foreach ((double start, double ende, double soll) in Luecken(t).Where(l => l.Soll >= LueckeAb))
+            for (int i = 0; i < SpieleAnzahl[t] - 1; i++)
             {
-                int zaehlt = Pausenstufe(soll);
-                verteilung[t] += zaehlt;
+                int zuViel = TageZuLang(t, i);
+                if (zuViel <= 0)
+                {
+                    continue;
+                }
+
+                double start = Datum[Spiele[t][i]];
+                double ende = Datum[Spiele[t][i + 1]];
+                verteilung[t] += zuViel;
                 pausen[t].Add((start, ende));
                 if (meldungen)
                 {
                     verteilungsmeldungen[t].Add(string.Create(
                         CultureInfo.GetCultureInfo("de-DE"),
-                        $"Pause von {DelphiDatum.Text(start)} bis {DelphiDatum.Text(ende)} – in der Zeit liegen im Mittel {soll:0.0} Spieltage{(zaehlt > 1 ? $", zählt {zaehlt}" : string.Empty)}"));
+                        $"Pause von {DelphiDatum.Text(start)} bis {DelphiDatum.Text(ende)} – {DelphiDatum.Trunc(ende) - DelphiDatum.Trunc(start)} Tage, davon {zuViel} zu viel"));
                 }
             }
         }
@@ -372,20 +364,6 @@ internal sealed partial class KernPlan
         return zuschlag;
     }
 
-    /// <summary>Was eine Lücke zählt: 0, wenn sie nicht zu lang ist, sonst 1 und je <see cref="LueckeJe"/> weitere Spieltage 1 mehr.</summary>
-    /// <param name="soll">So viele Spieltage liegen im Mittel darin.</param>
-    /// <returns>0 bis <see cref="LueckeHoechstens"/>.</returns>
-    private static int Pausenstufe(double soll)
-    {
-        int stufe = 0;
-        while (stufe < LueckeHoechstens && soll >= LueckeAb + (stufe * LueckeJe))
-        {
-            stufe++;
-        }
-
-        return stufe;
-    }
-
     /// <summary>Fensterverstöße und Serienzuschlag einer Mannschaft (siehe <see cref="WechselImFenster"/>).</summary>
     private (int Fenster, int Serie) FensterUndSerie(int t)
     {
@@ -479,107 +457,31 @@ internal sealed partial class KernPlan
         return zuschlag;
     }
 
-    /// <summary>
-    /// Die Lücken zwischen den Spielen einer Mannschaft je Runde wie bei <c>Spielverteilung</c>: Start, Ende und wie viele
-    /// Spieltage im Mittel darin liegen (am Rand der Runde +0,5, an Koppelterminen geteilt durch 1,5).
-    /// </summary>
-    private List<(double Start, double Ende, double Soll)> Luecken(int t)
-    {
-        var luecken = new List<(double Start, double Ende, double Soll)>();
-        for (int runde = 0; runde < D.Runden.Length; runde++)
-        {
-            for (int i = -1; D.RundeZuPlanen[runde] && i < SpieleAnzahl[t]; i++)
-            {
-                if (Luecke(t, runde, i, out double start, out double ende, out double soll))
-                {
-                    luecken.Add((start, ende, soll));
-                }
-            }
-        }
-
-        return luecken;
-    }
-
-    /// <summary>Zählt die Pausen einer Mannschaft wie <see cref="Luecken"/> (ohne Liste, für die Suche).</summary>
+    /// <summary>Die Tage aller Pausen einer Mannschaft, die über die Grenze gehen (siehe <see cref="TageZuLang"/>).</summary>
     private int Pausen(int t)
     {
-        int pausen = 0;
-        for (int runde = 0; runde < D.Runden.Length; runde++)
+        int zuLang = 0;
+        for (int i = 0; i < SpieleAnzahl[t] - 1; i++)
         {
-            for (int i = -1; D.RundeZuPlanen[runde] && i < SpieleAnzahl[t]; i++)
-            {
-                if (Luecke(t, runde, i, out _, out _, out double soll))
-                {
-                    pausen += Pausenstufe(soll);
-                }
-            }
+            zuLang += Math.Max(0, TageZuLang(t, i));
         }
 
-        return pausen;
+        return zuLang;
     }
 
-    /// <summary>Die Lücke nach dem i-ten Spiel einer Mannschaft (−1: vor dem ersten) in einer Runde, wenn es dort eine gibt.</summary>
-    private bool Luecke(int t, int runde, int i, out double start, out double ende, out double soll)
+    /// <summary>
+    /// Um wie viele Tage die Pause nach dem i-ten Spiel einer Mannschaft zu lang ist (Peter, 23.12.2026: vorher zählte erst eine Lücke
+    /// von zwei Spieltagen im Mittel, viele Pausen von 15 bis 20 Tagen fielen nicht auf): die Tage bis zum nächsten Spiel derselben
+    /// Runde über <see cref="KernDefinition.Pausengrenze"/>. Ferien zählen mit, die Zeit zwischen den Runden nicht.
+    /// </summary>
+    private int TageZuLang(int t, int i)
     {
-        int[] liste = Spiele[t];
-        int spiele = SpieleAnzahl[t];
-        bool erstes = false;
-        bool letztes = false;
-        soll = 0;
-        if (i < 0 || runde > Runde[liste[i]])
-        {
-            start = 0;
-            ende = 0;
-            if (i + 1 >= spiele || runde != Runde[liste[i + 1]])
-            {
-                return false;
-            }
-
-            erstes = true;
-            start = D.ErstesEchtesDatum[runde];
-            ende = Datum[liste[i + 1]];
-        }
-        else if (i >= spiele - 1 || runde < Runde[liste[i + 1]])
-        {
-            start = 0;
-            ende = 0;
-            if (runde != Runde[liste[i]])
-            {
-                return false;
-            }
-
-            letztes = true;
-            ende = D.LetztesEchtesDatum[runde] + 1;
-            start = Datum[liste[i]];
-        }
-        else
-        {
-            start = Datum[liste[i]];
-            ende = Datum[liste[i + 1]];
-        }
-
-        if (ende <= 0 || start <= 0)
-        {
-            return false;
-        }
-
-        soll = D.SollSpiele(erstes ? runde : Runde[liste[i]], start, ende);
-        if (!letztes && GekoppeltDanach(t, i + 1) >= 0)
-        {
-            soll /= 1.5;
-        }
-
-        if (!erstes && i > 0 && GekoppeltDanach(t, i - 1) >= 0)
-        {
-            soll /= 1.5;
-        }
-
-        if (erstes || letztes)
-        {
-            soll += 0.5;
-        }
-
-        return true;
+        int eins = Spiele[t][i];
+        int zwei = Spiele[t][i + 1];
+        int runde = Runde[eins];
+        return runde < 0 || runde != Runde[zwei] || !D.RundeZuPlanen[runde] || Datum[eins] <= 0 || Datum[zwei] <= 0
+            ? 0
+            : DelphiDatum.Trunc(Datum[zwei]) - DelphiDatum.Trunc(Datum[eins]) - D.Pausengrenze[runde];
     }
 
     /// <summary>

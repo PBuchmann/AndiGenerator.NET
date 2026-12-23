@@ -19,6 +19,9 @@ namespace AndiGenerator.Engine.Inseln;
 /// <param name="C">Kriterien der Stufe C, wichtigstes zuerst.</param>
 public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnlyList<Kostenkriterium> B, IReadOnlyList<Kostenkriterium> C)
 {
+    /// <summary>So viele Tage zu langer Pausen zählen in der Summe wie ein Verstoß (siehe <see cref="ImVergleich"/>).</summary>
+    public const int PausentageJeVerstoss = 4;
+
     /// <summary>Anzahl der Kriterien.</summary>
     public static readonly int AnzahlKriterien = Enum.GetValues<Kostenkriterium>().Length;
 
@@ -419,7 +422,7 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
         double c = 0;
         for (int k = 0; k < AnzahlKriterien; k++)
         {
-            jeStufe[(int)stufen[k]] += anzahl[k];
+            jeStufe[(int)stufen[k]] += ImVergleich((Kostenkriterium)k, anzahl[k]);
             c += stufen[k] == Stufe.C ? kosten[k] : 0;
         }
 
@@ -438,6 +441,16 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
         List<Kostenkriterium> c = C.Concat(rest).Distinct().Where(k => !Ersetzt(k) && !A.Contains(k) && !B.Contains(k)).ToList();
         return this with { C = c };
     }
+
+    /// <summary>
+    /// Was die Verstöße eines Kriteriums in der Summe seiner Stufe zählen: Die Pausen stehen in Tagen da (Peter, 23.12.2026), je
+    /// <see cref="PausentageJeVerstoss"/> davon zählen wie ein anderer Verstoß – sonst tauschte die Suche den Wechsel gegen einzelne Tage.
+    /// </summary>
+    /// <param name="k">Das Kriterium.</param>
+    /// <param name="anzahl">Seine Verstöße.</param>
+    /// <returns>Der Beitrag zur Summe.</returns>
+    internal static double ImVergleich(Kostenkriterium k, double anzahl) =>
+        k == Kostenkriterium.Spielverteilung ? Math.Ceiling(anzahl / PausentageJeVerstoss) : anzahl;
 
     /// <summary>
     /// Verteilt die Kosten des Wechsels H/A wie im Original auf den Wechsel im Fenster und die langen Serien, im Verhältnis ihrer

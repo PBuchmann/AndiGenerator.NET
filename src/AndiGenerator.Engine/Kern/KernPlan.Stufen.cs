@@ -117,7 +117,7 @@ internal sealed partial class KernPlan
         double kostenC = 0;
         for (int k = 0; k < stufen.Length; k++)
         {
-            jeStufe[(int)stufen[k]] += anzahl[k];
+            jeStufe[(int)stufen[k]] += Stufeneinteilung.ImVergleich((Kostenkriterium)k, anzahl[k]);
             if (stufen[k] == Stufe.C)
             {
                 kostenC += kosten[k];

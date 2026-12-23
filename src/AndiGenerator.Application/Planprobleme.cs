@@ -164,7 +164,7 @@ public static class Planprobleme
         Kostenkriterium.AbstandHeimAuswaerts => $"{n}× Hin- und Rückspiel ungleich weit auseinander",
         Kostenkriterium.DreiTageAbstand => $"{n}× zwei Spiele unter dem Mindestabstand",
         Kostenkriterium.ZweiSpieleProWoche => $"{n}× zwei Spiele in einer Woche",
-        Kostenkriterium.Spielverteilung => n == 1 ? "1 zu lange Pause zwischen zwei Spielen" : $"Zu lange Pausen zwischen zwei Spielen (Verstöße {n}, je länger, desto mehr)",
+        Kostenkriterium.Spielverteilung => $"Zu lange Pausen zwischen zwei Spielen, zusammen {Zahl(n, "Tag", "Tage")} zu viel",
         Kostenkriterium.Setzliste => $"{Zahl(n, "Spiel", "Spiele")} gegen ähnlich starke Gegner zu früh in der Runde (diese Duelle sollen am Ende stehen)",
         Kostenkriterium.Spieltaglaenge => $"{Zahl(n, "Spieltag zieht", "Spieltage ziehen")} sich zu lange hin",
         Kostenkriterium.Spieltagueberlappung => $"{Zahl(n, "Spieltag überschneidet", "Spieltage überschneiden")} sich mit dem nächsten",
@@ -193,7 +193,7 @@ public static class Planprobleme
         Kostenkriterium.AbstandHeimAuswaerts => $"Bei vielen Mannschaften liegen Hin- und Rückspiel ungleich weit auseinander ({n}×)",
         Kostenkriterium.DreiTageAbstand => $"Viele Mannschaften spielen zweimal kurz nacheinander, unter dem Mindestabstand ({n}×)",
         Kostenkriterium.ZweiSpieleProWoche => $"Viele Mannschaften spielen zweimal in einer Woche ({n}×)",
-        Kostenkriterium.Spielverteilung => $"Bei vielen Mannschaften sind die Pausen zwischen zwei Spielen zu lang (Verstöße {n})",
+        Kostenkriterium.Spielverteilung => $"Bei vielen Mannschaften sind die Pausen zwischen zwei Spielen zu lang (zusammen {n} Tage)",
         Kostenkriterium.Setzliste => $"Duelle ähnlich starker Mannschaften liegen zu früh in der Runde ({n} Spiele) – sie sollen am Ende stehen",
         _ => $"Bei vielen Mannschaften: {n}× {Massstab.Kriteriumsname(k)}",
     };
