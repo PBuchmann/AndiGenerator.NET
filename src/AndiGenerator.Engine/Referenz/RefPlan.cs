@@ -413,6 +413,7 @@ internal sealed partial class RefPlan
                 {
                     if (liste[i].Heim == liste[j].Heim && liste[i].Gast == liste[j].Gast)
                     {
+                        liste[j].BelegtHalle |= liste[i].BelegtHalle;
                         liste.RemoveAt(i);
                         break;
                     }

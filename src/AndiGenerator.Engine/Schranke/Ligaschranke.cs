@@ -979,7 +979,7 @@ public sealed partial class Ligaschranke
         double[] Senken(double[] plan, IReadOnlyList<Kostenkriterium> gruppe)
         {
             List<(int Spalte, double Faktor)> ziel = Zusammenfassen(gruppe
-                .Where(k => einteilung.StufeVon(k) == Stufe.C && Stufeneinteilung.HatAnzahl(k) && !ZuSchwerInC(k))
+                .Where(k => einteilung.StufeVon(k) == Stufe.C && Stufeneinteilung.HatAnzahl(k))
                 .SelectMany(k => Ziel(k) ?? []));
             if (ziel.Count == 0 || aufhoeren?.Invoke() == true)
             {
@@ -989,7 +989,7 @@ public sealed partial class Ligaschranke
             double[] jetzt = MitHilfsspalten(plan, ziel, loeser, zeit) ?? plan;
             double[]? generiert = VomPlan() is { } g ? MitHilfsspalten(g, ziel, loeser, zeit) : null;
             double[]? start = new[] { jetzt, generiert }.OfType<double[]>().Where(w => w.Length == modell.Spalten).MinBy(w => Wert(ziel, w));
-            Laufzeitregel? regel = laufzeit is null ? null : new Laufzeitregel(laufzeit.Mindestens, TimeSpan.FromMinutes(4), TimeSpan.FromSeconds(60));
+            Laufzeitregel? regel = laufzeit is null ? null : new Laufzeitregel(laufzeit.Mindestens, TimeSpan.FromMinutes(6), TimeSpan.FromSeconds(100));
             double[]? werte = Minimieren(modell, ziel, loeser.Nebenher, zeit, start, aufhoeren, regel, Zwischen("Feinschliff bei festen Wünschen")).Werte ?? start;
             if (werte is null)
             {
@@ -2243,7 +2243,7 @@ public sealed partial class Ligaschranke
     {
         double datum = d.WunschDatum[w];
         return d.Nachbarspiele[t].TryGetValue(d.WunschTag[w], out Nachbarspiel[]? nachbarn)
-            ? nachbarn.Count(n => n.IstHeimspiel && Math.Abs(n.Datum - datum) <= Hallenfenster && GleicheHalle(d.WunschLokal[w], d.WunschHalle[w], n.Lokal, n.Halle))
+            ? nachbarn.Count(n => (d.Korrekturen.HallenNachNamen ? n.BelegtHalle : n.IstHeimspiel) && Math.Abs(n.Datum - datum) <= Hallenfenster && GleicheHalle(d.WunschLokal[w], d.WunschHalle[w], n.Lokal, n.Halle))
             : 0;
     }
 

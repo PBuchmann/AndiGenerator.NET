@@ -332,7 +332,7 @@ internal sealed partial class RefMannschaft
         bool nachNamen = plan.Optionen.Korrekturen.HallenNachNamen;
         if (Nachbarspiele.TryGetValue(DelphiDatum.Trunc(datum), out List<RefNachbarspiel>? liste))
         {
-            foreach (RefNachbarspiel spiel in liste.Where(s => s.IstHeimspiel && Math.Abs(s.Datum - datum) <= fenster && Hallenvergleich.Gleich(nachNamen, lokal, halle, s.Lokal, s.Halle)))
+            foreach (RefNachbarspiel spiel in liste.Where(s => (nachNamen ? s.BelegtHalle : s.IstHeimspiel) && Math.Abs(s.Datum - datum) <= fenster && Hallenvergleich.Gleich(nachNamen, lokal, halle, s.Lokal, s.Halle)))
             {
                 anzahl++;
                 belegtVon?.Add(spiel.Heim + " (" + spiel.Geschlecht + ")");
@@ -568,6 +568,7 @@ internal sealed partial class RefMannschaft
                 Mannschaftsname = nachbar.Name,
                 Geschlecht = nachbar.Geschlecht,
                 IstHeimspiel = heimspiel,
+                BelegtHalle = heimspiel,
                 Heim = spiel.Heim,
                 Gast = spiel.Gast,
                 Lokal = lokal,

@@ -29,7 +29,9 @@ namespace AndiGenerator.Domain.Optionen;
 /// <param name="HallenNachNamen">
 /// Hallenbelegung (<c>GetHallenBelegung</c>): Sind die Hallen beider Spiele aus click-TT bekannt, zählt ein Heimspiel
 /// einer Nachbar- oder Vereinsmannschaft nur bei gleicher Halle. Das Original vergleicht nur die Spiellokal-Nummer, die
-/// bei Nachbarspielen immer leer ist – jedes Heimspiel des Vereins in der Nähe des Termins gilt dort als Belegung.
+/// bei Nachbarspielen immer leer ist – jedes Heimspiel des Vereins in der Nähe des Termins gilt dort als Belegung. Ein Spiel zweier
+/// Mannschaften des Vereins gegeneinander belegt die Halle immer (23.12.2026): click-TT nennt es bei beiden, und das Original
+/// behält davon manchmal nur den Eintrag der Gastmannschaft, der nicht als Belegung zählt.
 /// </param>
 /// <param name="HeimkoppelNurAmSelbenTag">
 /// Heimkoppel (<c>KoppelTermine</c>, Peter, 22.12.2026): Einen Wunsch nach zwei Heimspielen an einem Tag erfüllen nur zwei

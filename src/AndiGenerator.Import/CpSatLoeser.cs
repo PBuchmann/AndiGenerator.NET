@@ -39,6 +39,7 @@ public static class CpSatLoeser
     public static (double[]? Werte, double Wert, double Schranke, bool Optimal, bool Unloesbar) Loesen(Ganzzahlproblem problem, int faeden, TimeSpan zeitgrenze, double[]? start = null, Func<bool>? aufhoeren = null, Fortschrittsgrenze? fortschritt = null, Action<double[]>? loesung = null)
     {
         ArgumentNullException.ThrowIfNull(problem);
+        using IDisposable ruecksicht = Ruecksicht.Nehmen();
         CpModel modell = Modell(problem, start);
         using var loeser = new CpSolver();
         loeser.StringParameters = string.Create(CultureInfo.InvariantCulture, $"max_time_in_seconds:{zeitgrenze.TotalSeconds} num_workers:{Math.Max(1, faeden)}");

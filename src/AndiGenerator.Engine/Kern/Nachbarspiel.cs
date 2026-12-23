@@ -9,6 +9,7 @@ internal readonly record struct Nachbarspiel(
     double Datum,
     int Tag,
     bool IstHeimspiel,
+    bool BelegtHalle,
     int Lokal,
     int Nummer,
     bool GleichesGeschlecht,

@@ -130,6 +130,7 @@ internal sealed class KernDefinition
                     s.Datum,
                     DelphiDatum.Trunc(s.Datum),
                     s.IstHeimspiel,
+                    s.BelegtHalle,
                     LokalId(s.Lokal),
                     s.Nummer,
                     s.Geschlecht == plan.Geschlecht,

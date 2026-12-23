@@ -18,7 +18,7 @@ public sealed class Cpsatbruecke(int faeden) : ISchrankenloeser
     public int Faeden => faeden;
 
     /// <inheritdoc/>
-    public ISchrankenloeser Nebenher => new Cpsatbruecke(Math.Max(2, faeden / 2));
+    public ISchrankenloeser Nebenher => new Cpsatbruecke(Math.Clamp(faeden, 2, 8));
 
     /// <summary>
     /// Der Löser für Pflicht und Wünsche: CP-SAT mit drei Vierteln der Kerne (höchstens 16 Fäden), wo es ihn nicht gibt, HiGHS. Hat die

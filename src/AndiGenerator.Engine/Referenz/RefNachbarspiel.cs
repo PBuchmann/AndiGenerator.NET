@@ -17,6 +17,9 @@ internal sealed class RefNachbarspiel
 
     public bool IstHeimspiel { get; init; }
 
+    /// <summary>Holt oder setzt einen Wert, der angibt, ob eine Mannschaft des Vereins das Spiel zu Hause hat.</summary>
+    public bool BelegtHalle { get; set; }
+
     public string Heim { get; init; } = string.Empty;
 
     public string Gast { get; init; } = string.Empty;

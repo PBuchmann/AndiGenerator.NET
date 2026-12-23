@@ -951,7 +951,7 @@ internal sealed partial class KernPlan
         {
             foreach (Nachbarspiel spiel in nachbarn)
             {
-                if (spiel.IstHeimspiel && Math.Abs(spiel.Datum - datum) <= fenster && GleicheHalle(lokal, halle, spiel.Lokal, spiel.Halle))
+                if ((D.Korrekturen.HallenNachNamen ? spiel.BelegtHalle : spiel.IstHeimspiel) && Math.Abs(spiel.Datum - datum) <= fenster && GleicheHalle(lokal, halle, spiel.Lokal, spiel.Halle))
                 {
                     anzahl++;
                 }

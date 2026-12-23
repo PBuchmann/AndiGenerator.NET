@@ -171,7 +171,7 @@ public static class Terminwunschauswertung
     {
         double fenster = DelphiDatum.EncodeTime(1, 29);
         return m.Nachbarspiele.TryGetValue(DelphiDatum.Trunc(w.Datum), out List<RefNachbarspiel>? liste)
-            ? liste.Where(s => s.IstHeimspiel && Math.Abs(s.Datum - w.Datum) <= fenster && Hallenvergleich.Gleich(nachNamen, s.Lokal, s.Halle, w.Spiellokal, w.Halle)).Select(s => s.Heim + " (" + s.Geschlecht + ")").ToList()
+            ? liste.Where(s => (nachNamen ? s.BelegtHalle : s.IstHeimspiel) && Math.Abs(s.Datum - w.Datum) <= fenster && Hallenvergleich.Gleich(nachNamen, s.Lokal, s.Halle, w.Spiellokal, w.Halle)).Select(s => s.Heim + " (" + s.Geschlecht + ")").ToList()
             : [];
     }
 

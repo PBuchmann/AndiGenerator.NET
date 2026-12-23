@@ -98,6 +98,40 @@ public sealed class KorrekturenTests
     }
 
     /// <summary>
+    /// Ein Spiel zweier Mannschaften des Vereins gegeneinander belegt die Halle, auch wenn click-TT zuerst die Gastmannschaft nennt
+    /// (Finthen II und III am 22.01.2027: ein drittes Spiel in einer Halle für zwei blieb unbemerkt).
+    /// </summary>
+    /// <param name="gastZuerst">Ob die Gastmannschaft in der Datei zuerst steht.</param>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Vereinsinternes_Nachbarspiel_belegt_die_Halle(bool gastZuerst)
+    {
+        var termin = new DateTime(2026, 9, 12, 18, 0, 0, DateTimeKind.Unspecified);
+        Nachbarspiel[] spiele = [new Nachbarspiel(termin, "A III", "A II", string.Empty) { Halle = "Halle Nord" }];
+        Nachbarmannschaft[] nachbarn = [new("A II", "Erwachsene", 2, string.Empty, false, false, spiele), new("A III", "Erwachsene", 3, string.Empty, false, false, spiele)];
+        Mannschaft a = Team("A", "1") with
+        {
+            Heimspieltermine = [new Heimspieltermin(termin, 1, false, string.Empty, Terminkoppelung.Keine, Koppelprioritaet.Moeglich, null, false) { Halle = "Halle Nord" }],
+            Nachbarmannschaften = gastZuerst ? nachbarn : [.. nachbarn.Reverse()],
+        };
+        Staffel staffel = Domain.Stammdaten.Staffel.Leer with
+        {
+            Name = "Test",
+            Geschlecht = "Erwachsene",
+            Beginn = new DateOnly(2026, 8, 17),
+            Ende = new DateOnly(2027, 5, 9),
+            Rueckrundenbeginn = new DateOnly(2026, 12, 7),
+            Mannschaften = [a, Team("B", "2")],
+            BestehenderSpielplan = [new Spiel(termin, "A", "B", string.Empty)],
+        };
+        Berechnungsoptionen original = Berechnungsoptionen.Original with { Rundenplanung = Rundenplanung.Halbrunde };
+
+        Assert.Equal(gastZuerst ? 0 : 1, Hallenbelegungen(Referenzbewertung.Bewerten(staffel, original)));
+        Assert.Equal(1, Hallenbelegungen(Referenzbewertung.Bewerten(staffel, original with { Korrekturen = Korrekturen.Alle })));
+    }
+
+    /// <summary>
     /// Fehlt der Hallenname eines Heimspiels, gilt die Halle der übrigen Heimspiele dieser Mannschaft (Peter, 13.11.2026). Vorher
     /// zählte dann die Spiellokal-Nummer: ohne Nummern (ohne PDF) belegte jedes Heimspiel des Vereins die Halle, mit Nummern keins.
     /// </summary>
