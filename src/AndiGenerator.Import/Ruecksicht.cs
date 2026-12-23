@@ -25,7 +25,9 @@ internal static class Ruecksicht
     /// <summary>Je Faden die zuletzt gemessene Rechenzeit.</summary>
     private static readonly Dictionary<int, TimeSpan> Zeiten = [];
 
-    private static readonly HashSet<int> Angepasst = [];
+    /// <summary>Die angepassten Fäden mit ihrem Beginn: Windows vergibt die Nummern beendeter Fäden neu.</summary>
+    private static readonly Dictionary<int, DateTime> Angepasst = [];
+
     private static readonly Stopwatch Uhr = Stopwatch.StartNew();
     private static DateTime? ersterLauf;
     private static TimeSpan letzteMessung;
@@ -106,7 +108,7 @@ internal static class Ruecksicht
             {
                 try
                 {
-                    if (!Angepasst.Contains(faden.Id) && Rechnet(faden, vergangen))
+                    if (!(Angepasst.TryGetValue(faden.Id, out DateTime beginn) && beginn == faden.StartTime) && Rechnet(faden, vergangen))
                     {
                         faden.PriorityLevel = ThreadPriorityLevel.BelowNormal;
                         if (maske != 0)
@@ -114,7 +116,7 @@ internal static class Ruecksicht
                             faden.ProcessorAffinity = checked((IntPtr)maske);
                         }
 
-                        Angepasst.Add(faden.Id);
+                        Angepasst[faden.Id] = faden.StartTime;
                     }
                 }
                 catch (Exception fehler) when (fehler is Win32Exception or InvalidOperationException)

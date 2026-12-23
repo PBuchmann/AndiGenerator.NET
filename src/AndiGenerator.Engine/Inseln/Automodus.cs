@@ -841,7 +841,9 @@ internal sealed class Automodus
         {
             if (liste![k] >= 0 && anzahl[k] > liste[k])
             {
-                ueber += (int)Math.Ceiling(Stufeneinteilung.ImVergleich((Kostenkriterium)k, anzahl[k] - liste[k])) * (vorrang?.Contains(k) == true ? Vorranggewicht : 1);
+                // Weiche Grenzen (mit Vorrang) wiegen wie in der Summe der Stufe C, feste zählen jeden Verstoß.
+                double darueber = anzahl[k] - liste[k];
+                ueber += (int)Math.Ceiling(vorrang is null ? darueber : Stufeneinteilung.ImVergleich(Stufe.C, (Kostenkriterium)k, darueber)) * (vorrang?.Contains(k) == true ? Vorranggewicht : 1);
             }
         }
 

@@ -19,8 +19,8 @@ namespace AndiGenerator.Engine.Inseln;
 /// <param name="C">Kriterien der Stufe C, wichtigstes zuerst.</param>
 public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnlyList<Kostenkriterium> B, IReadOnlyList<Kostenkriterium> C)
 {
-    /// <summary>So viele Tage zu langer Pausen zählen in der Summe wie ein Verstoß (siehe <see cref="ImVergleich"/>).</summary>
-    public const int PausentageJeVerstoss = 4;
+    /// <summary>So viele Tage zu langer Pausen zählen im Feinschliff wie ein gewöhnlicher Verstoß (siehe <see cref="Feingewicht"/>).</summary>
+    public const int Verstossgewicht = 4;
 
     /// <summary>Anzahl der Kriterien.</summary>
     public static readonly int AnzahlKriterien = Enum.GetValues<Kostenkriterium>().Length;
@@ -422,7 +422,7 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
         double c = 0;
         for (int k = 0; k < AnzahlKriterien; k++)
         {
-            jeStufe[(int)stufen[k]] += ImVergleich((Kostenkriterium)k, anzahl[k]);
+            jeStufe[(int)stufen[k]] += ImVergleich(stufen[k], (Kostenkriterium)k, anzahl[k]);
             c += stufen[k] == Stufe.C ? kosten[k] : 0;
         }
 
@@ -443,14 +443,28 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
     }
 
     /// <summary>
-    /// Was die Verstöße eines Kriteriums in der Summe seiner Stufe zählen: Die Pausen stehen in Tagen da (Peter, 23.12.2026), je
-    /// <see cref="PausentageJeVerstoss"/> davon zählen wie ein anderer Verstoß – sonst tauschte die Suche den Wechsel gegen einzelne Tage.
+    /// Was die Verstöße eines Kriteriums in der Summe seiner Stufe zählen: in C nach ihrem <see cref="Feingewicht"/>, in Pflicht und
+    /// Wünschen jeder gleich.
     /// </summary>
+    /// <param name="stufe">Die Stufe des Kriteriums.</param>
     /// <param name="k">Das Kriterium.</param>
     /// <param name="anzahl">Seine Verstöße.</param>
     /// <returns>Der Beitrag zur Summe.</returns>
-    internal static double ImVergleich(Kostenkriterium k, double anzahl) =>
-        k == Kostenkriterium.Spielverteilung ? Math.Ceiling(anzahl / PausentageJeVerstoss) : anzahl;
+    internal static double ImVergleich(Stufe stufe, Kostenkriterium k, double anzahl) =>
+        stufe == Stufe.C ? Math.Ceiling(anzahl * Feingewicht(k) / Verstossgewicht) : anzahl;
+
+    /// <summary>
+    /// Wie viel ein Verstoß im Feinschliff (C) wiegt, gemessen an einem Tag zu langer Pause (Peter, 23.12.2026): Zweimal hintereinander
+    /// auswärts oder drei Wochen Pause fallen den Vereinen auf, ein etwas engerer Abstand von Hin- und Rückspiel kaum.
+    /// </summary>
+    /// <param name="k">Das Kriterium.</param>
+    /// <returns>Das Gewicht.</returns>
+    internal static int Feingewicht(Kostenkriterium k) => k switch
+    {
+        Kostenkriterium.Spielverteilung or Kostenkriterium.AbstandHeimAuswaerts => 1,
+        Kostenkriterium.WechselFenster or Kostenkriterium.WechselSerie => 6,
+        _ => Verstossgewicht,
+    };
 
     /// <summary>
     /// Verteilt die Kosten des Wechsels H/A wie im Original auf den Wechsel im Fenster und die langen Serien, im Verhältnis ihrer

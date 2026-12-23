@@ -167,6 +167,11 @@ public sealed partial class Ligaschranke
                 zuletzt = uhr.Elapsed;
                 melden?.Invoke(werte);
             }
+            else if (neu < wert + 0.5)
+            {
+                // Gleich gut, aber anders: von dort aus geht es oft weiter.
+                bester = werte;
+            }
         }
 
         // Hält alle Spiele des Plans fest außer den freien (null: alle frei).

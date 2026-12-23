@@ -992,16 +992,16 @@ public sealed partial class Ligaschranke
 
         // Nach A und B eine Gruppe der Stufe C senken (den Abstand von Hin- und Rückspiel genähert, genau ist er zu schwer); begonnen
         // wird mit dem besseren aus dem Plan bisher und dem der Generierung. Die späteren Gruppen gelten dafür nicht.
-        double[] Senken(double[] plan, int nummer, bool erneut)
+        double[] Senken(double[] plan, int nummer)
         {
             IReadOnlyList<Kostenkriterium> gruppe = gruppenDanach[nummer];
             if (!feinziele.TryGetValue(nummer, out List<(int Spalte, double Faktor)>? ziel))
             {
-                // Neben Pausentagen zählt jeder andere Verstoß entsprechend mehr (wie in der Summe der Stufe).
-                int faktor = gruppe.Contains(Kostenkriterium.Spielverteilung) ? Stufeneinteilung.PausentageJeVerstoss : 1;
+                // Gewichtet wie in der Summe der Stufe; bei einem Kriterium allein zählt jeder Verstoß einfach.
+                bool mehrere = gruppe.Contains(Kostenkriterium.Spielverteilung);
                 ziel = Zusammenfassen(gruppe
                     .Where(k => einteilung.StufeVon(k) == Stufe.C && Stufeneinteilung.HatAnzahl(k))
-                    .SelectMany(k => (Ziel(k, naeherung: true) ?? []).Select(e => (e.Spalte, k == Kostenkriterium.Spielverteilung ? e.Faktor : e.Faktor * faktor))));
+                    .SelectMany(k => (Ziel(k, naeherung: true) ?? []).Select(e => (e.Spalte, mehrere ? e.Faktor * Stufeneinteilung.Feingewicht(k) : e.Faktor))));
                 feinziele[nummer] = ziel;
             }
 
@@ -1015,8 +1015,10 @@ public sealed partial class Ligaschranke
             double[] jetzt = MitHilfsspalten(plan, ziel, loeser, zeit) ?? plan;
             double[]? generiert = VomPlan() is { } g ? MitHilfsspalten(g, ziel, loeser, zeit) : null;
             double[]? start = new[] { jetzt, generiert }.OfType<double[]>().Where(w => w.Length == modell.Spalten).MinBy(w => Wert(ziel, w));
-            TimeSpan stillstand = TimeSpan.FromSeconds(erneut ? 80 : 120);
-            Laufzeitregel? regel = laufzeit is null ? null : new Laufzeitregel(laufzeit.Mindestens, TimeSpan.FromMinutes(6), stillstand);
+
+            // Die Hauptgruppe rechnet weiter, solange das Programm noch wartet (es wertet vier Minuten ohne Fortschritt als ausgereizt).
+            TimeSpan stillstand = TimeSpan.FromSeconds(gruppe.Contains(Kostenkriterium.Spielverteilung) ? 240 : 60);
+            Laufzeitregel? regel = laufzeit is null ? null : new Laufzeitregel(laufzeit.Mindestens, TimeSpan.FromMinutes(15), stillstand);
             Action<double[]>? zwischen = Zwischen("Feinschliff: " + Name(gruppe[0]));
             double[]? werte = regel is not null && start is not null
                 ? Verbessern(ziel, loeser.Nebenher, start, regel, () => startplan?.Invoke() is { Count: > 0 } p ? Reparieren(p, ziel, loeser.Nebenher) : null, zwischen)
@@ -1074,16 +1076,13 @@ public sealed partial class Ligaschranke
                 // Nach den Pausen zurück zum Wechsel, solange eine Runde noch etwas bringt (Peter, 23.12.2026: Der Wechsel blieb bei
                 // 46 stehen, möglich sind 22). Eine frühere Gruppe geht vor: Für sie darf eine spätere wieder schlechter werden.
                 double[] vorher;
-                bool erneut = false;
                 do
                 {
                     vorher = beste;
                     for (int i = 0; i < gruppenDanach.Count; i++)
                     {
-                        beste = Senken(beste, i, erneut);
+                        beste = Senken(beste, i);
                     }
-
-                    erneut = true;
                 }
                 while (aufhoeren?.Invoke() != true && Besser(vorher, beste));
 
