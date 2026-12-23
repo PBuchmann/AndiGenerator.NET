@@ -7,6 +7,7 @@ using System.Diagnostics;
 using AndiGenerator.Domain.Optionen;
 using AndiGenerator.Domain.Stammdaten;
 using AndiGenerator.Engine.Inseln;
+using AndiGenerator.Engine.Kern;
 using AndiGenerator.Engine.Referenz;
 using AndiGenerator.Engine.Schranke;
 using AndiGenerator.Engine.Turniere;
@@ -366,7 +367,7 @@ public sealed class Variantensuche : IDisposable
         lock (sperre)
         {
             Abbrechen();
-            haupt = new Suchlauf(staffel, optionen, new Suchauftrag(basis, grenzen, null, start, null, null, zeiten.Gesamt, weiche) { Ausgleich = mitAusgleich }, kerne, Stufenschranke.Linien, zeiten, ende: false) { Art = Laufart.Basis };
+            haupt = new Suchlauf(staffel, optionen, new Suchauftrag(basis, grenzen, null, start, null, null, zeiten.Gesamt, weiche) { Ausgleich = mitAusgleich }, kerne, Stufenschranke.Linien, zeiten, ende: false, abkuehlen: nurBasis) { Art = Laufart.Basis };
             haupt.Anhalten(pausiert);
             laeufe.Add(haupt);
         }
@@ -563,14 +564,18 @@ public sealed class Variantensuche : IDisposable
         private readonly TimeSpan ausgleichEndetAb;
         private readonly CancellationTokenSource ende = new();
         private readonly bool endetMitGrenze;
+        private readonly bool mitAbkuehlen;
         private Teilneuplaner? teilneuplaner;
+        private Abkuehlsuche? abkuehlsuche;
+        private Stufeneinteilung abkuehleinteilung;
+        private int laufKerne;
         private volatile Herausforderung? herausforderung;
         private long dauer;
         private bool gestartet;
         private volatile bool fertig;
         private volatile bool vorrang;
 
-        public Suchlauf(Staffel staffel, Berechnungsoptionen optionen, Suchauftrag auftrag, int kerne, int linien, Variantenzeiten zeiten, bool ende)
+        public Suchlauf(Staffel staffel, Berechnungsoptionen optionen, Suchauftrag auftrag, int kerne, int linien, Variantenzeiten zeiten, bool ende, bool abkuehlen = false)
         {
             this.auftrag = auftrag;
             endetMitGrenze = ende;
@@ -579,6 +584,9 @@ public sealed class Variantensuche : IDisposable
             laufOptionen = optionen;
             laufZeiten = zeiten;
             dauer = auftrag.Dauer.Ticks;
+            mitAbkuehlen = abkuehlen && Abkuehlsuche.Passt(optionen);
+            abkuehleinteilung = auftrag.Einteilung;
+            laufKerne = Math.Max(1, kerne);
             Optimierungseinstellungen e = Optimierungseinstellungen.Standard with
             {
                 Automodus = true,
@@ -658,6 +666,7 @@ public sealed class Variantensuche : IDisposable
 
             lock (teilneuplanerSperre)
             {
+                abkuehleinteilung = neu;
                 if (teilneuplanerBauen is null || fertig || ende.IsCancellationRequested)
                 {
                     return;
@@ -668,6 +677,7 @@ public sealed class Variantensuche : IDisposable
                 if (gestartet)
                 {
                     teilneuplaner.Starten();
+                    AbkuehlenStarten();
                 }
             }
         }
@@ -720,7 +730,15 @@ public sealed class Variantensuche : IDisposable
             }
         }
 
-        public void KerneBegrenzen(int anzahl) => optimierer.Kerngrenze = anzahl;
+        public void KerneBegrenzen(int anzahl)
+        {
+            lock (teilneuplanerSperre)
+            {
+                laufKerne = anzahl;
+                optimierer.Kerngrenze = Inselkerne();
+                abkuehlsuche?.Kerngrenze = anzahl;
+            }
+        }
 
         /// <summary>Schranke und Plan von HiGHS einspielen, dazu seine Varianten.</summary>
         /// <param name="bericht">Der Bericht.</param>
@@ -736,6 +754,11 @@ public sealed class Variantensuche : IDisposable
         public void Anhalten(bool angehalten)
         {
             optimierer.Pausiert = angehalten;
+            lock (teilneuplanerSperre)
+            {
+                abkuehlsuche?.Pausiert = angehalten;
+            }
+
             if (angehalten)
             {
                 uhr.Stop();
@@ -830,6 +853,43 @@ public sealed class Variantensuche : IDisposable
             ende.Dispose();
         }
 
+        /// <summary>Neben der Abkühlsuche rechnen die Inseln nur mit wenigen Kernen (Peter, 24.12.2026: Sie findet viel bessere Pläne).</summary>
+        private int Inselkerne() => mitAbkuehlen ? Math.Max(1, laufKerne / 4) : laufKerne;
+
+        /// <summary>Startet die Abkühlsuche mit der jetzigen Einteilung; ihre Pläne gelten wie die des Lösers (Aufruf mit Sperre).</summary>
+        private void AbkuehlenStarten()
+        {
+            if (!mitAbkuehlen)
+            {
+                return;
+            }
+
+            abkuehlsuche?.Dispose();
+            optimierer.Kerngrenze = Inselkerne();
+            abkuehlsuche = new Abkuehlsuche(
+                laufStaffel,
+                laufOptionen,
+                abkuehleinteilung,
+                auftrag.WeicheGrenzen?.Keys ?? [],
+                laufKerne,
+                plan => optimierer.PlanEinspielen(plan, "Abkühlen"))
+            {
+                Pausiert = optimierer.Pausiert,
+            };
+        }
+
+        /// <summary>Gibt der Abkühlsuche den besten Plan des Laufs, z. B. vom Löser.</summary>
+        private void BestenWeitergeben()
+        {
+            lock (teilneuplanerSperre)
+            {
+                if (abkuehlsuche is not null && optimierer.BesterStand().Spiele is { Count: > 0 } plan)
+                {
+                    abkuehlsuche.Einspielen(plan);
+                }
+            }
+        }
+
         private void Rechnen()
         {
             try
@@ -838,6 +898,7 @@ public sealed class Variantensuche : IDisposable
                 lock (teilneuplanerSperre)
                 {
                     teilneuplaner?.Starten();
+                    AbkuehlenStarten();
                     gestartet = true;
                 }
 
@@ -852,6 +913,7 @@ public sealed class Variantensuche : IDisposable
                     h?.Pruefen(optimierer, uhr.Elapsed);
                     kette?.Pruefen(optimierer, uhr.Elapsed);
                     ausgleich?.Pruefen(optimierer, uhr.Elapsed);
+                    BestenWeitergeben();
                     if ((endetMitGrenze && h is { Fertig: true }) || (ausgleich is { Fertig: true } && uhr.Elapsed >= ausgleichEndetAb))
                     {
                         break;
@@ -865,6 +927,8 @@ public sealed class Variantensuche : IDisposable
                 {
                     teilneuplaner?.Dispose();
                     teilneuplaner = null;
+                    abkuehlsuche?.Dispose();
+                    abkuehlsuche = null;
                 }
 
                 optimierer.Stoppen();

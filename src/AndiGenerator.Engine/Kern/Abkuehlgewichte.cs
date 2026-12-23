@@ -1,0 +1,65 @@
+// SPDX-FileCopyrightText: 2017 Andreas Hofmann
+// SPDX-FileCopyrightText: 2026 Peter Buchmann
+// SPDX-License-Identifier: GPL-3.0-only
+
+using AndiGenerator.Domain.Optionen;
+using AndiGenerator.Engine.Inseln;
+
+namespace AndiGenerator.Engine.Kern;
+
+/// <summary>Was ein Verstoß in der <see cref="Abkuehlkette"/> wiegt und in welcher Reihenfolge sie zählt.</summary>
+internal sealed class Abkuehlgewichte
+{
+    /// <summary>
+    /// So viel wiegt ein Verstoß bei Pflicht, Wünschen und Vorgaben, gemessen an einem Tag zu langer Pause: Unterwegs darf die Suche sie
+    /// verletzen, sonst käme sie aus vielen Plänen nicht heraus; der beste Plan wird streng nach den Stufen gewählt.
+    /// </summary>
+    private const int Vorrang = 20;
+
+    // Zuerst, was billig zu zählen ist und sich bei fast jedem Zug ändert: So fällt ein schlechter Zug früh weg.
+    private static readonly Kostenkriterium[] Vorn =
+    [
+        Kostenkriterium.WechselFenster, Kostenkriterium.WechselSerie, Kostenkriterium.Spielverteilung, Kostenkriterium.DreiTageAbstand,
+        Kostenkriterium.AbstandHeimAuswaerts, Kostenkriterium.Sperrtermine, Kostenkriterium.SperrtermineViele, Kostenkriterium.ZweiSpieleProWoche,
+        Kostenkriterium.UngleichHeimAuswaerts, Kostenkriterium.Pflichtspieltage,
+    ];
+
+    /// <summary>Legt die Gewichte für eine Einteilung fest.</summary>
+    /// <param name="einteilung">Die Einteilung der Kriterien.</param>
+    /// <param name="vorgaben">Kriterien, die nach den Wünschen und vor dem übrigen C kommen.</param>
+    /// <param name="optionen">Die Optionen (was nicht berücksichtigt wird, zählt nicht).</param>
+    public Abkuehlgewichte(Stufeneinteilung einteilung, IReadOnlyCollection<Kostenkriterium> vorgaben, Berechnungsoptionen optionen)
+    {
+        Kriterien = [.. Vorn.Concat(Enum.GetValues<Kostenkriterium>().Except(Vorn))
+            .Where(k => k != Kostenkriterium.VereinsinterneSpieleAmAnfang && Stufeneinteilung.HatAnzahl(k) && Stufeneinteilung.Beruecksichtigt(k, optionen))];
+        Raenge = [.. Kriterien.Select(k => Rang(k, einteilung, vorgaben))];
+        Gewichte = [.. Kriterien.Select((k, i) => Raenge[i] < 3 ? Vorrang : Stufeneinteilung.Feingewicht(k))];
+        if (Stufeneinteilung.Beruecksichtigt(Kostenkriterium.VereinsinterneSpieleAmAnfang, optionen) && optionen.VereinsinterneSpieleAmAnfang != Gewichtung.NichtBeruecksichtigen)
+        {
+            RangVereinsintern = Rang(Kostenkriterium.VereinsinterneSpieleAmAnfang, einteilung, vorgaben);
+            GewichtVereinsintern = RangVereinsintern < 3 ? Vorrang : Stufeneinteilung.Verstossgewicht;
+        }
+    }
+
+    /// <summary>Holt die Kriterien, die je Mannschaft zählen, in der Reihenfolge der Rechnung.</summary>
+    public Kostenkriterium[] Kriterien { get; }
+
+    /// <summary>Holt je Kriterium sein Gewicht.</summary>
+    public int[] Gewichte { get; }
+
+    /// <summary>Holt je Kriterium seinen Rang: 0 Pflicht, 1 Wünsche, 2 Vorgaben, 3 Feinschliff.</summary>
+    public int[] Raenge { get; }
+
+    /// <summary>Holt den Rang der vereinsinternen Spiele am Anfang.</summary>
+    public int RangVereinsintern { get; }
+
+    /// <summary>Holt das Gewicht der vereinsinternen Spiele am Anfang, 0 = zählt nicht.</summary>
+    public int GewichtVereinsintern { get; }
+
+    private static int Rang(Kostenkriterium k, Stufeneinteilung einteilung, IReadOnlyCollection<Kostenkriterium> vorgaben) => einteilung.StufeVon(k) switch
+    {
+        Stufe.A => 0,
+        Stufe.B => 1,
+        _ => vorgaben.Contains(k) ? 2 : 3,
+    };
+}

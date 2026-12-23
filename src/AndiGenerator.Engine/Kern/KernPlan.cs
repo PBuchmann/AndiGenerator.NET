@@ -362,20 +362,27 @@ internal sealed partial class KernPlan
     {
         for (int t = 0; t < D.N; t++)
         {
-            int[] liste = Spiele[t];
-            int anzahl = SpieleAnzahl[t];
-            int i = 0;
-            while (i < anzahl - 1)
+            Sortieren(t);
+        }
+    }
+
+    /// <summary>Wie <see cref="Sortieren()"/> für eine Mannschaft.</summary>
+    /// <param name="t">Die Mannschaft.</param>
+    public void Sortieren(int t)
+    {
+        int[] liste = Spiele[t];
+        int anzahl = SpieleAnzahl[t];
+        int i = 0;
+        while (i < anzahl - 1)
+        {
+            if (Vergleichen(liste[i], liste[i + 1]) > 0)
             {
-                if (Vergleichen(liste[i], liste[i + 1]) > 0)
-                {
-                    (liste[i], liste[i + 1]) = (liste[i + 1], liste[i]);
-                    i = Math.Max(0, i - 1);
-                }
-                else
-                {
-                    i++;
-                }
+                (liste[i], liste[i + 1]) = (liste[i + 1], liste[i]);
+                i = Math.Max(0, i - 1);
+            }
+            else
+            {
+                i++;
             }
         }
     }
