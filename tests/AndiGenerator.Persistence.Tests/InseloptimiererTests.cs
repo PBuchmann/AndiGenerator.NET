@@ -146,6 +146,10 @@ public class InseloptimiererTests
         Assert.Equal(aufgehoben.Bester.Harte, weich.Bester.Harte);
         Assert.Equal(ueber, weich.Bester.Weich);
         Assert.Contains(weich.Aenderungen, z => z.Contains($"weiche Grenzen: {begrenzt} ≤ 1", StringComparison.Ordinal));
+
+        // Eine Vorgabe wiegt mehr als alle übrigen weichen Grenzen (Peter, 23.12.2026: ein Dreier wurde gegen Pausen getauscht).
+        fest.WeicheGrenzenSetzen(new Dictionary<Kostenkriterium, int> { [begrenzt] = 1 }, [begrenzt]);
+        Assert.Equal(ueber * 10_000, Assert.IsType<Lenkungsstand>(fest.Lenkung).Bester.Weich);
         fest.WeicheGrenzenSetzen(null);
         Assert.Equal(0, Assert.IsType<Lenkungsstand>(fest.Lenkung).Bester.Weich);
 

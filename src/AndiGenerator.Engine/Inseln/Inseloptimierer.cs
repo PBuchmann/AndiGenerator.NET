@@ -425,11 +425,12 @@ public sealed partial class Inseloptimierer : IDisposable
     /// <see cref="Automodus.WeicheGrenzenSetzen"/>); <c>null</c> oder leer hebt sie auf.
     /// </summary>
     /// <param name="grenzen">Je Kriterium die Grenze, oder <c>null</c>.</param>
-    public void WeicheGrenzenSetzen(IReadOnlyDictionary<Kostenkriterium, int>? grenzen)
+    /// <param name="vorgaben">Die Kriterien, deren Grenze vor den übrigen geht, oder <c>null</c>.</param>
+    public void WeicheGrenzenSetzen(IReadOnlyDictionary<Kostenkriterium, int>? grenzen, IEnumerable<Kostenkriterium>? vorgaben = null)
     {
         lock (sperre)
         {
-            auto?.WeicheGrenzenSetzen(grenzen, AutoSekunden());
+            auto?.WeicheGrenzenSetzen(grenzen, vorgaben, AutoSekunden());
         }
     }
 

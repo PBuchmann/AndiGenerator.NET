@@ -590,7 +590,7 @@ public sealed class Variantensuche : IDisposable
             optimierer.GrenzenSetzen(auftrag.Grenzen);
             if (auftrag.WeicheGrenzen is { Count: > 0 } weiche)
             {
-                optimierer.WeicheGrenzenSetzen(weiche);
+                optimierer.WeicheGrenzenSetzen(weiche, weiche.Keys);
             }
 
             if (auftrag.SchrankeA is not null || auftrag.SchrankeB is not null)

@@ -67,6 +67,9 @@ internal sealed class Automodus
     /// <summary>Mindestspielraum bei den Kosten für Kriterien ohne Anzahl (Spieltage), als Anteil der gesamten C-Kosten des Maßstabs.</summary>
     private const double SpielraumKosten = 0.02;
 
+    /// <summary>So viel zählt ein Verstoß über einer Vorgabe gegenüber einem über den übrigen weichen Grenzen.</summary>
+    private const int Vorranggewicht = 10_000;
+
     /// <summary>Das Kriterium Heimkoppel „wenn möglich“ (zählt je Mannschaft, gesteuert über das Gewicht von Heimkoppel).</summary>
     private static readonly int Weich = (int)Kostenkriterium.HeimkoppelWennMoeglich;
     private static readonly int Serie = (int)Kostenkriterium.WechselFenster;
@@ -148,6 +151,12 @@ internal sealed class Automodus
     /// und beim Glätten kommen diese Kriterien zuerst.
     /// </summary>
     private int[]? weicheGrenzen;
+
+    /// <summary>
+    /// Kriterien, deren weiche Grenze vor allen anderen weichen Grenzen geht (die Vorgaben eines Schwerpunkts). Bis 23.12.2026 zählten
+    /// alle gleich: Der Ausgleich tauschte in der Kreisliga B eine lange Heim-/Auswärtsserie gegen zwei lange Pausen.
+    /// </summary>
+    private HashSet<int> weicheVorgaben = [];
     private Kostenkriterium[] draengKriterien = [];
     private Kostenkriterium? fokus;
     private Kostenkriterium? verschoben;
@@ -608,10 +617,14 @@ internal sealed class Automodus
     /// <c>null</c> oder leer hebt sie auf.
     /// </summary>
     /// <param name="neu">Je Kriterium die Grenze, oder <c>null</c>.</param>
+    /// <param name="vorgaben">Die Kriterien, deren Grenze vor den übrigen geht, oder <c>null</c>.</param>
     /// <param name="jetzt">Sekunden reiner Rechenzeit.</param>
-    public void WeicheGrenzenSetzen(IReadOnlyDictionary<Kostenkriterium, int>? neu, double jetzt)
+    public void WeicheGrenzenSetzen(IReadOnlyDictionary<Kostenkriterium, int>? neu, IEnumerable<Kostenkriterium>? vorgaben, double jetzt)
     {
         int[]? vorher = weicheGrenzen;
+        HashSet<int> vorgabenNeu = [.. (vorgaben ?? []).Select(k => (int)k)];
+        bool gleicheVorgaben = vorgabenNeu.SetEquals(weicheVorgaben);
+        weicheVorgaben = vorgabenNeu;
         if (neu is not { Count: > 0 })
         {
             weicheGrenzen = null;
@@ -625,7 +638,7 @@ internal sealed class Automodus
             }
         }
 
-        if ((vorher ?? []).SequenceEqual(weicheGrenzen ?? []))
+        if (gleicheVorgaben && (vorher ?? []).SequenceEqual(weicheGrenzen ?? []))
         {
             return;
         }
@@ -820,15 +833,15 @@ internal sealed class Automodus
 
     private static bool Anhebbar(Gewichtung g) => g is not Gewichtung.NichtBeruecksichtigen and < Gewichtung.ExtremHoch;
 
-    /// <summary>Verstöße über den Grenzen einer Liste (−1 = keine Grenze; 0 ohne Liste).</summary>
-    private static int Ueberschreitung(double[] anzahl, int[]? liste)
+    /// <summary>Verstöße über den Grenzen einer Liste (−1 = keine Grenze; 0 ohne Liste); die mit Vorrang wiegen mehr als alle übrigen.</summary>
+    private static int Ueberschreitung(double[] anzahl, int[]? liste, HashSet<int>? vorrang = null)
     {
         int ueber = 0;
         for (int k = 0; k < (liste?.Length ?? 0); k++)
         {
             if (liste![k] >= 0 && anzahl[k] > liste[k])
             {
-                ueber += (int)Math.Ceiling(anzahl[k] - liste[k]);
+                ueber += (int)Math.Ceiling(anzahl[k] - liste[k]) * (vorrang?.Contains(k) == true ? Vorranggewicht : 1);
             }
         }
 
@@ -1406,7 +1419,7 @@ internal sealed class Automodus
 
         int ausreisser = reihenfolgeC.Sum(k => AusreisserSchluessel(k, plan).Count());
         int ueber = Ueberschreitung(anzahl);
-        return plan with { Wert = wert with { Ausreisser = ausreisser, Harte = wert.Harte + ueber, Ueber = ueber, Weich = Ueberschreitung(anzahl, weicheGrenzen) } };
+        return plan with { Wert = wert with { Ausreisser = ausreisser, Harte = wert.Harte + ueber, Ueber = ueber, Weich = Ueberschreitung(anzahl, weicheGrenzen, weicheVorgaben) } };
     }
 
     /// <summary>Reihenfolge der C-Kriterien beim Glätten: die mit weicher Grenze zuerst, sonst wie in der Einteilung.</summary>

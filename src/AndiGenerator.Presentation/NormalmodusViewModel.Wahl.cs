@@ -30,6 +30,7 @@ public sealed partial class NormalmodusViewModel
     private Plansitzung? wahlSitzung;
     private Timer? wahltakt;
     private int imWahltakt;
+    private int wahltakte;
     private IReadOnlyList<Plankachel> kacheln = [];
     private IReadOnlyList<Planvergleichszeile> vergleich = [];
     private string wahlStatus = string.Empty;
@@ -414,7 +415,7 @@ public sealed partial class NormalmodusViewModel
         wahlsuche = Schwerpunktsuche.Starten(staffel, s.Optionen, Wahlzeiten);
         hauptfenster.Oberflaeche.WachHalten(true);
         wahltakt?.Dispose();
-        wahltakt = new Timer(_ => hauptfenster.Oberflaeche.AufOberflaeche(WahlTakt), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2));
+        wahltakt = new Timer(_ => hauptfenster.Oberflaeche.AufOberflaeche(WahlTakt), null, TimeSpan.FromSeconds(1), TimeSpan.FromMilliseconds(250));
         Seite = Normalseite.Wahl;
         LaufGeaendert();
     }
@@ -469,7 +470,18 @@ public sealed partial class NormalmodusViewModel
                 return;
             }
 
+            // Die Zeit läuft jede Sekunde weiter, die Tabelle wird nur alle zwei Sekunden neu gebildet (Peter, 23.12.2026).
             wahlstand = laufend.Stand();
+            if (wahltakte++ % 8 != 0)
+            {
+                if (wahlstand is { Fertig: false, Angehalten: false })
+                {
+                    WahlStatus = Statuszeile(wahlstand, true, 0, Wahlzeiten.Ruhe, Wahlzeiten.Mindestens);
+                }
+
+                return;
+            }
+
             if (wahlstand.Fertig)
             {
                 WahlBeenden();

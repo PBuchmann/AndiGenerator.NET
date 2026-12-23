@@ -159,7 +159,7 @@ public sealed class Ausgleich
         (Dictionary<Kostenkriterium, int>? neu, string? meldung) = Schritt(anzahl, jetzt, kosten);
         if (neu is not null)
         {
-            optimierer.WeicheGrenzenSetzen(neu);
+            optimierer.WeicheGrenzenSetzen(neu, vorgaben.Keys);
         }
 
         return meldung;
