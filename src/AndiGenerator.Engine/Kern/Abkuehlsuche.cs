@@ -11,39 +11,40 @@ using AndiGenerator.Engine.Referenz;
 namespace AndiGenerator.Engine.Kern;
 
 /// <summary>
-/// Viele Pläne kühlen gemeinsam ab (Peter, 23.12.2026: genetischer Algorithmus und Simulated Annealing zusammen, „ich will den besten Plan in
-/// einem Durchlauf“): Jeder ist eine <see cref="Abkuehlkette"/>, je acht bilden eine <see cref="Abkuehlgruppe"/>. Pflicht und Wünsche löst
-/// CP-SAT besser; von seinen Plänen aus senkt diese Suche den Rest. Die Fäden rechnen mit niedriger Priorität.
+/// Viele Pläne kühlen gleichzeitig ab (Peter, 23.12.2026: „mehrere Startpunkte“, „ich will den besten Plan in einem Durchlauf“): Auf jedem
+/// Faden eine <see cref="Abkuehlkette"/> nach der anderen, von einem leeren Plan oder von einem der besten aus
+/// (<see cref="Abkuehlvorrat"/>). Pflicht und Wünsche löst CP-SAT in schweren Klassen besser; von seinen Plänen aus senkt diese Suche den
+/// Rest. Die Fäden rechnen mit niedriger Priorität.
 /// </summary>
 public sealed class Abkuehlsuche : IDisposable
 {
-    /// <summary>So viele Ketten hat eine Gruppe.</summary>
-    private const int JeGruppe = 8;
+    /// <summary>So viele Züge macht eine Kette, bevor sie auf Uhr und Temperatur sieht.</summary>
+    private const int Block = 2000;
 
-    /// <summary>So viele Temperaturschritte hat eine Runde.</summary>
-    private const int Schritte = 100;
+    /// <summary>
+    /// So viele Pläne bewertet eine Kette, etwa 15 Sekunden. Gemessen an der Kreisliga B: kürzere enden schlechter, längere sind bei gleicher
+    /// Rechenzeit nicht besser als mehrere.
+    /// </summary>
+    private const long JeKette = 6_000_000;
 
-    /// <summary>So viele Züge macht eine Kette, bevor sie auf die Uhr sieht.</summary>
-    private const int Block = 1000;
+    /// <summary>Temperatur am Ende einer Kette, in Tagen zu langer Pause; darunter wird kaum noch etwas besser.</summary>
+    private const double Kalt = 2.5;
 
-    /// <summary>So lange dauert eine Runde.</summary>
-    private static readonly TimeSpan Rundendauer = TimeSpan.FromSeconds(40);
+    /// <summary>So lange rechnet eine Kette höchstens (in großen Klassen und auf langsamen Rechnern).</summary>
+    private static readonly TimeSpan Hoechstens = TimeSpan.FromSeconds(75);
 
     private readonly Staffel staffel;
     private readonly Berechnungsoptionen optionen;
     private readonly Abkuehlgewichte gewichte;
     private readonly KernDefinition definition;
-    private readonly Abkuehlgruppe[] gruppen;
     private readonly Thread[] faeden;
-    private readonly Barrier barriere;
     private readonly Action<IReadOnlyList<Spiel>> melden;
     private readonly ManualResetEventSlim weiter = new(true);
     private readonly Lock sperre = new();
+    private readonly Abkuehlvorrat vorrat;
     private IReadOnlyList<Spiel>? eingespielt;
-    private (Loesung Plan, long Wert)? bester;
-    private Abkuehlkette[] rechnende;
-    private int schritt;
-    private int naechste;
+    private long gemeldet = long.MaxValue;
+    private long plaene;
     private volatile int kerne;
     private volatile bool beendet;
 
@@ -67,12 +68,9 @@ public sealed class Abkuehlsuche : IDisposable
         RefPlan vorlage = RefPlan.Laden(staffel with { BestehenderSpielplan = [] }, optionen);
         definition = new KernDefinition(vorlage);
         var zufall = new Random();
-        gruppen = [.. Enumerable.Range(0, Gruppen(this.kerne)).Select(_ => new Abkuehlgruppe(
-            [.. Enumerable.Range(0, JeGruppe).Select(_ => new Abkuehlkette(new KernPlan(vorlage, definition), gewichte, zufall.Next()))],
-            zufall.Next()))];
-        rechnende = [.. gruppen.SelectMany(g => g.Ketten)];
-        barriere = new Barrier(this.kerne, _ => Weiter());
-        faeden = [.. Enumerable.Range(0, this.kerne).Select(i => new Thread(() => Rechnen(i)) { IsBackground = true, Name = "Abkühlen", Priority = ThreadPriority.BelowNormal })];
+        Abkuehlkette[] ketten = [.. Enumerable.Range(0, this.kerne).Select(_ => new Abkuehlkette(new KernPlan(vorlage, definition), gewichte, zufall.Next()))];
+        vorrat = new Abkuehlvorrat(ketten[0].Bester.Kopie(), zufall);
+        faeden = [.. ketten.Select((k, i) => new Thread(() => Rechnen(k, i)) { IsBackground = true, Name = "Abkühlen", Priority = ThreadPriority.BelowNormal })];
         foreach (Thread f in faeden)
         {
             f.Start();
@@ -80,7 +78,7 @@ public sealed class Abkuehlsuche : IDisposable
     }
 
     /// <summary>Holt, wie viele Pläne die Suche ungefähr bewertet hat.</summary>
-    public long Plaene => gruppen.Sum(g => g.Ketten.Sum(k => k.Plaene));
+    public long Plaene => Interlocked.Read(ref plaene);
 
     /// <summary>Holt oder setzt, wie viele Fäden höchstens rechnen.</summary>
     public int Kerngrenze
@@ -115,7 +113,7 @@ public sealed class Abkuehlsuche : IDisposable
         return optionen.Rundenplanung == Rundenplanung.Beide;
     }
 
-    /// <summary>Gibt der Suche einen Plan von anderswo; ist er besser, geht die nächste Runde von ihm aus.</summary>
+    /// <summary>Gibt der Suche einen Plan von anderswo; ist er gut, beginnen die nächsten Ketten auch von ihm aus.</summary>
     /// <param name="plan">Der Plan.</param>
     public void Einspielen(IReadOnlyList<Spiel> plan)
     {
@@ -135,80 +133,84 @@ public sealed class Abkuehlsuche : IDisposable
             f.Join();
         }
 
-        barriere.Dispose();
         weiter.Dispose();
     }
 
-    /// <summary>Mindestens zwei Gruppen, auf großen Rechnern eine je vier Kerne: So bekommt jede Kette genug Rechenzeit.</summary>
-    private static int Gruppen(int kerne) => Math.Max(2, kerne / 4);
-
-    private void Rechnen(int nummer)
+    private void Rechnen(Abkuehlkette kette, int nummer)
     {
         while (!beendet)
         {
-            if (nummer < kerne)
+            if (nummer >= kerne)
             {
-                int i;
-                while (!beendet && (i = Interlocked.Increment(ref naechste) - 1) < rechnende.Length)
+                Thread.Sleep(200);
+                continue;
+            }
+
+            EinspielenPruefen();
+            (Loesung Start, double Temperatur, double Strenge, Abkuehlvorrat.Eintrag? Von) anfang;
+            lock (sperre)
+            {
+                anfang = vorrat.Naechster(kerne);
+            }
+
+            kette.Strenge(anfang.Strenge);
+            kette.Uebernehmen(anfang.Start);
+            kette.BestenVergessen();
+            if (Abkuehlen(kette, anfang.Temperatur, nummer))
+            {
+                lock (sperre)
                 {
-                    Abkuehlen(rechnende[i], gruppen[i / JeGruppe].Temperatur);
+                    vorrat.Aufnehmen(kette.Bester, kette.BesterWert, anfang.Von is null);
                 }
             }
-
-            barriere.SignalAndWait();
-            weiter.Wait();
         }
-
-        barriere.RemoveParticipant();
     }
 
-    /// <summary>Eine Kette rechnet ihren Anteil des Temperaturschritts; so dauert eine Runde auf jedem Rechner etwa gleich lang.</summary>
-    private void Abkuehlen(Abkuehlkette kette, double temperatur)
+    /// <summary>Kühlt eine Kette von ihrer Temperatur bis <see cref="Kalt"/> ab und meldet unterwegs jeden besseren Plan.</summary>
+    /// <returns><c>false</c>, wenn sie vorher abbrach (beendet oder weniger Kerne).</returns>
+    private bool Abkuehlen(Abkuehlkette kette, double heiss, int nummer)
     {
         var uhr = Stopwatch.StartNew();
-        TimeSpan anteil = Rundendauer * kerne / (Schritte * rechnende.Length);
-        do
+        long vorher = kette.Plaene;
+        long gezaehlt = vorher;
+        double anteil = 0;
+        while (anteil < 1)
         {
-            kette.Rechnen(temperatur, Block);
-        }
-        while (!beendet && uhr.Elapsed < anteil);
-    }
-
-    /// <summary>Nach jedem Temperaturschritt, während alle Fäden warten: melden, abkühlen, nach dem letzten eine neue Runde beginnen.</summary>
-    private void Weiter()
-    {
-        naechste = 0;
-        if (beendet)
-        {
-            return;
-        }
-
-        Abkuehlkette beste = rechnende.MinBy(k => k.BesterWert)!;
-        if (bester is not { } b || beste.BesterWert < b.Wert)
-        {
-            bester = (beste.Bester.Kopie(), beste.BesterWert);
-            melden(Plan(beste.Bester));
-        }
-
-        IEnumerable<Abkuehlgruppe> aktive = gruppen.Take(rechnende.Length / JeGruppe);
-        if (++schritt < Schritte)
-        {
-            foreach (Abkuehlgruppe g in aktive)
+            kette.Rechnen(heiss * Math.Pow(Kalt / heiss, anteil), Block);
+            Interlocked.Add(ref plaene, kette.Plaene - gezaehlt);
+            gezaehlt = kette.Plaene;
+            if (kette.BesterWert < Interlocked.Read(ref gemeldet))
             {
-                g.Abkuehlen((double)schritt / (Schritte - 1));
+                Melden(kette);
             }
 
-            return;
+            if (!weiter.IsSet)
+            {
+                uhr.Stop();
+                weiter.Wait();
+                uhr.Start();
+            }
+
+            if (beendet || nummer >= kerne)
+            {
+                return false;
+            }
+
+            anteil = Math.Max((double)(gezaehlt - vorher) / JeKette, uhr.Elapsed / Hoechstens);
         }
 
-        schritt = 0;
-        long eigener = Abkuehlkette.Vorrang(rechnende.Min(k => k.BesterWert));
-        EinspielenPruefen();
-        bool zurueck = bester is { } x && Abkuehlkette.Vorrang(x.Wert) < eigener;
-        rechnende = [.. gruppen.Take(Gruppen(kerne)).SelectMany(g => g.Ketten)];
-        foreach (Abkuehlgruppe g in gruppen.Take(Gruppen(kerne)))
+        return true;
+    }
+
+    private void Melden(Abkuehlkette kette)
+    {
+        lock (sperre)
         {
-            g.NeueRunde(bester.Value.Plan, zurueck);
+            if (kette.BesterWert < gemeldet)
+            {
+                gemeldet = kette.BesterWert;
+                melden(Plan(kette.Bester));
+            }
         }
     }
 
@@ -227,9 +229,10 @@ public sealed class Abkuehlsuche : IDisposable
         }
 
         var kette = new Abkuehlkette(new KernPlan(RefPlan.Laden(staffel with { BestehenderSpielplan = neu }, optionen)), gewichte, 0);
-        if (bester is not { } b || kette.BesterWert < b.Wert)
+        lock (sperre)
         {
-            bester = (kette.Bester, kette.BesterWert);
+            vorrat.Aufnehmen(kette.Bester, kette.BesterWert, vonVorn: false);
+            gemeldet = Math.Min(gemeldet, kette.BesterWert);
         }
     }
 

@@ -6,6 +6,7 @@ using System.Diagnostics;
 using AndiGenerator.Domain.Optionen;
 using AndiGenerator.Domain.Stammdaten;
 using AndiGenerator.Engine.Inseln;
+using AndiGenerator.Engine.Kern;
 using AndiGenerator.Engine.Referenz;
 using AndiGenerator.Engine.Turniere;
 
@@ -350,7 +351,8 @@ public sealed class Schwerpunktsuche : IDisposable
             grund.FertigSeit ??= jetzt;
         }
 
-        bool vorlaufVorbei = !grund.LoeserRechnet || (grund.FertigSeit is TimeSpan seit
+        // Dasselbe gilt für die Abkühlsuche, die ohne den Löser weiter feilt.
+        bool vorlaufVorbei = (!grund.LoeserRechnet && !Abkuehlsuche.Passt(optionen)) || (grund.FertigSeit is TimeSpan seit
             && (jetzt - seit >= zeiten.Vorlauf || (jetzt - seit >= zeiten.VorlaufRuhe && jetzt - grund.Verbessert >= zeiten.VorlaufRuhe)));
         bool pflichtBewiesen = vorlaufVorbei && grund.HighsFertig && grund.SchrankeA is int a && grund.Merkmale is { } m && m.Pflicht <= a;
         bool bereit = grund.Plan.Count > 0 && grund.Merkmale is not null

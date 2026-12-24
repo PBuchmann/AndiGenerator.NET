@@ -372,6 +372,10 @@ public sealed class Variantensuche : IDisposable
             laeufe.Add(haupt);
         }
 
+        // Den Feinschliff macht die Abkühlsuche; der Löser rechnet nur Pflicht und Wünsche (Peter, 24.12.2026: Seine Fäden nahmen ihr sonst
+        // die Kerne, und sie kommt viel weiter).
+        bool abkuehlen = nurBasis && Abkuehlsuche.Passt(optionen);
+
         // Phase 1: HiGHS für die Basis und je B-Kriterium „A + Kriterium“, gleichzeitig.
         var szenarien = new List<(Kostenkriterium? K, Stufeneinteilung E, Stufe? Hoch)> { (null, basis, null) };
         bool mitHighs = Stufenschranke.Verfuegbar && Ligaschranke.Unbekannt(staffel, optionen) is not null;
@@ -425,7 +429,8 @@ public sealed class Variantensuche : IDisposable
                         startplan: () => haupt.Stand().Plan,
                         aufhoeren: () => beendet || haupt.Stand().Fertig,
                         laufzeit: Stufenschranke.Laufzeit,
-                        danach: [[.. weiche?.Keys ?? []], [Kostenkriterium.WechselFenster, Kostenkriterium.WechselSerie, Kostenkriterium.Spielverteilung, Kostenkriterium.AbstandHeimAuswaerts]]);
+                        mitStufeC: !abkuehlen,
+                        danach: abkuehlen ? [] : [[.. weiche?.Keys ?? []], [Kostenkriterium.WechselFenster, Kostenkriterium.WechselSerie, Kostenkriterium.Spielverteilung, Kostenkriterium.AbstandHeimAuswaerts]]);
                     Volatile.Write(ref loeserRechnet, false);
                     berichte[0] = b0;
                     rechnungen[0].Fertig(b0);
@@ -617,8 +622,11 @@ public sealed class Variantensuche : IDisposable
                 TimeSpan vorlauf = TimeSpan.FromTicks(Math.Min(zeiten.Vorlauf.Ticks, auftrag.Dauer.Ticks / 3));
                 kette = new Kette(s, optionen, folge, zeiten.Schritt, zeiten.Schrittzeit, vorlauf, auftrag.WeicheGrenzen);
             }
-            else if (auftrag.Ausgleich)
+            else if (auftrag.Ausgleich && !mitAbkuehlen)
             {
+                // Nicht neben der Abkühlsuche: Sie senkt die gewichtete Summe. Die Grenzen je Kriterium verwarfen ihre besseren Pläne,
+                // sobald eines darüber lag (Peter, 24.12.2026: Jeder zweite Lauf blieb bei schlechten Plänen stehen).
+
                 // Ein ausgewogener Plan von allein (Peter, 29.11.2026): erst Pflicht und Wünsche wie eingeteilt, dann der Ausgleich;
                 // von einem gewählten Plan aus (verringern in der Bewertung) gleich, und dann endet der Lauf, sobald nichts mehr zu holen
                 // ist. Beim Rechnen beginnt nach dem Ende eine neue Runde (der Plan wird weiter besser).
@@ -638,7 +646,7 @@ public sealed class Variantensuche : IDisposable
 
             if (Stufenschranke.Verfuegbar)
             {
-                teilneuplanerBauen = e => new Teilneuplaner(optimierer, s, optionen, new Highsbruecke(), e, null, () => vorrang, arbeiter: Math.Max(1, kerne / 2), linienloeser: Stufenschranke.Linienloeser, linien: linien);
+                teilneuplanerBauen = e => new Teilneuplaner(optimierer, s, optionen, new Highsbruecke(), e, null, () => vorrang, arbeiter: Math.Max(1, kerne / (mitAbkuehlen ? 8 : 2)), linienloeser: Stufenschranke.Linienloeser, linien: linien);
                 teilneuplaner = teilneuplanerBauen(auftrag.Einteilung);
             }
 
@@ -854,7 +862,7 @@ public sealed class Variantensuche : IDisposable
         }
 
         /// <summary>Neben der Abkühlsuche rechnen die Inseln nur mit wenigen Kernen (Peter, 24.12.2026: Sie findet viel bessere Pläne).</summary>
-        private int Inselkerne() => mitAbkuehlen ? Math.Max(1, laufKerne / 4) : laufKerne;
+        private int Inselkerne() => mitAbkuehlen ? Math.Max(1, laufKerne / 8) : laufKerne;
 
         /// <summary>Startet die Abkühlsuche mit der jetzigen Einteilung; ihre Pläne gelten wie die des Lösers (Aufruf mit Sperre).</summary>
         private void AbkuehlenStarten()
