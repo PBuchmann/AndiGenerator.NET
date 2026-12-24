@@ -198,16 +198,45 @@ public sealed class UeberTests
         }
 
         Assert.Equal(
-            "Erst die Wünsche der Vereine (Koppeln, gleich viele Heim- und Auswärtsspiele, Mindestabstand (5 Tage), Ausweichtermine), dann der Rest.",
+            "Erst die Wünsche der Vereine (Koppeln, Ausweichtermine), dann Mindestabstand (5 Tage), gleich viele Heim- und Auswärtsspiele und keine langen Serien, dann der Rest.",
             Text("dttb", Schwerpunkt.Wuensche));
         Assert.Equal("Erst Heim-/Auswärtswechsel und Mindestabstand (4 Tage), dann die Wünsche der Vereine.", Text("rttvr", Schwerpunkt.Wechsel));
         Assert.Equal("Erst ein Wochenende zwischen zwei Spielen, dann die Wünsche der Vereine und 2 Spiele pro Woche gleich viel.", Text("httv", Schwerpunkt.WenigeDoppelbelastungen));
 
+        // Koppeln stehen immer vor dem Wechsel (Peter, 24.12.2026).
+        Assert.Equal(
+            "Erst die Koppeln, dann Heim-/Auswärtswechsel und Mindestabstand (4 Tage), dann die übrigen Wünsche der Vereine.",
+            Schwerpunkte.Beschreibung(Schwerpunkt.Wechsel, Verbandsprofil.Einteilung(Verband.Rttvr), Berechnungsoptionen.Standard, koppeln: true));
+
         // Beim TTVWH ist der Abstand selbst ein Wunsch: Er steht in der Aufzählung, nicht noch einmal für sich.
         Assert.Equal(
-            "Erst die Wünsche der Vereine (Koppeln, gleich viele Heim- und Auswärtsspiele, Mindestabstand (5 Tage), Sperrtermine bei Mannschaften mit vielen), dann der Rest.",
+            "Erst die Wünsche der Vereine (Koppeln, Sperrtermine bei Mannschaften mit vielen), dann Mindestabstand (5 Tage), gleich viele Heim- und Auswärtsspiele und keine langen Serien, dann der Rest.",
             Text("ttvwh", Schwerpunkt.Wuensche));
         Assert.Equal("Wünsche der Vereine und Heim-/Auswärtswechsel zählen gleich viel; 2 Spiele pro Woche, wo es nichts kostet.", Text("ttvwh", Schwerpunkt.Ausgewogen));
+    }
+
+    [Fact]
+    public void Koppeln_stehen_in_jedem_Plan_zur_Wahl_vor_dem_Wechsel()
+    {
+        Kostenkriterium[] koppeln = [Kostenkriterium.Heimkoppel, Kostenkriterium.HeimkoppelWennMoeglich, Kostenkriterium.Auswaertskoppel];
+        Kostenkriterium[] wechsel = [Kostenkriterium.WechselFenster, Kostenkriterium.WechselSerie];
+        foreach (Verband v in Verband.Alle)
+        {
+            Stufeneinteilung basis = Verbandsprofil.Einteilung(v);
+            foreach (Schwerpunkt s in new[] { Schwerpunkt.Wuensche, Schwerpunkt.Ausgewogen, Schwerpunkt.Wechsel, Schwerpunkt.WenigeDoppelbelastungen })
+            {
+                Stufeneinteilung e = Schwerpunkte.Einteilung(s, basis, koppeln: true);
+                IReadOnlyDictionary<Kostenkriterium, int> vorgaben = Schwerpunkte.Vorgaben(s, basis, koppeln: true);
+                int Rang(Kostenkriterium k) => (int)e.StufeVon(k) + (e.StufeVon(k) == Stufe.C && !vorgaben.ContainsKey(k) ? 1 : 0);
+
+                Assert.Equal(basis.A, e.A);
+                Assert.True(koppeln.Max(Rang) < wechsel.Min(Rang), $"{v.Kennung} {s}");
+            }
+
+            // Ab dem dritten Spiel in Folge zählt die Serie wie der Abstand und gleich viele Heim- und Auswärtsspiele.
+            IReadOnlyDictionary<Kostenkriterium, int> zuerst = Schwerpunkte.Vorgaben(Schwerpunkt.Wuensche, basis);
+            Assert.Equal([Kostenkriterium.DreiTageAbstand, Kostenkriterium.UngleichHeimAuswaerts, Kostenkriterium.WechselSerie], zuerst.Keys);
+        }
     }
 
     [Fact]

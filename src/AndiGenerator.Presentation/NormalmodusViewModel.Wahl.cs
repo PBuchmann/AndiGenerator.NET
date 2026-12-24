@@ -278,7 +278,7 @@ public sealed partial class NormalmodusViewModel
             return pflicht;
         }
 
-        return pflicht + (m.Wuensche <= b ? " · Wünsche ✓ bestmöglich" : string.Create(CultureInfo.GetCultureInfo("de-DE"), $" · Wünsche: mindestens {b} möglich"));
+        return pflicht + (l.WuenscheVorn <= b ? " · Wünsche ✓ bestmöglich" : string.Create(CultureInfo.GetCultureInfo("de-DE"), $" · Wünsche: mindestens {b} möglich"));
     }
 
     /// <summary>Die Zahl, die die Kurve eines Schwerpunkts zeigt (die, die er vor allem drückt).</summary>
@@ -506,6 +506,8 @@ public sealed partial class NormalmodusViewModel
         }
 
         bool laeuft = wahlsuche is not null;
+        Berechnungsoptionen optionen = wahlSitzung?.Optionen ?? Berechnungsoptionen.Standard;
+        bool koppeln = wahlSitzung is { } sitzung && Schwerpunkte.MitKoppeln(sitzung.Staffel, optionen);
         var liste = new List<Plankachel>();
         var weg = new List<string>();
         foreach (Schwerpunktlauf l in st.Laeufe)
@@ -524,7 +526,7 @@ public sealed partial class NormalmodusViewModel
                 continue;
             }
 
-            liste.Add(Kachel(st, l, wahl, laeuft, Schwerpunkte.Beschreibung(l.Schwerpunkt, basisEinteilung, wahlSitzung?.Optionen ?? Berechnungsoptionen.Standard)));
+            liste.Add(Kachel(st, l, wahl, laeuft, Schwerpunkte.Beschreibung(l.Schwerpunkt, basisEinteilung, optionen, koppeln)));
         }
 
         Kacheln = liste;

@@ -25,4 +25,8 @@ public sealed record Schwerpunktlauf(
     int? SchrankeA,
     int? SchrankeB,
     IReadOnlyList<(TimeSpan Zeit, Planmerkmale Merkmale)> Verlauf,
-    Schwerpunkt? WieBei);
+    Schwerpunkt? WieBei)
+{
+    /// <summary>Holt die offenen Wünsche der Stufe B seiner Einteilung (dafür gilt <see cref="SchrankeB"/>).</summary>
+    public int WuenscheVorn { get; init; }
+}

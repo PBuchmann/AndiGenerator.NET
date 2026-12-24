@@ -44,7 +44,7 @@ public sealed partial class NormalmodusViewModel
             Wechselregel regel = basisEinteilung.Wechsel == Wechselregel.Automatisch ? klasse : basisEinteilung.Wechsel;
             string wie = regel == Wechselregel.Streng
                 ? "streng 1:1 – jedes zweite Heim- oder Auswärtsspiel in Folge zählt, ab drei in Folge auch als lange Serie"
-                : "im Fenster – in fünf Kalenderwochen höchstens ein Termin mehr von einer Art, Serien ab vier Wochen zählen extra; für Klassen mit vielen Koppelterminen";
+                : "im Fenster – in fünf Kalenderwochen höchstens ein Termin mehr von einer Art, drei Spiele derselben Art in Folge zählen auch als lange Serie; für Klassen mit vielen Koppelterminen";
             string vorschlag = klasse == Wechselregel.Streng ? "streng" : "im Fenster";
             string warum = basisEinteilung.Wechsel == Wechselregel.Automatisch
                 ? $"vom Programm gewählt, weil {grund}"

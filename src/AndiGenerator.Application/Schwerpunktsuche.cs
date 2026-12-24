@@ -70,9 +70,10 @@ public sealed class Schwerpunktsuche : IDisposable
         rueckfrage = zeiten.Rueckfrage;
         massstab = Stufeneinteilung.FuerStaffel(staffel);
         mannschaften = staffel.Mannschaften.Count;
+        bool koppeln = Schwerpunkte.MitKoppeln(staffel, optionen);
         foreach (Schwerpunkt s in schwerpunkte)
         {
-            eintraege.Add(new Eintrag(s, Schwerpunkte.Einteilung(s, massstab)) { Vorgaben = Schwerpunkte.Vorgaben(s, massstab, Wechselregeln.Wirksam(staffel)) });
+            eintraege.Add(new Eintrag(s, Schwerpunkte.Einteilung(s, massstab, koppeln)) { Vorgaben = Schwerpunkte.Vorgaben(s, massstab, koppeln) });
         }
 
         // Der Grundplan ist die Kachel „Wünsche der Vereine zuerst“ (oder die erste, wenn es sie nicht gibt).
@@ -127,7 +128,7 @@ public sealed class Schwerpunktsuche : IDisposable
                 e.SchrankeA,
                 e.SchrankeB,
                 [.. e.Verlauf],
-                e.WieBei))];
+                e.WieBei) { WuenscheVorn = e.Merkmale is { } m ? e.Einteilung.B.Sum(k => m.Anzahl.GetValueOrDefault(k)) : 0 })];
             return new Schwerpunktstand(jetzt, rueckfrage, angehalten, fertig, laeufe, auswahl) { GrundplanFertig = schwerpunkteAb is not null };
         }
     }

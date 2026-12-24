@@ -11,6 +11,13 @@ namespace AndiGenerator.Application;
 /// <summary>Einteilung, Name und Beschreibung der <see cref="Schwerpunkt"/>e.</summary>
 public static class Schwerpunkte
 {
+    private static readonly Kostenkriterium[] Koppelkriterien = [Kostenkriterium.Heimkoppel, Kostenkriterium.HeimkoppelWennMoeglich, Kostenkriterium.Auswaertskoppel];
+
+    private static readonly Kostenkriterium[] Wechselkriterien = [Kostenkriterium.WechselFenster, Kostenkriterium.WechselSerie];
+
+    /// <summary>Was in „Wünsche der Vereine zuerst“ gleich gewichtet nach den Wünschen und vor dem Feinschliff kommt.</summary>
+    private static readonly Kostenkriterium[] NachDenWuenschen = [Kostenkriterium.DreiTageAbstand, Kostenkriterium.UngleichHeimAuswaerts, Kostenkriterium.WechselSerie];
+
     /// <summary>
     /// Die Schwerpunkte, die für eine Staffel gerechnet werden. „Keine langen Serien“ nicht mehr (Peter, 16.12.2026: in drei Tests
     /// fiel er jedes Mal weg – der Grundplan hat kaum lange Serien –, und die Kerne fehlten den übrigen).
@@ -26,8 +33,12 @@ public static class Schwerpunkte
     /// <summary>Die Einteilung eines Schwerpunkts, ausgehend von der Einteilung der Staffel.</summary>
     /// <param name="s">Der Schwerpunkt.</param>
     /// <param name="basis">Die Einteilung der Staffel.</param>
+    /// <param name="koppeln">
+    /// Ob es in der Klasse Koppeln gibt, die zählen (<see cref="MitKoppeln"/>): Dann stehen sie in jedem Schwerpunkt vor dem Heim-/Auswärtswechsel
+    /// (Peter, 24.12.2026: „Koppel ist für mich IMMER wichtiger als Heim/Auswärts Wechsel“).
+    /// </param>
     /// <returns>Die vollständige Einteilung.</returns>
-    public static Stufeneinteilung Einteilung(Schwerpunkt s, Stufeneinteilung basis)
+    public static Stufeneinteilung Einteilung(Schwerpunkt s, Stufeneinteilung basis, bool koppeln = false)
     {
         ArgumentNullException.ThrowIfNull(basis);
 
@@ -37,16 +48,19 @@ public static class Schwerpunkte
         // Anfang von C (dort mit einer weichen Grenze 0, siehe Vorgaben).
         // 3-Tage-Abstand und 2 Spiele pro Woche je Plan getrennt und unterschiedlich stark, der 3-Tage-Abstand immer eine Stufe
         // stärker (Peter, 18.12.2026: bisher nur gemeinsam und nur ganz auf 0):
-        //   Wünsche zuerst: 3T nur wenn gratis, 2W Feinschliff · Ausgewogen: 3T wie ein Wunsch, 2W nur wenn gratis ·
-        //   Wechsel: 3T mit dem Wechsel vor den Wünschen, 2W Feinschliff · Keine Spiele kurz hintereinander: 3T vor den Wünschen,
-        //   2W wie ein Wunsch.
-        Kostenkriterium[] wechsel = [Kostenkriterium.WechselFenster, Kostenkriterium.WechselSerie];
+        //   Wünsche zuerst: 3T mit gleich vielen Heim- und Auswärtsspielen und Serien nach den Wünschen, 2W Feinschliff ·
+        //   Ausgewogen: 3T wie ein Wunsch, 2W nur wenn gratis · Wechsel: 3T mit dem Wechsel vor den Wünschen, 2W Feinschliff ·
+        //   Keine Spiele kurz hintereinander: 3T vor den Wünschen, 2W wie ein Wunsch.
+        // Gibt es Koppeln, stehen sie bei „Ausgewogen“ und „Wechsel“ allein in B, der Wechsel folgt als Vorgabe.
+        Kostenkriterium[] offeneKoppeln = [.. Koppelkriterien.Where(k => koppeln && !basis.A.Contains(k))];
         Stufeneinteilung e = s switch
         {
-            Schwerpunkt.WenigeDoppelbelastungen => VorDenWuenschen(basis, [Kostenkriterium.DreiTageAbstand]),
-            Schwerpunkt.Ausgewogen => MitDenWuenschen(basis, [.. wechsel, Kostenkriterium.DreiTageAbstand]),
-            Schwerpunkt.KeineLangenSerien => MitDenWuenschen(basis, [Kostenkriterium.WechselSerie]),
-            Schwerpunkt.Wechsel => VorDenWuenschen(basis, [.. wechsel, Kostenkriterium.DreiTageAbstand]),
+            Schwerpunkt.Wuensche => Nur(basis, [.. basis.B.Union(offeneKoppeln).Except(NachDenWuenschen)]),
+            Schwerpunkt.WenigeDoppelbelastungen => Nur(basis, [Kostenkriterium.DreiTageAbstand]),
+            Schwerpunkt.Ausgewogen or Schwerpunkt.Wechsel when offeneKoppeln.Length > 0 => Nur(basis, offeneKoppeln),
+            Schwerpunkt.Ausgewogen => Nur(basis, [.. basis.B.Union(Wechselkriterien).Union([Kostenkriterium.DreiTageAbstand])]),
+            Schwerpunkt.KeineLangenSerien => Nur(basis, [.. basis.B.Union([Kostenkriterium.WechselSerie])]),
+            Schwerpunkt.Wechsel => Nur(basis, [.. Wechselkriterien, Kostenkriterium.DreiTageAbstand]),
             _ => basis,
         };
         return e.Vervollstaendigt();
@@ -58,26 +72,36 @@ public static class Schwerpunkte
     /// </summary>
     /// <param name="s">Der Schwerpunkt.</param>
     /// <param name="basis">Die Einteilung der Staffel.</param>
-    /// <param name="regel">
-    /// Die Wechselregel der Klasse: Bei der strengen kommen im Schwerpunkt „Wünsche zuerst“ die langen Serien (drei Heim- oder
-    /// Auswärtsspiele in Folge) vor dem übrigen Wechsel (Peter, 23.12.2026).
-    /// </param>
+    /// <param name="koppeln">Wie bei <see cref="Einteilung"/>.</param>
     /// <returns>Je Kriterium die Grenze 0 (leer, wenn keine).</returns>
-    public static IReadOnlyDictionary<Kostenkriterium, int> Vorgaben(Schwerpunkt s, Stufeneinteilung basis, Wechselregel regel = Wechselregel.Fenster)
+    public static IReadOnlyDictionary<Kostenkriterium, int> Vorgaben(Schwerpunkt s, Stufeneinteilung basis, bool koppeln = false)
     {
         ArgumentNullException.ThrowIfNull(basis);
         IEnumerable<Kostenkriterium> wuensche = basis.B;
         IEnumerable<Kostenkriterium> kriterien = s switch
         {
-            Schwerpunkt.Wuensche when regel == Wechselregel.Streng => [Kostenkriterium.DreiTageAbstand, Kostenkriterium.WechselSerie],
-            Schwerpunkt.Wuensche => [Kostenkriterium.DreiTageAbstand],
+            Schwerpunkt.Wuensche => NachDenWuenschen,
+            Schwerpunkt.Ausgewogen when koppeln => [.. wuensche, .. Wechselkriterien, Kostenkriterium.DreiTageAbstand],
             Schwerpunkt.Ausgewogen => [Kostenkriterium.ZweiSpieleProWoche],
+            Schwerpunkt.Wechsel when koppeln => [.. Wechselkriterien, Kostenkriterium.DreiTageAbstand],
             Schwerpunkt.Wechsel => wuensche,
+            Schwerpunkt.WenigeDoppelbelastungen when koppeln => [.. wuensche, .. Koppelkriterien, Kostenkriterium.ZweiSpieleProWoche],
             Schwerpunkt.WenigeDoppelbelastungen => [.. wuensche, Kostenkriterium.ZweiSpieleProWoche],
             _ => [],
         };
-        Stufeneinteilung e = Einteilung(s, basis);
+        Stufeneinteilung e = Einteilung(s, basis, koppeln);
         return kriterien.Where(k => e.StufeVon(k) == Stufe.C && Stufeneinteilung.HatAnzahl(k)).Distinct().ToDictionary(k => k, _ => 0);
+    }
+
+    /// <summary>Ob es in der Klasse Koppeln gibt, die nach den Optionen zählen.</summary>
+    /// <param name="staffel">Die Staffel.</param>
+    /// <param name="optionen">Die Optionen.</param>
+    /// <returns><c>true</c>, wenn eine Mannschaft Koppeltermine oder Auswärtskoppeln hat und sie berücksichtigt werden.</returns>
+    public static bool MitKoppeln(Staffel staffel, Berechnungsoptionen optionen)
+    {
+        ArgumentNullException.ThrowIfNull(staffel);
+        return (Stufeneinteilung.Beruecksichtigt(Kostenkriterium.Auswaertskoppel, optionen) && staffel.Mannschaften.Any(m => m.Auswaertskoppeln.Count > 0))
+            || (Stufeneinteilung.Beruecksichtigt(Kostenkriterium.Heimkoppel, optionen) && staffel.Mannschaften.Any(m => m.Heimspieltermine.Any(h => h.Koppelung != Terminkoppelung.Keine)));
     }
 
     /// <summary>Der Name für die Kachel.</summary>
@@ -100,13 +124,14 @@ public static class Schwerpunkte
     /// <param name="s">Der Schwerpunkt.</param>
     /// <param name="basis">Die Einteilung der Staffel.</param>
     /// <param name="optionen">Die Optionen (Mindestabstand oder Wochenende dazwischen).</param>
+    /// <param name="koppeln">Wie bei <see cref="Einteilung"/>.</param>
     /// <returns>Der Satz.</returns>
-    public static string Beschreibung(Schwerpunkt s, Stufeneinteilung basis, Berechnungsoptionen optionen)
+    public static string Beschreibung(Schwerpunkt s, Stufeneinteilung basis, Berechnungsoptionen optionen, bool koppeln = false)
     {
         ArgumentNullException.ThrowIfNull(basis);
         ArgumentNullException.ThrowIfNull(optionen);
         string abstand = Abstandstext(optionen);
-        string[] teile = [.. basis.B.Where(Stufeneinteilung.HatAnzahl).Select(k => Wunschname(k, basis, abstand)).Where(n => n.Length > 0).Distinct()];
+        string[] teile = [.. Einteilung(Schwerpunkt.Wuensche, basis, koppeln).B.Where(Stufeneinteilung.HatAnzahl).Select(k => Wunschname(k, basis, abstand)).Where(n => n.Length > 0).Distinct()];
         string wuensche = teile.Length == 0 ? "die Wünsche der Vereine" : $"die Wünsche der Vereine ({string.Join(", ", teile)})";
 
         // Zählt der Abstand schon als Wunsch (TTVWH), steht er in der Aufzählung und nicht noch einmal für sich.
@@ -115,7 +140,9 @@ public static class Schwerpunkte
         bool woche = basis.StufeVon(Kostenkriterium.ZweiSpieleProWoche) == Stufe.C;
         return s switch
         {
-            Schwerpunkt.Wuensche => $"Erst {wuensche}{(abstandIstWunsch ? string.Empty : $", dann {abstand}, wo es nichts kostet")}, dann der Rest.",
+            Schwerpunkt.Wuensche => $"Erst {wuensche}, dann {abstand}, gleich viele Heim- und Auswärtsspiele und keine langen Serien, dann der Rest.",
+            Schwerpunkt.Ausgewogen when koppeln => $"Erst die Koppeln, dann zählen die übrigen Wünsche der Vereine, Heim-/Auswärtswechsel und {abstand} gleich viel.",
+            Schwerpunkt.Wechsel when koppeln => $"Erst die Koppeln, dann Heim-/Auswärtswechsel und {abstand}, dann die übrigen Wünsche der Vereine.",
             Schwerpunkt.WenigeDoppelbelastungen => $"Erst {abstand}, dann {uebrige}{(woche ? " und 2 Spiele pro Woche gleich viel" : string.Empty)}.",
             Schwerpunkt.Ausgewogen => $"Wünsche der Vereine{(abstandIstWunsch ? " und Heim-/Auswärtswechsel" : $", Heim-/Auswärtswechsel und {abstand}")} zählen gleich viel{(woche ? "; 2 Spiele pro Woche, wo es nichts kostet" : string.Empty)}.",
             Schwerpunkt.KeineLangenSerien => "Wie „Wünsche der Vereine zuerst“, aber keine langen Heim- oder Auswärtsserien.",
@@ -143,11 +170,7 @@ public static class Schwerpunkte
         _ => Planqualitaet.Name(k),
     };
 
-    /// <summary>Die Kriterien als Wunsch neben den Wünschen der Vereine.</summary>
-    private static Stufeneinteilung MitDenWuenschen(Stufeneinteilung basis, IReadOnlyList<Kostenkriterium> kriterien) =>
-        basis with { B = [.. basis.B, .. kriterien.Where(k => !basis.B.Contains(k))], C = [.. basis.C.Where(k => !kriterien.Contains(k))] };
-
-    /// <summary>Die Kriterien als Wunsch, die Wünsche der Vereine dahinter am Anfang des Feinschliffs.</summary>
-    private static Stufeneinteilung VorDenWuenschen(Stufeneinteilung basis, IReadOnlyList<Kostenkriterium> kriterien) =>
-        basis with { B = [.. kriterien], C = [.. basis.B.Where(k => !kriterien.Contains(k)), .. basis.C.Where(k => !kriterien.Contains(k))] };
+    /// <summary>Genau diese Kriterien in B, die übrigen Wünsche der Vereine dahinter am Anfang des Feinschliffs.</summary>
+    private static Stufeneinteilung Nur(Stufeneinteilung basis, Kostenkriterium[] kriterien) =>
+        basis with { B = kriterien, C = [.. basis.B.Concat(basis.C).Except(kriterien)] };
 }

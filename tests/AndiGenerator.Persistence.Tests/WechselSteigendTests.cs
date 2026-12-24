@@ -61,7 +61,8 @@ public sealed class WechselSteigendTests
         Assert.Equal(steigend - ohneZuschlag, anzahl[(int)Kostenkriterium.WechselSerie]); // ab dem dritten in Folge (Peter, 23.12.2026)
         Staffel imFenster = staffel with { Kriterienstufen = (Stufeneinteilung.Standard with { Wechsel = Wechselregel.Fenster }).Text() };
         (double[] fensterAnzahl, _) = Stufeneinteilung.Anzahlen(Referenzbewertung.Bewerten(imFenster, Berechnungsoptionen.Standard));
-        Assert.Equal(fenster, fensterAnzahl[(int)Kostenkriterium.WechselFenster] + fensterAnzahl[(int)Kostenkriterium.WechselSerie]); // Serien für sich seit 16.12.2026
+        Assert.Equal(fenster, fensterAnzahl[(int)Kostenkriterium.WechselFenster]);
+        Assert.Equal(steigend - ohneZuschlag, fensterAnzahl[(int)Kostenkriterium.WechselSerie]); // bei beiden Regeln ab dem dritten Spiel (Peter, 24.12.2026)
     }
 
     /// <summary>Die Fensterzählung nachgerechnet (ohne Koppeln): je Kalenderwoche der Überschuss über 1 in ihrer Richtung, Fenster fünf Wochen.</summary>
@@ -81,24 +82,6 @@ public sealed class WechselSteigendTests
         Assert.Equal(0, Fenster(Folge("HA", 3)));
         Assert.Equal(1, Fenster(Folge("HH", 28))); // drei Wochen spielfrei dazwischen
         Assert.Equal(0, Fenster(Folge("HH", 35)));
-    }
-
-    /// <summary>
-    /// Der Serienzuschlag (Peter, 15.12.2026): ab der vierten reinen Heim- oder Auswärtswoche in Folge zählt jede ihre Länge minus
-    /// drei – auch wenn so viel Zeit dazwischen liegt, dass kein Fenster die Serie sieht (Winterpause).
-    /// </summary>
-    [Fact]
-    public void Lange_Serien_zaehlen_auch_ueber_spielfreie_Wochen()
-    {
-        static List<(DateOnly, int)> Folge(string art, int abstand) =>
-            [.. art.Select((c, i) => (new DateOnly(2026, 9, 5).AddDays(i * abstand), c == 'H' ? 1 : -1))];
-
-        Assert.Equal(0, Fenster(Folge("HHH", 35)));
-        Assert.Equal(1, Fenster(Folge("HHHH", 35)));
-        Assert.Equal(6, Fenster(Folge("AAAAAA", 35)));
-        Assert.Equal(2, Fenster(Folge("HHHHAAAA", 35)));
-        Assert.Equal(7, Fenster(Folge("HHHH", 7))); // Fenster 0 + 1 + 2 + 3, dazu 1
-        Assert.Equal(0, Fenster(Folge("HHHAHHH", 35)));
     }
 
     [Fact]
@@ -176,16 +159,6 @@ public sealed class WechselSteigendTests
             }
 
             verstoesse += (wochen[w].Heim > 0 ? heimUeber : 0) + (wochen[w].Auswaerts > 0 ? auswaertsUeber : 0);
-        }
-
-        // Serienzuschlag über die Wochen mit Spiel: ab der vierten reinen Woche einer Art in Folge.
-        int heimFolge = 0;
-        int auswaertsFolge = 0;
-        foreach ((_, int heim, int auswaerts) in wochen)
-        {
-            heimFolge = auswaerts > 0 ? 0 : heimFolge + 1;
-            auswaertsFolge = heim > 0 ? 0 : auswaertsFolge + 1;
-            verstoesse += Math.Max(0, heimFolge - 3) + Math.Max(0, auswaertsFolge - 3);
         }
 
         return verstoesse;

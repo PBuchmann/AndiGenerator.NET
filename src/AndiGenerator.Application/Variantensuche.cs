@@ -417,6 +417,16 @@ public sealed class Variantensuche : IDisposable
                 if (i == 0)
                 {
                     Volatile.Write(ref loeserRechnet, true);
+
+                    // Neben der Abkühlsuche senkt der Löser nur noch die Vorgaben, und nur bei Koppeln (Peter, 24.12.2026): Dort kommt sie bei
+                    // festgehaltenen Koppeln kaum heran. Ohne Koppeln schafft sie das selbst, und der Löser nähme ihr nur Rechenzeit.
+                    Kostenkriterium[] vorgaben = [.. weiche?.Keys ?? []];
+                    IReadOnlyList<IReadOnlyList<Kostenkriterium>> danach = [vorgaben, [Kostenkriterium.WechselFenster, Kostenkriterium.WechselSerie, Kostenkriterium.Spielverteilung, Kostenkriterium.AbstandHeimAuswaerts]];
+                    if (abkuehlen)
+                    {
+                        danach = Schwerpunkte.MitKoppeln(staffel, optionen) ? [vorgaben] : [];
+                    }
+
                     Schrankenbericht b0 = Ligaschranke.Berechnen(
                         staffel,
                         optionen,
@@ -433,7 +443,7 @@ public sealed class Variantensuche : IDisposable
                         aufhoeren: () => beendet || haupt.Stand().Fertig,
                         laufzeit: Stufenschranke.Laufzeit,
                         mitStufeC: !abkuehlen,
-                        danach: abkuehlen ? [] : [[.. weiche?.Keys ?? []], [Kostenkriterium.WechselFenster, Kostenkriterium.WechselSerie, Kostenkriterium.Spielverteilung, Kostenkriterium.AbstandHeimAuswaerts]],
+                        danach: danach,
                         zuerst: Zuerst(grenzen));
                     Volatile.Write(ref loeserRechnet, false);
                     berichte[0] = b0;
