@@ -131,7 +131,7 @@ internal sealed class Abkuehlkette
     {
         for (int i = 0; i < gewichte.Raenge.Length; i++)
         {
-            if (gewichte.Raenge[i] < 3)
+            if (gewichte.Raenge[i] != 3)
             {
                 gewicht[i + 1] = (int)Math.Round(gewichte.Gewichte[i] * faktor);
             }

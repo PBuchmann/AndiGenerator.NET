@@ -104,6 +104,7 @@ public sealed partial class Ligaschranke
 
     /// <summary>Gruppen von Kriterien der Stufe C, die ein Löser mit mehreren Fäden nach A und B der Reihe nach senkt, oder <c>null</c>.</summary>
     private IReadOnlyList<IReadOnlyList<Kostenkriterium>>? gruppenDanach;
+    private IReadOnlyCollection<Kostenkriterium>? zuerst;
 
     /// <summary>Für CP-SAT: der strenge Wechsel in der straffen Form (<see cref="StrafferWechsel"/>).</summary>
     private bool straff;
@@ -161,8 +162,9 @@ public sealed partial class Ligaschranke
     /// Nur mit einem Löser mit mehreren Fäden: Gruppen von Kriterien der Stufe C, die er nach A und B der Reihe nach senkt (die
     /// früheren festgehalten), z. B. den Wechsel bei festen Wünschen; <c>null</c> = Ende nach der Summe B.
     /// </param>
+    /// <param name="zuerst">Kriterien der Pflicht, die vor den übrigen so niedrig wie möglich sein sollen, oder <c>null</c>.</param>
     /// <returns>Der Bericht.</returns>
-    public static Schrankenbericht Berechnen(Staffel staffel, Berechnungsoptionen optionen, ISchrankenloeser loeser, TimeSpan zeitJeStufe, Stufeneinteilung? einteilung = null, Action<Schrankenfortschritt>? fortschritt = null, TimeSpan? zeitStufeC = null, Func<bool>? aufhoeren = null, Func<IReadOnlyList<Spiel>?>? startplan = null, Laufzeitregel? laufzeit = null, bool mitVarianten = true, Schrankenvorrat? vorrat = null, bool mitStufeC = true, IReadOnlyList<IReadOnlyList<Kostenkriterium>>? danach = null)
+    public static Schrankenbericht Berechnen(Staffel staffel, Berechnungsoptionen optionen, ISchrankenloeser loeser, TimeSpan zeitJeStufe, Stufeneinteilung? einteilung = null, Action<Schrankenfortschritt>? fortschritt = null, TimeSpan? zeitStufeC = null, Func<bool>? aufhoeren = null, Func<IReadOnlyList<Spiel>?>? startplan = null, Laufzeitregel? laufzeit = null, bool mitVarianten = true, Schrankenvorrat? vorrat = null, bool mitStufeC = true, IReadOnlyList<IReadOnlyList<Kostenkriterium>>? danach = null, IReadOnlyCollection<Kostenkriterium>? zuerst = null)
     {
         ArgumentNullException.ThrowIfNull(staffel);
         ArgumentNullException.ThrowIfNull(optionen);
@@ -176,7 +178,7 @@ public sealed partial class Ligaschranke
             return new Schrankenbericht(0, 0, [], [grund], []);
         }
 
-        return new Ligaschranke(d) { aufhoeren = aufhoeren, startplan = startplan, laufzeit = laufzeit, mitVarianten = mitVarianten, vorrat = vorrat, mitStufeC = mitStufeC, gruppenDanach = danach, straff = loeser.Faeden > 1 }.Rechnen(loeser, zeitJeStufe, zeitStufeC ?? zeitJeStufe, (einteilung ?? Stufeneinteilung.Standard).Vervollstaendigt(), fortschritt ?? (_ => { }));
+        return new Ligaschranke(d) { aufhoeren = aufhoeren, startplan = startplan, laufzeit = laufzeit, mitVarianten = mitVarianten, vorrat = vorrat, mitStufeC = mitStufeC, gruppenDanach = danach, zuerst = zuerst, straff = loeser.Faeden > 1 }.Rechnen(loeser, zeitJeStufe, zeitStufeC ?? zeitJeStufe, (einteilung ?? Stufeneinteilung.Standard).Vervollstaendigt(), fortschritt ?? (_ => { }));
     }
 
     /// <summary>
@@ -548,9 +550,38 @@ public sealed partial class Ligaschranke
         // „A + Kriterium“, die neben Stufe A rechnen.
         List<string> Kettennamen(int n) => n == 0 ? ["A1"] : [.. einzelne.Where(z => z.Stufe[0] == kettenziele[n].Stufe[0]).Select(z => z.Kriterium!.Value.ToString())];
         Task<List<Szenariorechnung>>? szenarien = null;
+
+        // Kriterien der Pflicht, die vor den übrigen kommen (Peter, 24.12.2026: Sperrtermine beim DTTB auf 0): so wenige wie möglich, dann
+        // festhalten. Sonst tauschte die Summe A einen Sperrtermin gegen eine Heimkoppel.
+        void VorabSenken()
+        {
+            List<(int Spalte, double Faktor)> vorab = Zusammenfassen(einzelne.Where(z => z.Stufe[0] == 'A' && zuerst?.Contains(z.Kriterium!.Value) == true).SelectMany(z => z.Ziel));
+            if (vorab.Count == 0 || aufhoeren?.Invoke() == true)
+            {
+                return;
+            }
+
+            const string Schritt = "Stufe A: Sperrtermine zuerst";
+            fortschritt(new Schrankenfortschritt(Schritt, 1, Stufen + 1, beste is null ? null : Plan(beste)));
+            (_, int? gefunden, double[]? werte, _) = Minimieren(modell, vorab, loeser, zeit, beste, aufhoeren, laufzeit is null ? null : Geduldig(laufzeit), Zwischen(Schritt));
+            if (gefunden is not int halten)
+            {
+                return;
+            }
+
+            beste = werte ?? beste;
+            modell.Zeile(vorab, double.NegativeInfinity, halten);
+            festgehalten.Append(CultureInfo.InvariantCulture, $"vorab≤{halten};");
+            festSinn.Append(CultureInfo.InvariantCulture, $"{{{string.Join(",", zuerst!.Order())}}}≤{halten};");
+        }
+
         for (int n = 0; n < Stufen && n < kettenziele.Count; n++)
         {
             (string stufe, string name, List<(int Spalte, double Faktor)> ziel) = kettenziele[n];
+            if (n == 1)
+            {
+                VorabSenken();
+            }
 
             // Startlösung: der bessere aus dem Plan der Generierung und dem Plan der vorigen Stufe. Der Plan der Generierung fehlt,
             // wenn er die festgehaltenen Stufen nicht einhält (etwa noch Spiele ohne Termin hat) – dann begann HiGHS ohne Startlösung

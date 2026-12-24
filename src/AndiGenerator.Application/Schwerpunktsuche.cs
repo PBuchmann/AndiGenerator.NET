@@ -63,7 +63,7 @@ public sealed class Schwerpunktsuche : IDisposable
 
     private Schwerpunktsuche(Staffel staffel, Berechnungsoptionen optionen, Schwerpunktzeiten zeiten, IReadOnlyList<Schwerpunkt> schwerpunkte, Func<ISchrankenloeser>? loeser)
     {
-        this.staffel = staffel;
+        this.staffel = MitSperrterminenZuerst(staffel);
         this.loeser = loeser;
         this.optionen = optionen;
         this.zeiten = zeiten;
@@ -78,7 +78,7 @@ public sealed class Schwerpunktsuche : IDisposable
         // Der Grundplan ist die Kachel „Wünsche der Vereine zuerst“ (oder die erste, wenn es sie nicht gibt).
         Variantenzeiten lang = Variantenzeiten.Standard with { Gesamt = TimeSpan.FromHours(4), Nachlauf = TimeSpan.Zero };
         Eintrag grund = eintraege.FirstOrDefault(e => e.Schwerpunkt == Schwerpunkt.Wuensche) ?? eintraege[0];
-        grund.Suche = Variantensuche.Starten(staffel with { Kriterienstufen = grund.Einteilung.Text() }, optionen, lang, loeser, ausgleich: true, zeiten.Kerne, nurBasis: true, weiche: grund.Vorgaben);
+        grund.Suche = Variantensuche.Starten(this.staffel with { Kriterienstufen = grund.Einteilung.Text() }, optionen, lang, loeser, ausgleich: true, zeiten.Kerne, nurBasis: true, weiche: grund.Vorgaben);
         alle.Add(grund.Suche);
         grund.Zustand = Schwerpunktzustand.Rechnet;
         foreach (Eintrag e in eintraege.Where(e => e != grund))
@@ -192,6 +192,24 @@ public sealed class Schwerpunktsuche : IDisposable
         }
 
         aufwachen.Dispose();
+    }
+
+    /// <summary>
+    /// Stehen die Sperrtermine aller Mannschaften in der Pflicht (DTTB), gilt für sie „höchstens 0“ und sie kommen vor den übrigen
+    /// Pflichten (Peter, 24.12.2026); eine eigene Grenze des Klassenleiters geht vor.
+    /// </summary>
+    private static Staffel MitSperrterminenZuerst(Staffel staffel)
+    {
+        Stufeneinteilung einteilung = Stufeneinteilung.FuerStaffel(staffel);
+        if (einteilung.StufeVon(Kostenkriterium.SperrtermineViele) != Stufe.A || einteilung.StufeVon(Kostenkriterium.Sperrtermine) != Stufe.A)
+        {
+            return staffel;
+        }
+
+        var grenzen = new Dictionary<Kostenkriterium, int>(Kriteriengrenzen.Lesen(staffel.Kriteriengrenzen));
+        grenzen.TryAdd(Kostenkriterium.Sperrtermine, 0);
+        grenzen.TryAdd(Kostenkriterium.SperrtermineViele, 0);
+        return staffel with { Kriteriengrenzen = Kriteriengrenzen.Text(grenzen) };
     }
 
     /// <summary>In welcher Reihenfolge wartende Schwerpunkte starten (sie starten alle gleich nach dem Grundplan).</summary>

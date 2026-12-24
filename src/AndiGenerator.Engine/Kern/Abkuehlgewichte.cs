@@ -16,6 +16,9 @@ internal sealed class Abkuehlgewichte
     /// </summary>
     private const int Vorrang = 20;
 
+    /// <summary>Der Rang vor der Pflicht: Er zählt wie ein nicht erlaubtes Spiel.</summary>
+    private const int VorDerPflicht = 4;
+
     // Zuerst, was billig zu zählen ist und sich bei fast jedem Zug ändert: So fällt ein schlechter Zug früh weg.
     private static readonly Kostenkriterium[] Vorn =
     [
@@ -28,12 +31,13 @@ internal sealed class Abkuehlgewichte
     /// <param name="einteilung">Die Einteilung der Kriterien.</param>
     /// <param name="vorgaben">Kriterien, die nach den Wünschen und vor dem übrigen C kommen.</param>
     /// <param name="optionen">Die Optionen (was nicht berücksichtigt wird, zählt nicht).</param>
-    public Abkuehlgewichte(Stufeneinteilung einteilung, IReadOnlyCollection<Kostenkriterium> vorgaben, Berechnungsoptionen optionen)
+    /// <param name="zuerst">Kriterien, die vor der übrigen Pflicht kommen.</param>
+    public Abkuehlgewichte(Stufeneinteilung einteilung, IReadOnlyCollection<Kostenkriterium> vorgaben, Berechnungsoptionen optionen, IReadOnlyCollection<Kostenkriterium>? zuerst = null)
     {
         Kriterien = [.. Vorn.Concat(Enum.GetValues<Kostenkriterium>().Except(Vorn))
             .Where(k => k != Kostenkriterium.VereinsinterneSpieleAmAnfang && Stufeneinteilung.HatAnzahl(k) && Stufeneinteilung.Beruecksichtigt(k, optionen))];
-        Raenge = [.. Kriterien.Select(k => Rang(k, einteilung, vorgaben))];
-        Gewichte = [.. Kriterien.Select((k, i) => Raenge[i] < 3 ? Vorrang : Stufeneinteilung.Feingewicht(k))];
+        Raenge = [.. Kriterien.Select(k => zuerst?.Contains(k) == true ? VorDerPflicht : Rang(k, einteilung, vorgaben))];
+        Gewichte = [.. Kriterien.Select((k, i) => Raenge[i] switch { VorDerPflicht => 3 * Vorrang, 3 => Stufeneinteilung.Feingewicht(k), _ => Vorrang })];
         if (Stufeneinteilung.Beruecksichtigt(Kostenkriterium.VereinsinterneSpieleAmAnfang, optionen) && optionen.VereinsinterneSpieleAmAnfang != Gewichtung.NichtBeruecksichtigen)
         {
             RangVereinsintern = Rang(Kostenkriterium.VereinsinterneSpieleAmAnfang, einteilung, vorgaben);
@@ -47,7 +51,7 @@ internal sealed class Abkuehlgewichte
     /// <summary>Holt je Kriterium sein Gewicht.</summary>
     public int[] Gewichte { get; }
 
-    /// <summary>Holt je Kriterium seinen Rang: 0 Pflicht, 1 Wünsche, 2 Vorgaben, 3 Feinschliff.</summary>
+    /// <summary>Holt je Kriterium seinen Rang: 0 Pflicht, 1 Wünsche, 2 Vorgaben, 3 Feinschliff, 4 vor der Pflicht.</summary>
     public int[] Raenge { get; }
 
     /// <summary>Holt den Rang der vereinsinternen Spiele am Anfang.</summary>

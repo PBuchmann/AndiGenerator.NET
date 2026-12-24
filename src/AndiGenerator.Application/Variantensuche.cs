@@ -290,6 +290,9 @@ public sealed class Variantensuche : IDisposable
         }
     }
 
+    /// <summary>Kriterien, von denen der Klassenleiter oder der Verband keinen Verstoß will: Sie kommen vor der übrigen Pflicht.</summary>
+    private static Kostenkriterium[] Zuerst(IReadOnlyDictionary<Kostenkriterium, int>? grenzen) => [.. (grenzen ?? new Dictionary<Kostenkriterium, int>()).Where(g => g.Value == 0).Select(g => g.Key)];
+
     private Suchlauf[] Basislaeufe()
     {
         lock (sperre)
@@ -430,7 +433,8 @@ public sealed class Variantensuche : IDisposable
                         aufhoeren: () => beendet || haupt.Stand().Fertig,
                         laufzeit: Stufenschranke.Laufzeit,
                         mitStufeC: !abkuehlen,
-                        danach: abkuehlen ? [] : [[.. weiche?.Keys ?? []], [Kostenkriterium.WechselFenster, Kostenkriterium.WechselSerie, Kostenkriterium.Spielverteilung, Kostenkriterium.AbstandHeimAuswaerts]]);
+                        danach: abkuehlen ? [] : [[.. weiche?.Keys ?? []], [Kostenkriterium.WechselFenster, Kostenkriterium.WechselSerie, Kostenkriterium.Spielverteilung, Kostenkriterium.AbstandHeimAuswaerts]],
+                        zuerst: Zuerst(grenzen));
                     Volatile.Write(ref loeserRechnet, false);
                     berichte[0] = b0;
                     rechnungen[0].Fertig(b0);
@@ -880,7 +884,8 @@ public sealed class Variantensuche : IDisposable
                 abkuehleinteilung,
                 auftrag.WeicheGrenzen?.Keys ?? [],
                 laufKerne,
-                plan => optimierer.PlanEinspielen(plan, "Abkühlen"))
+                plan => optimierer.PlanEinspielen(plan, "Abkühlen"),
+                Zuerst(auftrag.Grenzen))
             {
                 Pausiert = optimierer.Pausiert,
             };

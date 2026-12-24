@@ -55,7 +55,8 @@ public sealed class Abkuehlsuche : IDisposable
     /// <param name="vorgaben">Kriterien, die nach den Wünschen und vor dem übrigen C kommen.</param>
     /// <param name="kerne">So viele Fäden.</param>
     /// <param name="melden">Bekommt jeden besseren Plan (auf einem Faden der Suche).</param>
-    public Abkuehlsuche(Staffel staffel, Berechnungsoptionen optionen, Stufeneinteilung einteilung, IEnumerable<Kostenkriterium> vorgaben, int kerne, Action<IReadOnlyList<Spiel>> melden)
+    /// <param name="zuerst">Kriterien, die vor der übrigen Pflicht kommen, oder <c>null</c>.</param>
+    public Abkuehlsuche(Staffel staffel, Berechnungsoptionen optionen, Stufeneinteilung einteilung, IEnumerable<Kostenkriterium> vorgaben, int kerne, Action<IReadOnlyList<Spiel>> melden, IReadOnlyCollection<Kostenkriterium>? zuerst = null)
     {
         ArgumentNullException.ThrowIfNull(staffel);
         ArgumentNullException.ThrowIfNull(optionen);
@@ -64,7 +65,7 @@ public sealed class Abkuehlsuche : IDisposable
         this.optionen = optionen;
         this.melden = melden;
         this.kerne = Math.Max(1, kerne);
-        gewichte = new Abkuehlgewichte(einteilung.Vervollstaendigt(), [.. vorgaben], optionen);
+        gewichte = new Abkuehlgewichte(einteilung.Vervollstaendigt(), [.. vorgaben], optionen, zuerst);
         RefPlan vorlage = RefPlan.Laden(staffel with { BestehenderSpielplan = [] }, optionen);
         definition = new KernDefinition(vorlage);
         var zufall = new Random();
