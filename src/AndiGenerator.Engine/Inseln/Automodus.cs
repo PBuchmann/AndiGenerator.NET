@@ -833,23 +833,6 @@ internal sealed class Automodus
 
     private static bool Anhebbar(Gewichtung g) => g is not Gewichtung.NichtBeruecksichtigen and < Gewichtung.ExtremHoch;
 
-    /// <summary>Verstöße über den Grenzen einer Liste (−1 = keine Grenze; 0 ohne Liste); die mit Vorrang wiegen mehr als alle übrigen.</summary>
-    private static int Ueberschreitung(double[] anzahl, int[]? liste, HashSet<int>? vorrang = null)
-    {
-        int ueber = 0;
-        for (int k = 0; k < (liste?.Length ?? 0); k++)
-        {
-            if (liste![k] >= 0 && anzahl[k] > liste[k])
-            {
-                // Weiche Grenzen (mit Vorrang) wiegen wie in der Summe der Stufe C, feste zählen jeden Verstoß.
-                double darueber = anzahl[k] - liste[k];
-                ueber += (int)Math.Ceiling(vorrang is null ? darueber : Stufeneinteilung.ImVergleich(Stufe.C, (Kostenkriterium)k, darueber)) * (vorrang?.Contains(k) == true ? Vorranggewicht : 1);
-            }
-        }
-
-        return ueber;
-    }
-
     /// <summary>
     /// Rang der wichtigsten Änderung zwischen zwei Einteilungen: 0 = in Stufe A, 1 = in Stufe B, 2 + i = beim i-ten
     /// C-Kriterium (Stelle oder Stufe eines Kriteriums anders).
@@ -1432,6 +1415,23 @@ internal sealed class Automodus
     private int Ueberschreitung(double[] anzahl)
     {
         return Ueberschreitung(anzahl, obergrenze) + Ueberschreitung(anzahl, grenzen);
+    }
+
+    /// <summary>Verstöße über den Grenzen einer Liste (−1 = keine Grenze; 0 ohne Liste); die mit Vorrang wiegen mehr als alle übrigen.</summary>
+    private int Ueberschreitung(double[] anzahl, int[]? liste, HashSet<int>? vorrang = null)
+    {
+        int ueber = 0;
+        for (int k = 0; k < (liste?.Length ?? 0); k++)
+        {
+            if (liste![k] >= 0 && anzahl[k] > liste[k])
+            {
+                // Weiche Grenzen (mit Vorrang) wiegen wie in der Summe der Stufe C, feste zählen jeden Verstoß.
+                double darueber = anzahl[k] - liste[k];
+                ueber += (int)Math.Ceiling(vorrang is null ? darueber : Stufeneinteilung.ImVergleich(Stufe.C, (Kostenkriterium)k, darueber)) * (vorrang?.Contains(k) == true ? Vorranggewicht * einteilung.Vorgabengewicht((Kostenkriterium)k) : 1);
+            }
+        }
+
+        return ueber;
     }
 
     /// <summary>Stelle der Verstöße einer Mannschaft für ein Kriterium in <see cref="Auswertung.Mannschaft"/>.</summary>

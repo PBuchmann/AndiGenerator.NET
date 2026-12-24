@@ -37,7 +37,17 @@ internal sealed class Abkuehlgewichte
         Kriterien = [.. Vorn.Concat(Enum.GetValues<Kostenkriterium>().Except(Vorn))
             .Where(k => k != Kostenkriterium.VereinsinterneSpieleAmAnfang && Stufeneinteilung.HatAnzahl(k) && Stufeneinteilung.Beruecksichtigt(k, optionen))];
         Raenge = [.. Kriterien.Select(k => zuerst?.Contains(k) == true ? VorDerPflicht : Rang(k, einteilung, vorgaben))];
-        Gewichte = [.. Kriterien.Select((k, i) => Raenge[i] switch { VorDerPflicht => 3 * Vorrang, 3 => Stufeneinteilung.Feingewicht(k), _ => Vorrang })];
+        Vorgabengewichte = [.. Kriterien.Select((k, i) => Raenge[i] == 2 ? einteilung.Vorgabengewicht(k) : 1)];
+
+        // Steht eine Vorgabe vor den übrigen, wiegt sie unterwegs doppelt so viel wie sonst und die übrigen entsprechend weniger.
+        int hoechstes = Vorgabengewichte.Max();
+        Gewichte = [.. Kriterien.Select((k, i) => Raenge[i] switch
+        {
+            VorDerPflicht => 3 * Vorrang,
+            3 => Stufeneinteilung.Feingewicht(k),
+            2 when hoechstes > 1 => 2 * Vorrang * Vorgabengewichte[i] / hoechstes,
+            _ => Vorrang,
+        })];
         if (Stufeneinteilung.Beruecksichtigt(Kostenkriterium.VereinsinterneSpieleAmAnfang, optionen) && optionen.VereinsinterneSpieleAmAnfang != Gewichtung.NichtBeruecksichtigen)
         {
             RangVereinsintern = Rang(Kostenkriterium.VereinsinterneSpieleAmAnfang, einteilung, vorgaben);
@@ -50,6 +60,9 @@ internal sealed class Abkuehlgewichte
 
     /// <summary>Holt je Kriterium sein Gewicht.</summary>
     public int[] Gewichte { get; }
+
+    /// <summary>Holt je Kriterium, wie viel ein Verstoß unter den Vorgaben zählt (<see cref="Stufeneinteilung.Vorgabengewicht"/>), sonst 1.</summary>
+    public int[] Vorgabengewichte { get; }
 
     /// <summary>Holt je Kriterium seinen Rang: 0 Pflicht, 1 Wünsche, 2 Vorgaben, 3 Feinschliff, 4 vor der Pflicht.</summary>
     public int[] Raenge { get; }

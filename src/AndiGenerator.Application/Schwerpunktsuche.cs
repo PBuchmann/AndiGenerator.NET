@@ -333,7 +333,7 @@ public sealed class Schwerpunktsuche : IDisposable
         {
             // Die Kriterien mit weicher Grenze 0 zählen nach B und vor dem übrigen C (wie im Automodus).
             double[] anzahl = Stufeneinteilung.Anzahlen(b).Anzahl;
-            Stufenwert wert = e.Einteilung.Zaehlen(b) with { Weich = (int)Math.Round(e.Vorgaben.Keys.Sum(k => anzahl[(int)k])) };
+            Stufenwert wert = e.Einteilung.Zaehlen(b) with { Weich = (int)Math.Round(e.Vorgaben.Keys.Sum(k => anzahl[(int)k] * e.Einteilung.Vorgabengewicht(k))) };
             bool besser = e.Wert is not { } alt || (wert.Harte, wert.A, wert.B, wert.Weich, wert.CAnzahl).CompareTo((alt.Harte, alt.A, alt.B, alt.Weich, alt.CAnzahl)) < 0;
             e.StartWert ??= wert;
             e.Bewegt |= (wert.Harte, wert.A, wert.B, wert.Weich).CompareTo((e.StartWert.Value.Harte, e.StartWert.Value.A, e.StartWert.Value.B, e.StartWert.Value.Weich)) < 0;

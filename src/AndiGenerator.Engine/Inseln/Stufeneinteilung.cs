@@ -68,6 +68,9 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
     /// </summary>
     public Wechselregel Wechsel { get; init; }
 
+    /// <summary>Gets, was bei Mindestabstand gegen lange Serien vorgeht; gespeichert als <c>V:Serien</c> bzw. <c>V:Abstand</c> am Ende des Texts.</summary>
+    public Vorgabenvorrang Vorrang { get; init; }
+
     /// <summary>
     /// Die Einteilung einer Staffel: die gespeicherte, sonst der <see cref="Standard"/>. Der Heim/Auswärts-Wechsel steht nach beiden
     /// Wechselregeln vorn in C (Peter, 14.12.2026: als Wunsch in B tauschte die Suche Sperrtermine gegen Wechsel).
@@ -89,12 +92,23 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
     {
         var listen = new List<Kostenkriterium>[] { [], [], [] };
         Wechselregel wechsel = Wechselregel.Automatisch;
+        Vorgabenvorrang vorrang = Vorgabenvorrang.Gleich;
         foreach (string teil in text.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             string[] paar = teil.Split(':', 2);
             if (paar.Length == 2 && paar[0].Trim().Equals("W", StringComparison.OrdinalIgnoreCase))
             {
                 if (!Enum.TryParse(paar[1].Trim(), true, out wechsel) || !Enum.IsDefined(wechsel))
+                {
+                    return null;
+                }
+
+                continue;
+            }
+
+            if (paar.Length == 2 && paar[0].Trim().Equals("V", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!Enum.TryParse(paar[1].Trim(), true, out vorrang) || !Enum.IsDefined(vorrang))
                 {
                     return null;
                 }
@@ -149,7 +163,7 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
             listen[w].Insert(listen[w].IndexOf(Kostenkriterium.WechselFenster) + 1, Kostenkriterium.WechselSerie);
         }
 
-        return new Stufeneinteilung(listen[0], listen[1], listen[2]) { Wechsel = wechsel }.Vervollstaendigt();
+        return new Stufeneinteilung(listen[0], listen[1], listen[2]) { Wechsel = wechsel, Vorrang = vorrang }.Vervollstaendigt();
     }
 
     /// <summary>Liest den Namen eines Kriteriums, auch einen umbenannten (die „Serie über 3“ als <c>LangeSerie</c>).</summary>
@@ -294,7 +308,8 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
     /// <summary>Text zum Speichern, z. B. <c>A:Hallenbelegung,ParalleleSpiele;B:Sperrtermine;C:…</c>; mit <see cref="Lesen"/> lesbar.</summary>
     /// <returns>Der Text.</returns>
     public string Text() =>
-        $"A:{string.Join(',', A)};B:{string.Join(',', B)};C:{string.Join(',', Vervollstaendigt().C)}" + (Wechsel == Wechselregel.Automatisch ? string.Empty : $";W:{Wechsel}");
+        $"A:{string.Join(',', A)};B:{string.Join(',', B)};C:{string.Join(',', Vervollstaendigt().C)}" + (Wechsel == Wechselregel.Automatisch ? string.Empty : $";W:{Wechsel}")
+        + (Vorrang == Vorgabenvorrang.Gleich ? string.Empty : $";V:{Vorrang}");
 
     /// <summary>Stufe eines Kriteriums.</summary>
     /// <param name="k">Das Kriterium.</param>
@@ -352,6 +367,18 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
         liste.Insert(davor ? index : index + 1, k);
         return Neu(listen[0], listen[1], listen[2]);
     }
+
+    /// <summary>
+    /// Wie viel ein Verstoß bei einer Vorgabe (nach den Wünschen, vor dem Feinschliff) wiegt: sonst 1, was nach <see cref="Vorrang"/>
+    /// vorgeht, so viel wie fünf der übrigen.
+    /// </summary>
+    /// <param name="k">Das Kriterium.</param>
+    /// <returns>Das Gewicht.</returns>
+    public int Vorgabengewicht(Kostenkriterium k) => (Vorrang, k) switch
+    {
+        (Vorgabenvorrang.Serien, Kostenkriterium.WechselSerie) or (Vorgabenvorrang.Abstand, Kostenkriterium.DreiTageAbstand) => 5,
+        _ => 1,
+    };
 
     /// <summary>Position eines Kriteriums innerhalb seiner Stufe (0 = wichtigstes).</summary>
     /// <param name="k">Das Kriterium.</param>

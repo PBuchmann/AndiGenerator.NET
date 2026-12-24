@@ -48,6 +48,11 @@ try
         return SchwerpunkteBefehl.Ausfuehren(args[1..]);
     }
 
+    if (args.Length >= 1 && args[0] == "vergleich")
+    {
+        return VergleichBefehl.Ausfuehren(args[1..]);
+    }
+
     if (args.Length >= 1 && args[0] == "ablauf")
     {
         return AblaufBefehl.Ausfuehren(args[1..]);
@@ -84,4 +89,5 @@ Console.WriteLine("        andigen einfachreihe <Ordner oder Dateien> [Optionen]
 Console.WriteLine("        andigen varianten <Ordner oder Dateien> [Optionen]   (misst die B-Varianten im Automodus; Hilfe: andigen varianten)");
 Console.WriteLine("        andigen ablauf <Dateien> [Optionen]   (vergleicht 3-Tage-Abstand/2 Spiele pro Woche im normalen Modus; Hilfe: andigen ablauf)");
 Console.WriteLine("        andigen schwerpunkte <Dateien> [Optionen]   (Pläne zur Wahl wie im normalen Modus; Hilfe: andigen schwerpunkte)");
+Console.WriteLine("        andigen vergleich <Dateien> [Optionen]   (Mindestabstand gegen lange Serien; Hilfe: andigen vergleich)");
 return 1;

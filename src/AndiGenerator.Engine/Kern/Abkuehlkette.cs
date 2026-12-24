@@ -554,7 +554,7 @@ internal sealed class Abkuehlkette
         for (int zeile = koppeln ? 0 : 1; zeile < zeilen; zeile++)
         {
             int rang = zeile == 0 ? 4 : gewichte.Raenge[zeile - 1];
-            int faktor = rang == 3 ? Gewicht(zeile) : 1;
+            int faktor = Rangfaktor(zeile);
             foreach (int t in Betroffene(zeile))
             {
                 int platz = (zeile * d.N) + t;
@@ -573,6 +573,17 @@ internal sealed class Abkuehlkette
         Wert = wert;
         BestenPruefen();
         return true;
+    }
+
+    /// <summary>Wie viel ein Verstoß dieser Zeile in seinem Rang zählt.</summary>
+    private int Rangfaktor(int zeile)
+    {
+        if (zeile == 0)
+        {
+            return 1;
+        }
+
+        return gewichte.Raenge[zeile - 1] == 3 ? Gewicht(zeile) : gewichte.Vorgabengewichte[zeile - 1];
     }
 
     private void BestenPruefen()
@@ -602,7 +613,7 @@ internal sealed class Abkuehlkette
                 int anzahl = Zaehlen(zeile, t);
                 werte[(zeile * d.N) + t] = anzahl;
                 Wert += anzahl * Gewicht(zeile);
-                raenge[rang] += anzahl * (rang == 3 ? Gewicht(zeile) : 1);
+                raenge[rang] += anzahl * Rangfaktor(zeile);
             }
         }
     }

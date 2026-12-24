@@ -5,6 +5,7 @@
 using AndiGenerator.Domain.Optionen;
 using AndiGenerator.Domain.Stammdaten;
 using AndiGenerator.Engine.Inseln;
+using AndiGenerator.Engine.Kern;
 using AndiGenerator.Engine.Referenz;
 using AndiGenerator.Persistence.ClickTt;
 using AndiGenerator.Persistence.Plandaten;
@@ -121,6 +122,24 @@ public sealed class WechselSteigendTests
         // Gewählt schlägt die Klasse.
         Wechselregel andere = regel == Wechselregel.Streng ? Wechselregel.Fenster : Wechselregel.Streng;
         Assert.Equal(andere, Wechselregeln.Wirksam(staffel with { Kriterienstufen = (e with { Wechsel = andere }).Text() }));
+    }
+
+    [Fact]
+    public void Der_Vorrang_der_Vorgaben_wird_gespeichert_und_wiegt_mehr()
+    {
+        Assert.DoesNotContain("V:", Stufeneinteilung.Standard.Text(), StringComparison.Ordinal);
+        Stufeneinteilung gelesen = Stufeneinteilung.AusText((Stufeneinteilung.Standard with { Vorrang = Vorgabenvorrang.Serien }).Text());
+
+        Assert.Equal(Vorgabenvorrang.Serien, gelesen.Vorrang);
+        Assert.Equal(5, gelesen.Vorgabengewicht(Kostenkriterium.WechselSerie));
+        Assert.Equal(1, gelesen.Vorgabengewicht(Kostenkriterium.DreiTageAbstand));
+        Assert.Null(Stufeneinteilung.Lesen("A:Hallenbelegung;V:Unsinn"));
+
+        // In der Abkühlsuche zählt nur eine Vorgabe so, kein gewöhnliches Kriterium des Feinschliffs.
+        var gewichte = new Abkuehlgewichte(gelesen, [Kostenkriterium.WechselSerie, Kostenkriterium.DreiTageAbstand], Berechnungsoptionen.Standard);
+        Assert.Equal(5, gewichte.Vorgabengewichte[Array.IndexOf(gewichte.Kriterien, Kostenkriterium.WechselSerie)]);
+        Assert.Equal(1, gewichte.Vorgabengewichte[Array.IndexOf(gewichte.Kriterien, Kostenkriterium.WechselFenster)]);
+        Assert.All(new Abkuehlgewichte(gelesen, [], Berechnungsoptionen.Standard).Vorgabengewichte, g => Assert.Equal(1, g));
     }
 
     [Fact]

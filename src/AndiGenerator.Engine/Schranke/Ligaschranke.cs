@@ -1033,11 +1033,11 @@ public sealed partial class Ligaschranke
             IReadOnlyList<Kostenkriterium> gruppe = gruppenDanach[nummer];
             if (!feinziele.TryGetValue(nummer, out List<(int Spalte, double Faktor)>? ziel))
             {
-                // Gewichtet wie in der Summe der Stufe; bei einem Kriterium allein zählt jeder Verstoß einfach.
+                // Gewichtet wie in der Summe der Stufe; bei den Vorgaben zählt nur, was dort vorgeht, mehr.
                 bool mehrere = gruppe.Contains(Kostenkriterium.Spielverteilung);
                 ziel = Zusammenfassen(gruppe
                     .Where(k => einteilung.StufeVon(k) == Stufe.C && Stufeneinteilung.HatAnzahl(k))
-                    .SelectMany(k => (Ziel(k, naeherung: true) ?? []).Select(e => (e.Spalte, mehrere ? e.Faktor * Stufeneinteilung.Feingewicht(k) : e.Faktor))));
+                    .SelectMany(k => (Ziel(k, naeherung: true) ?? []).Select(e => (e.Spalte, e.Faktor * (mehrere ? Stufeneinteilung.Feingewicht(k) : einteilung.Vorgabengewicht(k))))));
                 feinziele[nummer] = ziel;
             }
 
