@@ -627,7 +627,7 @@ Im Fenster: Jedes Heimspiel zählt +1, jedes Auswärtsspiel −1; ein Doppelspie
 
 Bei beiden Regeln zählt das eigene Kriterium **Lange Heim-/Auswärtsserien** ab dem dritten Heim- oder Auswärtsspiel in Folge zusätzlich: drei in Folge 1, vier 3, fünf 6. Spielfreie Wochen und die Winterpause unterbrechen die Serie nicht, gekoppelte Spiele zählen als eines.
 
-**Koppeln gehen immer vor.** Hat eine Klasse Heim- oder Auswärtskoppeln, senken die Pläne zur Wahl zuerst die Zahl der offenen Koppeln und halten sie fest; erst danach kommt der Wechsel. Beim Plan „Wünsche der Vereine zuerst“ folgen auf die Wünsche gleich gewichtet der Mindestabstand, gleich viele Heim- und Auswärtsspiele und lange Serien, dann der übrige Feinschliff.
+**Koppeln gehen immer vor.** Hat eine Klasse Heim- oder Auswärtskoppeln, senken die Pläne zur Wahl zuerst die Zahl der offenen Koppeln und halten sie fest; erst danach kommt der Wechsel. Beim Plan „Wünsche der Vereine zuerst“ folgen auf die Wünsche gleich gewichtet der Mindestabstand und lange Serien, dann der übrige Feinschliff. Gleich viele Heim- und Auswärtsspiele zählen so viel wie die Koppeln, wenn sie für den Verband ein Wunsch sind, sonst so viel wie Mindestabstand und Serien.
 
 **Abstand H/A** – Die Rückrunde soll die Gegner in ähnlicher Reihenfolge bringen wie die Vorrunde: Wer das letzte Vorrundenspiel gegen B hat, soll die Rückrunde nicht wieder mit B beginnen. Siehe Diagramm *Abstand Hin-/Rückspiel*.
 

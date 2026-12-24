@@ -198,7 +198,7 @@ public sealed class UeberTests
         }
 
         Assert.Equal(
-            "Erst die Wünsche der Vereine (Koppeln, Ausweichtermine), dann Mindestabstand (5 Tage), gleich viele Heim- und Auswärtsspiele und keine langen Serien, dann der Rest.",
+            "Erst die Wünsche der Vereine (Koppeln, gleich viele Heim- und Auswärtsspiele, Ausweichtermine), dann Mindestabstand (5 Tage) und keine langen Serien, dann der Rest.",
             Text("dttb", Schwerpunkt.Wuensche));
         Assert.Equal("Erst Heim-/Auswärtswechsel und Mindestabstand (4 Tage), dann die Wünsche der Vereine.", Text("rttvr", Schwerpunkt.Wechsel));
         Assert.Equal("Erst ein Wochenende zwischen zwei Spielen, dann die Wünsche der Vereine und 2 Spiele pro Woche gleich viel.", Text("httv", Schwerpunkt.WenigeDoppelbelastungen));
@@ -210,7 +210,7 @@ public sealed class UeberTests
 
         // Beim TTVWH ist der Abstand selbst ein Wunsch: Er steht in der Aufzählung, nicht noch einmal für sich.
         Assert.Equal(
-            "Erst die Wünsche der Vereine (Koppeln, Sperrtermine bei Mannschaften mit vielen), dann Mindestabstand (5 Tage), gleich viele Heim- und Auswärtsspiele und keine langen Serien, dann der Rest.",
+            "Erst die Wünsche der Vereine (Koppeln, gleich viele Heim- und Auswärtsspiele, Sperrtermine bei Mannschaften mit vielen), dann Mindestabstand (5 Tage) und keine langen Serien, dann der Rest.",
             Text("ttvwh", Schwerpunkt.Wuensche));
         Assert.Equal("Wünsche der Vereine und Heim-/Auswärtswechsel zählen gleich viel; 2 Spiele pro Woche, wo es nichts kostet.", Text("ttvwh", Schwerpunkt.Ausgewogen));
     }
@@ -233,9 +233,12 @@ public sealed class UeberTests
                 Assert.True(koppeln.Max(Rang) < wechsel.Min(Rang), $"{v.Kennung} {s}");
             }
 
-            // Ab dem dritten Spiel in Folge zählt die Serie wie der Abstand und gleich viele Heim- und Auswärtsspiele.
-            IReadOnlyDictionary<Kostenkriterium, int> zuerst = Schwerpunkte.Vorgaben(Schwerpunkt.Wuensche, basis);
-            Assert.Equal([Kostenkriterium.DreiTageAbstand, Kostenkriterium.UngleichHeimAuswaerts, Kostenkriterium.WechselSerie], zuerst.Keys);
+            // Gleich viele Heim- und Auswärtsspiele bleiben ein Wunsch, wo sie einer sind; Abstand und Serien folgen gleich gewichtet.
+            Stufeneinteilung wuensche = Schwerpunkte.Einteilung(Schwerpunkt.Wuensche, basis, koppeln: true);
+            Assert.Equal(basis.StufeVon(Kostenkriterium.UngleichHeimAuswaerts), wuensche.StufeVon(Kostenkriterium.UngleichHeimAuswaerts));
+            IReadOnlyDictionary<Kostenkriterium, int> danach = Schwerpunkte.Vorgaben(Schwerpunkt.Wuensche, basis, koppeln: true);
+            Assert.Contains(Kostenkriterium.DreiTageAbstand, danach.Keys);
+            Assert.Contains(Kostenkriterium.WechselSerie, danach.Keys);
         }
     }
 
