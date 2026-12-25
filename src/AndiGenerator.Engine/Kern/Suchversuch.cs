@@ -20,11 +20,14 @@ public static class Suchversuch
     /// <summary>Gets, ob Mindestabstand und Serien unterwegs auch dann wenig wiegen, wenn der Löser den besten Plan fand.</summary>
     public static bool Locker => an.Contains("locker");
 
-    /// <summary>Gets, ob der Löser bei Koppeln auch den übrigen Feinschliff senkt.</summary>
+    /// <summary>Gets, ob der Löser bei Koppeln mehrere Pläne nebeneinander verbessert und andere Kombinationen offener Wünsche sucht.</summary>
     public static bool Loeser => an.Contains("loeser");
 
     /// <summary>Gets, ob die Verstöße gleichmäßig auf die Mannschaften verteilt werden sollen.</summary>
     public static bool Gerecht => an.Contains("gerecht");
+
+    /// <summary>Gets or sets, wer mitliest, was die Suche ausprobiert (für <c>andigen vergleich</c>), oder <c>null</c>.</summary>
+    public static Action<string>? Protokoll { get; set; }
 
     /// <summary>Wählt die Teile.</summary>
     /// <param name="text"><c>alles</c>, <c>alt</c> oder Teile mit Pluszeichen, z. B. <c>zuege+locker</c>.</param>

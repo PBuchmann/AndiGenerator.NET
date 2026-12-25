@@ -24,7 +24,7 @@ internal static class VergleichBefehl
           --verband KENNUNG   Profil: rttvr, bttv, battv, dttb, httv oder ttvwh (Standard dttb)
           --vorrang LISTE     Varianten mit Komma: gleich, serien, abstand (Standard gleich)
           --suche LISTE       Suche mit Komma: alt, alles oder Teile mit Pluszeichen: zuege, locker, loeser, gerecht (Standard alt,alles)
-          --minuten N         Rechenzeit je Lauf höchstens (Standard 6)
+          --minuten N         Rechenzeit je Lauf höchstens (Standard 8)
           --wiederholungen N  Läufe je Variante (Standard 2)
           --ziel ORDNER       Ausgabe (Standard: Unterordner „vergleich“ neben der ersten Datei)
           --ausgabe DATEI     Bildschirmausgabe zusätzlich in diese Datei schreiben
@@ -84,6 +84,7 @@ internal static class VergleichBefehl
             Console.SetOut(new DoppelSchreiber(konsole, ausgabe));
         }
 
+        Suchversuch.Protokoll = zeile => Console.WriteLine($"      {zeile}");
         try
         {
             using var wach = Energiesparen.Verhindern();
@@ -123,7 +124,7 @@ internal static class VergleichBefehl
 
     private static string DateiRechnen(string datei, Verband verband, List<Vorgabenvorrang> varianten, string[] suchen, Dictionary<string, string> werte, string ziel)
     {
-        var dauer = TimeSpan.FromMinutes(double.Parse(werte.GetValueOrDefault("--minuten", "6"), CultureInfo.InvariantCulture));
+        var dauer = TimeSpan.FromMinutes(double.Parse(werte.GetValueOrDefault("--minuten", "8"), CultureInfo.InvariantCulture));
         int wiederholungen = int.Parse(werte.GetValueOrDefault("--wiederholungen", "2"), CultureInfo.InvariantCulture);
         string basis = Directory.CreateTempSubdirectory("andigen-vergleich").FullName;
         try
