@@ -657,7 +657,7 @@ internal sealed partial class RefMannschaft
                     string grund = $"Weniger als {mindestabstand} Tage Abstand";
                     if (wochenende)
                     {
-                        grund = "Kein Wochenende dazwischen";
+                        grund = "Zwei Spiele in derselben Woche";
                     }
                     else if (mindestabstand == Berechnungsoptionen.StandardMindestabstand)
                     {
@@ -767,7 +767,12 @@ internal sealed partial class RefMannschaft
 
         foreach ((int tag, RefVereinswunsch wunsch) in VereinswunschVerstoesse(plan))
         {
-            string text = wunsch.Art == Vereinswunsch.Zusammen ? "Kein Heimspiel zusammen mit " : "Heimspiel am selben Tag wie ";
+            string text = wunsch switch
+            {
+                { Art: Vereinswunsch.Zusammen } => "Kein Heimspiel zusammen mit ",
+                { Partner: null } => "Heimspiel am selben Tag wie ",
+                _ => "Spiel am selben Tag wie ",
+            };
             kosten.Werte[(int)art].Anzahl++;
             kosten.Fund(art, tag, tag, text + wunsch.Name);
             if (meldungen)

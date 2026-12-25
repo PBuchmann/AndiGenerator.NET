@@ -33,6 +33,9 @@ public sealed partial class Ligaschranke
     /// <summary>Höchstens so oft geht ein besserer Plan mitten in einem Schritt hinaus.</summary>
     private static readonly TimeSpan Meldeabstand = TimeSpan.FromSeconds(2);
 
+    /// <summary>Höchste Zeit für die Vorprüfung, ob die Pflicht ohne Verstoß möglich ist.</summary>
+    private static readonly TimeSpan NullprobeZeit = TimeSpan.FromSeconds(60);
+
     /// <summary>
     /// Kriterien, deren Zeilen erst nach Stufe A ins Modell kommen, wenn sie in B stehen (sie würden Stufe A für HiGHS
     /// verlangsamen, obwohl sie dort nicht zählen): der Mindestabstand (Wunsch bei DTTB und TTVWH, 22.12.2026). In der Verbandsliga
@@ -121,6 +124,9 @@ public sealed partial class Ligaschranke
         jeMannschaft = Enumerable.Range(0, d.N).Select(_ => new List<int>()).ToArray();
         Grundmodell();
     }
+
+    /// <summary>Holt, ob es „zusammen mit“ oder „im Wechsel mit“ gibt.</summary>
+    private bool HatVereinswuensche => Array.Exists([.. d.ZusammenTage, .. d.WechselTage, .. d.ZusammenTeams, .. d.WechselTeams], w => w.Length > 0);
 
     /// <summary>
     /// Berechnet die untere Schranke für eine Staffel: A1, die Summe der Stufe A, die der Stufe B, je Kriterium der Wert allein und
@@ -575,12 +581,34 @@ public sealed partial class Ligaschranke
             festSinn.Append(CultureInfo.InvariantCulture, $"{{{string.Join(",", zuerst!.Order())}}}≤{halten};");
         }
 
+        // „Zusammen/im Wechsel mit“ (Peter, 25.12.2026): Geht die Pflicht ganz ohne Verstoß? Als Bedingung ist das schnell beantwortet
+        // (Kreisliga: nach 20 s nein), beim Minimieren blieb die Grenze minutenlang bei 0, und für die Wünsche fehlte die Zeit.
+        void OhneVerstossPruefen(List<(int Spalte, double Faktor)> ziel)
+        {
+            if (ziel.Count == 0 || !HatVereinswuensche || aufhoeren?.Invoke() == true)
+            {
+                return;
+            }
+
+            const string Schritt = "Stufe A: ohne Verstoß?";
+            fortschritt(new Schrankenfortschritt(Schritt, 1, Stufen + 1, beste is null ? null : Plan(beste)));
+            Ganzzahlmodell probe = modell.Kopie();
+            probe.Zeile(ziel, double.NegativeInfinity, 0);
+            (_, _, double[]? werte, bool unloesbar) = Minimieren(probe, ziel, loeser, NullprobeZeit, null, aufhoeren);
+            beste = werte ?? beste;
+            if (unloesbar)
+            {
+                modell.Zeile(ziel, 1, double.PositiveInfinity);
+            }
+        }
+
         for (int n = 0; n < Stufen && n < kettenziele.Count; n++)
         {
             (string stufe, string name, List<(int Spalte, double Faktor)> ziel) = kettenziele[n];
             if (n == 1)
             {
                 VorabSenken();
+                OhneVerstossPruefen(ziel);
             }
 
             // Startlösung: der bessere aus dem Plan der Generierung und dem Plan der vorigen Stufe. Der Plan der Generierung fehlt,
@@ -1641,7 +1669,8 @@ public sealed partial class Ligaschranke
 
     /// <summary>
     /// Wie <c>KernPlan.VereinswunschVerstoesse</c>: „zusammen mit“ – je Heimtag der anderen Mannschaft eine Spalte, die 1 ist, wenn das
-    /// eigene Heimspiel fehlt; „im Wechsel mit“ – 1, wenn beide am selben Tag Heimspiel haben.
+    /// eigene Heimspiel fehlt; „im Wechsel mit“ – 1, wenn beide am selben Tag Heimspiel haben, in derselben Staffel 1, wenn beide am
+    /// selben Tag spielen (nicht gegeneinander).
     /// </summary>
     private List<(int Spalte, double Faktor)> Vereinswuensche()
     {
@@ -1668,11 +1697,16 @@ public sealed partial class Ligaschranke
 
             foreach (int p in d.WechselTeams[t])
             {
-                foreach (int tag in Heimtage(p).Intersect(Heimtage(t)).ToList())
+                ILookup<int, int> eigene = SpieleOhne(t, p);
+                ILookup<int, int> andere = SpieleOhne(p, t);
+                foreach (int tag in eigene.Select(g => g.Key).Where(andere.Contains).ToList())
                 {
-                    // z ≥ Heimspiel von t + Heimspiel von p − 1
+                    // z ≥ t spielt + p spielt − 1; ohne Koppeltermine spielt jede höchstens einmal am Tag, das ist genauer.
                     int z = modell.Spalte(0);
-                    modell.Zeile([(z, 1), .. Heimspiele(t, tag).Concat(Heimspiele(p, tag)).Select(s => (s, -1.0))], -1, double.PositiveInfinity);
+                    IEnumerable<(int Spalte, double Faktor)> spielen = d.HatKoppeltermine || d.HatAuswaertsKoppeltermine
+                        ? [(Tagesart(eigene[tag]), -1), (Tagesart(andere[tag]), -1)]
+                        : eigene[tag].Concat(andere[tag]).Select(i => (termine[i].Spalte, -1.0));
+                    modell.Zeile([(z, 1), .. spielen], -1, double.PositiveInfinity);
                     ziel.Add((z, 1));
                 }
             }
@@ -1687,6 +1721,10 @@ public sealed partial class Ligaschranke
             modell.Zeile([(z, 1), .. Heimspiele(t, tag).Select(s => (s, 1.0)), .. (andere ?? []).Select(s => (s, -1.0))], andere is null ? 1 : 0, double.PositiveInfinity);
             ziel.Add((z, 1));
         }
+
+        ILookup<int, int> SpieleOhne(int t, int ohne) => jeMannschaft[t]
+            .Where(i => d.SpielHeim[termine[i].Spiel] != ohne && d.SpielGast[termine[i].Spiel] != ohne)
+            .ToLookup(i => d.WunschTag[termine[i].Wunsch]);
 
         IEnumerable<int> Heimtage(int t) => jeMannschaft[t].Where(i => d.SpielHeim[termine[i].Spiel] == t).Select(i => d.WunschTag[termine[i].Wunsch]).Distinct();
 

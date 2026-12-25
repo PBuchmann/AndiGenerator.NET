@@ -132,7 +132,7 @@ public static class Schwerpunkte
     /// </summary>
     /// <param name="s">Der Schwerpunkt.</param>
     /// <param name="basis">Die Einteilung der Staffel.</param>
-    /// <param name="optionen">Die Optionen (Mindestabstand oder Wochenende dazwischen).</param>
+    /// <param name="optionen">Die Optionen (Mindestabstand oder ein Spiel je Woche).</param>
     /// <param name="koppeln">Wie bei <see cref="Einteilung"/>.</param>
     /// <returns>Der Satz.</returns>
     public static string Beschreibung(Schwerpunkt s, Stufeneinteilung basis, Berechnungsoptionen optionen, bool koppeln = false)
@@ -165,7 +165,7 @@ public static class Schwerpunkte
 
     /// <summary>Der Abstand zwischen zwei Spielen einer Mannschaft, wie er eingestellt ist.</summary>
     private static string Abstandstext(Berechnungsoptionen optionen) => optionen.WochenendeDazwischen
-        ? "ein Wochenende zwischen zwei Spielen"
+        ? "höchstens ein Spiel je Woche"
         : string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Mindestabstand ({optionen.Mindestabstand} Tage)");
 
     /// <summary>Ein Kriterium der Stufe B als Wunsch in der Aufzählung; leer für den Wechsel, der eine eigene Zeile hat.</summary>

@@ -50,15 +50,7 @@ public sealed partial class Diagrammzeichner
             return abstand < mindestabstand;
         }
 
-        for (DateOnly tag = frueher.AddDays(1); tag < spaeter; tag = tag.AddDays(1))
-        {
-            if (tag.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
-            {
-                return false;
-            }
-        }
-
-        return true;
+        return abstand <= 1 || Montagvon(frueher) == Montagvon(spaeter);
     }
 
     private static string Tagetext(int tage) => tage == 1 ? "1 Tag" : string.Create(CultureInfo.InvariantCulture, $"{tage} Tage");
@@ -122,7 +114,7 @@ public sealed partial class Diagrammzeichner
         }
 
         double rechts = X(ende) + 20;
-        Text(d.WochenendeDazwischen ? "ohne WE" : string.Create(CultureInfo.InvariantCulture, $"< {d.Mindestabstand} Tage"), rechts, y, Normal, Beschriftung);
+        Text(d.WochenendeDazwischen ? "je Woche" : string.Create(CultureInfo.InvariantCulture, $"< {d.Mindestabstand} Tage"), rechts, y, Normal, Beschriftung);
         Text("2 je Woche", rechts + 70, y, Normal, Beschriftung);
         Text("Pausen", rechts + 140, y, Normal, Beschriftung);
         double breite = rechts + 200;
@@ -166,7 +158,7 @@ public sealed partial class Diagrammzeichner
         Doppel(x + 7, y + 8, [true, true]);
         x = Legendentext("Doppelspieltag (zwei Spiele am selben Tag)", x + 20, y);
         f?.Linie(x, y + 8, x + 30, y + 8, Schlecht, 4);
-        x = Legendentext(d.WochenendeDazwischen ? "kein Wochenende dazwischen" : string.Create(CultureInfo.InvariantCulture, $"weniger als {d.Mindestabstand} Tage Abstand"), x + 36, y);
+        x = Legendentext(d.WochenendeDazwischen ? "zwei Spiele in einer Woche" : string.Create(CultureInfo.InvariantCulture, $"weniger als {d.Mindestabstand} Tage Abstand"), x + 36, y);
         f?.Linie(x, y + 8, x + 30, y + 8, Pausenorange, 4);
         x = Legendentext(d.Verstoesse is null ? "Pause über drei Wochen" : "zu lange Pause", x + 36, y);
         x = Legendentext("Rechts die Verstöße wie in der Qualitätsansicht", x, y);

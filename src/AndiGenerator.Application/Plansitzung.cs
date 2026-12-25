@@ -398,7 +398,7 @@ public sealed class Plansitzung
     /// gespeichert wird erst, wenn der Staffelleiter die Einstellungen ändert.
     /// </summary>
     /// <param name="mindestabstand">Mindestabstand in Tagen.</param>
-    /// <param name="wochenendeDazwischen">Zwischen zwei Spielen muss ein Wochenende liegen.</param>
+    /// <param name="wochenendeDazwischen">Höchstens ein Spiel je Kalenderwoche.</param>
     /// <param name="mindestpause">Mindestpause zwischen Heim- und Auswärtsspiel in Stunden (0 = aus).</param>
     public void AbstaendeFuerDieseSitzung(int mindestabstand, bool wochenendeDazwischen, int mindestpause) =>
         Optionen = Optionen with { Mindestabstand = mindestabstand, WochenendeDazwischen = wochenendeDazwischen, MindestpauseHeimAuswaerts = mindestpause };

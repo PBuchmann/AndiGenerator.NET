@@ -297,7 +297,7 @@ internal sealed class KernDefinition
     /// <summary>Holt den Mindestabstand in Tagen zwischen zwei Spielen einer Mannschaft (<see cref="Berechnungsoptionen.Mindestabstand"/>).</summary>
     public int Mindestabstand { get; }
 
-    /// <summary>Holt einen Wert, der angibt, ob zwischen zwei Spielen ein Wochenende liegen muss (<see cref="Berechnungsoptionen.WochenendeDazwischen"/>).</summary>
+    /// <summary>Holt einen Wert, der angibt, ob höchstens ein Spiel je Woche sein soll (<see cref="Berechnungsoptionen.WochenendeDazwischen"/>).</summary>
     public bool WochenendeDazwischen { get; }
 
     /// <summary>

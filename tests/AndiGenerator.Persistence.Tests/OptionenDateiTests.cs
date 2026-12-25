@@ -198,18 +198,23 @@ public class OptionenDateiTests
     }
 
     [Fact]
-    public void Abstandsregel_wie_das_Original_und_mit_Wochenende()
+    public void Abstandsregel_wie_das_Original_und_je_Woche()
     {
         // Standard 4: höchstens drei Tage dazwischen ist zu eng (Original mktEngeTermine).
         Assert.True(Abstandsregel.ZuEng(100, 103, Berechnungsoptionen.StandardMindestabstand, wochenende: false));
         Assert.False(Abstandsregel.ZuEng(100, 104, Berechnungsoptionen.StandardMindestabstand, wochenende: false));
         Assert.True(Abstandsregel.ZuEng(100, 104, 5, wochenende: false));
 
-        // Mit Wochenende: Samstag 05.09.2026 und Sonntag 06.09.2026 zu eng, Samstag und der nächste Samstag nicht.
+        // Ein Spiel je Woche: Samstag 05.09.2026 und Sonntag 06.09.2026 zu eng, Samstag und der nächste Samstag nicht.
         int samstag = (int)DelphiDatum.Wert(new DateOnly(2026, 9, 5));
         Assert.True(Abstandsregel.ZuEng(samstag, samstag + 1, 5, wochenende: true));
         Assert.False(Abstandsregel.ZuEng(samstag, samstag + 7, 5, wochenende: true));
         Assert.True(Abstandsregel.ZuEng(samstag + 3, samstag + 5, 5, wochenende: true));
+
+        // Wie Meinl: Freitag und Sonntag derselben Woche zu eng, Sonntag und der Samstag danach nicht; Sonntag und Montag bleiben zu eng.
+        Assert.True(Abstandsregel.ZuEng(samstag - 1, samstag + 1, 5, wochenende: true));
+        Assert.False(Abstandsregel.ZuEng(samstag + 1, samstag + 7, 5, wochenende: true));
+        Assert.True(Abstandsregel.ZuEng(samstag + 1, samstag + 2, 5, wochenende: true));
     }
 
     private static string Datei(string name) => Path.Combine(Testdaten.Datei(OptionenOrdner), name);

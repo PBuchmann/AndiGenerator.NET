@@ -107,7 +107,7 @@ Stand 19.12.2026, noch nicht umgesetzt. Ein Verbandsprofil ist eine Voreinstellu
 | Verwendete Ausweichspieltage | `Ausweichtermine` | vorhanden |
 | Unausgeglichene Heimspielanzahl | `UngleichHeimAuswaerts` | vorhanden; es gilt unsere Regel ohne Toleranz (Peter, 19.12.2026) |
 | Keine Heim-/Auswärtsabwechslung | `WechselFenster`, `WechselSerie` | vorhanden |
-| Dicht gedrängte Spiele | `DreiTageAbstand`, `ZweiSpieleProWoche` | teilweise: fester Abstand 3 Tage statt einstellbar (Meinl 5), „kein Wochenende dazwischen“ fehlt |
+| Dicht gedrängte Spiele | `DreiTageAbstand`, `ZweiSpieleProWoche` | teilweise: fester Abstand 3 Tage statt einstellbar (Meinl 5), „kein Wochenende dazwischen“ (umgesetzt als „höchstens ein Spiel je Woche“) |
 | Unerwünschte Doppelspieltage Sa+So | `DreiTageAbstand` zählt Sa+So mit | teilweise; Meinl zählt nur Mannschaften mit `noDoubleDays="true"` (22.12.2026: bei sechs bewerteten Plänen der Verbandsliga, Konfiguration DTTB, genau so), wir lesen es bisher nur für die Heimkoppel |
 | Zu lange Spielpausen | `Spielverteilung` | vorhanden (Peter, 19.12.2026: kein eigenes Kriterium) |
 | Hin- und Rückspiel zu eng (< 90 Tage) | `AbstandHeimAuswaerts` | vorhanden (Peter, 19.12.2026: kein eigenes Kriterium) |
@@ -172,18 +172,22 @@ Die geprüften Kriterien stimmen mit den Profilen überein. Der Heim-/Auswärtsw
 Im HTTV planen Staffeln nach zwei Wünschen: `<together>` und `<avoid>` an der Mannschaft in der click-TT-Datei. Koppeln und andere Wünsche gibt es dort nicht. Das Verfahren gilt immer für die ganze Staffel (Peter); erkannt wird es an diesen Wünschen (`Verbandsprofil.NachVereinswuenschen`), abwählbar in der Einrichtung.
 
 - **Zusammen mit:** Verstoß ist ein Heimtag der anderen Mannschaft ohne eigenes Heimspiel. Eigene Heimspiele ohne sie zählen nicht. So zählt Meinl in den gerechneten Plänen.
-- **Im Wechsel mit:** Verstoß ist ein Tag, an dem beide Heimspiel haben. Gemeinsam auswärts ist erlaubt.
+- **Im Wechsel mit, andere Staffel:** Verstoß ist ein Tag, an dem beide Heimspiel haben. Gemeinsam auswärts ist erlaubt.
+- **Im Wechsel mit, dieselbe Staffel:** Verstoß ist jeder Tag, an dem beide spielen, daheim oder auswärts, außer gegeneinander. So zählt Meinl; geprüft an vier Plänen einer Kreisliga (4, 13, 1 und 1 Verstöße).
+- **Beweis:** Der Löser prüft zuerst, ob die Pflicht ganz ohne Verstoß geht (`Ligaschranke`, höchstens 60 s), und senkt in diesem Verfahren auch Mindestabstand, Serien und Feinschliff.
 - Spielt die andere Mannschaft in derselben Staffel, zählen ihre geplanten Spiele. Hat sie noch keine Spiele, lässt sich der Wunsch nicht prüfen (`Vereinswunschpruefung`).
 - `mandatoryGameDaysOnly="true"`: Die Mannschaft spielt nur an den Wochentagen, die `mandatoryGameDays` nennt (z. B. Sa und So); die übrigen Heimtermine der Staffel sind für sie Sperrtermine.
 
 | Stufe | Kriterien |
 |---|---|
 | A | vereinsinterne Spiele am Anfang, Hallenbelegung, Pflichtspieltage, zusammen/im Wechsel mit, Sperrtermine (alle) |
-| B | Ausweichtermine, Ungleich H/A, Mindestabstand (HTTV: Wochenende dazwischen) |
+| B | Ausweichtermine, Ungleich H/A, Mindestabstand (HTTV: höchstens ein Spiel je Woche) |
 | C | lange Serien, Wechsel, Pausen, Hin-/Rückspiel, Schlussspieltag |
 | aus | Koppeln, parallele Spiele |
 
-Preise bei Meinl (HTTV): zusammen mit 34.783 je Tag, Ausweichtermin 3.704, Schlussspieltag 1.235 je Mannschaft, Rückspiel zu nah 988, zwei gleiche Spiele in Folge 494, Pause 124 je Tag über 14, Schwestermannschaft gleichzeitig 0. Offen: Beim Bewerten eines vorhandenen Plans zeigte Meinl 4 statt 3 fehlende gemeinsame Tage und keine Ausweichtermine.
+Preise bei Meinl (HTTV): zusammen mit 34.783 je Tag, Ausweichtermin 3.704, Schlussspieltag 1.235 je Mannschaft, Rückspiel zu nah 988, zwei gleiche Spiele in Folge 494, Pause 124 je Tag über 14, Schwestermannschaft gleichzeitig 0. Beim Bewerten eines vorhandenen Plans zeigt Meinl keine Ausweichtermine, beim eigenen Rechnen schon.
+
+**Dicht gedrängte Spiele im HTTV** (25.12.2026): Meinls „Wochenende dazwischen“ zählt zwei Spiele in derselben Kalenderwoche (Montag bis Sonntag), also auch Freitag und Sonntag; Sonntag und der Samstag danach zählen nicht. `Abstandsregel` zählt jetzt genauso, dazu wie bisher Sonntag und Montag danach (bei Meinl nicht geprüft).
 
 ## Entscheidung: keine neuen Kriterien
 

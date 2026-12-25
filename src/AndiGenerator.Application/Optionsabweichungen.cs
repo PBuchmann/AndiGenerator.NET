@@ -39,7 +39,7 @@ public static class Optionsabweichungen
 
         if (optionen.WochenendeDazwischen)
         {
-            ergebnis.Add("Zwischen zwei Spielen muss ein Wochenende liegen");
+            ergebnis.Add("Höchstens ein Spiel je Woche (Montag bis Sonntag)");
             ergebnis.Add(string.Empty);
         }
         else if (optionen.Mindestabstand != Berechnungsoptionen.StandardMindestabstand)

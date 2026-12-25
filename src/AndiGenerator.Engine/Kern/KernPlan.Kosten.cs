@@ -841,19 +841,19 @@ internal sealed partial class KernPlan
 
         foreach (int p in D.ZusammenTeams[t])
         {
-            anzahl += HeimtageMit(p, t, false);
+            anzahl += HeimtageOhne(p, t);
         }
 
         foreach (int p in D.WechselTeams[t])
         {
-            anzahl += HeimtageMit(p, t, true);
+            anzahl += GemeinsameSpieltage(p, t);
         }
 
         return anzahl;
     }
 
-    /// <summary>Die Heimtage von <paramref name="p"/>, an denen <paramref name="t"/> auch (bzw. kein) Heimspiel hat.</summary>
-    private int HeimtageMit(int p, int t, bool auch)
+    /// <summary>Die Heimtage von <paramref name="p"/>, an denen <paramref name="t"/> kein Heimspiel hat.</summary>
+    private int HeimtageOhne(int p, int t)
     {
         int anzahl = 0;
         int letzter = -1;
@@ -867,10 +867,46 @@ internal sealed partial class KernPlan
             }
 
             letzter = Tag[s];
-            anzahl += HatHeimspielAm(t, letzter) == auch ? 1 : 0;
+            anzahl += HatHeimspielAm(t, letzter) ? 0 : 1;
         }
 
         return anzahl;
+    }
+
+    /// <summary>Die Tage, an denen <paramref name="p"/> und <paramref name="t"/> spielen, daheim oder auswärts, aber nicht gegeneinander.</summary>
+    private int GemeinsameSpieltage(int p, int t)
+    {
+        int anzahl = 0;
+        int letzter = -1;
+        int[] liste = Spiele[p];
+        for (int i = 0; i < SpieleAnzahl[p]; i++)
+        {
+            int s = liste[i];
+            if (Heim[s] == t || Gast[s] == t || !Aktiv(s) || Tag[s] == letzter)
+            {
+                continue;
+            }
+
+            letzter = Tag[s];
+            anzahl += HatSpielOhne(t, p, letzter) ? 1 : 0;
+        }
+
+        return anzahl;
+    }
+
+    private bool HatSpielOhne(int t, int ohne, int tag)
+    {
+        int[] liste = Spiele[t];
+        for (int i = 0; i < SpieleAnzahl[t]; i++)
+        {
+            int s = liste[i];
+            if (Tag[s] == tag && Heim[s] != ohne && Gast[s] != ohne && Aktiv(s))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private bool HatHeimspielAm(int t, int tag)

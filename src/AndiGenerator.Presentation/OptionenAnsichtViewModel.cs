@@ -97,7 +97,7 @@ public sealed class OptionenAnsichtViewModel : Document
         }
     }
 
-    /// <summary>Holt oder setzt einen Wert, der angibt, ob zwischen zwei Spielen ein Wochenende liegen muss (statt des Mindestabstands).</summary>
+    /// <summary>Holt oder setzt einen Wert, der angibt, ob höchstens ein Spiel je Woche sein soll (statt des Mindestabstands).</summary>
     public bool WochenendeDazwischen
     {
         get => wochenendeDazwischen;

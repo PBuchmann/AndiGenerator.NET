@@ -1774,7 +1774,7 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
 
         neu.KostenartenWeglassenFuerDieseSitzung(OhneKostenarten(neu.Staffel));
         string abstandszeile = neu.Optionen.WochenendeDazwischen
-            ? "  Zwischen zwei Spielen ein Wochenende"
+            ? "  Höchstens ein Spiel je Woche (Montag bis Sonntag)"
             : string.Create(Deutsch, $"  Mindestens {neu.Optionen.Mindestabstand} Tage zwischen zwei Spielen");
         string pausenzeile = neu.Optionen.MindestpauseHeimAuswaerts > 0
             ? string.Create(Deutsch, $"  Mindestens {neu.Optionen.MindestpauseHeimAuswaerts} Stunden zwischen Heim- und Auswärtsspiel (sonst ungültiger Termin)")

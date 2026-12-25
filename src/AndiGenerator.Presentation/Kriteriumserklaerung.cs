@@ -27,7 +27,7 @@ public static class Kriteriumserklaerung
         Kostenkriterium.ParalleleSpiele =>
             "Eine Nachbarmannschaft desselben Vereins (die nächsthöhere oder nächstniedrigere) spielt am selben Tag. Dann können sich die Mannschaften nicht mit Ersatzspielern aushelfen.",
         Kostenkriterium.GleicheHeimtermine =>
-            "„Zusammen mit“: An einem Heimtag der anderen Mannschaft des Vereins hat diese kein Heimspiel. „Im Wechsel mit“: Beide haben am selben Tag Heimspiel. Hat die andere Mannschaft mehr Heimtage als diese Heimspiele, lassen sich nicht alle erfüllen.",
+            "„Zusammen mit“: An einem Heimtag der anderen Mannschaft des Vereins hat diese kein Heimspiel. „Im Wechsel mit“: Beide haben am selben Tag Heimspiel. Spielen beide in derselben Staffel, zählt jeder gemeinsame Spieltag, auch auswärts, außer gegeneinander. Hat die andere Mannschaft mehr Heimtage als diese Heimspiele, lassen sich nicht alle erfüllen.",
         Kostenkriterium.Sperrtermine =>
             "Ein Spiel liegt auf einem Termin, an dem eine der beiden Mannschaften gemeldet hat, dass sie nicht kann (Sperrtermin). Das Spiel muss dann meist verlegt werden. Hier zählen Mannschaften mit wenigen Sperrterminen – ihre Sperrtermine gelten wie bei Meinl als Pflicht.",
         Kostenkriterium.SperrtermineViele =>
@@ -37,7 +37,7 @@ public static class Kriteriumserklaerung
         Kostenkriterium.SechzigKilometerRegel =>
             "Ein Spiel mit mehr als 60 km Anfahrt liegt unter der Woche. So weite Fahrten sollen am Wochenende stattfinden (60-km-Regel).",
         Kostenkriterium.DreiTageAbstand =>
-            "Zwischen zwei Spielen einer Mannschaft liegt weniger als der Mindestabstand oder, wenn so eingestellt, kein Wochenende (Einstellungen, Bereich „Abstände“; vorbelegt nach dem Verband). Das ist anstrengend und schwer zu besetzen.",
+            "Zwischen zwei Spielen einer Mannschaft liegt weniger als der Mindestabstand oder, wenn so eingestellt, beide liegen in derselben Woche (Einstellungen, Bereich „Abstände“; vorbelegt nach dem Verband). Das ist anstrengend und schwer zu besetzen.",
         Kostenkriterium.ZweiSpieleProWoche =>
             "Eine Mannschaft spielt zweimal in derselben Woche.",
         Kostenkriterium.Spielverteilung =>

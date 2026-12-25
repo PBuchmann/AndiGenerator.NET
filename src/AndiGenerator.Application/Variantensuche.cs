@@ -420,9 +420,10 @@ public sealed class Variantensuche : IDisposable
 
                     // Neben der Abkühlsuche senkt der Löser nur noch die Vorgaben, und nur bei Koppeln (Peter, 24.12.2026): Dort kommt sie bei
                     // festgehaltenen Koppeln kaum heran. Ohne Koppeln schafft sie das selbst, und der Löser nähme ihr nur Rechenzeit.
+                    // Bei „zusammen/im Wechsel mit“ senkt der Löser Vorgaben und Feinschliff: Allein ließ sie dort nach fünf Minuten 13 Verstöße offen.
                     Kostenkriterium[] vorgaben = [.. weiche?.Keys ?? []];
                     IReadOnlyList<IReadOnlyList<Kostenkriterium>> danach = [vorgaben, [Kostenkriterium.WechselFenster, Kostenkriterium.WechselSerie, Kostenkriterium.Spielverteilung, Kostenkriterium.AbstandHeimAuswaerts]];
-                    if (abkuehlen)
+                    if (abkuehlen && !Verbandsprofil.NachVereinswuenschen(staffel))
                     {
                         danach = Schwerpunkte.MitKoppeln(staffel, optionen) ? [vorgaben] : [];
                     }

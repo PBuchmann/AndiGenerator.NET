@@ -41,14 +41,15 @@ public sealed class VereinswunschTests
         // Astadt hat drei Heimspiele, die Damen vier Heimtage.
         IReadOnlyList<string> zeilen = Vereinswunschpruefung.Zeilen(staffel, Berechnungsoptionen.Standard);
         Assert.Contains(zeilen, z => z.StartsWith("Astadt zusammen mit", StringComparison.Ordinal) && z.EndsWith("mindestens 1 nicht erfüllbar", StringComparison.Ordinal));
-        Assert.Contains(zeilen, z => z.EndsWith("dieselbe Staffel, wird gemeinsam geplant", StringComparison.Ordinal));
+        Assert.Contains(zeilen, z => z.EndsWith("dieselbe Staffel, kein gemeinsamer Spieltag außer gegeneinander", StringComparison.Ordinal));
         Assert.Contains(zeilen, z => z.StartsWith("Dheim im Wechsel mit", StringComparison.Ordinal) && z.Contains("noch nicht prüfbar", StringComparison.Ordinal));
     }
 
     [Fact]
     public void Gezaehlt_werden_fehlende_gemeinsame_und_ungewollte_gemeinsame_Heimtage()
     {
-        // Astadt hat an zwei der vier Heimtage der Damen Heimspiel und einmal ohne sie (zählt nicht); Bdorf und Bdorf II einmal am selben Tag.
+        // Astadt hat an zwei der vier Heimtage der Damen Heimspiel und einmal ohne sie (zählt nicht). Bdorf und
+        // Bdorf II spielen zweimal am selben Tag: einmal beide daheim, einmal daheim und auswärts. Das Spiel gegeneinander zählt nicht.
         Staffel staffel = Laden();
         staffel = staffel with
         {
@@ -59,11 +60,14 @@ public sealed class VereinswunschTests
                 new(new DateTime(2025, 9, 27, 18, 0, 0, DateTimeKind.Unspecified), "Astadt", "Bdorf II", string.Empty),
                 new(new DateTime(2025, 10, 4, 18, 0, 0, DateTimeKind.Unspecified), "Bdorf", "Dheim", string.Empty),
                 new(new DateTime(2025, 10, 4, 18, 0, 0, DateTimeKind.Unspecified), "Bdorf II", "Astadt", string.Empty),
+                new(new DateTime(2025, 10, 11, 18, 0, 0, DateTimeKind.Unspecified), "Bdorf", "Bdorf II", string.Empty),
+                new(new DateTime(2026, 1, 31, 18, 0, 0, DateTimeKind.Unspecified), "Bdorf", "Astadt", string.Empty),
+                new(new DateTime(2026, 1, 31, 17, 0, 0, DateTimeKind.Unspecified), "Dheim", "Bdorf II", string.Empty),
             ],
         };
         Planbewertung b = Referenzbewertung.Bewerten(staffel, Berechnungsoptionen.Standard);
         Assert.Equal(2, Anzahl(b, "Astadt"));
-        Assert.Equal(1, Anzahl(b, "Bdorf II"));
+        Assert.Equal(2, Anzahl(b, "Bdorf II"));
         Assert.Equal(0, Anzahl(b, "Bdorf"));
         Assert.Equal(0, Anzahl(b, "Dheim"));
     }

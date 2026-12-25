@@ -24,7 +24,7 @@ namespace AndiGenerator.Engine.Referenz;
 /// <param name="Verstoesse">Die Verstöße, wie die Bewertung sie zählt (rechte Spalten und Markierungen der Diagramme).</param>
 /// <param name="Rundennamen">Die Namen der Runden (Index wie <see cref="Diagrammspiel.Runde"/>); <c>null</c> = Vorrunde und Rückrunde.</param>
 /// <param name="Mindestabstand">Mindestabstand in Tagen (Peter, 20.12.2026; Diagramm „Spielverteilung“: was zu eng ist).</param>
-/// <param name="WochenendeDazwischen">Zwischen zwei Spielen muss ein Wochenende liegen (statt des Mindestabstands).</param>
+/// <param name="WochenendeDazwischen">Höchstens ein Spiel je Woche (statt des Mindestabstands).</param>
 public sealed record Diagrammdaten(
     bool HatSpiele,
     DateTime Erster,

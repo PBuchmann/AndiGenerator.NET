@@ -82,7 +82,7 @@ public sealed record Berechnungsoptionen(
     public int Mindestabstand { get; init; } = StandardMindestabstand;
 
     /// <summary>
-    /// Holt einen Wert, der angibt, ob zwischen zwei Spielen einer Mannschaft ein Wochenende (Samstag oder Sonntag) liegen muss
+    /// Holt einen Wert, der angibt, ob eine Mannschaft höchstens einmal je Kalenderwoche (Montag bis Sonntag) spielen soll
     /// (Peter, 20.12.2026; Meinl beim HTTV). Gilt statt des <see cref="Mindestabstand"/>s; Attribut <c>weekend-between</c>.
     /// </summary>
     public bool WochenendeDazwischen { get; init; }

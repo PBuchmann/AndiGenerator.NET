@@ -14,7 +14,10 @@ internal static class Abstandsregel
     /// <param name="tag1">Der frühere Tag (Delphi-Tageszahl).</param>
     /// <param name="tag2">Der spätere Tag.</param>
     /// <param name="mindestabstand">Mindestabstand in Tagen: weniger ist ein Verstoß.</param>
-    /// <param name="wochenende">Statt des Mindestabstands: Zwischen beiden Tagen muss ein Samstag oder Sonntag liegen.</param>
+    /// <param name="wochenende">
+    /// Statt des Mindestabstands: höchstens ein Spiel je Kalenderwoche (Montag bis Sonntag), gezählt wie Meinl beim HTTV (25.12.2026);
+    /// Sonntag und Montag danach bleiben zu eng.
+    /// </param>
     /// <returns><c>true</c> bei einem Verstoß.</returns>
     public static bool ZuEng(int tag1, int tag2, int mindestabstand, bool wochenende)
     {
@@ -29,16 +32,8 @@ internal static class Abstandsregel
             return abstand < mindestabstand;
         }
 
-        for (int tag = tag1 + 1; tag < tag2; tag++)
-        {
-            int wochentag = DelphiDatum.Wochentag(tag);
-            if (wochentag is 1 or 7)
-            {
-                return false;
-            }
-        }
-
-        return true;
+        // Delphi-Tag 0 ist ein Samstag, Tag 2 ein Montag.
+        return abstand <= 1 || (tag1 + 5) / 7 == (tag2 + 5) / 7;
     }
 
     /// <summary>Wie viele Tage auseinander zwei Spiele höchstens sein können, um zu eng zu sein.</summary>

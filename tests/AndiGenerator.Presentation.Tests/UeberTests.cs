@@ -181,7 +181,7 @@ public sealed class UeberTests
         Assert.All(Verband.Alle, v => Assert.All(Verbandsprofil.Unberuecksichtigt(v), a => Assert.Equal(Stufe.C, Verbandsprofil.Einteilung(v).StufeVon((Kostenkriterium)(int)a))));
         Assert.Contains(MannschaftsKostenart.ParalleleSpiele, Verbandsprofil.Unberuecksichtigt(dttb));
 
-        // Abstände nach Meinl: 5 Tage, beim HTTV ein Wochenende dazwischen; der RTTVR wie bisher.
+        // Abstände nach Meinl: 5 Tage, beim HTTV höchstens ein Spiel je Woche; der RTTVR wie bisher.
         Assert.Equal((5, true, 14), Verbandsprofil.Abstaende(httv));
         Assert.Equal((5, false, 14), Verbandsprofil.Abstaende(bttv));
         Assert.Equal((Berechnungsoptionen.StandardMindestabstand, false, 0), Verbandsprofil.Abstaende(Verband.Rttvr));
@@ -215,7 +215,7 @@ public sealed class UeberTests
             "Erst die Wünsche der Vereine (Koppeln, gleich viele Heim- und Auswärtsspiele, Ausweichtermine), dann Mindestabstand (5 Tage) und keine langen Serien, dann der Rest.",
             Text("dttb", Schwerpunkt.Wuensche));
         Assert.Equal("Erst Heim-/Auswärtswechsel und Mindestabstand (4 Tage), dann die Wünsche der Vereine.", Text("rttvr", Schwerpunkt.Wechsel));
-        Assert.Equal("Erst ein Wochenende zwischen zwei Spielen, dann die übrigen Wünsche der Vereine und 2 Spiele pro Woche gleich viel.", Text("httv", Schwerpunkt.WenigeDoppelbelastungen));
+        Assert.Equal("Erst höchstens ein Spiel je Woche, dann die übrigen Wünsche der Vereine und 2 Spiele pro Woche gleich viel.", Text("httv", Schwerpunkt.WenigeDoppelbelastungen));
 
         // Koppeln stehen immer vor dem Wechsel (Peter, 24.12.2026).
         Assert.Equal(

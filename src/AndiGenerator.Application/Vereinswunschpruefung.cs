@@ -30,7 +30,7 @@ public static class Vereinswunschpruefung
         string text = $"{mannschaft.Name} {art} {andere.Name} ({andere.Geschlecht})";
         if (andere.Geschlecht == staffel.Geschlecht && staffel.Mannschaften.Any(m => m.Name == andere.Name))
         {
-            return text + ": dieselbe Staffel, wird gemeinsam geplant";
+            return text + (andere.Wunsch == Vereinswunsch.Zusammen ? ": dieselbe Staffel, wird gemeinsam geplant" : ": dieselbe Staffel, kein gemeinsamer Spieltag außer gegeneinander");
         }
 
         HashSet<DateOnly> tage = [.. andere.Spiele.Where(s => s.Heim == andere.Name).Select(s => DateOnly.FromDateTime(s.Zeitpunkt))];

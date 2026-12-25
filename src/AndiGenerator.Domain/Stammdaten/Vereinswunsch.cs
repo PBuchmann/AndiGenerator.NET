@@ -16,6 +16,6 @@ public enum Vereinswunsch
     /// <summary>„Zusammen mit“: An jedem Heimtag der anderen Mannschaft hat auch diese ein Heimspiel.</summary>
     Zusammen,
 
-    /// <summary>„Im Wechsel mit“: Beide haben nie am selben Tag Heimspiel.</summary>
+    /// <summary>„Im Wechsel mit“: Beide haben nie am selben Tag Heimspiel; in derselben Staffel spielen sie nie am selben Tag, außer gegeneinander.</summary>
     ImWechsel,
 }

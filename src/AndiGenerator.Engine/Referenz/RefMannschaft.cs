@@ -358,7 +358,8 @@ internal sealed partial class RefMannschaft
 
     /// <summary>
     /// Die Tage, an denen „zusammen mit“ oder „im Wechsel mit“ nicht erfüllt ist (Peter, 25.12.2026, gezählt wie der Meinl-Generator):
-    /// „zusammen“ – ein Heimtag der anderen Mannschaft ohne eigenes Heimspiel; „im Wechsel“ – beide haben am selben Tag Heimspiel.
+    /// „zusammen“ – ein Heimtag der anderen Mannschaft ohne eigenes Heimspiel; „im Wechsel“ – beide haben am selben Tag Heimspiel. Spielen
+    /// beide in derselben Staffel, zählt bei „im Wechsel“ jeder Tag, an dem beide spielen, auch auswärts, außer gegeneinander.
     /// </summary>
     /// <param name="plan">Der Plan.</param>
     /// <returns>Je Verstoß der Tag und der Wunsch.</returns>
@@ -372,6 +373,16 @@ internal sealed partial class RefMannschaft
         HashSet<int> eigene = [.. Heimtage(plan)];
         foreach (RefVereinswunsch wunsch in Vereinswuensche)
         {
+            if (wunsch is { Partner: { } gleicheStaffel, Art: Vereinswunsch.ImWechsel })
+            {
+                foreach (int tag in Spieltage(plan, gleicheStaffel).Intersect(gleicheStaffel.Spieltage(plan, this)))
+                {
+                    yield return (tag, wunsch);
+                }
+
+                continue;
+            }
+
             IEnumerable<int> andere = wunsch.Partner is { } partner ? partner.Heimtage(plan) : wunsch.Heimtage.Where(t => plan.IstInZuPlanenderRunde(t));
             foreach (int tag in andere.Where(t => eigene.Contains(t) != (wunsch.Art == Vereinswunsch.Zusammen)))
             {
@@ -573,6 +584,11 @@ internal sealed partial class RefMannschaft
             wunsch.KoppelZweitzeit = zweitzeit;
         }
     }
+
+    /// <summary>Die Tage in den zu planenden Runden mit einem Spiel, das nicht gegen <paramref name="ohne"/> geht.</summary>
+    private IEnumerable<int> Spieltage(RefPlan plan, RefMannschaft ohne) => Spiele
+        .Where(s => s.DatumGueltig && !ReferenceEquals(s.Heim, ohne) && !ReferenceEquals(s.Gast, ohne) && plan.IstInZuPlanenderRunde(s.Datum))
+        .Select(s => DelphiDatum.Trunc(s.Datum)).Distinct();
 
     private IEnumerable<int> Heimtage(RefPlan plan) => Spiele
         .Where(s => s.DatumGueltig && ReferenceEquals(s.Heim, this) && plan.IstInZuPlanenderRunde(s.Datum))
