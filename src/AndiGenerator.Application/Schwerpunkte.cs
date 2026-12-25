@@ -155,7 +155,7 @@ public static class Schwerpunkte
         ArgumentNullException.ThrowIfNull(optionen);
         if (basis.WieMeinl)
         {
-            return "Erst die Pflicht mit „zusammen/im Wechsel mit“, dann alles Übrige nach der Wertung des Meinl-Generators.";
+            return "Erst die Pflicht mit „zusammen/im Wechsel mit“, dann alles Übrige zusammen, je nach Gewicht.";
         }
 
         string abstand = Abstandstext(optionen);

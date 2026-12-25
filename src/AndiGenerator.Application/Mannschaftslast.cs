@@ -35,8 +35,7 @@ public static class Mannschaftslast
             .OrderByDescending(g => g.Sum(v => v.Last))
             .Take(Hoechstens)
             .Select(g => string.Create(CultureInfo.GetCultureInfo("de-DE"), $"{g.Key} {g.Sum(v => v.Anzahl)}"));
-        string text = $"Am meisten trifft es {bewertung.Mannschaften[t].Name}: {string.Join(", ", teile)}.";
-        return wieMeinl ? string.Create(CultureInfo.GetCultureInfo("de-DE"), $"Wertung wie Meinl: {Meinlwertung.Strafpunkte(bewertung).Punkte:N0} Punkte. {text}") : text;
+        return $"Am meisten trifft es {bewertung.Mannschaften[t].Name}: {string.Join(", ", teile)}.";
     }
 
     private static string Name(Kostenkriterium k) => k switch
