@@ -14,7 +14,6 @@ namespace AndiGenerator.Application;
 /// <param name="SeitVerbesserung">So lange ist der Plan nicht mehr besser geworden.</param>
 /// <param name="SchrankeA">Bewiesene Untergrenze der Pflicht seiner Einteilung, oder <c>null</c>.</param>
 /// <param name="SchrankeB">Bewiesene Untergrenze der Wünsche seiner Einteilung, oder <c>null</c>.</param>
-/// <param name="Verlauf">Je Verbesserung Zeit und Kennzahlen (für die Verlaufskurve).</param>
 /// <param name="WieBei">Bei <see cref="Schwerpunktzustand.Ueberholt"/>: der Plan, der alles erreicht.</param>
 public sealed record Schwerpunktlauf(
     Schwerpunkt Schwerpunkt,
@@ -24,11 +23,13 @@ public sealed record Schwerpunktlauf(
     TimeSpan SeitVerbesserung,
     int? SchrankeA,
     int? SchrankeB,
-    IReadOnlyList<(TimeSpan Zeit, Planmerkmale Merkmale)> Verlauf,
     Schwerpunkt? WieBei)
 {
     /// <summary>Holt die offenen Wünsche der Stufe B seiner Einteilung (dafür gilt <see cref="SchrankeB"/>).</summary>
     public int WuenscheVorn { get; init; }
+
+    /// <summary>Holt einen Wert, der angibt, ob der Löser noch rechnet (dann wartet die Suche doppelt so lange auf eine Verbesserung).</summary>
+    public bool LoeserRechnet { get; init; }
 
     /// <summary>Holt, welche Mannschaft am schlechtesten wegkommt (<see cref="Mannschaftslast"/>), oder leer.</summary>
     public string Schlechteste { get; init; } = string.Empty;

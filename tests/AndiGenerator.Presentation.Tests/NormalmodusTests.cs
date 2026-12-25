@@ -381,6 +381,8 @@ public sealed class NormalmodusTests : IDisposable
         Assert.False(n.HatVergleichsdiagramme);
 
         Plankachel kachel = n.Kacheln.First(k => k.HatPlan);
+        Assert.True(kachel.HatUrteil);
+        Assert.Equal(3, kachel.Urteil!.Gruende.Count);
         Assert.True(n.NehmenCommand.CanExecute(kachel));
 
         await n.NehmenCommand.ExecuteAsync(kachel);

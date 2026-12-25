@@ -7,13 +7,14 @@ using AndiGenerator.Application;
 using AndiGenerator.Domain.Optionen;
 using AndiGenerator.Domain.Stammdaten;
 using AndiGenerator.Engine.Inseln;
+using AndiGenerator.Engine.Referenz;
 using CommunityToolkit.Mvvm.Input;
 
 namespace AndiGenerator.Presentation;
 
 /// <summary>
 /// Die Seite „Pläne zur Wahl“ (Peter, 16.12.2026): Die <see cref="Schwerpunktsuche"/> rechnet die Schwerpunkte gleichzeitig, die
-/// Seite zeigt sie als Kacheln mit Kennzahlen, Zustand und Verlauf. Fast gleiche Pläne werden am Ende zusammengelegt; ein Klick in die Tabelle zeigt die Diagramme. Nach zehn
+/// Seite zeigt sie als Kacheln mit Kennzahlen, Zustand und Urteil. Fast gleiche Pläne werden am Ende zusammengelegt; ein Klick in die Tabelle zeigt die Diagramme. Nach zehn
 /// Minuten hält die Suche an und fragt – mit einer ehrlichen Einschätzung, ob Weiterrechnen lohnt. Ein Klick zeigt die Erläuterung,
 /// „Diesen Plan nehmen“ das Ergebnis mit Terminplan, Diagrammen und Export.
 /// </summary>
@@ -25,8 +26,10 @@ public sealed partial class NormalmodusViewModel
     /// <summary>Eine Verbesserung in dieser Zeit zählt bei der Rückfrage als „wird noch besser“.</summary>
     private static readonly TimeSpan NochBesser = TimeSpan.FromMinutes(2);
 
+    private readonly Dictionary<Schwerpunkt, (IReadOnlyList<Spiel> Plan, Planbewertung Bewertung)> wahlbewertungen = [];
     private Schwerpunktsuche? wahlsuche;
     private Schwerpunktstand? wahlstand;
+    private int? ausweichgrenze;
     private Plansitzung? wahlSitzung;
     private Timer? wahltakt;
     private int imWahltakt;
@@ -144,7 +147,7 @@ public sealed partial class NormalmodusViewModel
         return s;
     }
 
-    private static Plankachel Kachel(Schwerpunktstand st, Schwerpunktlauf l, Planwahl? wahl, bool laeuft, string beschreibung)
+    private static Plankachel Kachel(Schwerpunktstand st, Schwerpunktlauf l, Planwahl? wahl, bool laeuft, string beschreibung, Planurteil? urteil)
     {
         Planmerkmale? m = l.Merkmale;
         string aehnlich = (wahl?.WieBei ?? l.WieBei) is Schwerpunkt wie ? $"ähnlich wie „{Schwerpunkte.Name(Bleibender(st, wie))}“" : "ähnlich wie ein anderer";
@@ -156,20 +159,16 @@ public sealed partial class NormalmodusViewModel
             (Schwerpunktzustand.Rechnet or Schwerpunktzustand.Angehalten, true) when wahl is { Bleibt: false } => aehnlich + " – rechnet noch",
             (Schwerpunktzustand.Rechnet or Schwerpunktzustand.Angehalten, true) when m is null => "rechnet – noch kein Plan",
             (Schwerpunktzustand.Rechnet, true) when l.SeitVerbesserung < TimeSpan.FromSeconds(30) => "wird gerade besser",
-            (Schwerpunktzustand.Rechnet or Schwerpunktzustand.Angehalten, true) => $"seit {Dauer(l.SeitVerbesserung)} unverändert",
+            (Schwerpunktzustand.Rechnet or Schwerpunktzustand.Angehalten, true) => $"sucht weiter – zuletzt vor {Dauer(l.SeitVerbesserung)} besser geworden",
             (Schwerpunktzustand.Ueberholt, _) => "rechnet nicht mehr – " + aehnlich,
             _ => "fertig – ausgereizt",
         };
-        string stufen = m is null ? string.Empty : Stufentext(l, m);
-        (Func<Planmerkmale, int> wert, string name) = Hauptzahl(l.Schwerpunkt);
         return new Plankachel(
             l.Schwerpunkt,
             Schwerpunkte.Name(l.Schwerpunkt),
             beschreibung,
             zustand,
-            stufen,
-            Kurve(l.Verlauf.Select(v => (v.Zeit.TotalSeconds, (double)wert(v.Merkmale))).ToList()),
-            name)
+            urteil)
         {
             Rechnet = laeuft && l.Zustand == Schwerpunktzustand.Rechnet,
             Fertig = l.Zustand is Schwerpunktzustand.Ausgereizt or Schwerpunktzustand.Beendet || (!laeuft && m is not null),
@@ -270,60 +269,6 @@ public sealed partial class NormalmodusViewModel
         return zeilen;
     }
 
-    /// <summary>Was bewiesen ist: Pflicht bestmöglich (HiGHS), beim Grundplan auch die Wünsche.</summary>
-    private static string Stufentext(Schwerpunktlauf l, Planmerkmale m)
-    {
-        string pflicht = l.SchrankeA is int a && m.Pflicht <= a ? "Pflicht ✓ bestmöglich" : "Pflicht …";
-        if (l.Schwerpunkt != Schwerpunkt.Wuensche || l.SchrankeB is not int b)
-        {
-            return pflicht;
-        }
-
-        return pflicht + (l.WuenscheVorn <= b ? " · Wünsche ✓ bestmöglich" : string.Create(CultureInfo.GetCultureInfo("de-DE"), $" · Wünsche: mindestens {b} möglich"));
-    }
-
-    /// <summary>Die Zahl, die die Kurve eines Schwerpunkts zeigt (die, die er vor allem drückt).</summary>
-    private static (Func<Planmerkmale, int> Wert, string Name) Hauptzahl(Schwerpunkt s) => s switch
-    {
-        Schwerpunkt.WenigeDoppelbelastungen => (m => m.Doppelbelastungen, "Mindestabstand und 2 Spiele pro Woche"),
-        Schwerpunkt.Wechsel or Schwerpunkt.KeineLangenSerien => (m => m.Wechsel, "Heim-/Auswärtswechsel"),
-        Schwerpunkt.Ausgewogen => (m => m.Wuensche + m.Wechsel + m.Doppelbelastungen, "alles zusammen"),
-        _ => (m => m.Wuensche, "offene Wünsche"),
-    };
-
-    /// <summary>Die Verlaufskurve als Treppe in 120 × 36 (oben viel, unten wenig), oder leer bei weniger als zwei Punkten.</summary>
-    private static string Kurve(List<(double Zeit, double Wert)> punkte)
-    {
-        if (punkte.Count < 2)
-        {
-            return string.Empty;
-        }
-
-        double t0 = punkte[0].Zeit;
-        double t1 = Math.Max(t0 + 1, punkte[^1].Zeit);
-        double hoch = punkte.Max(p => p.Wert);
-        double tief = Math.Min(0, punkte.Min(p => p.Wert));
-
-        // Immer 0: unten (nichts mehr zu holen), nicht oben.
-        if (hoch <= tief)
-        {
-            hoch = tief + 1;
-        }
-
-        double spanne = Math.Max(1, hoch - tief);
-        CultureInfo inv = CultureInfo.InvariantCulture;
-        string X(double t) => (2 + (116 * (t - t0) / (t1 - t0))).ToString("0.#", inv);
-        string Y(double w) => (2 + (32 * (hoch - w) / spanne)).ToString("0.#", inv);
-        var teile = new List<string> { $"M {X(punkte[0].Zeit)},{Y(punkte[0].Wert)}" };
-        for (int i = 1; i < punkte.Count; i++)
-        {
-            teile.Add($"H {X(punkte[i].Zeit)} V {Y(punkte[i].Wert)}");
-        }
-
-        teile.Add("H 118");
-        return string.Join(' ', teile);
-    }
-
     private static string Statuszeile(Schwerpunktstand st, bool laeuft, int mitPlan, TimeSpan ruhe, TimeSpan mindestens)
     {
         if (!laeuft)
@@ -349,18 +294,23 @@ public sealed partial class NormalmodusViewModel
             return $"Angehalten nach {Dauer(st.Zeit)}.";
         }
 
-        // Ein Schwerpunkt endet frühestens, wenn er eine Weile nicht besser wurde: daraus die kürzeste Restzeit. Wartende kommen erst
-        // danach dran (so viele gleichzeitig, wie gerade rechnen), jeder mindestens die Mindestzeit.
+        // Ein Schwerpunkt endet, wenn er eine Weile nicht besser wurde; solange der Löser noch rechnet, wartet er doppelt so lange. Wartende
+        // kommen erst danach dran (so viele gleichzeitig, wie gerade rechnen), jeder mindestens die Mindestzeit.
         int rechnen = st.Laeufe.Count(l => l.Zustand == Schwerpunktzustand.Rechnet);
         int warten = st.GrundplanFertig ? st.Laeufe.Count(l => l.Zustand == Schwerpunktzustand.Wartet) : 0;
         TimeSpan rest = st.Laeufe
             .Where(l => l.Zustand == Schwerpunktzustand.Rechnet)
-            .Select(l => ruhe - l.SeitVerbesserung)
+            .Select(l => (l.LoeserRechnet ? 2 * ruhe : ruhe) - l.SeitVerbesserung)
             .DefaultIfEmpty(TimeSpan.Zero)
             .Max();
         rest += mindestens * Math.Ceiling(warten / (double)Math.Max(1, rechnen));
         rest = TimeSpan.FromTicks(Math.Clamp(rest.Ticks, 0, Math.Max(0, (st.Rueckfrage - st.Zeit).Ticks)));
-        string bis = rest < TimeSpan.FromMinutes(1) ? "gleich fertig" : $"voraussichtlich noch mindestens {Dauer(rest)}";
+        string bis = (rest < TimeSpan.FromMinutes(1), warten) switch
+        {
+            (true, _) => "gleich fertig",
+            (_, 0) => $"fertig in {Dauer(rest)}, wenn bis dahin kein besserer Plan kommt",
+            _ => $"voraussichtlich noch mindestens {Dauer(rest)}",
+        };
         string danach = warten switch
         {
             0 => string.Empty,
@@ -410,6 +360,8 @@ public sealed partial class NormalmodusViewModel
         diagrammKriterium = null;
         diagrammPlan = null;
         DiagrammeBilden();
+        wahlbewertungen.Clear();
+        ausweichgrenze = null;
         WahlStatus = "Das Programm rechnet zuerst den Grundplan …";
         basisEinteilung = eigeneEinteilung ?? Normaleinteilung(s.Staffel);
         Staffel staffel = s.Staffel with { Kriterienstufen = basisEinteilung.Text(), Kriteriengrenzen = Kriteriengrenzen.Text(eigeneGrenzen) };
@@ -527,7 +479,7 @@ public sealed partial class NormalmodusViewModel
                 continue;
             }
 
-            liste.Add(Kachel(st, l, wahl, laeuft, Schwerpunkte.Beschreibung(l.Schwerpunkt, basisEinteilung, optionen, koppeln)));
+            liste.Add(Kachel(st, l, wahl, laeuft, Schwerpunkte.Beschreibung(l.Schwerpunkt, basisEinteilung, optionen, koppeln), UrteilBilden(l, optionen, st.Laeufe.FirstOrDefault(x => x.Schwerpunkt == Schwerpunkt.Wuensche)?.SchrankeA)));
         }
 
         Kacheln = liste;
@@ -536,6 +488,24 @@ public sealed partial class NormalmodusViewModel
         Zusammengelegt = weg.Count == 0 ? string.Empty : "Zusammengelegt, weil der andere Plan dasselbe erreicht: " + string.Join(", ", weg) + ".";
         WahlStatus = Statuszeile(st, laeuft, liste.Count(k => k.HatPlan), Wahlzeiten.Ruhe, Wahlzeiten.Mindestens);
         NehmenCommand.NotifyCanExecuteChanged();
+    }
+
+    /// <summary>Wie gut der Plan eines Laufs ist; neu bewertet wird nur, wenn sich der Plan geändert hat.</summary>
+    private Planurteil? UrteilBilden(Schwerpunktlauf l, Berechnungsoptionen optionen, int? untenPflicht)
+    {
+        if (l.Merkmale is null || l.Plan.Count == 0 || wahlSitzung is not { } s)
+        {
+            return null;
+        }
+
+        ausweichgrenze ??= Ausweichgrenze.Berechnen(s.Staffel, optionen, hauptfenster.Einteilung);
+        if (!wahlbewertungen.TryGetValue(l.Schwerpunkt, out var alt) || !ReferenceEquals(alt.Plan, l.Plan))
+        {
+            alt = (l.Plan, s.Bewerten(l.Plan));
+            wahlbewertungen[l.Schwerpunkt] = alt;
+        }
+
+        return Planurteil.Bilden(l, alt.Bewertung, hauptfenster.Einteilung, untenPflicht, ausweichgrenze.Value);
     }
 
     /// <summary>„Diesen Plan nehmen“: Suche beenden, Plan als besten sichern, Ergebnis zeigen.</summary>

@@ -133,6 +133,28 @@ public sealed class VereinswunschTests
         Assert.Equal((83, 89), (Meinlwertung.TageHinRueck(90), Meinlwertung.TageHinRueck(96)));
     }
 
+    /// <summary>Die Untergrenze der Ausweichtermine: Paarungen ohne gemeinsamen Haupttermin und die zweiten Spiele wegen „im Wechsel mit“.</summary>
+    [Fact]
+    public void So_viele_Ausweichtermine_sind_mindestens_noetig()
+    {
+        Stufeneinteilung einteilung = Verbandsprofil.EinteilungNachVereinswuenschen();
+        Staffel staffel = Laden();
+        int Grenze(Func<Mannschaft, Mannschaft> aendern) =>
+            Ausweichgrenze.Berechnen(staffel with { Mannschaften = [.. staffel.Mannschaften.Select(aendern)] }, Berechnungsoptionen.Standard, einteilung);
+        Assert.Equal(0, Grenze(m => m));
+
+        // Dheim hat Haupttermine nur freitags, Astadt spielt nur am Wochenende: Dieses eine Heimspiel braucht einen Ausweichtermin.
+        Assert.Equal(1, Grenze(m => m.Name != "Dheim" ? m : m with { Heimspieltermine = [.. m.Heimspieltermine.Select(t => t with { Ausweichtermin = t.Zeitpunkt.DayOfWeek == DayOfWeek.Saturday })] }));
+
+        // Sechs Wochen, Haupttermine nur samstags, bei Bdorf auch sonntags als Ausweichtermin: Bdorf und Bdorf II haben ohne die beiden Spiele
+        // gegeneinander acht Spiele in vier Wochen, also spielen beide in allen vier Wochen, jedes Mal eine am Sonntag.
+        Assert.Equal(4, Grenze(m =>
+        {
+            Heimspieltermin[] samstags = [.. m.Heimspieltermine.Where(t => t.Zeitpunkt.DayOfWeek == DayOfWeek.Saturday).Take(6)];
+            return m with { Heimspieltermine = m.Name == "Bdorf" ? [.. samstags, .. samstags.Select(t => t with { Zeitpunkt = t.Zeitpunkt.AddDays(1), Ausweichtermin = true })] : samstags };
+        }));
+    }
+
     /// <summary>CP-SAT beweist die Pflicht: Genau ein Heimtag der Damen lässt sich nicht erfüllen, und so zählt auch die Bewertung.</summary>
     [HighsFact]
     public void Der_Loeser_beweist_was_moeglich_ist()

@@ -982,12 +982,19 @@
                               <ui:Symbol Grid.Column="1" Daten="{StaticResource SymbolHaken}" Farbe="{StaticResource Gut}" Groesse="14" IsVisible="{Binding Fertig}" VerticalAlignment="Top" Margin="6,3,0,0" />
                             </Grid>
                             <TextBlock Text="{Binding Beschreibung}" FontSize="12" Foreground="{StaticResource Tinte2}" TextWrapping="Wrap" />
-                            <Border Background="#F4F6F9" CornerRadius="6" Padding="4" HorizontalAlignment="Left" IsVisible="{Binding HatVerlauf}"
-                                    ToolTip.Tip="{Binding VerlaufName, StringFormat='Verlauf beim Rechnen: {0}'}">
-                              <Path Data="{Binding Verlauf, Converter={x:Static ui:Konverter.Pfad}}" Stroke="{StaticResource Akzent}" StrokeThickness="2" Width="120" Height="36" />
-                            </Border>
+                            <StackPanel Spacing="2" IsVisible="{Binding HatUrteil}"
+                                        ToolTip.Tip="Verglichen mit dem, was in dieser Staffel überhaupt geht. „Weniger geht nicht“ heißt: Es ist berechnet, dass jeder Plan mindestens so viele hat – bei den Wünschen, solange er Sperrtermine und „im Wechsel mit“ einhält und keine Mannschaft zweimal in einer Woche spielt.">
+                              <TextBlock Text="{Binding Urteil.Text}" FontSize="15" FontWeight="Bold" TextWrapping="Wrap"
+                                         Foreground="{Binding Urteil.Gut, Converter={x:Static ui:Konverter.UrteilFarbe}}" />
+                              <ItemsControl ItemsSource="{Binding Urteil.Gruende}">
+                                <ItemsControl.ItemTemplate>
+                                  <DataTemplate x:DataType="x:String">
+                                    <TextBlock Text="{Binding}" FontSize="12.5" TextWrapping="Wrap" />
+                                  </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                              </ItemsControl>
+                            </StackPanel>
                             <TextBlock Text="{Binding Zustand}" FontSize="12" Foreground="{StaticResource Tinte2}" TextWrapping="Wrap" />
-                            <TextBlock Text="{Binding Stufen}" FontSize="12" Foreground="{StaticResource Tinte2}" TextWrapping="Wrap" />
                             <TextBlock Text="{Binding Schlechteste}" FontSize="12" Foreground="{StaticResource Tinte2}" TextWrapping="Wrap"
                                        IsVisible="{Binding Schlechteste, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                           </StackPanel>

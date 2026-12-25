@@ -14,17 +14,13 @@ namespace AndiGenerator.Presentation;
 /// <param name="Name">Sein Name, z. B. „Heim und Auswärts im Wechsel“.</param>
 /// <param name="Beschreibung">Was er bedeutet.</param>
 /// <param name="Zustand">Wie weit er ist, z. B. „wird gerade besser“.</param>
-/// <param name="Stufen">Pflicht und Wünsche mit dem, was bewiesen ist, z. B. „Pflicht ✓ bestmöglich“.</param>
-/// <param name="Verlauf">Die Verlaufskurve als Pfad (SVG-Schreibweise, 120 × 36), oder leer.</param>
-/// <param name="VerlaufName">Was die Kurve zeigt, z. B. „Wünsche“.</param>
+/// <param name="Urteil">Wie gut der Plan ist, oder <c>null</c>, solange es keinen gibt.</param>
 public sealed record Plankachel(
     Schwerpunkt Schwerpunkt,
     string Name,
     string Beschreibung,
     string Zustand,
-    string Stufen,
-    string Verlauf,
-    string VerlaufName)
+    Planurteil? Urteil)
 {
     /// <summary>Holt einen Wert, der angibt, ob er noch rechnet (die Kachel pulsiert).</summary>
     public bool Rechnet { get; init; }
@@ -38,6 +34,6 @@ public sealed record Plankachel(
     /// <summary>Holt, welche Mannschaft am schlechtesten wegkommt, oder leer.</summary>
     public string Schlechteste { get; init; } = string.Empty;
 
-    /// <summary>Holt einen Wert, der angibt, ob es eine Verlaufskurve gibt.</summary>
-    public bool HatVerlauf => Verlauf.Length > 0;
+    /// <summary>Holt einen Wert, der angibt, ob es ein Urteil gibt.</summary>
+    public bool HatUrteil => Urteil is not null;
 }

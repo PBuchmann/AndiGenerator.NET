@@ -112,7 +112,7 @@ public sealed class Schwerpunktsuche : IDisposable
         return new Schwerpunktsuche(staffel, optionen, zeiten ?? Schwerpunktzeiten.Standard, liste, loeser);
     }
 
-    /// <summary>Der Stand: je Schwerpunkt Plan, Kennzahlen und Verlauf, dazu die Auswahl.</summary>
+    /// <summary>Der Stand: je Schwerpunkt Plan und Kennzahlen, dazu die Auswahl.</summary>
     /// <returns>Der Stand.</returns>
     public Schwerpunktstand Stand()
     {
@@ -127,8 +127,7 @@ public sealed class Schwerpunktsuche : IDisposable
                 jetzt - e.Verbessert,
                 e.SchrankeA,
                 e.SchrankeB,
-                [.. e.Verlauf],
-                e.WieBei) { WuenscheVorn = e.Merkmale is { } m ? e.Einteilung.B.Sum(k => m.Anzahl.GetValueOrDefault(k)) : 0, Schlechteste = e.Schlechteste })];
+                e.WieBei) { WuenscheVorn = e.Merkmale is { } m ? e.Einteilung.B.Sum(k => m.Anzahl.GetValueOrDefault(k)) : 0, Schlechteste = e.Schlechteste, LoeserRechnet = e.LoeserRechnet })];
             return new Schwerpunktstand(jetzt, rueckfrage, angehalten, fertig, laeufe, auswahl) { GrundplanFertig = schwerpunkteAb is not null };
         }
     }
@@ -355,10 +354,9 @@ public sealed class Schwerpunktsuche : IDisposable
             e.Merkmale = m;
             e.Schlechteste = Mannschaftslast.Text(b);
             e.Wert = wert;
-            if (besser || e.Verlauf.Count == 0)
+            if (besser)
             {
                 e.Verbessert = jetzt;
-                e.Verlauf.Add((jetzt, m));
             }
         }
 
@@ -522,8 +520,6 @@ public sealed class Schwerpunktsuche : IDisposable
         public Stufenwert? Wert { get; set; }
 
         public TimeSpan Verbessert { get; set; }
-
-        public List<(TimeSpan Zeit, Planmerkmale Merkmale)> Verlauf { get; } = [];
 
         public Schwerpunktzustand Zustand { get; set; }
 

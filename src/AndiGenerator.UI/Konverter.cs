@@ -104,9 +104,6 @@ public static class Konverter
         _ => AkzentDunkel,
     });
 
-    /// <summary>Gets einen Pfad aus seiner Schreibweise (Verlaufskurve der Kacheln), oder <c>null</c>.</summary>
-    public static IValueConverter Pfad { get; } = new FuncValueConverter<string?, Geometry?>(text => string.IsNullOrEmpty(text) ? null : Geometry.Parse(text));
-
     /// <summary>Holt, ob eine Zahl negativ ist (z. B. Differenz: besser).</summary>
     public static IValueConverter IstNegativ { get; } = new FuncValueConverter<int, bool>(r => r < 0);
 
