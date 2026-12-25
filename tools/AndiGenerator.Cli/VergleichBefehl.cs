@@ -160,6 +160,7 @@ internal static class VergleichBefehl
     private static Plansitzung Oeffnen(string datei, Verband verband, string basis)
     {
         Plansitzung sitzung = Plansitzung.OeffnenNurImport(datei, basis);
+        verband = Verbandsprofil.Wirksam(verband, Verbandsprofil.NachVereinswuenschen(sitzung.Staffel));
         if (sitzung.Staffel is { Beginn: DateOnly beginn, Ende: DateOnly ende })
         {
             Datenbearbeitung daten = sitzung.DatenBearbeiten();

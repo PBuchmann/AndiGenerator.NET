@@ -63,6 +63,7 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
     private PlanQuelle? gewaehlterPlan;
     private string csvHinweis = KeinExportplan;
     private bool normalTrotzVereinswuenschen;
+    private bool abstaendeVomVerband;
     private Einrichtungsschritt? verfahrensschritt;
     private bool automodus;
     private OptionenAnsichtViewModel? optionenAnsicht;
@@ -1737,6 +1738,13 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
             normalTrotzVereinswuenschen = schritt.Auswahl == 1;
             s.KostenartenWeglassenFuerDieseSitzung(OhneKostenarten(s.Staffel));
             s.KriterienstufenFuerDieseSitzung(Sitzungstext(VerbandsEinteilung(s.Staffel)));
+            if (abstaendeVomVerband)
+            {
+                (int tage, bool wochenende, int pause) = Verbandsprofil.Abstaende(WirksamerVerband(s.Staffel));
+                s.AbstaendeFuerDieseSitzung(tage, wochenende, pause);
+                optionenAnsicht?.Laden();
+            }
+
             AlleAnsichtenAktualisieren();
             return true;
         }
@@ -1764,13 +1772,15 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
         string verbandText = "Einteilung des Verbands " + verband.Name;
 
         // Die Abstände des Verbands gelten für diese Sitzung, solange die Staffel die Standardabstände hat (Peter, 20.12.2026).
-        (int tage, bool wochenende, int pause) = Verbandsprofil.Abstaende(verband);
+        (int tage, bool wochenende, int pause) = Verbandsprofil.Abstaende(WirksamerVerband(neu.Staffel));
         bool standardabstaende = neu.Optionen.Mindestabstand == Berechnungsoptionen.StandardMindestabstand && !neu.Optionen.WochenendeDazwischen
             && neu.Optionen.MindestpauseHeimAuswaerts == 0;
         if (standardabstaende && (tage != Berechnungsoptionen.StandardMindestabstand || wochenende || pause > 0))
         {
             neu.AbstaendeFuerDieseSitzung(tage, wochenende, pause);
         }
+
+        abstaendeVomVerband = standardabstaende;
 
         neu.KostenartenWeglassenFuerDieseSitzung(OhneKostenarten(neu.Staffel));
         string abstandszeile = neu.Optionen.WochenendeDazwischen
@@ -1806,7 +1816,7 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
             verfahrensschritt = new Einrichtungsschritt(
                 nummer,
                 "Kriterien",
-                "In dieser Staffel gibt es die Wünsche „zusammen mit“ und „im Wechsel mit“. Dafür gibt es ein eigenes Verfahren für die ganze Staffel: Beide Wünsche sind Pflicht, Koppeln und parallele Spiele zählen nicht. A muss eingehalten werden; B und C zählen zusammen, jeder Verstoß mit dem Preis des Meinl-Generators im HTTV.",
+                "In dieser Staffel gibt es die Wünsche „zusammen mit“ und „im Wechsel mit“. Dafür gibt es ein eigenes Verfahren für die ganze Staffel: Beide Wünsche sind Pflicht, Koppeln und parallele Spiele zählen nicht. A muss eingehalten werden; B und C zählen zusammen, jeder Verstoß mit dem Preis des Meinl-Generators im HTTV. Abstände und Mindestspiele sind die des HTTV, auch wenn ein anderer Verband gewählt ist.",
                 [.. Einteilungszeilen(profil, neu.Optionen), string.Empty, "Wünsche der Mannschaften", .. Vereinswunschpruefung.Zeilen(neu.Staffel, neu.Optionen).Select(z => "  " + z), string.Empty, "Abstände (änderbar in den Einstellungen)", abstandszeile, pausenzeile],
                 [
                     new Einrichtungsoption("Zusammen/im Wechsel planen", "für die ganze Staffel"),
@@ -1842,7 +1852,7 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
             return null;
         }
 
-        Verband verband = GewaehlterVerband;
+        Verband verband = WirksamerVerband(neu.Staffel);
         IReadOnlyList<Pflichtspielzeit> zeiten = Verbandsprofil.Mindestspielzeiten(verband, beginn, ende);
         IReadOnlyList<Pflichtspielzeit> vorhanden = neu.DatenBearbeiten().Pflichtspielzeiten();
         int andere = vorhanden.Count - Verbandsprofil.OhneAndereVerbaende(vorhanden, verband, beginn, ende).Count;
@@ -1901,8 +1911,8 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
         }
 
         Datenbearbeitung bearbeitung = s.DatenBearbeiten();
-        List<Pflichtspielzeit> alle = [.. Verbandsprofil.OhneAndereVerbaende(bearbeitung.Pflichtspielzeiten(), GewaehlterVerband, beginn, ende)];
-        alle.AddRange(Verbandsprofil.Mindestspielzeiten(GewaehlterVerband, beginn, ende).Where(z => !alle.Exists(v => v.Von == z.Von && v.Bis == z.Bis)).ToList());
+        List<Pflichtspielzeit> alle = [.. Verbandsprofil.OhneAndereVerbaende(bearbeitung.Pflichtspielzeiten(), WirksamerVerband(s.Staffel), beginn, ende)];
+        alle.AddRange(Verbandsprofil.Mindestspielzeiten(WirksamerVerband(s.Staffel), beginn, ende).Where(z => !alle.Exists(v => v.Von == z.Von && v.Bis == z.Bis)).ToList());
         bearbeitung.PflichtspielzeitenSpeichern(alle);
         if (!await UebernehmenAsync(s, bearbeitung))
         {
@@ -1915,6 +1925,9 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
 
     /// <summary>Ob nach „zusammen mit“ und „im Wechsel mit“ geplant wird: erkannt an den Wünschen und in der Einrichtung nicht abgewählt.</summary>
     private bool NachVereinswuenschen(Staffel staffel) => !normalTrotzVereinswuenschen && Verbandsprofil.NachVereinswuenschen(staffel);
+
+    /// <summary>Der Verband, dessen Abstände und Mindestspiele gelten (<see cref="Verbandsprofil.Wirksam"/>).</summary>
+    private Verband WirksamerVerband(Staffel staffel) => Verbandsprofil.Wirksam(GewaehlterVerband, NachVereinswuenschen(staffel));
 
     private IReadOnlyList<MannschaftsKostenart> OhneKostenarten(Staffel staffel) =>
         NachVereinswuenschen(staffel) ? Verbandsprofil.OhneBeiVereinswuenschen() : Verbandsprofil.Unberuecksichtigt(GewaehlterVerband);
@@ -1954,7 +1967,7 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
         {
             // Befund #34: nur für diese Sitzung, die gespeicherten Einstellungen bleiben erhalten.
             s.StandardoptionenFuerDieseSitzung();
-            (int tage, bool wochenende, int pause) = Verbandsprofil.Abstaende(GewaehlterVerband);
+            (int tage, bool wochenende, int pause) = Verbandsprofil.Abstaende(WirksamerVerband(s.Staffel));
             s.AbstaendeFuerDieseSitzung(tage, wochenende, pause);
             s.KostenartenWeglassenFuerDieseSitzung(OhneKostenarten(s.Staffel));
         }

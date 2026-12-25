@@ -76,6 +76,15 @@ public static class Verbandsprofil
         [K.Ausweichtermine, K.UngleichHeimAuswaerts, K.DreiTageAbstand],
         [K.ParalleleSpiele, K.Heimkoppel, K.HeimkoppelWennMoeglich, K.Auswaertskoppel]) with { WieMeinl = true };
 
+    /// <summary>
+    /// Der Verband, dessen Abstände und Mindestspiele gelten: beim Verfahren „zusammen/im Wechsel mit“ immer der HTTV, auch wenn ein
+    /// anderer gewählt ist (Peter, 25.12.2026) – dafür ist die Wertung ermittelt.
+    /// </summary>
+    /// <param name="gewaehlt">Der gewählte Verband.</param>
+    /// <param name="nachVereinswuenschen">Ob nach „zusammen mit“ und „im Wechsel mit“ geplant wird.</param>
+    /// <returns>Der Verband.</returns>
+    public static Verband Wirksam(Verband gewaehlt, bool nachVereinswuenschen) => nachVereinswuenschen ? Verband.Finden("httv") : gewaehlt;
+
     /// <summary>Die Kostenarten, die bei einer Planung nach „zusammen mit“ und „im Wechsel mit“ nicht zählen.</summary>
     /// <returns>Die Kostenarten.</returns>
     public static IReadOnlyList<MannschaftsKostenart> OhneBeiVereinswuenschen() =>

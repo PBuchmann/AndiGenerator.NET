@@ -9,17 +9,23 @@ namespace AndiGenerator.Engine.Inseln;
 
 /// <summary>
 /// Die Wertung des Meinl-Generators im HTTV (Peter, 25.12.2026: „die selbe Bewertung wie Meinl“) für das Verfahren „zusammen/im Wechsel
-/// mit“, ermittelt aus sechs bewerteten Plänen. Gesucht wird mit ganzen Zahlen, gemessen an einem Tag zu langer Pause (124 Punkte).
+/// mit“, ermittelt aus zwölf bewerteten Plänen. Gesucht wird mit ganzen Zahlen, gemessen an einem Tag zu langer Pause (124 Punkte).
 /// </summary>
 public static class Meinlwertung
 {
     /// <summary>
-    /// So viele Tage liegen Hin- und Rückspiel mindestens auseinander: neun Zehntel der Zeit vom ersten Heimtermin bis zum Beginn der
-    /// Rückrunde. Angenähert an acht bewertete Pläne: Von 90 Tagen zählen 78 noch und 83 nicht mehr, von 96 Tagen 85 noch und 90 nicht mehr.
+    /// So viele Tage liegen Hin- und Rückspiel mindestens auseinander: eine Woche weniger als vom ersten Heimtermin bis zum Beginn der
+    /// Rückrunde. Belegt an zwölf Plänen aus drei Klassen: Von 90 Tagen zählen 78 noch und 83 nicht mehr, von 96 Tagen 85 und 90, von
+    /// 101 Tagen 93 und 94.
     /// </summary>
     /// <param name="tageVorrunde">Die Tage vom ersten Heimtermin bis zum Beginn der Rückrunde.</param>
     /// <returns>Die Tage; ein kleinerer Abstand ist ein Verstoß.</returns>
-    public static int TageHinRueck(int tageVorrunde) => (int)Math.Ceiling(Math.Max(0, tageVorrunde) * 0.9);
+    public static int TageHinRueck(int tageVorrunde) => Math.Max(0, tageVorrunde - 7);
+
+    /// <summary>Was zwei zu enge Spiele kosten, in letzten Spieltagen (1.235 Punkte): bei 2 Tagen 10, bei 5 Tagen 7.</summary>
+    /// <param name="tage">Die Tage zwischen den Spielen.</param>
+    /// <returns>Der Preis.</returns>
+    public static int DichterAbstand(int tage) => Math.Max(0, 12 - tage);
 
     /// <summary>Der Preis eines Verstoßes, gemessen an einem Tag zu langer Pause.</summary>
     /// <param name="k">Das Kriterium.</param>
@@ -49,8 +55,9 @@ public static class Meinlwertung
     {
         ArgumentNullException.ThrowIfNull(bewertung);
         double[] anzahl = Stufeneinteilung.Anzahlen(bewertung).Anzahl;
-        double summe = Enum.GetValues<Kostenkriterium>().Sum(k => anzahl[(int)k] * Punkte(k));
-        double[] lasten = [.. Enumerable.Range(0, bewertung.Mannschaften.Count).Select(t => Gerechtigkeit.Verstoesse(bewertung, t).Sum(v => v.Value * Punkte(v.Key)))];
+        double[] dicht = [.. Enumerable.Range(0, bewertung.Mannschaften.Count).Select(t => 1235.0 * (bewertung.Zusatz?.DichteTage?[t] ?? 0))];
+        double summe = Enum.GetValues<Kostenkriterium>().Sum(k => anzahl[(int)k] * Punkte(k)) + dicht.Sum();
+        double[] lasten = [.. Enumerable.Range(0, bewertung.Mannschaften.Count).Select(t => Gerechtigkeit.Verstoesse(bewertung, t).Sum(v => v.Value * Punkte(v.Key)) + dicht[t])];
         double mittel = lasten.Length == 0 ? 0 : lasten.Average();
         int zuschlag = lasten.Length == 0 ? 0 : (int)Math.Round(Math.Sqrt(lasten.Average(l => (l - mittel) * (l - mittel))) / 2);
         return ((int)Math.Round(summe) + zuschlag, zuschlag);
@@ -64,6 +71,9 @@ public static class Meinlwertung
         Kostenkriterium.LetzterSpieltagLaenge => 1235,
         Kostenkriterium.Ausweichtermine => 3704,
         Kostenkriterium.GleicheHeimtermine => 34783,
+
+        // Je enger, desto teurer (Zusatzverstoesse.DichteTage).
+        Kostenkriterium.DreiTageAbstand => 0,
         _ => Preis(k) * 123.5,
     };
 }

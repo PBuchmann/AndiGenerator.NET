@@ -1084,11 +1084,17 @@ public sealed class HauptfensterTests : IDisposable
         Assert.Equal(Stufe.A, hf.Einteilung.StufeVon(Kostenkriterium.GleicheHeimtermine));
         Assert.Equal(Gewichtung.NichtBeruecksichtigen, hf.Optionen!.JeKostenart[(int)MannschaftsKostenart.ParalleleSpiele]);
 
+        // Gewählt ist der RTTVR; in diesem Verfahren gelten trotzdem Abstände und Mindestspiele des HTTV.
+        Assert.Equal(Verband.Rttvr, hf.GewaehlterVerband);
+        Assert.True(hf.Optionen.WochenendeDazwischen);
+        Assert.Contains(einrichtung.Schritte, s => s.Titel == "Mindestspiele");
+
         schritt.WaehlenCommand.Execute(null);
         schritt.Auswahl = 1;
         await einrichtung.UebernehmenCommand.ExecuteAsync(null);
         Assert.Equal(Stufe.C, hf.Einteilung.StufeVon(Kostenkriterium.GleicheHeimtermine));
         Assert.Equal(Gewichtung.Normal, hf.Optionen.JeKostenart[(int)MannschaftsKostenart.ParalleleSpiele]);
+        Assert.False(hf.Optionen.WochenendeDazwischen);
     }
 
     [Fact]

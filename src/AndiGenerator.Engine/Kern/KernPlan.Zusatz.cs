@@ -96,7 +96,8 @@ internal sealed partial class KernPlan
             serien,
             D.VieleSperrtermine,
             lang,
-            D.WieMeinl);
+            D.WieMeinl,
+            D.WieMeinl ? [.. Enumerable.Range(0, D.N).Select(DichteTage)] : null);
     }
 
     /// <summary>Je Mannschaft die Heimkoppel getrennt nach „unbedingt“ und „wenn möglich“ (leer, wenn die Kostenart nicht zählt).</summary>
@@ -258,7 +259,7 @@ internal sealed partial class KernPlan
 
     /// <summary>
     /// Wie der Meinl-Generator „kein kompletter letzter Spieltag“: je zu planender Runde die Mannschaften, die in der letzten
-    /// Kalenderwoche mit Spielen nicht spielen.
+    /// Kalenderwoche mit Spielen nicht spielen; bei ungerader Mannschaftszahl ist eine spielfrei und zählt nicht.
     /// </summary>
     /// <returns>Die Anzahl.</returns>
     public int OhneSchlussspiel()
@@ -280,6 +281,7 @@ internal sealed partial class KernPlan
                 }
             }
 
+            int fehlen = 0;
             for (int t = 0; letzte >= 0 && t < D.N; t++)
             {
                 bool spielt = false;
@@ -289,8 +291,10 @@ internal sealed partial class KernPlan
                     spielt = Datum[s] != 0.0 && Runde[s] == r && Woche(Tag[s]) == letzte;
                 }
 
-                anzahl += spielt ? 0 : 1;
+                fehlen += spielt ? 0 : 1;
             }
+
+            anzahl += Math.Max(0, fehlen - (D.N % 2));
         }
 
         return anzahl;
@@ -594,6 +598,24 @@ internal sealed partial class KernPlan
         }
 
         return (laenge, ueberlappung, letzteLaenge, letzteUeberlappung, texte, letzterTexte, zuLang, ueberlappend);
+    }
+
+    /// <summary>Was die zu engen Spiele einer Mannschaft nach der Wertung des Meinl-Generators kosten.</summary>
+    private int DichteTage(int t)
+    {
+        int summe = 0;
+        int[] liste = Spiele[t];
+        for (int i = 0; i + 1 < SpieleAnzahl[t]; i++)
+        {
+            int a = liste[i];
+            int b = liste[i + 1];
+            if (Datum[a] != 0.0 && Datum[b] != 0.0 && D.IstInZuPlanenderRunde(Datum[a]) && Abstandsregel.ZuEng(Tag[a], Tag[b], D.Mindestabstand, D.WochenendeDazwischen))
+            {
+                summe += Inseln.Meinlwertung.DichterAbstand(Tag[b] - Tag[a]);
+            }
+        }
+
+        return summe;
     }
 
     /// <summary>Wie der Meinl-Generator „Hin- und Rückspiel zu eng beisammen“: die Gegner mit weniger als <see cref="KernDefinition.TageHinRueck"/> Tagen dazwischen.</summary>

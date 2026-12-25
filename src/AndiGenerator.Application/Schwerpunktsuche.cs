@@ -210,6 +210,12 @@ public sealed class Schwerpunktsuche : IDisposable
         var grenzen = new Dictionary<Kostenkriterium, int>(Kriteriengrenzen.Lesen(staffel.Kriteriengrenzen));
         grenzen.TryAdd(Kostenkriterium.Sperrtermine, 0);
         grenzen.TryAdd(Kostenkriterium.SperrtermineViele, 0);
+        if (einteilung.WieMeinl)
+        {
+            // Sonst tauschte die Suche das vereinsinterne Spiel am Rundenanfang gegen „zusammen/im Wechsel mit“ (beide Pflicht).
+            grenzen.TryAdd(Kostenkriterium.VereinsinterneSpieleAmAnfang, 0);
+        }
+
         return staffel with { Kriteriengrenzen = Kriteriengrenzen.Text(grenzen) };
     }
 
@@ -326,7 +332,9 @@ public sealed class Schwerpunktsuche : IDisposable
     private void Aktualisieren(Eintrag e, Suchstand st, IReadOnlyList<Spiel>? plan, Planbewertung? b, TimeSpan jetzt)
     {
         e.SchrankeA = st.SchrankeA ?? e.SchrankeA;
-        e.SchrankeB = st.SchrankeB ?? e.SchrankeB;
+
+        // Nach der Wertung des Meinl-Generators gibt es keine Stufe B in der Suche, also auch keinen Beweis für die Wünsche.
+        e.SchrankeB = e.Einteilung.WieMeinl ? null : st.SchrankeB ?? e.SchrankeB;
         e.HighsFertig = st.Phase >= 1;
         e.LoeserRechnet = st.LoeserRechnet;
         if (plan is not null && b is not null)

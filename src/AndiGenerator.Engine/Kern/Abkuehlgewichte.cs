@@ -16,6 +16,12 @@ internal sealed class Abkuehlgewichte
     /// </summary>
     private const int Vorrang = 20;
 
+    /// <summary>
+    /// Dasselbe Gewicht der Pflicht nach den Preisen des Meinl-Generators: Dort wiegt auch im Feinschliff manches mehr als
+    /// <see cref="Vorrang"/>, und die Suche tauschte die Pflicht dagegen (gemessen an drei Klassen).
+    /// </summary>
+    private const int VorrangWieMeinl = 80;
+
     /// <summary>Der Rang vor der Pflicht: Er zählt wie ein nicht erlaubtes Spiel.</summary>
     private const int VorDerPflicht = 4;
 
@@ -42,20 +48,27 @@ internal sealed class Abkuehlgewichte
 
         // Steht eine Vorgabe vor den übrigen, wiegt sie unterwegs doppelt so viel wie sonst und die übrigen entsprechend weniger.
         int hoechstes = Vorgabengewichte.Max();
+        int pflicht = einteilung.WieMeinl ? VorrangWieMeinl : Vorrang;
         Gewichte = [.. Kriterien.Select((k, i) => Raenge[i] switch
         {
-            VorDerPflicht => 3 * Vorrang,
+            VorDerPflicht => 3 * pflicht,
             3 => Stufeneinteilung.Feingewicht(k, einteilung.WieMeinl),
             2 when hoechstes > 1 => 2 * Vorrang * Vorgabengewichte[i] / hoechstes,
-            _ => Vorrang,
+            _ => pflicht,
         })];
         Lasten = [.. Kriterien.Select(k => einteilung.Gerecht ? Gerechtigkeit.Last(k, einteilung.WieMeinl) : 0)];
         Gerecht = einteilung.Gerecht;
         WieMeinl = einteilung.WieMeinl;
         if (Stufeneinteilung.Beruecksichtigt(Kostenkriterium.VereinsinterneSpieleAmAnfang, optionen) && optionen.VereinsinterneSpieleAmAnfang != Gewichtung.NichtBeruecksichtigen)
         {
-            RangVereinsintern = Rang(Kostenkriterium.VereinsinterneSpieleAmAnfang, einteilung, vorgaben);
-            GewichtVereinsintern = RangVereinsintern < 3 ? Vorrang : Stufeneinteilung.Verstossgewicht;
+            bool vorDerPflicht = zuerst?.Contains(Kostenkriterium.VereinsinterneSpieleAmAnfang) == true;
+            RangVereinsintern = vorDerPflicht ? VorDerPflicht : Rang(Kostenkriterium.VereinsinterneSpieleAmAnfang, einteilung, vorgaben);
+            GewichtVereinsintern = RangVereinsintern switch
+            {
+                VorDerPflicht => 3 * pflicht,
+                3 => Stufeneinteilung.Verstossgewicht,
+                _ => pflicht,
+            };
         }
     }
 

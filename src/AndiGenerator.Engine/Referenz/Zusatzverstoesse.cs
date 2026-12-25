@@ -48,6 +48,7 @@ namespace AndiGenerator.Engine.Referenz;
 /// <c>null</c> = nicht ermittelt (dann zählen alle als <see cref="Inseln.Kostenkriterium.Sperrtermine"/>).
 /// </param>
 /// <param name="WieMeinl">Gezählt wie im Meinl-Generator (<see cref="Inseln.Meinlwertung"/>).</param>
+/// <param name="DichteTage">Je Mannschaft der Preis zu enger Spiele (<see cref="Inseln.Meinlwertung.DichterAbstand"/>); <c>null</c> = nicht ermittelt.</param>
 public sealed record Zusatzverstoesse(
     IReadOnlyList<int> Spielverteilung,
     int SpieltageLaenge,
@@ -66,4 +67,5 @@ public sealed record Zusatzverstoesse(
     IReadOnlyList<int>? WechselFenster = null,
     IReadOnlyList<bool>? VieleSperrtermine = null,
     IReadOnlyList<int>? WechselSerie = null,
-    bool WieMeinl = false);
+    bool WieMeinl = false,
+    IReadOnlyList<int>? DichteTage = null);
