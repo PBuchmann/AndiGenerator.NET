@@ -194,7 +194,7 @@ Peter, 25.12.2026: In diesem Verfahren soll die Bewertung dieselbe sein wie im M
 | Zusammen/im Wechsel mit | 34.783 | Pflicht | je Tag |
 | Ausweichtermin | 3.704 | 30 | je Heimspiel; beim Bewerten eines vorhandenen Plans zählt Meinl keine |
 | Kein Spiel in der letzten Woche | 1.235 | 10 | je Runde und Mannschaft, für die ganze Staffel (nicht bei der Gerechtigkeit) |
-| Hin- und Rückspiel zu nah | 988 | 8 | je Paarung unter 80 Tagen (78 zählen, 83 nicht), je zur Hälfte bei beiden |
+| Hin- und Rückspiel zu nah | 988 | 8 | je Paarung unter 90 % der Zeit vom ersten Heimtermin bis zum Rückrundenbeginn (angenähert: bei 90 Tagen zählen 78 und nicht 83, bei 96 Tagen 85 und nicht 90), je zur Hälfte bei beiden |
 | Zwei gleiche Spiele in Folge | 494 | 4 | über die ganze Saison, auch zwischen den Runden |
 | Pause | 124 | 1 | je Tag über 14, je Runde |
 | Zwei Spiele in einer Woche | etwa 12.350 | 100 | geschätzt aus einem Plan |
@@ -203,7 +203,7 @@ Peter, 25.12.2026: In diesem Verfahren soll die Bewertung dieselbe sein wie im M
 | Schwestermannschaft gleichzeitig | 0 | – | |
 | Gerechtigkeit | halbe Standardabweichung der Punkte je Mannschaft | ebenso | |
 
-Geprüft an sechs Plänen: Meinls eigene Pläne ergeben 137.926 (Meinl 137.926) und 78.947 (78.946), ein eigener 77.271 (77.270). In einem Plan zählt Meinl beim letzten Spieltag 8 statt unserer 10 Mannschaften; warum, ist offen.
+Geprüft an acht Plänen: Meinls eigene Pläne ergeben 137.926 (Meinl 137.926) und 78.947 (78.946), eigene 77.271 (77.270) und 77.688 (77.688, ohne Ausweichtermine). In einem Plan der 2. Kreisklasse zählt Meinl eine Pause mit 81 Tagen mehr als wir (90.300 statt 80.115); warum, ist offen. In einem Plan zählt Meinl beim letzten Spieltag 8 statt unserer 10 Mannschaften; warum, ist offen.
 
 **Dicht gedrängte Spiele im HTTV** (25.12.2026): Meinls „Wochenende dazwischen“ zählt zwei Spiele in derselben Kalenderwoche (Montag bis Sonntag), also auch Freitag und Sonntag; Sonntag und der Samstag danach zählen nicht. `Abstandsregel` zählt jetzt genauso, dazu wie bisher Sonntag und Montag danach (bei Meinl nicht geprüft).
 

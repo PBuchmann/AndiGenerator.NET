@@ -130,6 +130,7 @@ public sealed class VereinswunschTests
             + ((anzahl[(int)Kostenkriterium.UngleichHeimAuswaerts] + anzahl[(int)Kostenkriterium.Pflichtspieltage]) * 280 * 123.5);
         Assert.Equal((2 * 988) + (4 * 1235) + (anzahl[(int)Kostenkriterium.WechselFenster] * 494) + uebrige, punkte - zuschlag, 1.0);
         Assert.Equal(2, Gerechtigkeit.Zuschlag([0, 8], wieMeinl: true));
+        Assert.Equal((81, 87), (Meinlwertung.TageHinRueck(90), Meinlwertung.TageHinRueck(96)));
     }
 
     /// <summary>CP-SAT beweist die Pflicht: Genau ein Heimtag der Damen lässt sich nicht erfüllen, und so zählt auch die Bewertung.</summary>

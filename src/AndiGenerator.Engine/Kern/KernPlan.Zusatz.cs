@@ -596,7 +596,7 @@ internal sealed partial class KernPlan
         return (laenge, ueberlappung, letzteLaenge, letzteUeberlappung, texte, letzterTexte, zuLang, ueberlappend);
     }
 
-    /// <summary>Wie der Meinl-Generator „Hin- und Rückspiel zu eng beisammen“: die Gegner mit weniger als <see cref="Inseln.Meinlwertung.TageHinRueck"/> Tagen dazwischen.</summary>
+    /// <summary>Wie der Meinl-Generator „Hin- und Rückspiel zu eng beisammen“: die Gegner mit weniger als <see cref="KernDefinition.TageHinRueck"/> Tagen dazwischen.</summary>
     private int HinRueckZuNah(int t)
     {
         int anzahl = 0;
@@ -607,7 +607,7 @@ internal sealed partial class KernPlan
             for (int j = i + 1; j < SpieleAnzahl[t] && Datum[s] != 0.0; j++)
             {
                 int q = liste[j];
-                if (Heim[q] == Gast[s] && Gast[q] == Heim[s] && Datum[q] != 0.0 && Math.Abs(Tag[q] - Tag[s]) < Inseln.Meinlwertung.TageHinRueck)
+                if (Heim[q] == Gast[s] && Gast[q] == Heim[s] && Datum[q] != 0.0 && Math.Abs(Tag[q] - Tag[s]) < D.TageHinRueck)
                 {
                     anzahl++;
                 }

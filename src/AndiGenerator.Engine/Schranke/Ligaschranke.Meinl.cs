@@ -14,7 +14,7 @@ public sealed partial class Ligaschranke
     /// <summary>So viele der letzten Wochen einer Runde kommen als letzte Woche mit Spielen in Frage.</summary>
     private const int Schlusswochen = 4;
 
-    /// <summary>Wie <c>KernPlan.HinRueckZuNah</c>: Hin- und Rückspiel mit weniger als <see cref="Meinlwertung.TageHinRueck"/> Tagen dazwischen, gezählt bei beiden.</summary>
+    /// <summary>Wie <c>KernPlan.HinRueckZuNah</c>: Hin- und Rückspiel mit weniger als <see cref="KernDefinition.TageHinRueck"/> Tagen dazwischen, gezählt bei beiden.</summary>
     private List<(int Spalte, double Faktor)> HinRueckZuNah()
     {
         var ziel = new List<(int Spalte, double Faktor)>();
@@ -43,13 +43,13 @@ public sealed partial class Ligaschranke
                     continue;
                 }
 
-                // Rückspiel − Hinspiel + 80 · y ≥ 80, die Tage gemessen ab dem frühesten.
+                // Rückspiel − Hinspiel + m · y ≥ m (m = Mindesttage), die Tage gemessen ab dem frühesten.
                 double fest = vorrunde.Sum(f => (double)(int)f.Datum);
                 double ab = Math.Min(tage[0].Count == 0 ? fest : tage[0].Min(e => e.Faktor), tage[1].Min(e => e.Faktor));
                 int y = modell.Spalte(0);
                 modell.Zeile(
-                    [(y, Meinlwertung.TageHinRueck), .. tage[1].Select(e => (e.Spalte, e.Faktor - ab)), .. tage[0].Select(e => (e.Spalte, ab - e.Faktor))],
-                    Meinlwertung.TageHinRueck + (vorrunde.Length > 0 ? fest - ab : 0),
+                    [(y, d.TageHinRueck), .. tage[1].Select(e => (e.Spalte, e.Faktor - ab)), .. tage[0].Select(e => (e.Spalte, ab - e.Faktor))],
+                    d.TageHinRueck + (vorrunde.Length > 0 ? fest - ab : 0),
                     double.PositiveInfinity);
                 ziel.Add((y, 2));
             }

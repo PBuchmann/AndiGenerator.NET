@@ -13,8 +13,13 @@ namespace AndiGenerator.Engine.Inseln;
 /// </summary>
 public static class Meinlwertung
 {
-    /// <summary>So viele Tage liegen Hin- und Rückspiel mindestens auseinander (belegt: 78 Tage zählen, 83 nicht).</summary>
-    public const int TageHinRueck = 80;
+    /// <summary>
+    /// So viele Tage liegen Hin- und Rückspiel mindestens auseinander: neun Zehntel der Zeit vom ersten Heimtermin bis zum Beginn der
+    /// Rückrunde. Angenähert an acht bewertete Pläne: Von 90 Tagen zählen 78 noch und 83 nicht mehr, von 96 Tagen 85 noch und 90 nicht mehr.
+    /// </summary>
+    /// <param name="tageVorrunde">Die Tage vom ersten Heimtermin bis zum Beginn der Rückrunde.</param>
+    /// <returns>Die Tage; ein kleinerer Abstand ist ein Verstoß.</returns>
+    public static int TageHinRueck(int tageVorrunde) => (int)Math.Ceiling(Math.Max(0, tageVorrunde) * 0.9);
 
     /// <summary>Der Preis eines Verstoßes, gemessen an einem Tag zu langer Pause.</summary>
     /// <param name="k">Das Kriterium.</param>

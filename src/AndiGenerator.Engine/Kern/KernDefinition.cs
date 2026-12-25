@@ -235,6 +235,7 @@ internal sealed class KernDefinition
         }
 
         WunschRunde = WunschDatum.Select(RundeZuDatum).ToArray();
+        TageHinRueck = WieMeinl && WunschTag.Length > 0 ? Inseln.Meinlwertung.TageHinRueck((int)plan.RueckrundenbeginnXml - WunschTag.Min()) : 0;
         WunschInPlanung = WunschDatum.Select(IstInZuPlanenderRunde).ToArray();
         WunschSpielfrei = WunschTag.Select(t => SpielfreieTage.Count > 0 && SpielfreieTage.Contains(t)).ToArray();
 
@@ -429,6 +430,9 @@ internal sealed class KernDefinition
 
     /// <summary>Gets a value indicating whether wie im Meinl-Generator gezählt wird (<see cref="Inseln.Meinlwertung"/>).</summary>
     public bool WieMeinl { get; }
+
+    /// <summary>Gets die Tage, die Hin- und Rückspiel in der Wertung des Meinl-Generators mindestens auseinander liegen (<see cref="Inseln.Meinlwertung.TageHinRueck"/>), sonst 0.</summary>
+    public int TageHinRueck { get; }
 
     /// <summary>Gets je Mannschaft, ob ihre Sperrtermine als Wunsch zählen (<see cref="Inseln.Kostenkriterium.SperrtermineViele"/>).</summary>
     public bool[] VieleSperrtermine { get; }
