@@ -35,6 +35,9 @@ public sealed record Plankachel(
     /// <summary>Holt einen Wert, der angibt, ob es schon einen Plan gibt (dann kann man ihn wählen).</summary>
     public bool HatPlan { get; init; }
 
+    /// <summary>Holt, welche Mannschaft am schlechtesten wegkommt, oder leer.</summary>
+    public string Schlechteste { get; init; } = string.Empty;
+
     /// <summary>Holt einen Wert, der angibt, ob es eine Verlaufskurve gibt.</summary>
     public bool HatVerlauf => Verlauf.Length > 0;
 }

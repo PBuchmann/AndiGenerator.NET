@@ -34,6 +34,9 @@ internal sealed class Abkuehlkette
     private readonly int[] neue;
     private readonly int[] gewicht;
     private readonly bool koppeln;
+    private readonly bool paare;
+    private readonly int[] lasten;
+    private readonly int[] neueLasten;
     private readonly bool vereinsintern;
     private readonly (int Spiel, int Wunsch)[] zurueck = new (int Spiel, int Wunsch)[Hoechstens + 8];
     private readonly int[] betroffen;
@@ -49,6 +52,7 @@ internal sealed class Abkuehlkette
     private int mitVereinAnzahl;
     private int offene;
     private int amAnfang;
+    private int ungleich;
 
     /// <summary>Initialisiert die Kette mit dem Stand eines Plans.</summary>
     /// <param name="plan">Der Plan (gehört ab jetzt der Kette).</param>
@@ -64,6 +68,9 @@ internal sealed class Abkuehlkette
         plan.VorgegebeneSpieleSetzen();
         beweglich = [.. Enumerable.Range(0, plan.AnzahlErlaubt).Where(s => !plan.Fest[s] && !plan.NichtNotwendig[s])];
         koppeln = d.HatKoppeltermine || d.HatAuswaertsKoppeltermine;
+        paare = koppeln && Suchversuch.Zuege;
+        lasten = new int[d.N];
+        neueLasten = new int[d.N];
         vereinsintern = gewichte.GewichtVereinsintern > 0 && d.GleicherVerein.Contains(true);
         zeilen = gewichte.Kriterien.Length + 1;
         werte = new int[zeilen * d.N];
@@ -91,10 +98,13 @@ internal sealed class Abkuehlkette
     /// <summary>Holt, wie viele Pläne die Kette bewertet hat.</summary>
     public long Plaene { get; private set; }
 
-    /// <summary>Der Teil eines Rangwerts vor dem Feinschliff: fehlende Spiele, Pflicht, Wünsche und Vorgaben.</summary>
+    /// <summary>
+    /// Der Teil eines Rangwerts, der streng vorgeht: fehlende Spiele, Pflicht und Wünsche. Mindestabstand und Serien gehören nicht mehr
+    /// dazu (25.12.2026): Sonst begann jede Kette bei den wenigen Plänen des Lösers mit gleich vielen und kam dort nicht weg.
+    /// </summary>
     /// <param name="rangwert">Der Rangwert.</param>
     /// <returns>Der Teil; kleiner ist besser.</returns>
-    public static long Vorrang(long rangwert) => rangwert / 1_000_000L;
+    public static long Vorrang(long rangwert) => rangwert / (Suchversuch.Locker ? 1_000_000_000L : 1_000_000L);
 
     /// <summary>Macht mit dem Plan einer anderen Kette weiter; der eigene beste Plan bleibt.</summary>
     /// <param name="andere">Die andere Kette (rechnet gerade nicht).</param>
@@ -125,13 +135,13 @@ internal sealed class Abkuehlkette
         BestenPruefen();
     }
 
-    /// <summary>Wiegt Verstöße bei Pflicht, Wünschen und Vorgaben mehr oder weniger.</summary>
+    /// <summary>Wiegt Verstöße bei Pflicht und Wünschen mehr oder weniger.</summary>
     /// <param name="faktor">So oft das übliche Gewicht.</param>
     public void Strenge(double faktor)
     {
         for (int i = 0; i < gewichte.Raenge.Length; i++)
         {
-            if (gewichte.Raenge[i] != 3)
+            if (gewichte.Raenge[i] != 3 && !(Suchversuch.Locker && gewichte.Raenge[i] == 2))
             {
                 gewicht[i + 1] = (int)Math.Round(gewichte.Gewichte[i] * faktor);
             }
@@ -232,6 +242,11 @@ internal sealed class Abkuehlkette
 
     private bool Zug()
     {
+        if (paare && zufall.Next(8) == 0)
+        {
+            return PaarVerlegen();
+        }
+
         int s = beweglich[zufall.Next(beweglich.Length)];
         if (plan.Datum[s] != 0.0 && zufall.Next(4) == 0)
         {
@@ -247,6 +262,101 @@ internal sealed class Abkuehlkette
 
         int wunsch = d.WunschStart[heim] + zufall.Next(anzahl);
         return wunsch != plan.Wunsch[s] && d.WunschInPlanung[wunsch] && (plan.Datum[s] == 0.0 || d.WunschRunde[wunsch] == plan.Runde[s]) && Verlegen(s, wunsch, 2);
+    }
+
+    /// <summary>
+    /// Zwei Spiele einer Mannschaft kommen gemeinsam auf einen Tag (25.12.2026): zwei gemeldete Auswärtsgegner oder zwei Heimspiele.
+    /// Einzeln verlegt löst sich eine Koppel unterwegs auf, und der Zug gilt fast nie.
+    /// </summary>
+    private bool PaarVerlegen()
+    {
+        int t = zufall.Next(d.N);
+        (int s, int q) = d.Auswaertskoppeln[t].Length > 0 && zufall.Next(2) == 0 ? Auswaertspaar(t) : Heimpaar(t);
+        if (s < 0 || q < 0 || plan.Fest[s] || plan.Fest[q] || plan.Datum[s] == 0.0 || plan.Datum[q] == 0.0)
+        {
+            return false;
+        }
+
+        int runde = plan.Runde[s];
+        if (plan.Runde[q] != runde && (!HeimrechtTauschen(q) || plan.Runde[q] != runde || plan.Datum[s] == 0.0 || plan.Runde[s] != runde))
+        {
+            return false;
+        }
+
+        int heim = plan.Heim[s];
+        int erster = d.WunschStart[heim] + zufall.Next(d.WunschStart[heim + 1] - d.WunschStart[heim]);
+        int zweiter = AmSelbenTag(q, erster, runde);
+        if (zweiter < 0 || !d.WunschInPlanung[erster] || d.WunschRunde[erster] != runde)
+        {
+            return false;
+        }
+
+        // Eine Zweitzeit gilt erst, wenn das andere Spiel schon steht.
+        if (IstZweitzeit(erster))
+        {
+            (s, erster, q, zweiter) = (q, zweiter, s, erster);
+        }
+
+        return Hinlegen(s, erster) && Hinlegen(q, zweiter) && plan.Wunsch[s] == erster;
+    }
+
+    private bool IstZweitzeit(int wunsch) =>
+        Terminoptionen.Hat(d.WunschOptionen[wunsch], Wunschterminoptionen.KoppelZweitzeit) || Terminoptionen.Hat(d.WunschOptionen[wunsch], Wunschterminoptionen.AuswaertsKoppelZweitzeit);
+
+    private bool Hinlegen(int s, int wunsch) => plan.Wunsch[s] == wunsch || (zurueckAnzahl <= Hoechstens / 2 && Verlegen(s, wunsch, 1));
+
+    /// <summary>Die Spiele bei zwei Gegnern, zu denen die Mannschaft zusammen fahren möchte.</summary>
+    private (int Erstes, int Zweites) Auswaertspaar(int t)
+    {
+        (int a, int b, _) = d.Auswaertskoppeln[t][zufall.Next(d.Auswaertskoppeln[t].Length)];
+        return a < 0 || b < 0 ? (-1, -1) : (Eines(d.Paarung[(a * d.N) + t]), Eines(d.Paarung[(b * d.N) + t]));
+    }
+
+    private int Eines(int[] spiele) => spiele.Length == 0 ? -1 : spiele[zufall.Next(spiele.Length)];
+
+    /// <summary>Zwei Heimspiele der Mannschaft in derselben Runde.</summary>
+    private (int Erstes, int Zweites) Heimpaar(int t)
+    {
+        int erstes = -1;
+        int zweites = -1;
+        int beginn = plan.SpieleAnzahl[t] == 0 ? 0 : zufall.Next(plan.SpieleAnzahl[t]);
+        for (int i = 0; i < plan.SpieleAnzahl[t]; i++)
+        {
+            int s = plan.Spiele[t][(beginn + i) % plan.SpieleAnzahl[t]];
+            if (plan.Heim[s] != t || plan.Datum[s] == 0.0)
+            {
+                continue;
+            }
+
+            if (erstes < 0)
+            {
+                erstes = s;
+            }
+            else if (plan.Runde[s] == plan.Runde[erstes] && (zweites < 0 || zufall.Next(3) == 0))
+            {
+                zweites = s;
+            }
+        }
+
+        return (erstes, zweites);
+    }
+
+    /// <summary>Ein zufälliger Termin des Heimvereins am selben Tag zu einer anderen Zeit, auch ein belegter.</summary>
+    private int AmSelbenTag(int s, int anderer, int runde)
+    {
+        int heim = plan.Heim[s];
+        int gewaehlt = -1;
+        int gesehen = 0;
+        for (int w = d.WunschStart[heim]; w < d.WunschStart[heim + 1]; w++)
+        {
+            if (d.WunschTag[w] == d.WunschTag[anderer] && d.WunschDatum[w] != d.WunschDatum[anderer] && d.WunschInPlanung[w] && d.WunschRunde[w] == runde
+                && zufall.Next(++gesehen) == 0)
+            {
+                gewaehlt = w;
+            }
+        }
+
+        return gewaehlt;
     }
 
     /// <summary>Hin- und Rückspiel tauschen das Heimrecht: Beide wechseln die Runde.</summary>
@@ -546,11 +656,16 @@ internal sealed class Abkuehlkette
             wert += summe * Gewicht(zeile);
         }
 
+        int neuUngleich = gewichte.Gerecht ? NeueUngleichheit() : 0;
+        wert += neuUngleich - ungleich;
         if (wert > grenze)
         {
             return false;
         }
 
+        raenge[3] += neuUngleich - ungleich;
+        ungleich = neuUngleich;
+        Array.Copy(neueLasten, lasten, d.N);
         for (int zeile = koppeln ? 0 : 1; zeile < zeilen; zeile++)
         {
             int rang = zeile == 0 ? 4 : gewichte.Raenge[zeile - 1];
@@ -586,6 +701,28 @@ internal sealed class Abkuehlkette
         return gewichte.Raenge[zeile - 1] == 3 ? Gewicht(zeile) : gewichte.Vorgabengewichte[zeile - 1];
     }
 
+    /// <summary>Der Zuschlag für die Verteilung auf die Mannschaften nach dem Zug (<see cref="Gerechtigkeit"/>).</summary>
+    private int NeueUngleichheit()
+    {
+        Array.Copy(lasten, neueLasten, d.N);
+        for (int zeile = 1; zeile < zeilen; zeile++)
+        {
+            int last = gewichte.Lasten[zeile - 1];
+            if (last == 0)
+            {
+                continue;
+            }
+
+            foreach (int t in Betroffene(zeile))
+            {
+                int platz = (zeile * d.N) + t;
+                neueLasten[t] += (neue[platz] - werte[platz]) * last;
+            }
+        }
+
+        return Gerechtigkeit.Zuschlag(neueLasten);
+    }
+
     private void BestenPruefen()
     {
         long rang = Rangwert(offene, raenge);
@@ -601,6 +738,7 @@ internal sealed class Abkuehlkette
     {
         plan.Sortieren();
         Array.Clear(raenge);
+        Array.Clear(lasten);
         offene = beweglich.Count(s => plan.Datum[s] == 0.0);
         amAnfang = vereinsintern ? plan.TeamsNichtAmAnfang() : 0;
         raenge[gewichte.RangVereinsintern] = amAnfang * (gewichte.RangVereinsintern == 3 ? gewichte.GewichtVereinsintern : 1);
@@ -614,7 +752,12 @@ internal sealed class Abkuehlkette
                 werte[(zeile * d.N) + t] = anzahl;
                 Wert += anzahl * Gewicht(zeile);
                 raenge[rang] += anzahl * Rangfaktor(zeile);
+                lasten[t] += zeile == 0 ? 0 : anzahl * gewichte.Lasten[zeile - 1];
             }
         }
+
+        ungleich = gewichte.Gerecht ? Gerechtigkeit.Zuschlag(lasten) : 0;
+        Wert += ungleich;
+        raenge[3] += ungleich;
     }
 }

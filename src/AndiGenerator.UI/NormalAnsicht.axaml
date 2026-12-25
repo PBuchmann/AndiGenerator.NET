@@ -988,6 +988,8 @@
                             </Border>
                             <TextBlock Text="{Binding Zustand}" FontSize="12" Foreground="{StaticResource Tinte2}" TextWrapping="Wrap" />
                             <TextBlock Text="{Binding Stufen}" FontSize="12" Foreground="{StaticResource Tinte2}" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding Schlechteste}" FontSize="12" Foreground="{StaticResource Tinte2}" TextWrapping="Wrap"
+                                       IsVisible="{Binding Schlechteste, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                           </StackPanel>
                         </Border>
                       </DataTemplate>

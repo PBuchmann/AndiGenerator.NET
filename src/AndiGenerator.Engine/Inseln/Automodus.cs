@@ -1402,9 +1402,30 @@ internal sealed class Automodus
             return plan with { Wert = wert with { Harte = wert.Harte + ueberGrund, Ueber = ueberGrund } };
         }
 
+        if (einteilung.Gerecht)
+        {
+            wert = wert with { CAnzahl = wert.CAnzahl + (Gerechtigkeit.Zuschlag(Lasten(plan)) / Stufeneinteilung.Verstossgewicht) };
+        }
+
         int ausreisser = reihenfolgeC.Sum(k => AusreisserSchluessel(k, plan).Count());
         int ueber = Ueberschreitung(anzahl);
         return plan with { Wert = wert with { Ausreisser = ausreisser, Harte = wert.Harte + ueber, Ueber = ueber, Weich = Ueberschreitung(anzahl, weicheGrenzen, weicheVorgaben) } };
+    }
+
+    /// <summary>Die Lasten der Mannschaften (<see cref="Gerechtigkeit"/>).</summary>
+    private int[] Lasten(Auswertung plan)
+    {
+        int[] lasten = new int[ids.Length];
+        for (int k = 0; k < Stufeneinteilung.AnzahlKriterien; k++)
+        {
+            int last = plan.Anzahl[k] > 0 ? Gerechtigkeit.Last((Kostenkriterium)k) : 0;
+            for (int t = 0; last > 0 && t < lasten.Length; t++)
+            {
+                lasten[t] += last * Math.Max(0, plan.Mannschaft[Stelle(k, t)]);
+            }
+        }
+
+        return lasten;
     }
 
     /// <summary>Reihenfolge der C-Kriterien beim Glätten: die mit weicher Grenze zuerst, sonst wie in der Einteilung.</summary>

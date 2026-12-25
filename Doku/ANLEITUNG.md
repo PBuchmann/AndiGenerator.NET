@@ -629,6 +629,8 @@ Bei beiden Regeln zählt das eigene Kriterium **Lange Heim-/Auswärtsserien** ab
 
 **Koppeln gehen immer vor.** Hat eine Klasse Heim- oder Auswärtskoppeln, senken die Pläne zur Wahl zuerst die Zahl der offenen Koppeln und halten sie fest; erst danach kommt der Wechsel. Beim Plan „Wünsche der Vereine zuerst“ folgen auf die Wünsche gleich gewichtet der Mindestabstand und lange Serien, dann der übrige Feinschliff. Gleich viele Heim- und Auswärtsspiele zählen so viel wie die Koppeln, wenn sie für den Verband ein Wunsch sind, sonst so viel wie Mindestabstand und Serien.
 
+**Gerecht verteilt.** Haben zwei Pläne gleich viele Verstöße bei Pflicht, Wünschen, Mindestabstand und Serien, ziehen die Pläne zur Wahl den vor, bei dem sie sich gleichmäßiger auf die Mannschaften verteilen; dafür dürfen es ein paar Pausentage oder Wechsel mehr sein. Kein Verein verliert dadurch einen Wunsch. Unter jedem Plan steht, welche Mannschaft es am meisten trifft und womit.
+
 **Abstand H/A** – Die Rückrunde soll die Gegner in ähnlicher Reihenfolge bringen wie die Vorrunde: Wer das letzte Vorrundenspiel gegen B hat, soll die Rückrunde nicht wieder mit B beginnen. Siehe Diagramm *Abstand Hin-/Rückspiel*.
 
 **Setzliste** – Nah beieinander gesetzte Mannschaften treffen zu früh aufeinander. Je Runde soll eine Mannschaft erst gegen die weit entfernten Gegner spielen, zuletzt gegen die Nachbarn: Das k-te Spiel der Runde darf gegen einen Gegner gehen, der höchstens N − k Plätze entfernt ist (N Mannschaften). Die Einzelheiten nennen jedes Spiel, das das verletzt („Fr 04.12. gegen … (3 Plätze entfernt) ist das 10. Spiel der Runde – erlaubt bis zum 8.“; das Original hat dafür keine Meldungen).

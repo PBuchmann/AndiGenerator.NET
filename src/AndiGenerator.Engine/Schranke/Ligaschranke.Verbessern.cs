@@ -4,6 +4,7 @@
 
 using System.Diagnostics;
 using AndiGenerator.Domain.Stammdaten;
+using AndiGenerator.Engine.Kern;
 using AndiGenerator.Engine.Turniere;
 
 namespace AndiGenerator.Engine.Schranke;
@@ -14,6 +15,9 @@ namespace AndiGenerator.Engine.Schranke;
 /// </summary>
 public sealed partial class Ligaschranke
 {
+    /// <summary>So viele Fäden rechnen an einem Ausschnitt.</summary>
+    private const int FaedenJeAusschnitt = 2;
+
     /// <summary>So lange rechnet ein Ausschnitt höchstens.</summary>
     private static readonly TimeSpan JeAusschnitt = TimeSpan.FromSeconds(8);
 
@@ -61,6 +65,7 @@ public sealed partial class Ligaschranke
     {
         var uhr = Stopwatch.StartNew();
         TimeSpan zuletzt = TimeSpan.Zero;
+        var sperre = new Lock();
         double[] bester = start;
         double wert = Wert(ziel, start);
         if (halteZeilen is null)
@@ -74,7 +79,7 @@ public sealed partial class Ligaschranke
         }
 
         // Am ganzen Modell; ist der beste Wert bewiesen, gibt es nichts mehr zu tun.
-        if (Loesen(start, Rest(), Stockt).Bewiesen)
+        if (Loesen(modell, loeser, start, Rest(), Stockt).Bewiesen)
         {
             return bester;
         }
@@ -85,16 +90,64 @@ public sealed partial class Ligaschranke
         ];
         int spiele = ansetzungen.Select(a => a.Gruppe).Distinct().Count();
         var zufall = new Random(spiele);
-        int frei = spiele / 2;
+
+        // Viele kleine Ausschnitte nebeneinander bringen mehr als einer mit allen Fäden (25.12.2026): In Klassen mit vielen Koppeln stand
+        // der Plan sonst minutenlang still.
+        int nebeneinander = Suchversuch.Loeser ? Math.Max(1, loeser.Faeden / FaedenJeAusschnitt) : 1;
+        ISchrankenloeser kleiner = nebeneinander > 1 ? loeser.MitFaeden(FaedenJeAusschnitt) : loeser;
+        (Ganzzahlmodell Modell, Random Zufall)[] arbeiter = [(modell, zufall), .. Enumerable.Range(1, nebeneinander - 1).Select(i => (modell.Kopie(), new Random(spiele + (i * 7919))))];
+        int[] freie = [.. arbeiter.Select(_ => spiele / 2)];
         TimeSpan ausschnitteSeit = uhr.Elapsed;
         bool generierung = true;
         while (!Fertig())
         {
             if (uhr.Elapsed - Spaeter(zuletzt, ausschnitteSeit) < NeuerStart)
             {
-                Festhalten(bester, Ausschnitt(frei));
+                System.Threading.Tasks.Parallel.For(0, nebeneinander, new ParallelOptions { MaxDegreeOfParallelism = nebeneinander }, Ausschnitte);
+                continue;
+            }
+
+            Festhalten(modell, bester, null);
+            double[]? zweiter = generierung ? anderer() : null;
+            generierung = !generierung;
+            if (zweiter is not null)
+            {
+                // Von dort aus besser werden, bevor gekreuzt wird; ist es der beste Plan selbst, hilft nur ein neuer Startpunkt.
+                zweiter = Verschieden(zweiter).Count == 0 ? null : Loesen(modell, loeser, zweiter, Kuerzer(Stockt), null).Werte ?? zweiter;
+            }
+
+            zweiter ??= Loesen(modell, loeser, start, Kuerzer(Stockt), null).Werte;
+            if (zweiter is not null && !Fertig())
+            {
+                HashSet<int> verschieden = Verschieden(zweiter);
+                if (verschieden.Count > 0)
+                {
+                    Festhalten(modell, bester, verschieden);
+                    Loesen(modell, loeser, bester, Kuerzer(JeKreuzung), null);
+                }
+            }
+
+            ausschnitteSeit = uhr.Elapsed;
+        }
+
+        Festhalten(modell, bester, null);
+        return bester;
+
+        // Löst immer neue Ausschnitte auf einem eigenen Modell, bis der Plan zu lange gleich bleibt.
+        void Ausschnitte(int nummer)
+        {
+            (Ganzzahlmodell eigenes, Random eigener) = arbeiter[nummer];
+            while (!Fertig() && uhr.Elapsed - Spaeter(zuletzt, ausschnitteSeit) < NeuerStart)
+            {
+                double[] von;
+                lock (sperre)
+                {
+                    von = bester;
+                }
+
+                Festhalten(eigenes, von, Ausschnitt(von, freie[nummer], eigener));
                 TimeSpan vorher = uhr.Elapsed;
-                bool bewiesen = Loesen(bester, Kuerzer(JeAusschnitt), null).Bewiesen;
+                bool bewiesen = Loesen(eigenes, kleiner, von, Kuerzer(JeAusschnitt), null).Bewiesen;
 
                 // So groß, dass ein Ausschnitt gerade noch ganz gelöst wird: Kleinere bringen kaum etwas.
                 int schritt = (bewiesen, uhr.Elapsed - vorher < JeAusschnitt / 8) switch
@@ -103,35 +156,9 @@ public sealed partial class Ligaschranke
                     (true, false) => 1,
                     _ => -2,
                 };
-                frei = Math.Clamp(frei + schritt, Math.Max(2, spiele / 6), Math.Max(2, spiele * 3 / 4));
-                continue;
+                freie[nummer] = Math.Clamp(freie[nummer] + schritt, Math.Max(2, spiele / 6), Math.Max(2, spiele * 3 / 4));
             }
-
-            Festhalten(bester, null);
-            double[]? zweiter = generierung ? anderer() : null;
-            generierung = !generierung;
-            if (zweiter is not null)
-            {
-                // Von dort aus besser werden, bevor gekreuzt wird; ist es der beste Plan selbst, hilft nur ein neuer Startpunkt.
-                zweiter = Verschieden(zweiter).Count == 0 ? null : Loesen(zweiter, Kuerzer(Stockt), null).Werte ?? zweiter;
-            }
-
-            zweiter ??= Loesen(start, Kuerzer(Stockt), null).Werte;
-            if (zweiter is not null && !Fertig())
-            {
-                HashSet<int> verschieden = Verschieden(zweiter);
-                if (verschieden.Count > 0)
-                {
-                    Festhalten(bester, verschieden);
-                    Loesen(bester, Kuerzer(JeKreuzung), null);
-                }
-            }
-
-            ausschnitteSeit = uhr.Elapsed;
         }
-
-        Festhalten(bester, null);
-        return bester;
 
         HashSet<int> Verschieden(double[] plan) => [.. ansetzungen.Where(a => bester[a.Spalte] > 0.5 != plan[a.Spalte] > 0.5).Select(a => a.Gruppe)];
 
@@ -145,10 +172,10 @@ public sealed partial class Ligaschranke
             || (uhr.Elapsed >= regel.Mindestens && uhr.Elapsed - zuletzt >= regel.Stillstand);
 
         // Löst das Modell, wie es gerade festgehalten ist; ein besserer Plan gilt und wird gemeldet.
-        (double[]? Werte, bool Bewiesen) Loesen(double[] von, TimeSpan hoechstens, TimeSpan? stillstand)
+        (double[]? Werte, bool Bewiesen) Loesen(Ganzzahlmodell welches, ISchrankenloeser womit, double[] von, TimeSpan hoechstens, TimeSpan? stillstand)
         {
             Laufzeitregel? grenze = stillstand is { } s ? new Laufzeitregel(TimeSpan.FromSeconds(5), hoechstens, s) : null;
-            (int schranke, int? gefunden, double[]? werte, _) = Minimieren(modell, ziel, loeser, hoechstens, von, aufhoeren, grenze, Uebernehmen, ohneWarten: true);
+            (int schranke, int? gefunden, double[]? werte, _) = Minimieren(welches, ziel, womit, hoechstens, von, aufhoeren, grenze, Uebernehmen, ohneWarten: true);
             if (werte is not null)
             {
                 Uebernehmen(werte);
@@ -159,39 +186,42 @@ public sealed partial class Ligaschranke
 
         void Uebernehmen(double[] werte)
         {
-            double neu = Wert(ziel, werte);
-            if (neu < wert - 0.5)
+            lock (sperre)
             {
-                wert = neu;
-                bester = werte;
-                zuletzt = uhr.Elapsed;
-                melden?.Invoke(werte);
-            }
-            else if (neu < wert + 0.5)
-            {
-                // Gleich gut, aber anders: von dort aus geht es oft weiter.
-                bester = werte;
+                double neu = Wert(ziel, werte);
+                if (neu < wert - 0.5)
+                {
+                    wert = neu;
+                    bester = werte;
+                    zuletzt = uhr.Elapsed;
+                    melden?.Invoke(werte);
+                }
+                else if (neu < wert + 0.5)
+                {
+                    // Gleich gut, aber anders: von dort aus geht es oft weiter.
+                    bester = werte;
+                }
             }
         }
 
         // Hält alle Spiele des Plans fest außer den freien (null: alle frei).
-        void Festhalten(double[] plan, HashSet<int>? freie)
+        void Festhalten(Ganzzahlmodell welches, double[] plan, HashSet<int>? freie)
         {
             foreach ((int spalte, int gruppe, _, _, _) in ansetzungen)
             {
                 bool fest = freie is not null && !freie.Contains(gruppe) && plan[spalte] > 0.5;
-                modell.ZeileGrenzen(halteZeilen[spalte], fest ? 1 : 0, 1);
+                welches.ZeileGrenzen(halteZeilen[spalte], fest ? 1 : 0, 1);
             }
         }
 
         // Die freien Spiele: die von einigen Mannschaften, die eines Zeitraums oder ganz zufällige.
-        HashSet<int> Ausschnitt(int anzahl)
+        HashSet<int> Ausschnitt(double[] von, int anzahl, Random wuerfel)
         {
-            (int Spalte, int Gruppe, int Heim, int Gast, int Tag)[] plan = [.. ansetzungen.Where(a => bester[a.Spalte] > 0.5).OrderBy(_ => zufall.Next())];
-            int art = zufall.Next(3);
+            (int Spalte, int Gruppe, int Heim, int Gast, int Tag)[] plan = [.. ansetzungen.Where(a => von[a.Spalte] > 0.5).OrderBy(_ => wuerfel.Next())];
+            int art = wuerfel.Next(3);
             if (art == 0)
             {
-                int[] rang = [.. Enumerable.Range(0, d.N).OrderBy(_ => zufall.Next())];
+                int[] rang = [.. Enumerable.Range(0, d.N).OrderBy(_ => wuerfel.Next())];
                 plan = [.. plan.OrderBy(a => Math.Min(rang[a.Heim], rang[a.Gast]))];
             }
             else if (art == 1)

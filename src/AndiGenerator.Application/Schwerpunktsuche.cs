@@ -128,7 +128,7 @@ public sealed class Schwerpunktsuche : IDisposable
                 e.SchrankeA,
                 e.SchrankeB,
                 [.. e.Verlauf],
-                e.WieBei) { WuenscheVorn = e.Merkmale is { } m ? e.Einteilung.B.Sum(k => m.Anzahl.GetValueOrDefault(k)) : 0 })];
+                e.WieBei) { WuenscheVorn = e.Merkmale is { } m ? e.Einteilung.B.Sum(k => m.Anzahl.GetValueOrDefault(k)) : 0, Schlechteste = e.Schlechteste })];
             return new Schwerpunktstand(jetzt, rueckfrage, angehalten, fertig, laeufe, auswahl) { GrundplanFertig = schwerpunkteAb is not null };
         }
     }
@@ -334,12 +334,18 @@ public sealed class Schwerpunktsuche : IDisposable
             // Die Kriterien mit weicher Grenze 0 zählen nach B und vor dem übrigen C (wie im Automodus).
             double[] anzahl = Stufeneinteilung.Anzahlen(b).Anzahl;
             Stufenwert wert = e.Einteilung.Zaehlen(b) with { Weich = (int)Math.Round(e.Vorgaben.Keys.Sum(k => anzahl[(int)k] * e.Einteilung.Vorgabengewicht(k))) };
+            if (e.Einteilung.Gerecht)
+            {
+                wert = wert with { CAnzahl = wert.CAnzahl + (Gerechtigkeit.Zuschlag(Gerechtigkeit.Lasten(b)) / Stufeneinteilung.Verstossgewicht) };
+            }
+
             bool besser = e.Wert is not { } alt || (wert.Harte, wert.A, wert.B, wert.Weich, wert.CAnzahl).CompareTo((alt.Harte, alt.A, alt.B, alt.Weich, alt.CAnzahl)) < 0;
             e.StartWert ??= wert;
             e.Bewegt |= (wert.Harte, wert.A, wert.B, wert.Weich).CompareTo((e.StartWert.Value.Harte, e.StartWert.Value.A, e.StartWert.Value.B, e.StartWert.Value.Weich)) < 0;
             Planmerkmale m = Planmerkmale.Aus(b, massstab);
             e.Plan = plan;
             e.Merkmale = m;
+            e.Schlechteste = Mannschaftslast.Text(b);
             e.Wert = wert;
             if (besser || e.Verlauf.Count == 0)
             {
@@ -396,6 +402,7 @@ public sealed class Schwerpunktsuche : IDisposable
         {
             unnoetig.Plan = grund.Plan;
             unnoetig.Merkmale = grund.Merkmale;
+            unnoetig.Schlechteste = grund.Schlechteste;
             unnoetig.Zustand = Schwerpunktzustand.Ueberholt;
         }
 
@@ -501,6 +508,8 @@ public sealed class Schwerpunktsuche : IDisposable
         public IReadOnlyList<Spiel> Plan { get; set; } = [];
 
         public Planmerkmale? Merkmale { get; set; }
+
+        public string Schlechteste { get; set; } = string.Empty;
 
         public Stufenwert? Wert { get; set; }
 

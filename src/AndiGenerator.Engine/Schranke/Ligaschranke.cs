@@ -1056,8 +1056,9 @@ public sealed partial class Ligaschranke
             TimeSpan stillstand = TimeSpan.FromSeconds(gruppe.Contains(Kostenkriterium.Spielverteilung) ? 240 : 60);
             Laufzeitregel? regel = laufzeit is null ? null : new Laufzeitregel(laufzeit.Mindestens, TimeSpan.FromMinutes(15), stillstand);
             Action<double[]>? zwischen = Zwischen("Feinschliff: " + Name(gruppe[0]));
+            ISchrankenloeser fein = Suchversuch.Loeser ? loeser : loeser.Nebenher;
             double[]? werte = regel is not null && start is not null
-                ? Verbessern(ziel, loeser.Nebenher, start, regel, () => startplan?.Invoke() is { Count: > 0 } p ? Reparieren(p, ziel, loeser.Nebenher) : null, zwischen)
+                ? Verbessern(ziel, fein, start, regel, () => startplan?.Invoke() is { Count: > 0 } p ? Reparieren(p, ziel, loeser.Nebenher) : null, zwischen)
                 : Minimieren(modell, ziel, loeser.Nebenher, zeit, start, aufhoeren, regel, zwischen).Werte ?? start;
             if (werte is null)
             {

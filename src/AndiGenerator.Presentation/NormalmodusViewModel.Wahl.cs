@@ -174,6 +174,7 @@ public sealed partial class NormalmodusViewModel
             Rechnet = laeuft && l.Zustand == Schwerpunktzustand.Rechnet,
             Fertig = l.Zustand is Schwerpunktzustand.Ausgereizt or Schwerpunktzustand.Beendet || (!laeuft && m is not null),
             HatPlan = m is not null && l.Plan.Count > 0,
+            Schlechteste = l.Schlechteste,
         };
     }
 

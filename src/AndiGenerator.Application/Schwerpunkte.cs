@@ -5,6 +5,7 @@
 using AndiGenerator.Domain.Optionen;
 using AndiGenerator.Domain.Stammdaten;
 using AndiGenerator.Engine.Inseln;
+using AndiGenerator.Engine.Kern;
 
 namespace AndiGenerator.Application;
 
@@ -67,7 +68,7 @@ public static class Schwerpunkte
             Schwerpunkt.Wechsel => Nur(basis, [.. Wechselkriterien, Kostenkriterium.DreiTageAbstand]),
             _ => basis,
         };
-        return e.Vervollstaendigt();
+        return e.Vervollstaendigt() with { Gerecht = Suchversuch.Gerecht };
     }
 
     /// <summary>

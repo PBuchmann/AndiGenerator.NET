@@ -29,4 +29,7 @@ public sealed record Schwerpunktlauf(
 {
     /// <summary>Holt die offenen Wünsche der Stufe B seiner Einteilung (dafür gilt <see cref="SchrankeB"/>).</summary>
     public int WuenscheVorn { get; init; }
+
+    /// <summary>Holt, welche Mannschaft am schlechtesten wegkommt (<see cref="Mannschaftslast"/>), oder leer.</summary>
+    public string Schlechteste { get; init; } = string.Empty;
 }

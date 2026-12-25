@@ -26,7 +26,7 @@ public class AbkuehlsucheTests
     {
         Staffel staffel = LeereStaffel(datei);
         Berechnungsoptionen optionen = Berechnungsoptionen.Standard;
-        Stufeneinteilung einteilung = Stufeneinteilung.FuerStaffel(staffel);
+        Stufeneinteilung einteilung = Stufeneinteilung.FuerStaffel(staffel) with { Gerecht = true };
         var gewichte = new Abkuehlgewichte(einteilung, [], optionen);
         var kette = new Abkuehlkette(new KernPlan(RefPlan.Laden(staffel, optionen)), gewichte, 5);
         long start = kette.BesterWert;
@@ -90,6 +90,21 @@ public class AbkuehlsucheTests
                 da.Set();
             }
         }
+    }
+
+    /// <summary>Bei gleicher Summe ist die gleichmäßige Verteilung besser (Peter, 25.12.2026).</summary>
+    [Fact]
+    public void Gleich_viele_Verstoesse_sollen_sich_gleichmaessig_verteilen()
+    {
+        Assert.Equal(0, Gerechtigkeit.Zuschlag([]));
+        Assert.Equal(0, Gerechtigkeit.Zuschlag([40, 40, 40, 40]));
+        Assert.True(Gerechtigkeit.Zuschlag([160, 0, 0, 0]) > Gerechtigkeit.Zuschlag([80, 80, 0, 0]));
+
+        Stufeneinteilung gerecht = Stufeneinteilung.AusText((Stufeneinteilung.Standard with { Gerecht = true }).Text());
+        Assert.True(gerecht.Gerecht);
+        Assert.False(Stufeneinteilung.AusText(Stufeneinteilung.Standard.Text()).Gerecht);
+        Assert.All(new Abkuehlgewichte(Stufeneinteilung.Standard, [], Berechnungsoptionen.Standard).Lasten, l => Assert.Equal(0, l));
+        Assert.Contains(new Abkuehlgewichte(gerecht, [], Berechnungsoptionen.Standard).Lasten, l => l > 0);
     }
 
     private static Staffel LeereStaffel(string datei)

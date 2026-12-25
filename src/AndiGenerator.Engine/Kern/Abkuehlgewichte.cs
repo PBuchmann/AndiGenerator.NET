@@ -48,6 +48,8 @@ internal sealed class Abkuehlgewichte
             2 when hoechstes > 1 => 2 * Vorrang * Vorgabengewichte[i] / hoechstes,
             _ => Vorrang,
         })];
+        Lasten = [.. Kriterien.Select(k => einteilung.Gerecht ? Gerechtigkeit.Last(k) : 0)];
+        Gerecht = einteilung.Gerecht;
         if (Stufeneinteilung.Beruecksichtigt(Kostenkriterium.VereinsinterneSpieleAmAnfang, optionen) && optionen.VereinsinterneSpieleAmAnfang != Gewichtung.NichtBeruecksichtigen)
         {
             RangVereinsintern = Rang(Kostenkriterium.VereinsinterneSpieleAmAnfang, einteilung, vorgaben);
@@ -63,6 +65,12 @@ internal sealed class Abkuehlgewichte
 
     /// <summary>Holt je Kriterium, wie viel ein Verstoß unter den Vorgaben zählt (<see cref="Stufeneinteilung.Vorgabengewicht"/>), sonst 1.</summary>
     public int[] Vorgabengewichte { get; }
+
+    /// <summary>Holt je Kriterium, was ein Verstoß zur Last einer Mannschaft beiträgt (<see cref="Gerechtigkeit.Last"/>), sonst 0.</summary>
+    public int[] Lasten { get; }
+
+    /// <summary>Holt einen Wert, der angibt, ob eine gleichmäßige Verteilung auf die Mannschaften zählt.</summary>
+    public bool Gerecht { get; }
 
     /// <summary>Holt je Kriterium seinen Rang: 0 Pflicht, 1 Wünsche, 2 Vorgaben, 3 Feinschliff, 4 vor der Pflicht.</summary>
     public int[] Raenge { get; }
