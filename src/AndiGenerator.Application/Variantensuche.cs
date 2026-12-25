@@ -424,9 +424,7 @@ public sealed class Variantensuche : IDisposable
                     IReadOnlyList<IReadOnlyList<Kostenkriterium>> danach = [vorgaben, [Kostenkriterium.WechselFenster, Kostenkriterium.WechselSerie, Kostenkriterium.Spielverteilung, Kostenkriterium.AbstandHeimAuswaerts]];
                     if (abkuehlen)
                     {
-                        bool koppeln = Schwerpunkte.MitKoppeln(staffel, optionen);
-                        danach = koppeln && !Suchversuch.Loeser ? [vorgaben] : danach;
-                        danach = koppeln ? danach : [];
+                        danach = Schwerpunkte.MitKoppeln(staffel, optionen) ? [vorgaben] : [];
                     }
 
                     Schrankenbericht b0 = Ligaschranke.Berechnen(
@@ -880,12 +878,6 @@ public sealed class Variantensuche : IDisposable
         /// <summary>Neben der Abkühlsuche rechnen die Inseln nur mit wenigen Kernen (Peter, 24.12.2026: Sie findet viel bessere Pläne).</summary>
         private int Inselkerne() => mitAbkuehlen ? Math.Max(1, laufKerne / 8) : laufKerne;
 
-        /// <summary>
-        /// Bei Koppeln rechnet die Abkühlsuche mit einem Viertel der Kerne (25.12.2026): Dort hält sie kaum die Pflicht ein, und der Löser
-        /// kommt mit mehr Kernen viel weiter.
-        /// </summary>
-        private int Abkuehlkerne() => Suchversuch.Loeser && Schwerpunkte.MitKoppeln(laufStaffel, laufOptionen) ? Math.Max(1, laufKerne / 4) : laufKerne;
-
         /// <summary>Startet die Abkühlsuche mit der jetzigen Einteilung; ihre Pläne gelten wie die des Lösers (Aufruf mit Sperre).</summary>
         private void AbkuehlenStarten()
         {
@@ -901,7 +893,7 @@ public sealed class Variantensuche : IDisposable
                 laufOptionen,
                 abkuehleinteilung,
                 auftrag.WeicheGrenzen?.Keys ?? [],
-                Abkuehlkerne(),
+                laufKerne,
                 plan => optimierer.PlanEinspielen(plan, "Abkühlen"),
                 Zuerst(auftrag.Grenzen))
             {

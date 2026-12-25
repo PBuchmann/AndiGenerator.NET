@@ -19,11 +19,6 @@ public interface ISchrankenloeser
     /// <summary>Holt den Löser für Schritte, neben denen schon andere Suchen rechnen (mit weniger Fäden).</summary>
     ISchrankenloeser Nebenher => this;
 
-    /// <summary>Derselbe Löser mit einer anderen Zahl von Fäden (wer nur einen kennt, bleibt, wie er ist).</summary>
-    /// <param name="faeden">So viele Fäden.</param>
-    /// <returns>Der Löser.</returns>
-    ISchrankenloeser MitFaeden(int faeden) => this;
-
     /// <summary>Löst das Modell bis zur Zeitgrenze.</summary>
     /// <param name="modell">Das Modell.</param>
     /// <param name="zeitgrenze">Zeitgrenze.</param>

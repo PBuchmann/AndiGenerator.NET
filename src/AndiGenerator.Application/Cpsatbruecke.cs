@@ -33,9 +33,6 @@ public sealed class Cpsatbruecke(int faeden) : ISchrankenloeser
     }
 
     /// <inheritdoc/>
-    public ISchrankenloeser MitFaeden(int faeden) => new Cpsatbruecke(faeden);
-
-    /// <inheritdoc/>
     public Schrankenloesung Loesen(Ganzzahlmodell modell, TimeSpan zeitgrenze, double[]? start = null, Func<bool>? aufhoeren = null, Laufzeitregel? regel = null, Action<double[]>? zwischenloesung = null)
     {
         ArgumentNullException.ThrowIfNull(modell);

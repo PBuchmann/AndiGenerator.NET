@@ -12,8 +12,8 @@ namespace AndiGenerator.Application;
 /// Die Einteilung der Kriterien in A, B und C je Verband (Peter, 20.12.2026; Doku/VERBANDSPROFILE.md). Der RTTVR hat die
 /// Standardeinteilung. Für die Verbände des Meinl-Generators gilt dessen Einteilung: schwere Verletzungen in A, leichte in B
 /// oder C. Kriterien, die Meinl für einen Verband nicht prüft, zählen dort nicht (<see cref="Unberuecksichtigt"/>).
-/// Beim DTTB stehen zum Test alle Sperrtermine in A (Peter, 22.12.2026), auch die von Mannschaften mit vielen: Meinl wertet
-/// jedes Spiel auf einem Sperrtermin als schwere Verletzung.
+/// Dort stehen alle Sperrtermine in A (DTTB seit 22.12.2026, die übrigen seit 25.12.2026), auch die von Mannschaften mit vielen:
+/// Meinl wertet jedes Spiel auf einem Sperrtermin als schwere Verletzung. Der Mindestabstand ist überall ein Wunsch.
 /// </summary>
 public static class Verbandsprofil
 {
@@ -28,24 +28,24 @@ public static class Verbandsprofil
         return verband.Kennung switch
         {
             "bttv" => Bilden(
-                [K.VereinsinterneSpieleAmAnfang, K.Hallenbelegung, K.Heimkoppel, K.Sperrtermine],
-                [K.ParalleleSpiele, K.Auswaertskoppel, K.HeimkoppelWennMoeglich, K.UngleichHeimAuswaerts, K.SperrtermineViele],
+                [K.VereinsinterneSpieleAmAnfang, K.Hallenbelegung, K.Heimkoppel, K.Sperrtermine, K.SperrtermineViele],
+                [K.Auswaertskoppel, K.HeimkoppelWennMoeglich, K.UngleichHeimAuswaerts, K.DreiTageAbstand, K.ParalleleSpiele],
                 [K.Pflichtspieltage, K.GleicheHeimtermine, K.Ausweichtermine]),
             "battv" => Bilden(
-                [K.VereinsinterneSpieleAmAnfang, K.Hallenbelegung, K.Pflichtspieltage, K.GleicheHeimtermine, K.Sperrtermine],
-                [K.ParalleleSpiele, K.UngleichHeimAuswaerts, K.SperrtermineViele, K.Ausweichtermine],
+                [K.VereinsinterneSpieleAmAnfang, K.Hallenbelegung, K.Pflichtspieltage, K.GleicheHeimtermine, K.Sperrtermine, K.SperrtermineViele],
+                [K.ParalleleSpiele, K.UngleichHeimAuswaerts, K.DreiTageAbstand, K.Ausweichtermine],
                 [K.Heimkoppel, K.HeimkoppelWennMoeglich, K.Auswaertskoppel]),
             "dttb" => Bilden(
                 [K.VereinsinterneSpieleAmAnfang, K.Hallenbelegung, K.Pflichtspieltage, K.Heimkoppel, K.Sperrtermine, K.SperrtermineViele],
                 [K.Auswaertskoppel, K.HeimkoppelWennMoeglich, K.UngleichHeimAuswaerts, K.DreiTageAbstand, K.Ausweichtermine],
                 [K.ParalleleSpiele, K.GleicheHeimtermine]),
             "httv" => Bilden(
-                [K.VereinsinterneSpieleAmAnfang, K.Hallenbelegung, K.Pflichtspieltage, K.GleicheHeimtermine, K.Sperrtermine],
-                [K.ParalleleSpiele, K.UngleichHeimAuswaerts, K.SperrtermineViele, K.Ausweichtermine],
+                [K.VereinsinterneSpieleAmAnfang, K.Hallenbelegung, K.Pflichtspieltage, K.GleicheHeimtermine, K.Sperrtermine, K.SperrtermineViele],
+                [K.ParalleleSpiele, K.UngleichHeimAuswaerts, K.DreiTageAbstand, K.Ausweichtermine],
                 [K.Heimkoppel, K.HeimkoppelWennMoeglich, K.Auswaertskoppel]),
             "ttvwh" => Bilden(
-                [K.VereinsinterneSpieleAmAnfang, K.Hallenbelegung, K.Heimkoppel, K.Sperrtermine],
-                [K.Auswaertskoppel, K.HeimkoppelWennMoeglich, K.UngleichHeimAuswaerts, K.DreiTageAbstand, K.SperrtermineViele],
+                [K.VereinsinterneSpieleAmAnfang, K.Hallenbelegung, K.Heimkoppel, K.Sperrtermine, K.SperrtermineViele],
+                [K.Auswaertskoppel, K.HeimkoppelWennMoeglich, K.UngleichHeimAuswaerts, K.DreiTageAbstand],
                 [K.Pflichtspieltage, K.ParalleleSpiele, K.GleicheHeimtermine, K.Ausweichtermine]),
             _ => Stufeneinteilung.Standard.Vervollstaendigt(),
         };

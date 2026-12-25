@@ -5,7 +5,6 @@
 using AndiGenerator.Domain.Optionen;
 using AndiGenerator.Domain.Stammdaten;
 using AndiGenerator.Engine.Inseln;
-using AndiGenerator.Engine.Kern;
 
 namespace AndiGenerator.Application;
 
@@ -55,12 +54,16 @@ public static class Schwerpunkte
         // Gibt es Koppeln, stehen sie bei „Ausgewogen“ und „Wechsel“ in B, der Wechsel folgt als Vorgabe.
         Kostenkriterium[] offeneKoppeln = [.. Koppelkriterien.Where(k => koppeln && !basis.A.Contains(k))];
 
+        // Spiele zur selben Zeit wie eine Nachbarmannschaft kommen erst nach den Koppeln, mit Mindestabstand und Serien (Peter, 25.12.2026):
+        // Es sind oft viel mehr, und eine Koppel zählte nicht mehr als eines davon.
+        Kostenkriterium[] nachDenKoppeln = koppeln ? [Kostenkriterium.ParalleleSpiele] : [];
+
         // Gleich viele Heim- und Auswärtsspiele bleiben neben den Koppeln, wo sie ein Wunsch sind (Peter, 24.12.2026): Dahinter kosteten
         // zwei erfüllte Koppeln mehr 10 ungleiche Heimspielzahlen.
         Kostenkriterium[] gleichViele = [.. basis.B.Where(k => k == Kostenkriterium.UngleichHeimAuswaerts)];
         Stufeneinteilung e = s switch
         {
-            Schwerpunkt.Wuensche => Nur(basis, [.. basis.B.Union(offeneKoppeln).Except([Kostenkriterium.DreiTageAbstand, Kostenkriterium.WechselSerie])]),
+            Schwerpunkt.Wuensche => Nur(basis, [.. basis.B.Union(offeneKoppeln).Except([Kostenkriterium.DreiTageAbstand, Kostenkriterium.WechselSerie, .. nachDenKoppeln])]),
             Schwerpunkt.WenigeDoppelbelastungen => Nur(basis, [Kostenkriterium.DreiTageAbstand]),
             Schwerpunkt.Ausgewogen or Schwerpunkt.Wechsel when offeneKoppeln.Length > 0 => Nur(basis, [.. offeneKoppeln, .. gleichViele]),
             Schwerpunkt.Ausgewogen => Nur(basis, [.. basis.B.Union(Wechselkriterien).Union([Kostenkriterium.DreiTageAbstand])]),
@@ -68,7 +71,7 @@ public static class Schwerpunkte
             Schwerpunkt.Wechsel => Nur(basis, [.. Wechselkriterien, Kostenkriterium.DreiTageAbstand]),
             _ => basis,
         };
-        return e.Vervollstaendigt() with { Gerecht = Suchversuch.Gerecht };
+        return e.Vervollstaendigt() with { Gerecht = true };
     }
 
     /// <summary>
@@ -85,12 +88,13 @@ public static class Schwerpunkte
         IEnumerable<Kostenkriterium> wuensche = basis.B;
         IEnumerable<Kostenkriterium> kriterien = s switch
         {
+            Schwerpunkt.Wuensche when koppeln => [.. NachDenWuenschen, .. wuensche.Where(k => k == Kostenkriterium.ParalleleSpiele)],
             Schwerpunkt.Wuensche => NachDenWuenschen,
             Schwerpunkt.Ausgewogen when koppeln => [.. wuensche, .. Wechselkriterien, Kostenkriterium.DreiTageAbstand],
             Schwerpunkt.Ausgewogen => [Kostenkriterium.ZweiSpieleProWoche],
             Schwerpunkt.Wechsel when koppeln => [.. Wechselkriterien, Kostenkriterium.DreiTageAbstand],
             Schwerpunkt.Wechsel => wuensche,
-            Schwerpunkt.WenigeDoppelbelastungen when koppeln => [.. wuensche, .. Koppelkriterien, Kostenkriterium.ZweiSpieleProWoche],
+            Schwerpunkt.WenigeDoppelbelastungen when koppeln => [.. wuensche.Where(k => k != Kostenkriterium.ParalleleSpiele), .. Koppelkriterien, Kostenkriterium.ZweiSpieleProWoche],
             Schwerpunkt.WenigeDoppelbelastungen => [.. wuensche, Kostenkriterium.ZweiSpieleProWoche],
             _ => [],
         };
@@ -143,11 +147,12 @@ public static class Schwerpunkte
         bool abstandIstWunsch = basis.B.Contains(Kostenkriterium.DreiTageAbstand);
         string uebrige = abstandIstWunsch ? "die übrigen Wünsche der Vereine" : "die Wünsche der Vereine";
         string gleichViele = basis.B.Contains(Kostenkriterium.UngleichHeimAuswaerts) ? string.Empty : ", gleich viele Heim- und Auswärtsspiele";
+        string parallele = koppeln && basis.B.Contains(Kostenkriterium.ParalleleSpiele) ? ", wenige parallele Spiele" : string.Empty;
         string vorn = gleichViele.Length == 0 ? "Erst die Koppeln und gleich viele Heim- und Auswärtsspiele" : "Erst die Koppeln";
         bool woche = basis.StufeVon(Kostenkriterium.ZweiSpieleProWoche) == Stufe.C;
         return s switch
         {
-            Schwerpunkt.Wuensche => $"Erst {wuensche}, dann {abstand}{gleichViele} und keine langen Serien, dann der Rest.",
+            Schwerpunkt.Wuensche => $"Erst {wuensche}, dann {abstand}{gleichViele}{parallele} und keine langen Serien, dann der Rest.",
             Schwerpunkt.Ausgewogen when koppeln => $"{vorn}, dann zählen die übrigen Wünsche der Vereine, Heim-/Auswärtswechsel und {abstand} gleich viel.",
             Schwerpunkt.Wechsel when koppeln => $"{vorn}, dann Heim-/Auswärtswechsel und {abstand}, dann die übrigen Wünsche der Vereine.",
             Schwerpunkt.WenigeDoppelbelastungen => $"Erst {abstand}, dann {uebrige}{(woche ? " und 2 Spiele pro Woche gleich viel" : string.Empty)}.",

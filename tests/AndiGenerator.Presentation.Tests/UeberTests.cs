@@ -164,17 +164,17 @@ public sealed class UeberTests
         Assert.Contains(Kostenkriterium.Heimkoppel, Verbandsprofil.Einteilung(bttv).A);
         Assert.Contains(Kostenkriterium.Pflichtspieltage, Verbandsprofil.Einteilung(bttv).C.TakeLast(3));
 
-        // Beim DTTB zum Test alle Sperrtermine in A (Peter, 22.12.2026), bei den übrigen die von Mannschaften mit vielen in B.
+        // Bei allen Verbänden des Meinl-Generators alle Sperrtermine in A (Peter, 25.12.2026), beim RTTVR die von Mannschaften mit vielen in B.
         Verband dttb = Verband.Alle.Single(v => v.Kennung == "dttb");
-        Assert.All(Verband.Alle, v => Assert.Contains(Kostenkriterium.SperrtermineViele, v == dttb ? Verbandsprofil.Einteilung(v).A : Verbandsprofil.Einteilung(v).B));
+        Assert.All(Verband.Alle, v => Assert.Contains(Kostenkriterium.SperrtermineViele, v == Verband.Rttvr ? Verbandsprofil.Einteilung(v).B : Verbandsprofil.Einteilung(v).A));
 
         // Ausweichtermine bieten BTTV und TTVWH nicht an (Screenshots 20.12.2026): ganz hinten in C.
         Verband ttvwh = Verband.Alle.Single(v => v.Kennung == "ttvwh");
         Assert.Equal(Kostenkriterium.Ausweichtermine, Verbandsprofil.Einteilung(bttv).C[^1]);
         Assert.Equal(Kostenkriterium.Ausweichtermine, Verbandsprofil.Einteilung(ttvwh).C[^1]);
 
-        // Der Mindestabstand ist bei DTTB und TTVWH ein Wunsch (Peter, 22.12.2026).
-        Assert.All(Verband.Alle, v => Assert.Equal(v == dttb || v == ttvwh, Verbandsprofil.Einteilung(v).B.Contains(Kostenkriterium.DreiTageAbstand)));
+        // Der Mindestabstand ist bei ihnen ein Wunsch (Peter, 25.12.2026).
+        Assert.All(Verband.Alle, v => Assert.Equal(v != Verband.Rttvr, Verbandsprofil.Einteilung(v).B.Contains(Kostenkriterium.DreiTageAbstand)));
 
         // Was der Verband nicht prüft, steht in keiner anderen Stufe als C und zählt dort nicht (Peter, 22.12.2026).
         Assert.Empty(Verbandsprofil.Unberuecksichtigt(Verband.Rttvr));
@@ -201,7 +201,7 @@ public sealed class UeberTests
             "Erst die Wünsche der Vereine (Koppeln, gleich viele Heim- und Auswärtsspiele, Ausweichtermine), dann Mindestabstand (5 Tage) und keine langen Serien, dann der Rest.",
             Text("dttb", Schwerpunkt.Wuensche));
         Assert.Equal("Erst Heim-/Auswärtswechsel und Mindestabstand (4 Tage), dann die Wünsche der Vereine.", Text("rttvr", Schwerpunkt.Wechsel));
-        Assert.Equal("Erst ein Wochenende zwischen zwei Spielen, dann die Wünsche der Vereine und 2 Spiele pro Woche gleich viel.", Text("httv", Schwerpunkt.WenigeDoppelbelastungen));
+        Assert.Equal("Erst ein Wochenende zwischen zwei Spielen, dann die übrigen Wünsche der Vereine und 2 Spiele pro Woche gleich viel.", Text("httv", Schwerpunkt.WenigeDoppelbelastungen));
 
         // Koppeln stehen immer vor dem Wechsel (Peter, 24.12.2026).
         Assert.Equal(
@@ -210,7 +210,7 @@ public sealed class UeberTests
 
         // Beim TTVWH ist der Abstand selbst ein Wunsch: Er steht in der Aufzählung, nicht noch einmal für sich.
         Assert.Equal(
-            "Erst die Wünsche der Vereine (Koppeln, gleich viele Heim- und Auswärtsspiele, Sperrtermine bei Mannschaften mit vielen), dann Mindestabstand (5 Tage) und keine langen Serien, dann der Rest.",
+            "Erst die Wünsche der Vereine (Koppeln, gleich viele Heim- und Auswärtsspiele), dann Mindestabstand (5 Tage) und keine langen Serien, dann der Rest.",
             Text("ttvwh", Schwerpunkt.Wuensche));
         Assert.Equal("Wünsche der Vereine und Heim-/Auswärtswechsel zählen gleich viel; 2 Spiele pro Woche, wo es nichts kostet.", Text("ttvwh", Schwerpunkt.Ausgewogen));
     }
@@ -239,6 +239,13 @@ public sealed class UeberTests
             IReadOnlyDictionary<Kostenkriterium, int> danach = Schwerpunkte.Vorgaben(Schwerpunkt.Wuensche, basis, koppeln: true);
             Assert.Contains(Kostenkriterium.DreiTageAbstand, danach.Keys);
             Assert.Contains(Kostenkriterium.WechselSerie, danach.Keys);
+
+            // Parallele Spiele der Nachbarmannschaften kommen nach den Koppeln, ohne Koppeln bleiben sie ein Wunsch (Peter, 25.12.2026).
+            bool parallele = basis.B.Contains(Kostenkriterium.ParalleleSpiele);
+            Assert.DoesNotContain(Kostenkriterium.ParalleleSpiele, wuensche.B);
+            Assert.Equal(parallele, danach.ContainsKey(Kostenkriterium.ParalleleSpiele));
+            Assert.Equal(parallele, Schwerpunkte.Einteilung(Schwerpunkt.Wuensche, basis).B.Contains(Kostenkriterium.ParalleleSpiele));
+            Assert.False(Schwerpunkte.Vorgaben(Schwerpunkt.WenigeDoppelbelastungen, basis, koppeln: true).ContainsKey(Kostenkriterium.ParalleleSpiele));
         }
     }
 

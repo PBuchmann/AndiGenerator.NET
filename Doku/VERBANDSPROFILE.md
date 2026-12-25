@@ -20,13 +20,13 @@ Die Einteilung in schwer und leicht ist die des Meinl-Generators. Ein Plan mit s
 
 | Kriterium | Bedeutung | BTTV | BaTTV | DTTB | HTTV | TTVWH |
 |---|---|:-:|:-:|:-:|:-:|:-:|
-| Unerwünschte Doppelspieltage | Eine Mannschaft spielt am selben Wochenende Samstag und Sonntag. | | | | | x |
+| Unerwünschte Doppelspieltage | Eine Mannschaft spielt am selben Wochenende Samstag und Sonntag. | | | x | | x |
 | Verwendete Ausweichspieltage | Eine Mannschaft spielt an einem ihrer Ausweichspieltage. | x | x | x | x | x |
 | Nicht erfüllte Auswärtskoppelwünsche | Ein Auswärtskoppelwunsch ist nicht erfüllt. | x | | x | | x |
 | Unausgeglichene Heimspielanzahl | Eine Mannschaft hat in der Hinrunde mehr oder weniger Heimspiele als in der Rückrunde. Über dem eingestellten Wert schwere Verletzung (0: gleich bzw. 5:4 bei ungerader Zahl, 2: höchstens zwei Unterschied). | x | x | x | x | x |
 | Fehlende optionale Heimkoppelspiele | Ein optionaler Heimkoppelwunsch ist nicht erfüllt. | x | | x | | x |
 | Hin- und Rückspiel zu eng | Zwischen Hin- und Rückspiel zweier Mannschaften liegen weniger als 90 Tage. | x | x | x | x | x |
-| Schwestermannschaft spielt gleichzeitig | Zwei Mannschaften eines Vereins in derselben Staffel spielen am selben Tag (bei drei Mannschaften dürfen die erste und dritte). | x | x | | x | |
+| Schwestermannschaft spielt gleichzeitig | Zwei Mannschaften eines Vereins in derselben Staffel spielen am selben Tag (bei drei Mannschaften dürfen die erste und dritte). Das Programm zählt auch Mannschaften aus anderen Staffeln (25.12.2026). | x | x | | x | |
 | Dicht gedrängte Spiele | Zwischen zwei Spielen einer Mannschaft liegen weniger als die eingestellten Tage (Standard 5) oder kein Wochenende. | x | x | x | x | x |
 | Zu lange Spielpausen | Zwischen zwei Spielen einer Mannschaft liegen mehr als die eingestellten Tage (Standard 14). | x | x | x | x | x |
 | Keine Heim-/Auswärtsabwechslung | Eine Mannschaft spielt nicht abwechselnd heim und auswärts. Bei der Einstellung „maximal 2“ zählen ...HAAH... als leicht, ...HAAAH... als schwer. | x | x | x | x | x |
@@ -35,7 +35,7 @@ Die Einteilung in schwer und leicht ist die des Meinl-Generators. Ein Plan mit s
 
 ## Einstellungen mit Verbandsbezug
 
-- **Vorhandene Spieltermine anderer Ligen ignorieren:** laut Anleitung nur BTTV; im Meinl-Generator ist die Einstellung auch beim HTTV wählbar (Screenshot 20.12.2026).
+- **Vorhandene Spieltermine anderer Ligen ignorieren:** laut Anleitung nur BTTV; im Meinl-Generator ist die Einstellung auch beim HTTV und BaTTV wählbar (Screenshots 20. und 25.12.2026).
 - **Jugendligen:** im BTTV werden Vor- und Rückrunde getrennt geplant (Kurzsaison September–Dezember bzw. Januar–April, bei wenigen Mannschaften als Doppelrunde; Saisonmitte voreingestellt 15.10. bis 15.03.).
 - **Ohne Verbandsangabe, für alle:** Gewichtung der Kriterien per Regler, Koppelspiele verbieten trotz Wünschen, Mindestpause zwischen Heim- und Auswärtsspiel, Beginn und Ende der Runden, 60-km-Regel (einzelne Vereinsangaben außer Kraft setzen, was als Wochenende zählt), Mindestzahl Spiele je Monat bzw. Zweimonatsblock.
 - Laut Anleitung hängen die verfügbaren erweiterten Einstellungen vom Verband ab; welche genau, sagt sie nicht.
@@ -139,18 +139,33 @@ Aus der Meinl-Einteilung abgeleitet (schwer → A, leicht → B oder C, nicht ma
 | Heimkoppel wenn möglich | C | B | aus | B | aus | B |
 | Auswärtskoppel | A | B | aus | B | aus | B |
 | Gleiche Heimtermine / im Wechsel mit | C | aus | A | aus | A | aus |
-| Parallele Spiele | B | B | B | aus | B | aus |
-| Sperrtermine (wenige / viele) | A / B | A / B | A / B | A / A (Test seit 22.12.2026) | A / B | A / B |
+| Parallele Spiele (bei Koppeln in den „Plänen zur Wahl“ erst nach ihnen, 25.12.2026) | B | B | B | aus | B | aus |
+| Sperrtermine (wenige / viele) | A / B | A / A | A / A | A / A | A / A | A / A |
 | Ausweichtermine | B | aus | B | B | B | aus |
 | Ungleich H/A | C | B | B | B | B | B |
 | Heim-/Auswärtswechsel | C | C | C | C | C | C |
-| Dicht gedrängt (Mindestabstand) | C | C | C | B (seit 22.12.2026) | C | B |
-| Doppelspieltag Sa+So trotz Ausschluss (zählt beim Mindestabstand) | C | C | C | B | C | B |
+| Dicht gedrängt (Mindestabstand) | C | B | B | B | B | B |
+| Doppelspieltag Sa+So trotz Ausschluss (zählt beim Mindestabstand) | C | B | B | B | B | B |
 | Spielverteilung (auch zu lange Pausen) | C | C | C | C | C | C |
 | Abstand H/A (auch Hin-/Rückspiel zu eng) | C | C | C | C | C | C |
 | Letzter Spieltag komplett | C | C | C | C | C | C |
 
-Anmerkungen: Sperrtermine stehen bei Meinl nicht als Zeile; dort sind sie fest (deshalb überall wie heute). Die Hallenbelegung prüft Meinl bei DTTB und TTVWH nicht; da click-TT die Hallen trotzdem liefert, bleibt sie dort in A.
+Anmerkungen: Sperrtermine stehen bei Meinl nicht als Zeile; dort zählen sie als „zu viele Spiele an einem Tag“ (schwer) und stehen deshalb seit dem 25.12.2026 bei allen Meinl-Verbänden ganz in A. Die Hallenbelegung prüft Meinl bei DTTB und TTVWH nicht; da click-TT die Hallen trotzdem liefert, bleibt sie dort in A.
+
+## Vergleich mit Meinl: derselbe Plan in allen fünf Konfigurationen (Peter, 25.12.2026)
+
+Ein Plan der Verbandsliga Süd-West, in Meinl nacheinander mit jeder Konfiguration bewertet; Verstöße Meinl / wir, „–“ heißt, dass Meinl das Kriterium dort nicht hat.
+
+| | BTTV | BaTTV | DTTB | HTTV | TTVWH |
+|---|---|---|---|---|---|
+| Strafpunkte Meinl | 1.816.932 | 2.524.785 | 1.705.706 | 1.973.842 | 1.930.657 |
+| Fehlende Pflichtspiele | – | 10 / 12 | 2 / 2 | 2 / 2 | – |
+| Unbedingte Heimkoppeln | 2 / 2 | – | 2 / 2 | – | 2 / 2 |
+| Auswärtskoppeln | 9 / 9 | – | 9 / 9 | – | 9 / 9 |
+| Schwestermannschaft gleichzeitig | 48 / 54 | 48 / 54 | – | 48 / 54 | – |
+| Dicht gedrängte Spiele | 7 / 5 | 7 / 5 | 7 / 5 | 7 / 8 | 7 / 5 |
+
+Die geprüften Kriterien stimmen mit den Profilen überein. Der Heim-/Auswärtswechsel ist überall schwer, wenn es Serien ab drei Spielen gibt. Offen: Punkte je Verstoß außerhalb des DTTB (dafür fehlen die Verstoßlisten) und die Ursache der 2 „zu vielen Spiele an einem Tag“. „Zusammen mit“ braucht eine Staffel aus dem HTTV oder BaTTV.
 
 ## Entscheidung: keine neuen Kriterien
 

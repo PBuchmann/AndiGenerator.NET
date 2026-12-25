@@ -458,7 +458,6 @@ public sealed partial class Ligaschranke
         // Schranke auch jetzt – die Grenze sinkt bei einer neuen Rechnung nicht wieder.
         string grundmodell = modell.Fingerabdruck();
         var festgehalten = new System.Text.StringBuilder();
-        Lockerung? wunschsumme = null;
         string Schluessel(List<(int Spalte, double Faktor)> ziel) =>
             grundmodell + "|" + festgehalten + "|" + string.Join(";", ziel.OrderBy(e => e.Spalte).Select(e => string.Create(CultureInfo.InvariantCulture, $"{e.Spalte}:{e.Faktor}")));
 
@@ -777,7 +776,6 @@ public sealed partial class Ligaschranke
             {
                 // Höhere Stufe festhalten: Die nächste darf sie nicht verschlechtern.
                 modell.Zeile(ziel, double.NegativeInfinity, halten);
-                wunschsumme = n == 2 ? new Lockerung(haltezeile, halten, ziel, kettenziele[1].Ziel) : null;
             }
 
             festgehalten.Append(CultureInfo.InvariantCulture, $"{stufe}≤{halten};");
@@ -1055,20 +1053,11 @@ public sealed partial class Ligaschranke
             double[]? start = new[] { jetzt, generiert }.OfType<double[]>().Where(w => w.Length == modell.Spalten).MinBy(w => Wert(ziel, w));
 
             // Die Hauptgruppe rechnet weiter, solange das Programm noch wartet (es wertet vier Minuten ohne Fortschritt als ausgereizt).
-            // Die Inseln brauchen länger, bis ein anderer Startplan den besten überholt.
-            int sekunden = Suchversuch.Loeser ? 150 : 60;
-            if (gruppe.Contains(Kostenkriterium.Spielverteilung))
-            {
-                sekunden = 240;
-            }
-
-            TimeSpan stillstand = TimeSpan.FromSeconds(sekunden);
+            TimeSpan stillstand = TimeSpan.FromSeconds(gruppe.Contains(Kostenkriterium.Spielverteilung) ? 240 : 60);
             Laufzeitregel? regel = laufzeit is null ? null : new Laufzeitregel(laufzeit.Mindestens, TimeSpan.FromMinutes(15), stillstand);
             Action<double[]>? zwischen = Zwischen("Feinschliff: " + Name(gruppe[0]));
-            ISchrankenloeser fein = Suchversuch.Loeser ? loeser : loeser.Nebenher;
-            Lockerung? lockerung = nummer == 0 ? wunschsumme : null;
             double[]? werte = regel is not null && start is not null
-                ? Verbessern(ziel, fein, start, regel, () => startplan?.Invoke() is { Count: > 0 } p ? Reparieren(p, ziel, loeser.Nebenher) : null, zwischen, lockerung)
+                ? Verbessern(ziel, loeser.Nebenher, start, regel, () => startplan?.Invoke() is { Count: > 0 } p ? Reparieren(p, ziel, loeser.Nebenher) : null, zwischen)
                 : Minimieren(modell, ziel, loeser.Nebenher, zeit, start, aufhoeren, regel, zwischen).Werte ?? start;
             if (werte is null)
             {
@@ -1101,8 +1090,7 @@ public sealed partial class Ligaschranke
             summeB = Summe(2);
             if (besser)
             {
-                wunschsumme = new Lockerung(modell.Zeilen, bestes!.Value, ziel, kettenziele[1].Ziel);
-                modell.Zeile(ziel, double.NegativeInfinity, bestes.Value);
+                modell.Zeile(ziel, double.NegativeInfinity, bestes!.Value);
             }
 
             return besser ? werte : null;
