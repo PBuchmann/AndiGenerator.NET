@@ -78,6 +78,12 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
     public bool Gerecht { get; init; }
 
     /// <summary>
+    /// Gets a value indicating whether nach den Preisen des Meinl-Generators gewertet wird (<see cref="Meinlwertung"/>, Peter, 25.12.2026;
+    /// nur beim Verfahren „zusammen/im Wechsel mit“); gespeichert als <c>M:Ja</c> am Ende des Texts.
+    /// </summary>
+    public bool WieMeinl { get; init; }
+
+    /// <summary>
     /// Die Einteilung einer Staffel: die gespeicherte, sonst der <see cref="Standard"/>. Der Heim/Auswärts-Wechsel steht nach beiden
     /// Wechselregeln vorn in C (Peter, 14.12.2026: als Wunsch in B tauschte die Suche Sperrtermine gegen Wechsel).
     /// </summary>
@@ -100,11 +106,18 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
         Wechselregel wechsel = Wechselregel.Automatisch;
         Vorgabenvorrang vorrang = Vorgabenvorrang.Gleich;
         bool gerecht = false;
+        bool wieMeinl = false;
         foreach (string teil in text.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             if (teil.Equals("G:Ja", StringComparison.OrdinalIgnoreCase))
             {
                 gerecht = true;
+                continue;
+            }
+
+            if (teil.Equals("M:Ja", StringComparison.OrdinalIgnoreCase))
+            {
+                wieMeinl = true;
                 continue;
             }
 
@@ -176,7 +189,7 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
             listen[w].Insert(listen[w].IndexOf(Kostenkriterium.WechselFenster) + 1, Kostenkriterium.WechselSerie);
         }
 
-        return new Stufeneinteilung(listen[0], listen[1], listen[2]) { Wechsel = wechsel, Vorrang = vorrang, Gerecht = gerecht }.Vervollstaendigt();
+        return new Stufeneinteilung(listen[0], listen[1], listen[2]) { Wechsel = wechsel, Vorrang = vorrang, Gerecht = gerecht, WieMeinl = wieMeinl }.Vervollstaendigt();
     }
 
     /// <summary>Liest den Namen eines Kriteriums, auch einen umbenannten (die „Serie über 3“ als <c>LangeSerie</c>).</summary>
@@ -269,7 +282,7 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
             anzahl[verteilung] = kosten[verteilung] > 0 ? z.Spielverteilung.Sum() : 0;
             anzahl[(int)Kostenkriterium.Spieltaglaenge] = bewertung.LaengeSpieltage > 0 ? z.SpieltageLaenge : 0;
             anzahl[(int)Kostenkriterium.Spieltagueberlappung] = bewertung.UeberlappungSpieltage > 0 ? z.SpieltageUeberlappung : 0;
-            anzahl[(int)Kostenkriterium.LetzterSpieltagLaenge] = bewertung.LaengeLetzterSpieltag > 0 ? z.LetzterLaenge : 0;
+            anzahl[(int)Kostenkriterium.LetzterSpieltagLaenge] = bewertung.LaengeLetzterSpieltag > 0 || z.WieMeinl ? z.LetzterLaenge : 0;
             anzahl[(int)Kostenkriterium.LetzterSpieltagUeberlappung] = bewertung.UeberlappungLetzterSpieltag > 0 ? z.LetzterUeberlappung : 0;
 
             // Heim/Auswärts-Wechsel im Fenster (Peter, 01.12.2026), nur wenn der Wechsel H/A zählt.
@@ -323,7 +336,8 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
     public string Text() =>
         $"A:{string.Join(',', A)};B:{string.Join(',', B)};C:{string.Join(',', Vervollstaendigt().C)}" + (Wechsel == Wechselregel.Automatisch ? string.Empty : $";W:{Wechsel}")
         + (Vorrang == Vorgabenvorrang.Gleich ? string.Empty : $";V:{Vorrang}")
-        + (Gerecht ? ";G:Ja" : string.Empty);
+        + (Gerecht ? ";G:Ja" : string.Empty)
+        + (WieMeinl ? ";M:Ja" : string.Empty);
 
     /// <summary>Stufe eines Kriteriums.</summary>
     /// <param name="k">Das Kriterium.</param>
@@ -463,7 +477,7 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
         double c = 0;
         for (int k = 0; k < AnzahlKriterien; k++)
         {
-            jeStufe[(int)stufen[k]] += ImVergleich(stufen[k], (Kostenkriterium)k, anzahl[k]);
+            jeStufe[(int)stufen[k]] += ImVergleich(stufen[k], (Kostenkriterium)k, anzahl[k], WieMeinl);
             c += stufen[k] == Stufe.C ? kosten[k] : 0;
         }
 
@@ -490,18 +504,25 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
     /// <param name="stufe">Die Stufe des Kriteriums.</param>
     /// <param name="k">Das Kriterium.</param>
     /// <param name="anzahl">Seine Verstöße.</param>
+    /// <param name="wieMeinl">Nach den Preisen des Meinl-Generators, in Tagen zu langer Pause (<see cref="WieMeinl"/>).</param>
     /// <returns>Der Beitrag zur Summe.</returns>
-    internal static double ImVergleich(Stufe stufe, Kostenkriterium k, double anzahl) =>
-        stufe == Stufe.C ? Math.Ceiling(anzahl * Feingewicht(k) / Verstossgewicht) : anzahl;
+    internal static double ImVergleich(Stufe stufe, Kostenkriterium k, double anzahl, bool wieMeinl = false) => (stufe, wieMeinl) switch
+    {
+        (not Stufe.C, _) => anzahl,
+        (_, true) => anzahl * Meinlwertung.Preis(k),
+        _ => Math.Ceiling(anzahl * Feingewicht(k) / Verstossgewicht),
+    };
 
     /// <summary>
     /// Wie viel ein Verstoß im Feinschliff (C) wiegt, gemessen an einem Tag zu langer Pause (Peter, 23.12.2026): Zweimal hintereinander
     /// auswärts oder drei Wochen Pause fallen den Vereinen auf, ein etwas engerer Abstand von Hin- und Rückspiel kaum.
     /// </summary>
     /// <param name="k">Das Kriterium.</param>
+    /// <param name="wieMeinl">Nach den Preisen des Meinl-Generators (<see cref="WieMeinl"/>).</param>
     /// <returns>Das Gewicht.</returns>
-    internal static int Feingewicht(Kostenkriterium k) => k switch
+    internal static int Feingewicht(Kostenkriterium k, bool wieMeinl = false) => k switch
     {
+        _ when wieMeinl => Meinlwertung.Preis(k),
         Kostenkriterium.Spielverteilung or Kostenkriterium.AbstandHeimAuswaerts => 1,
         Kostenkriterium.WechselFenster or Kostenkriterium.WechselSerie => 6,
         _ => Verstossgewicht,

@@ -1404,7 +1404,7 @@ internal sealed class Automodus
 
         if (einteilung.Gerecht)
         {
-            wert = wert with { CAnzahl = wert.CAnzahl + (Gerechtigkeit.Zuschlag(Lasten(plan)) / Stufeneinteilung.Verstossgewicht) };
+            wert = wert with { CAnzahl = wert.CAnzahl + (Gerechtigkeit.Zuschlag(Lasten(plan), einteilung.WieMeinl) / (einteilung.WieMeinl ? 1 : Stufeneinteilung.Verstossgewicht)) };
         }
 
         int ausreisser = reihenfolgeC.Sum(k => AusreisserSchluessel(k, plan).Count());
@@ -1418,7 +1418,7 @@ internal sealed class Automodus
         int[] lasten = new int[ids.Length];
         for (int k = 0; k < Stufeneinteilung.AnzahlKriterien; k++)
         {
-            int last = plan.Anzahl[k] > 0 ? Gerechtigkeit.Last((Kostenkriterium)k) : 0;
+            int last = plan.Anzahl[k] > 0 ? Gerechtigkeit.Last((Kostenkriterium)k, einteilung.WieMeinl) : 0;
             for (int t = 0; last > 0 && t < lasten.Length; t++)
             {
                 lasten[t] += last * Math.Max(0, plan.Mannschaft[Stelle(k, t)]);
@@ -1448,7 +1448,7 @@ internal sealed class Automodus
             {
                 // Weiche Grenzen (mit Vorrang) wiegen wie in der Summe der Stufe C, feste zählen jeden Verstoß.
                 double darueber = anzahl[k] - liste[k];
-                ueber += (int)Math.Ceiling(vorrang is null ? darueber : Stufeneinteilung.ImVergleich(Stufe.C, (Kostenkriterium)k, darueber)) * (vorrang?.Contains(k) == true ? Vorranggewicht * einteilung.Vorgabengewicht((Kostenkriterium)k) : 1);
+                ueber += (int)Math.Ceiling(vorrang is null ? darueber : Stufeneinteilung.ImVergleich(Stufe.C, (Kostenkriterium)k, darueber, einteilung.WieMeinl)) * (vorrang?.Contains(k) == true ? Vorranggewicht * einteilung.Vorgabengewicht((Kostenkriterium)k) : 1);
             }
         }
 

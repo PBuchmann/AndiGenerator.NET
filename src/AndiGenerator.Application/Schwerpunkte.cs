@@ -27,7 +27,11 @@ public static class Schwerpunkte
     public static IReadOnlyList<Schwerpunkt> FuerStaffel(Staffel staffel)
     {
         ArgumentNullException.ThrowIfNull(staffel);
-        return [.. Enum.GetValues<Schwerpunkt>().Where(s => s != Schwerpunkt.KeineLangenSerien)];
+
+        // Nach der Wertung des Meinl-Generators gibt es nur einen besten Plan.
+        return Stufeneinteilung.FuerStaffel(staffel).WieMeinl
+            ? [Schwerpunkt.Wuensche]
+            : [.. Enum.GetValues<Schwerpunkt>().Where(s => s != Schwerpunkt.KeineLangenSerien)];
     }
 
     /// <summary>Die Einteilung eines Schwerpunkts, ausgehend von der Einteilung der Staffel.</summary>
@@ -41,6 +45,11 @@ public static class Schwerpunkte
     public static Stufeneinteilung Einteilung(Schwerpunkt s, Stufeneinteilung basis, bool koppeln = false)
     {
         ArgumentNullException.ThrowIfNull(basis);
+        if (basis.WieMeinl)
+        {
+            // Nach der Pflicht zählt alles zusammen, jedes Kriterium mit seinem Preis (Meinlwertung).
+            return Nur(basis, []).Vervollstaendigt() with { Gerecht = true };
+        }
 
         // Die Pflicht bleibt in jedem Schwerpunkt allein in A (Peter, 16.12.2026, zweiter Test): Mit dem Wechsel oder den
         // Doppelbelastungen in A tauschte die Suche Auswärtskoppeln gegen sie, und Grenzen für die Pflicht hielten die Suche ganz
@@ -85,6 +94,11 @@ public static class Schwerpunkte
     public static IReadOnlyDictionary<Kostenkriterium, int> Vorgaben(Schwerpunkt s, Stufeneinteilung basis, bool koppeln = false)
     {
         ArgumentNullException.ThrowIfNull(basis);
+        if (basis.WieMeinl)
+        {
+            return new Dictionary<Kostenkriterium, int>();
+        }
+
         IEnumerable<Kostenkriterium> wuensche = basis.B;
         IEnumerable<Kostenkriterium> kriterien = s switch
         {
@@ -139,6 +153,11 @@ public static class Schwerpunkte
     {
         ArgumentNullException.ThrowIfNull(basis);
         ArgumentNullException.ThrowIfNull(optionen);
+        if (basis.WieMeinl)
+        {
+            return "Erst die Pflicht mit „zusammen/im Wechsel mit“, dann alles Übrige nach der Wertung des Meinl-Generators.";
+        }
+
         string abstand = Abstandstext(optionen);
         string[] teile = [.. Einteilung(Schwerpunkt.Wuensche, basis, koppeln).B.Where(Stufeneinteilung.HatAnzahl).Select(k => Wunschname(k, basis, abstand)).Where(n => n.Length > 0).Distinct()];
         string wuensche = teile.Length == 0 ? "die Wünsche der Vereine" : $"die Wünsche der Vereine ({string.Join(", ", teile)})";

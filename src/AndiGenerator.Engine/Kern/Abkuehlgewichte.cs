@@ -35,7 +35,8 @@ internal sealed class Abkuehlgewichte
     public Abkuehlgewichte(Stufeneinteilung einteilung, IReadOnlyCollection<Kostenkriterium> vorgaben, Berechnungsoptionen optionen, IReadOnlyCollection<Kostenkriterium>? zuerst = null)
     {
         Kriterien = [.. Vorn.Concat(Enum.GetValues<Kostenkriterium>().Except(Vorn))
-            .Where(k => k != Kostenkriterium.VereinsinterneSpieleAmAnfang && Stufeneinteilung.HatAnzahl(k) && Stufeneinteilung.Beruecksichtigt(k, optionen))];
+            .Where(k => k != Kostenkriterium.VereinsinterneSpieleAmAnfang && Stufeneinteilung.HatAnzahl(k) && Stufeneinteilung.Beruecksichtigt(k, optionen)
+                && !(einteilung.WieMeinl && einteilung.StufeVon(k) == Stufe.C && Meinlwertung.Preis(k) == 0))];
         Raenge = [.. Kriterien.Select(k => zuerst?.Contains(k) == true ? VorDerPflicht : Rang(k, einteilung, vorgaben))];
         Vorgabengewichte = [.. Kriterien.Select((k, i) => Raenge[i] == 2 ? einteilung.Vorgabengewicht(k) : 1)];
 
@@ -44,12 +45,13 @@ internal sealed class Abkuehlgewichte
         Gewichte = [.. Kriterien.Select((k, i) => Raenge[i] switch
         {
             VorDerPflicht => 3 * Vorrang,
-            3 => Stufeneinteilung.Feingewicht(k),
+            3 => Stufeneinteilung.Feingewicht(k, einteilung.WieMeinl),
             2 when hoechstes > 1 => 2 * Vorrang * Vorgabengewichte[i] / hoechstes,
             _ => Vorrang,
         })];
-        Lasten = [.. Kriterien.Select(k => einteilung.Gerecht ? Gerechtigkeit.Last(k) : 0)];
+        Lasten = [.. Kriterien.Select(k => einteilung.Gerecht ? Gerechtigkeit.Last(k, einteilung.WieMeinl) : 0)];
         Gerecht = einteilung.Gerecht;
+        WieMeinl = einteilung.WieMeinl;
         if (Stufeneinteilung.Beruecksichtigt(Kostenkriterium.VereinsinterneSpieleAmAnfang, optionen) && optionen.VereinsinterneSpieleAmAnfang != Gewichtung.NichtBeruecksichtigen)
         {
             RangVereinsintern = Rang(Kostenkriterium.VereinsinterneSpieleAmAnfang, einteilung, vorgaben);
@@ -71,6 +73,9 @@ internal sealed class Abkuehlgewichte
 
     /// <summary>Holt einen Wert, der angibt, ob eine gleichmäßige Verteilung auf die Mannschaften zählt.</summary>
     public bool Gerecht { get; }
+
+    /// <summary>Holt einen Wert, der angibt, ob nach den Preisen des Meinl-Generators gewertet wird (<see cref="Meinlwertung"/>).</summary>
+    public bool WieMeinl { get; }
 
     /// <summary>Holt je Kriterium seinen Rang: 0 Pflicht, 1 Wünsche, 2 Vorgaben, 3 Feinschliff, 4 vor der Pflicht.</summary>
     public int[] Raenge { get; }

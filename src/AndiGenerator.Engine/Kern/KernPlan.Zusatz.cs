@@ -82,7 +82,7 @@ internal sealed partial class KernPlan
             verteilung,
             laenge,
             ueberlappung,
-            letzteLaenge ? 1 : 0,
+            Schlussverstoesse(letzteLaenge),
             letzteUeberlappung ? 1 : 0,
             spieltage,
             verteilungsmeldungen.Select(m => (IReadOnlyList<string>)m).ToArray(),
@@ -95,7 +95,8 @@ internal sealed partial class KernPlan
             hinRueck,
             serien,
             D.VieleSperrtermine,
-            lang);
+            lang,
+            D.WieMeinl);
     }
 
     /// <summary>Je Mannschaft die Heimkoppel getrennt nach „unbedingt“ und „wenn möglich“ (leer, wenn die Kostenart nicht zählt).</summary>
@@ -195,6 +196,11 @@ internal sealed partial class KernPlan
             return 0;
         }
 
+        if (D.WieMeinl)
+        {
+            return HinRueckZuNah(t);
+        }
+
         Array.Clear(positionenAnzahl);
         int[] liste = Spiele[t];
         int notwendig = 0;
@@ -231,6 +237,59 @@ internal sealed partial class KernPlan
                 {
                     anzahl++;
                 }
+            }
+        }
+
+        return anzahl;
+    }
+
+    /// <summary>Verstöße beim letzten Spieltag: 1, wenn er zu lang ist; wie Meinl die Mannschaften ohne Spiel in der letzten Woche.</summary>
+    /// <param name="zuLang">Ob er zu lang ist.</param>
+    /// <returns>Die Anzahl.</returns>
+    public int Schlussverstoesse(bool zuLang)
+    {
+        if (D.WieMeinl)
+        {
+            return OhneSchlussspiel();
+        }
+
+        return zuLang ? 1 : 0;
+    }
+
+    /// <summary>
+    /// Wie der Meinl-Generator „kein kompletter letzter Spieltag“: je zu planender Runde die Mannschaften, die in der letzten
+    /// Kalenderwoche mit Spielen nicht spielen.
+    /// </summary>
+    /// <returns>Die Anzahl.</returns>
+    public int OhneSchlussspiel()
+    {
+        int anzahl = 0;
+        for (int r = 0; r < D.Runden.Length; r++)
+        {
+            if (!D.RundeZuPlanen[r])
+            {
+                continue;
+            }
+
+            int letzte = -1;
+            for (int s = 0; s < Tag.Length; s++)
+            {
+                if (Datum[s] != 0.0 && Runde[s] == r)
+                {
+                    letzte = Math.Max(letzte, Woche(Tag[s]));
+                }
+            }
+
+            for (int t = 0; letzte >= 0 && t < D.N; t++)
+            {
+                bool spielt = false;
+                for (int i = 0; i < SpieleAnzahl[t] && !spielt; i++)
+                {
+                    int s = Spiele[t][i];
+                    spielt = Datum[s] != 0.0 && Runde[s] == r && Woche(Tag[s]) == letzte;
+                }
+
+                anzahl += spielt ? 0 : 1;
             }
         }
 
@@ -388,6 +447,9 @@ internal sealed partial class KernPlan
         return summe;
     }
 
+    /// <summary>Die Kalenderwoche eines Tages (Montag bis Sonntag; Delphi-Tag 0 ist ein Samstag).</summary>
+    private static int Woche(int tag) => (tag + 5) / 7;
+
     /// <summary>
     /// Der Zuschlag zum Wechsel H/A einer Mannschaft (siehe <see cref="Zusatzverstoesse.Wechselzuschlag"/>): dieselbe Folge wie
     /// <c>WechselHeimAuswaerts</c> (aktive Spiele, gekoppelte zählen nicht), je weiteres Spiel gleicher Art die Länge der Folge
@@ -532,5 +594,26 @@ internal sealed partial class KernPlan
         }
 
         return (laenge, ueberlappung, letzteLaenge, letzteUeberlappung, texte, letzterTexte, zuLang, ueberlappend);
+    }
+
+    /// <summary>Wie der Meinl-Generator „Hin- und Rückspiel zu eng beisammen“: die Gegner mit weniger als <see cref="Inseln.Meinlwertung.TageHinRueck"/> Tagen dazwischen.</summary>
+    private int HinRueckZuNah(int t)
+    {
+        int anzahl = 0;
+        int[] liste = Spiele[t];
+        for (int i = 0; i < SpieleAnzahl[t]; i++)
+        {
+            int s = liste[i];
+            for (int j = i + 1; j < SpieleAnzahl[t] && Datum[s] != 0.0; j++)
+            {
+                int q = liste[j];
+                if (Heim[q] == Gast[s] && Gast[q] == Heim[s] && Datum[q] != 0.0 && Math.Abs(Tag[q] - Tag[s]) < Inseln.Meinlwertung.TageHinRueck)
+                {
+                    anzahl++;
+                }
+            }
+        }
+
+        return anzahl;
     }
 }

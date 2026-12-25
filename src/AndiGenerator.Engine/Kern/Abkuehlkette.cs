@@ -52,6 +52,7 @@ internal sealed class Abkuehlkette
     private int offene;
     private int amAnfang;
     private int ungleich;
+    private int ohneSchluss;
 
     /// <summary>Initialisiert die Kette mit dem Stand eines Plans.</summary>
     /// <param name="plan">Der Plan (gehört ab jetzt der Kette).</param>
@@ -533,6 +534,8 @@ internal sealed class Abkuehlkette
 
         int neuAmAnfang = vereinsintern ? plan.TeamsNichtAmAnfang() : 0;
         wert += (neuAmAnfang - amAnfang) * gewichte.GewichtVereinsintern;
+        int neuOhneSchluss = Schlusswert();
+        wert += neuOhneSchluss - ohneSchluss;
         for (int zeile = koppeln ? 0 : 1; zeile < zeilen; zeile++)
         {
             if (wert > grenze)
@@ -579,6 +582,8 @@ internal sealed class Abkuehlkette
             amAnfang = neuAmAnfang;
         }
 
+        raenge[3] += neuOhneSchluss - ohneSchluss;
+        ohneSchluss = neuOhneSchluss;
         offene = neuOffen;
         Wert = wert;
         BestenPruefen();
@@ -615,8 +620,11 @@ internal sealed class Abkuehlkette
             }
         }
 
-        return Gerechtigkeit.Zuschlag(neueLasten);
+        return Gerechtigkeit.Zuschlag(neueLasten, gewichte.WieMeinl);
     }
+
+    /// <summary>Was der letzte Spieltag nach der Wertung des Meinl-Generators kostet (er zählt für die ganze Staffel), sonst 0.</summary>
+    private int Schlusswert() => gewichte.WieMeinl ? plan.OhneSchlussspiel() * Meinlwertung.Preis(Kostenkriterium.LetzterSpieltagLaenge) : 0;
 
     private void BestenPruefen()
     {
@@ -651,8 +659,9 @@ internal sealed class Abkuehlkette
             }
         }
 
-        ungleich = gewichte.Gerecht ? Gerechtigkeit.Zuschlag(lasten) : 0;
-        Wert += ungleich;
-        raenge[3] += ungleich;
+        ungleich = gewichte.Gerecht ? Gerechtigkeit.Zuschlag(lasten, gewichte.WieMeinl) : 0;
+        ohneSchluss = Schlusswert();
+        Wert += ungleich + ohneSchluss;
+        raenge[3] += ungleich + ohneSchluss;
     }
 }

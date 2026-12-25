@@ -92,6 +92,11 @@ internal sealed partial class KernPlan
             anzahl[(int)Kostenkriterium.LetzterSpieltagUeberlappung] = s.LetzteUeberlappung > 0 ? zusatz.LetzterUeberlappung : 0;
         }
 
+        if (D.WieMeinl)
+        {
+            anzahl[(int)Kostenkriterium.LetzterSpieltagLaenge] = zusatz.LetzterLaenge;
+        }
+
         if (optionen.Fuer(MannschaftsKostenart.Heimkoppel) != Gewichtung.NichtBeruecksichtigen)
         {
             anzahl[(int)Kostenkriterium.HeimkoppelWennMoeglich] = KoppelWeich.Sum();
@@ -117,7 +122,7 @@ internal sealed partial class KernPlan
         double kostenC = 0;
         for (int k = 0; k < stufen.Length; k++)
         {
-            jeStufe[(int)stufen[k]] += Stufeneinteilung.ImVergleich(stufen[k], (Kostenkriterium)k, anzahl[k]);
+            jeStufe[(int)stufen[k]] += Stufeneinteilung.ImVergleich(stufen[k], (Kostenkriterium)k, anzahl[k], D.WieMeinl);
             if (stufen[k] == Stufe.C)
             {
                 kostenC += kosten[k];

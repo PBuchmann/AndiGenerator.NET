@@ -29,12 +29,14 @@ public static class Mannschaftslast
         }
 
         int t = Array.IndexOf(lasten, hoechste);
+        bool wieMeinl = bewertung.Zusatz?.WieMeinl == true;
         IEnumerable<string> teile = Gerechtigkeit.Verstoesse(bewertung, t)
-            .GroupBy(v => Name(v.Key), v => (Anzahl: v.Value, Last: v.Value * Gerechtigkeit.Last(v.Key)))
+            .GroupBy(v => Name(v.Key), v => (Anzahl: v.Value, Last: v.Value * Gerechtigkeit.Last(v.Key, wieMeinl)))
             .OrderByDescending(g => g.Sum(v => v.Last))
             .Take(Hoechstens)
             .Select(g => string.Create(CultureInfo.GetCultureInfo("de-DE"), $"{g.Key} {g.Sum(v => v.Anzahl)}"));
-        return $"Am meisten trifft es {bewertung.Mannschaften[t].Name}: {string.Join(", ", teile)}.";
+        string text = $"Am meisten trifft es {bewertung.Mannschaften[t].Name}: {string.Join(", ", teile)}.";
+        return wieMeinl ? string.Create(CultureInfo.GetCultureInfo("de-DE"), $"Wertung wie Meinl: {Meinlwertung.Strafpunkte(bewertung).Punkte:N0} Punkte. {text}") : text;
     }
 
     private static string Name(Kostenkriterium k) => k switch

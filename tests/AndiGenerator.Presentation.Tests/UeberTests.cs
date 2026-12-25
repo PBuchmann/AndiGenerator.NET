@@ -199,6 +199,14 @@ public sealed class UeberTests
         Assert.Equal(Stufe.A, e.StufeVon(Kostenkriterium.SperrtermineViele));
         Assert.Equal(Stufe.B, e.StufeVon(Kostenkriterium.Ausweichtermine));
         Assert.All(Verbandsprofil.OhneBeiVereinswuenschen(), a => Assert.Equal(Stufe.C, e.StufeVon((Kostenkriterium)(int)a)));
+
+        // Nach der Pflicht zählt alles zusammen mit Meinls Preisen; das bleibt beim Speichern erhalten und gilt nur hier.
+        Assert.True(Stufeneinteilung.AusText(e.Text()).WieMeinl);
+        Assert.All(Verband.Alle, v => Assert.False(Verbandsprofil.Einteilung(v).WieMeinl));
+        Stufeneinteilung suche = Schwerpunkte.Einteilung(Schwerpunkt.Wuensche, e);
+        Assert.Empty(suche.B);
+        Assert.Equal(e.A, suche.A);
+        Assert.Empty(Schwerpunkte.Vorgaben(Schwerpunkt.Wuensche, e));
     }
 
     [Fact]

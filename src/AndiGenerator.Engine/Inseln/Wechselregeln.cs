@@ -20,7 +20,13 @@ public static class Wechselregeln
     public static Wechselregel Wirksam(Staffel staffel)
     {
         ArgumentNullException.ThrowIfNull(staffel);
-        Wechselregel gewaehlt = Stufeneinteilung.AusText(staffel.Kriterienstufen).Wechsel;
+        Stufeneinteilung einteilung = Stufeneinteilung.AusText(staffel.Kriterienstufen);
+        if (einteilung.WieMeinl)
+        {
+            return Wechselregel.Streng;
+        }
+
+        Wechselregel gewaehlt = einteilung.Wechsel;
         return gewaehlt == Wechselregel.Automatisch ? NachKlasse(staffel).Regel : gewaehlt;
     }
 

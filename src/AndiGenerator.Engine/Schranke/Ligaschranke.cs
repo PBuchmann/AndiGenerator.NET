@@ -1064,8 +1064,8 @@ public sealed partial class Ligaschranke
                 // Gewichtet wie in der Summe der Stufe; bei den Vorgaben zählt nur, was dort vorgeht, mehr.
                 bool mehrere = gruppe.Contains(Kostenkriterium.Spielverteilung);
                 ziel = Zusammenfassen(gruppe
-                    .Where(k => einteilung.StufeVon(k) == Stufe.C && Stufeneinteilung.HatAnzahl(k))
-                    .SelectMany(k => (Ziel(k, naeherung: true) ?? []).Select(e => (e.Spalte, e.Faktor * (mehrere ? Stufeneinteilung.Feingewicht(k) : einteilung.Vorgabengewicht(k))))));
+                    .Where(k => einteilung.StufeVon(k) == Stufe.C && (Stufeneinteilung.HatAnzahl(k) || d.WieMeinl))
+                    .SelectMany(k => (Ziel(k, naeherung: true) ?? []).Select(e => (e.Spalte, e.Faktor * (mehrere ? Stufeneinteilung.Feingewicht(k, d.WieMeinl) : einteilung.Vorgabengewicht(k))))));
                 feinziele[nummer] = ziel;
             }
 
@@ -1582,6 +1582,8 @@ public sealed partial class Ligaschranke
     private List<(int Spalte, double Faktor)>? Ziel(Kostenkriterium k, bool naeherung = false) => k switch
     {
         _ when !Stufeneinteilung.Beruecksichtigt(k, d.Optionen) => [],
+        Kostenkriterium.AbstandHeimAuswaerts when d.WieMeinl => HinRueckZuNah(),
+        Kostenkriterium.LetzterSpieltagLaenge when d.WieMeinl => Schlussspieltag(),
         Kostenkriterium.AbstandHeimAuswaerts when naeherung => AbstandHeimAuswaerts(),
         Kostenkriterium.Setzliste when naeherung => Setzliste(),
         Kostenkriterium.AbstandHeimAuswaerts => genauMoeglich ? AbstandGenau() : null,

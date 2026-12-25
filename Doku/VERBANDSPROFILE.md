@@ -182,10 +182,28 @@ Im HTTV planen Staffeln nach zwei Wünschen: `<together>` und `<avoid>` an der M
 |---|---|
 | A | vereinsinterne Spiele am Anfang, Hallenbelegung, Pflichtspieltage, zusammen/im Wechsel mit, Sperrtermine (alle) |
 | B | Ausweichtermine, Ungleich H/A, Mindestabstand (HTTV: höchstens ein Spiel je Woche) |
-| C | lange Serien, Wechsel, Pausen, Hin-/Rückspiel, Schlussspieltag |
+| C | lange Serien, Wechsel, Pausen, Hin-/Rückspiel, Schlussspieltag (B und C zählen zusammen, siehe unten) |
 | aus | Koppeln, parallele Spiele |
 
-Preise bei Meinl (HTTV): zusammen mit 34.783 je Tag, Ausweichtermin 3.704, Schlussspieltag 1.235 je Mannschaft, Rückspiel zu nah 988, zwei gleiche Spiele in Folge 494, Pause 124 je Tag über 14, Schwestermannschaft gleichzeitig 0. Beim Bewerten eines vorhandenen Plans zeigt Meinl keine Ausweichtermine, beim eigenen Rechnen schon.
+### Wertung wie Meinl
+
+Peter, 25.12.2026: In diesem Verfahren soll die Bewertung dieselbe sein wie im Meinl-Generator; es ist ein Angebot für andere Verbände, der RTTVR nutzt es nicht. Die Pflicht (A) geht weiter vor. Danach zählen B und C zusammen, jeder Verstoß mit Meinls Preis (`Meinlwertung`, gespeichert als `M:Ja` an der Einteilung). Dazu gibt es nur einen Plan zur Wahl. Alle anderen Profile bleiben, wie sie sind.
+
+| Verstoß | Punkte | in der Suche | Zählung |
+|---|---|---|---|
+| Zusammen/im Wechsel mit | 34.783 | Pflicht | je Tag |
+| Ausweichtermin | 3.704 | 30 | je Heimspiel; beim Bewerten eines vorhandenen Plans zählt Meinl keine |
+| Kein Spiel in der letzten Woche | 1.235 | 10 | je Runde und Mannschaft, für die ganze Staffel (nicht bei der Gerechtigkeit) |
+| Hin- und Rückspiel zu nah | 988 | 8 | je Paarung unter 80 Tagen (78 zählen, 83 nicht), je zur Hälfte bei beiden |
+| Zwei gleiche Spiele in Folge | 494 | 4 | über die ganze Saison, auch zwischen den Runden |
+| Pause | 124 | 1 | je Tag über 14, je Runde |
+| Zwei Spiele in einer Woche | etwa 12.350 | 100 | geschätzt aus einem Plan |
+| Serie ab drei gleichen Spielen | etwa 121.000 | 980 | geschätzt aus einem Plan |
+| Ungleiche Heimspielzahl | unbekannt | 280 | angenommen |
+| Schwestermannschaft gleichzeitig | 0 | – | |
+| Gerechtigkeit | halbe Standardabweichung der Punkte je Mannschaft | ebenso | |
+
+Geprüft an sechs Plänen: Meinls eigene Pläne ergeben 137.926 (Meinl 137.926) und 78.947 (78.946), ein eigener 77.271 (77.270). In einem Plan zählt Meinl beim letzten Spieltag 8 statt unserer 10 Mannschaften; warum, ist offen.
 
 **Dicht gedrängte Spiele im HTTV** (25.12.2026): Meinls „Wochenende dazwischen“ zählt zwei Spiele in derselben Kalenderwoche (Montag bis Sonntag), also auch Freitag und Sonntag; Sonntag und der Samstag danach zählen nicht. `Abstandsregel` zählt jetzt genauso, dazu wie bisher Sonntag und Montag danach (bei Meinl nicht geprüft).
 

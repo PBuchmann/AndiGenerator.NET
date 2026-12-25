@@ -76,8 +76,8 @@ public sealed class VereinswunschTests
     [Fact]
     public void Suche_zaehlt_wie_die_Bewertung()
     {
-        Staffel staffel = Laden();
-        Stufeneinteilung einteilung = Verbandsprofil.EinteilungNachVereinswuenschen();
+        Stufeneinteilung einteilung = Schwerpunkte.Einteilung(Schwerpunkt.Wuensche, Verbandsprofil.EinteilungNachVereinswuenschen());
+        Staffel staffel = Laden() with { Kriterienstufen = einteilung.Text() };
         Berechnungsoptionen optionen = Berechnungsoptionen.Standard;
         var kette = new Abkuehlkette(new KernPlan(RefPlan.Laden(staffel, optionen)), new Abkuehlgewichte(einteilung, [], optionen), 3);
         for (double temperatur = 12; temperatur > 2; temperatur *= 0.8)
@@ -95,6 +95,41 @@ public sealed class VereinswunschTests
         Stufenwert ganz = plan.StufenBewerten(einteilung.AlsFeld(), new double[Stufeneinteilung.AnzahlKriterien], new double[Stufeneinteilung.AnzahlKriterien]);
         Assert.Equal(ganz.A, (kette.BesterWert / 1_000_000_000_000L) % 1000);
         Assert.Equal(ganz.B, (kette.BesterWert / 1_000_000_000L) % 1000);
+
+        // Der Feinschliff nach Meinls Preisen, dazu der Zuschlag für die Verteilung auf die Mannschaften.
+        KernDefinition d = plan.D;
+        Spiel[] spiele = [.. kette.Bester.Datum.Select((datum, i) => new Spiel(datum == 0.0 ? null : DelphiDatum.ZuDateTime(datum), d.Name[d.SpielHeim[i]], d.Name[d.SpielGast[i]], string.Empty))];
+        int[] lasten = Gerechtigkeit.Lasten(Referenzbewertung.Bewerten(staffel with { BestehenderSpielplan = spiele }, optionen));
+        Assert.Equal(ganz.CAnzahl + Gerechtigkeit.Zuschlag(lasten, wieMeinl: true), kette.BesterWert % 1_000_000L);
+    }
+
+    /// <summary>Die Punkte des Meinl-Generators: jeder Verstoß mit seinem Preis, dazu die halbe Standardabweichung der Mannschaften.</summary>
+    [Fact]
+    public void Gewertet_wird_mit_den_Preisen_von_Meinl()
+    {
+        static Spiel Am(int jahr, int monat, int tag, string heim, string gast) => new(new DateTime(jahr, monat, tag, 18, 0, 0, DateTimeKind.Unspecified), heim, gast, string.Empty);
+
+        // Beide Paarungen haben Hin- und Rückspiel 77 Tage auseinander; in jeder Runde spielen in der letzten Woche nur zwei der vier Mannschaften.
+        Stufeneinteilung einteilung = Verbandsprofil.EinteilungNachVereinswuenschen();
+        Staffel staffel = Laden() with
+        {
+            Kriterienstufen = einteilung.Text(),
+            BestehenderSpielplan = [Am(2025, 11, 8, "Dheim", "Bdorf"), Am(2025, 11, 15, "Astadt", "Bdorf II"), Am(2026, 1, 24, "Bdorf", "Dheim"), Am(2026, 1, 31, "Bdorf II", "Astadt")],
+        };
+        Planbewertung b = Referenzbewertung.Bewerten(staffel, Berechnungsoptionen.Standard);
+        double[] anzahl = Stufeneinteilung.Anzahlen(b).Anzahl;
+        Assert.Equal(2, anzahl[(int)Kostenkriterium.AbstandHeimAuswaerts] / 2);
+        Assert.Equal(4, anzahl[(int)Kostenkriterium.LetzterSpieltagLaenge]);
+
+        // Ohne diese Einteilung gilt die Wertung nicht.
+        Assert.False(Referenzbewertung.Bewerten(staffel with { Kriterienstufen = string.Empty }, Berechnungsoptionen.Standard).Zusatz!.WieMeinl);
+
+        // Je Paarung 988 und je fehlender Mannschaft 1.235, dazu die übrigen Verstöße.
+        (int punkte, int zuschlag) = Meinlwertung.Strafpunkte(b);
+        double uebrige = (anzahl[(int)Kostenkriterium.GleicheHeimtermine] * 34783) + (anzahl[(int)Kostenkriterium.Spielverteilung] * 124)
+            + ((anzahl[(int)Kostenkriterium.UngleichHeimAuswaerts] + anzahl[(int)Kostenkriterium.Pflichtspieltage]) * 280 * 123.5);
+        Assert.Equal((2 * 988) + (4 * 1235) + (anzahl[(int)Kostenkriterium.WechselFenster] * 494) + uebrige, punkte - zuschlag, 1.0);
+        Assert.Equal(2, Gerechtigkeit.Zuschlag([0, 8], wieMeinl: true));
     }
 
     /// <summary>CP-SAT beweist die Pflicht: Genau ein Heimtag der Damen lässt sich nicht erfüllen, und so zählt auch die Bewertung.</summary>

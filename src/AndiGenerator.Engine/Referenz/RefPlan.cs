@@ -30,6 +30,9 @@ internal sealed partial class RefPlan
     /// <summary>Gets die wirksame Wechselregel der Staffel (<see cref="Inseln.Wechselregeln.Wirksam"/>; Peter, 14.12.2026).</summary>
     public Inseln.Wechselregel Wechselregel { get; private set; } = Inseln.Wechselregel.Fenster;
 
+    /// <summary>Gets a value indicating whether wie im Meinl-Generator gezählt wird (<see cref="Inseln.Meinlwertung"/>).</summary>
+    public bool WieMeinl { get; private set; }
+
     /// <summary>Gets je Mannschaft, ob ihre Sperrtermine als Wunsch zählen (<see cref="Inseln.Sperrterminregel"/>; Peter, 15.12.2026).</summary>
     public IReadOnlyList<bool> VieleSperrtermine { get; private set; } = [];
 
@@ -232,6 +235,7 @@ internal sealed partial class RefPlan
         Ende = staffel.Ende is DateOnly bis ? DelphiDatum.Wert(bis) : 0;
         Name = staffel.Name;
         Wechselregel = Inseln.Wechselregeln.Wirksam(staffel);
+        WieMeinl = Inseln.Stufeneinteilung.AusText(staffel.Kriterienstufen).WieMeinl;
         VieleSperrtermine = Inseln.Sperrterminregel.Viele(staffel);
 
         foreach (Mannschaft quelle in staffel.Mannschaften)

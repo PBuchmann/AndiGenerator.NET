@@ -194,6 +194,7 @@ internal sealed class KernDefinition
         HatKoppeltermine = plan.HatKoppeltermine();
         HatAuswaertsKoppeltermine = plan.HatAuswaertsKoppeltermine();
         Wechselregel = plan.Wechselregel;
+        WieMeinl = plan.WieMeinl;
         VieleSperrtermine = [.. Enumerable.Range(0, N).Select(t => t < plan.VieleSperrtermine.Count && plan.VieleSperrtermine[t])];
         HatSechzigKilometer = plan.HatSechzigKilometerWerte();
         HatAusweichtermine = plan.HatAusweichtermine();
@@ -425,6 +426,9 @@ internal sealed class KernDefinition
 
     /// <summary>Gets die wirksame Wechselregel: streng 1:1 oder im Fenster (<see cref="Inseln.Wechselregeln"/>).</summary>
     public Inseln.Wechselregel Wechselregel { get; }
+
+    /// <summary>Gets a value indicating whether wie im Meinl-Generator gezählt wird (<see cref="Inseln.Meinlwertung"/>).</summary>
+    public bool WieMeinl { get; }
 
     /// <summary>Gets je Mannschaft, ob ihre Sperrtermine als Wunsch zählen (<see cref="Inseln.Kostenkriterium.SperrtermineViele"/>).</summary>
     public bool[] VieleSperrtermine { get; }

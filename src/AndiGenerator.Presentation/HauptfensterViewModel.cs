@@ -1806,7 +1806,7 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
             verfahrensschritt = new Einrichtungsschritt(
                 nummer,
                 "Kriterien",
-                "In dieser Staffel gibt es die Wünsche „zusammen mit“ und „im Wechsel mit“. Dafür gibt es ein eigenes Verfahren für die ganze Staffel: Beide Wünsche sind Pflicht, Koppeln und parallele Spiele zählen nicht. A muss eingehalten werden, B sind Wünsche, C der Feinschliff.",
+                "In dieser Staffel gibt es die Wünsche „zusammen mit“ und „im Wechsel mit“. Dafür gibt es ein eigenes Verfahren für die ganze Staffel: Beide Wünsche sind Pflicht, Koppeln und parallele Spiele zählen nicht. A muss eingehalten werden; B und C zählen zusammen, jeder Verstoß mit dem Preis des Meinl-Generators im HTTV.",
                 [.. Einteilungszeilen(profil, neu.Optionen), string.Empty, "Wünsche der Mannschaften", .. Vereinswunschpruefung.Zeilen(neu.Staffel, neu.Optionen).Select(z => "  " + z), string.Empty, "Abstände (änderbar in den Einstellungen)", abstandszeile, pausenzeile],
                 [
                     new Einrichtungsoption("Zusammen/im Wechsel planen", "für die ganze Staffel"),

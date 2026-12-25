@@ -336,7 +336,7 @@ public sealed class Schwerpunktsuche : IDisposable
             Stufenwert wert = e.Einteilung.Zaehlen(b) with { Weich = (int)Math.Round(e.Vorgaben.Keys.Sum(k => anzahl[(int)k] * e.Einteilung.Vorgabengewicht(k))) };
             if (e.Einteilung.Gerecht)
             {
-                wert = wert with { CAnzahl = wert.CAnzahl + (Gerechtigkeit.Zuschlag(Gerechtigkeit.Lasten(b)) / Stufeneinteilung.Verstossgewicht) };
+                wert = wert with { CAnzahl = wert.CAnzahl + (Gerechtigkeit.Zuschlag(Gerechtigkeit.Lasten(b), e.Einteilung.WieMeinl) / (e.Einteilung.WieMeinl ? 1 : Stufeneinteilung.Verstossgewicht)) };
             }
 
             bool besser = e.Wert is not { } alt || (wert.Harte, wert.A, wert.B, wert.Weich, wert.CAnzahl).CompareTo((alt.Harte, alt.A, alt.B, alt.Weich, alt.CAnzahl)) < 0;

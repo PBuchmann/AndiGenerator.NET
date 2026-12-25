@@ -67,13 +67,14 @@ public static class Verbandsprofil
     /// <summary>
     /// Die Einteilung für eine Planung nach „zusammen mit“ und „im Wechsel mit“ (<see cref="NachVereinswuenschen"/>), gleich für alle
     /// Verbände: Beide Wünsche und die Sperrtermine sind Pflicht; Wünsche sind Ausweichtermine, gleich viele Heim- und Auswärtsspiele und
-    /// der Mindestabstand. Koppeln und parallele Spiele zählen nicht (<see cref="OhneBeiVereinswuenschen"/>).
+    /// der Mindestabstand. Koppeln und parallele Spiele zählen nicht (<see cref="OhneBeiVereinswuenschen"/>). Nach der Pflicht wird mit den
+    /// Preisen des Meinl-Generators gewertet (<see cref="Meinlwertung"/>).
     /// </summary>
     /// <returns>Die vollständige Einteilung.</returns>
     public static Stufeneinteilung EinteilungNachVereinswuenschen() => Bilden(
         [K.VereinsinterneSpieleAmAnfang, K.Hallenbelegung, K.Pflichtspieltage, K.GleicheHeimtermine, K.Sperrtermine, K.SperrtermineViele],
         [K.Ausweichtermine, K.UngleichHeimAuswaerts, K.DreiTageAbstand],
-        [K.ParalleleSpiele, K.Heimkoppel, K.HeimkoppelWennMoeglich, K.Auswaertskoppel]);
+        [K.ParalleleSpiele, K.Heimkoppel, K.HeimkoppelWennMoeglich, K.Auswaertskoppel]) with { WieMeinl = true };
 
     /// <summary>Die Kostenarten, die bei einer Planung nach „zusammen mit“ und „im Wechsel mit“ nicht zählen.</summary>
     /// <returns>Die Kostenarten.</returns>

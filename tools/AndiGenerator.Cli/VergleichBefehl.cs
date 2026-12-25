@@ -141,7 +141,7 @@ internal static class VergleichBefehl
                     }
 
                     sitzung.XmlExportieren(Path.Combine(ziel, $"{name}_{v}_{lauf}.xml"), ergebnis.Plan);
-                    spalten.Add(new Spalte(kopf, m, Abstandstage(ergebnis.Plan), Referenzbewertung.Bewerten(sitzung.Staffel with { BestehenderSpielplan = ergebnis.Plan }, sitzung.Optionen)));
+                    spalten.Add(new Spalte(kopf, m, Abstandstage(ergebnis.Plan), Referenzbewertung.Bewerten(sitzung.Staffel with { BestehenderSpielplan = ergebnis.Plan, Kriterienstufen = Einteilung(sitzung, verband).Text() }, sitzung.Optionen)));
                 }
             }
 
@@ -174,10 +174,12 @@ internal static class VergleichBefehl
         return sitzung;
     }
 
+    private static Stufeneinteilung Einteilung(Plansitzung sitzung, Verband verband) =>
+        Verbandsprofil.NachVereinswuenschen(sitzung.Staffel) ? Verbandsprofil.EinteilungNachVereinswuenschen() : Verbandsprofil.Einteilung(verband);
+
     private static Schwerpunktlauf? Rechnen(Plansitzung sitzung, Verband verband, Vorgabenvorrang vorrang, TimeSpan dauer, string kopf)
     {
-        Stufeneinteilung profil = Verbandsprofil.NachVereinswuenschen(sitzung.Staffel) ? Verbandsprofil.EinteilungNachVereinswuenschen() : Verbandsprofil.Einteilung(verband);
-        Stufeneinteilung einteilung = profil with { Vorrang = vorrang };
+        Stufeneinteilung einteilung = Einteilung(sitzung, verband) with { Vorrang = vorrang };
         Staffel staffel = sitzung.Staffel with { Kriterienstufen = einteilung.Text(), Kriteriengrenzen = string.Empty, BestehenderSpielplan = [] };
         using var suche = Schwerpunktsuche.Starten(staffel, sitzung.Optionen, Schwerpunktzeiten.Standard with { Rueckfrage = dauer }, [Schwerpunkt.Wuensche]);
         Schwerpunktstand stand;
@@ -231,6 +233,14 @@ internal static class VergleichBefehl
         }
 
         Zeile("Abstände unter 5 Tagen", spalten.Select(s => s.Tage));
+        if (spalten.TrueForAll(s => s.B.Zusatz?.WieMeinl == true))
+        {
+            Zeile("Hin-/Rückspiel zu nah", spalten.Select(s => (s.B.Zusatz!.HinRueckAusserhalb!.Sum() / 2).ToString(Deutsch)));
+            Zeile("Ohne Spiel in letzter Woche", spalten.Select(s => s.B.Zusatz!.LetzterLaenge.ToString(Deutsch)));
+            Zeile("Gerechtigkeit (Meinl)", spalten.Select(s => Meinlwertung.Strafpunkte(s.B).Gerechtigkeit.ToString("N0", Deutsch)));
+            Zeile("Strafpunkte wie Meinl", spalten.Select(s => Meinlwertung.Strafpunkte(s.B).Punkte.ToString("N0", Deutsch)));
+        }
+
         Zeile("Last (ø und höchste)", spalten.Select(s => Gerechtigkeit.Lasten(s.B)).Select(l => string.Create(Deutsch, $"{l.Average():0} / {l.Max()}")));
         sb.AppendLine().AppendLine("Je Mannschaft: offene Koppeln / Mindestabstand / Serien / Pausentage");
         for (int t = 0; spalten.Count > 0 && t < spalten[0].B.Mannschaften.Count; t++)

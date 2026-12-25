@@ -93,6 +93,12 @@ public static class Planqualitaet
                 continue;
             }
 
+            // Was der Meinl-Generator nicht wertet, zählt nach seiner Wertung nicht.
+            if (bewertung.Zusatz?.WieMeinl == true && Stufeneinteilung.HatAnzahl(k) && k != Kostenkriterium.VereinsinterneSpieleAmAnfang && Meinlwertung.Preis(k) == 0)
+            {
+                continue;
+            }
+
             // Sperrtermine von Mannschaften mit vielen nur, wenn es solche Mannschaften gibt (Peter, 15.12.2026).
             if (k == Kostenkriterium.SperrtermineViele
                 && (!bewertung.SichtbareKostenarten.Contains(MannschaftsKostenart.Sperrtermine) || bewertung.Zusatz?.VieleSperrtermine?.Any(v => v) != true))
@@ -106,6 +112,9 @@ public static class Planqualitaet
 
     private static Qualitaetskriterium Kriterium(Planbewertung bewertung, string stufe, Kostenkriterium k) => k switch
     {
+        // Gezählt wie im Meinl-Generator (Meinlwertung, Peter, 25.12.2026).
+        Kostenkriterium.LetzterSpieltagLaenge when bewertung.Zusatz is { WieMeinl: true } m => new(stufe, "Ohne Spiel in der letzten Woche", m.LetzterLaenge, null, 0, k),
+        Kostenkriterium.AbstandHeimAuswaerts when bewertung.Zusatz is { WieMeinl: true } m => new(stufe, "Hin- und Rückspiel zu nah (je Mannschaft)", m.HinRueckAusserhalb?.Sum() ?? 0, null, 0, k),
         Kostenkriterium.VereinsinterneSpieleAmAnfang => new(stufe, Name(k), bewertung.VereinsinterneSpieleAmAnfang > 0 ? bewertung.VereinsinterneAnzahl : 0, null, bewertung.VereinsinterneSpieleAmAnfang, k),
         Kostenkriterium.Spieltaglaenge => Spieltag(stufe, k, bewertung.LaengeSpieltage, bewertung.Zusatz?.SpieltageLaenge),
         Kostenkriterium.Spieltagueberlappung => Spieltag(stufe, k, bewertung.UeberlappungSpieltage, bewertung.Zusatz?.SpieltageUeberlappung),

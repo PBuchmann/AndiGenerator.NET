@@ -16,21 +16,26 @@ public static class Gerechtigkeit
 {
     private const double Faktor = 2;
 
+    private const double FaktorMeinl = 0.5;
+
     /// <summary>Was ein Verstoß zur Last einer Mannschaft beiträgt, gemessen an einem Tag zu langer Pause.</summary>
     /// <param name="k">Das Kriterium.</param>
+    /// <param name="wieMeinl">Nach den Preisen des Meinl-Generators (<see cref="Meinlwertung"/>).</param>
     /// <returns>Der Beitrag; 0, wenn es nicht je Mannschaft zählt.</returns>
-    public static int Last(Kostenkriterium k) => k switch
+    public static int Last(Kostenkriterium k, bool wieMeinl = false) => k switch
     {
         Kostenkriterium.VereinsinterneSpieleAmAnfang => 0,
         _ when !Stufeneinteilung.HatAnzahl(k) => 0,
+        _ when wieMeinl => Meinlwertung.Preis(k),
         Kostenkriterium.WechselFenster or Kostenkriterium.Spielverteilung or Kostenkriterium.AbstandHeimAuswaerts => Stufeneinteilung.Feingewicht(k),
         _ => 20,
     };
 
     /// <summary>Der Zuschlag für eine ungleiche Verteilung, gemessen in Tagen zu langer Pause.</summary>
     /// <param name="lasten">Die Lasten der Mannschaften.</param>
+    /// <param name="wieMeinl">Wie der Meinl-Generator: die halbe Standardabweichung statt der doppelten.</param>
     /// <returns>Der Zuschlag; 0, wenn alle gleich belastet sind.</returns>
-    public static int Zuschlag(ReadOnlySpan<int> lasten)
+    public static int Zuschlag(ReadOnlySpan<int> lasten, bool wieMeinl = false)
     {
         if (lasten.Length == 0)
         {
@@ -46,7 +51,7 @@ public static class Gerechtigkeit
         }
 
         double mittel = summe / lasten.Length;
-        return (int)Math.Round(Faktor * Math.Sqrt(Math.Max(0, (quadrate / lasten.Length) - (mittel * mittel))));
+        return (int)Math.Round((wieMeinl ? FaktorMeinl : Faktor) * Math.Sqrt(Math.Max(0, (quadrate / lasten.Length) - (mittel * mittel))));
     }
 
     /// <summary>Die Verstöße einer Mannschaft je Kriterium, gezählt wie in <see cref="Stufeneinteilung.Anzahlen"/>.</summary>
@@ -57,7 +62,8 @@ public static class Gerechtigkeit
     {
         ArgumentNullException.ThrowIfNull(bewertung);
         var je = new Dictionary<Kostenkriterium, int>();
-        foreach (Kostenkriterium k in Enum.GetValues<Kostenkriterium>().Where(k => Last(k) > 0))
+        bool wieMeinl = bewertung.Zusatz?.WieMeinl == true;
+        foreach (Kostenkriterium k in Enum.GetValues<Kostenkriterium>().Where(k => Last(k, wieMeinl) > 0))
         {
             int anzahl = Anzahl(bewertung, t, k);
             if (anzahl > 0)
@@ -75,7 +81,7 @@ public static class Gerechtigkeit
     public static int[] Lasten(Planbewertung bewertung)
     {
         ArgumentNullException.ThrowIfNull(bewertung);
-        return [.. Enumerable.Range(0, bewertung.Mannschaften.Count).Select(t => Verstoesse(bewertung, t).Sum(v => v.Value * Last(v.Key)))];
+        return [.. Enumerable.Range(0, bewertung.Mannschaften.Count).Select(t => Verstoesse(bewertung, t).Sum(v => v.Value * Last(v.Key, bewertung.Zusatz?.WieMeinl == true)))];
     }
 
     private static int Anzahl(Planbewertung bewertung, int t, Kostenkriterium k)
