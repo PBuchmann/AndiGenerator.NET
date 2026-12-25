@@ -19,4 +19,8 @@ public sealed record Nachbarmannschaft(
     string Spiellokal,
     bool KeineParallelenSpiele,
     bool ParalleleHeimspiele,
-    IReadOnlyList<Nachbarspiel> Spiele);
+    IReadOnlyList<Nachbarspiel> Spiele)
+{
+    /// <summary>Holt den Wunsch „zusammen mit“ oder „im Wechsel mit“ dieser Mannschaft (<c>clubwish</c>).</summary>
+    public Vereinswunsch Wunsch { get; init; }
+}

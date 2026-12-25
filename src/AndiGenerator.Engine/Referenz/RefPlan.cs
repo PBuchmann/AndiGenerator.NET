@@ -429,6 +429,12 @@ internal sealed partial class RefPlan
         {
             m1.VereinsteamsImPlan.Clear();
             m1.VereinsteamsImPlan.AddRange(Mannschaften.Where(m2 => !ReferenceEquals(m1, m2) && m1.ClubId == m2.ClubId));
+
+            // „Zusammen/im Wechsel mit“ einer Mannschaft dieser Staffel: Es zählen ihre geplanten Spiele, nicht die aus click-TT.
+            foreach (RefVereinswunsch wunsch in m1.Vereinswuensche.Where(w => w.Geschlecht == Geschlecht))
+            {
+                wunsch.Partner = m1.VereinsteamsImPlan.Find(m => m.TeamName == wunsch.Name);
+            }
         }
     }
 

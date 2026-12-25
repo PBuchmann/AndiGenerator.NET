@@ -586,7 +586,7 @@ In der Standardgewichtung haben die Kostenarten schon ein sinnvolles Verhältnis
 
 #### Kosten je Mannschaft
 
-Die Namen sind die des Originals (Gewichtungen, Kostentabelle). Qualitätsansicht und normaler Modus schreiben sie aus: Parallele Spiele, Synchrone Heimspiele, 60-km-Regel, 2 Spiele pro Woche, Ungleich Heim/Auswärts, Abstand Heim/Auswärts; dazu kommt der Heim-/Auswärtswechsel, der den Wechsel H/A dort ersetzt.
+Die Namen sind die des Originals (Gewichtungen, Kostentabelle). Qualitätsansicht und normaler Modus schreiben sie aus: Parallele Spiele, Zusammen/im Wechsel mit (synchrone Heimspiele), 60-km-Regel, 2 Spiele pro Woche, Ungleich Heim/Auswärts, Abstand Heim/Auswärts; dazu kommt der Heim-/Auswärtswechsel, der den Wechsel H/A dort ersetzt.
 
 **Hallenbelegung** – Die maximale Zahl gleichzeitiger Heimspiele in einer Halle ist überschritten.
 
@@ -628,6 +628,8 @@ Im Fenster: Jedes Heimspiel zählt +1, jedes Auswärtsspiel −1; ein Doppelspie
 Bei beiden Regeln zählt das eigene Kriterium **Lange Heim-/Auswärtsserien** ab dem dritten Heim- oder Auswärtsspiel in Folge zusätzlich: drei in Folge 1, vier 3, fünf 6. Spielfreie Wochen und die Winterpause unterbrechen die Serie nicht, gekoppelte Spiele zählen als eines.
 
 **Koppeln gehen immer vor.** Hat eine Klasse Heim- oder Auswärtskoppeln, senken die Pläne zur Wahl zuerst die Zahl der offenen Koppeln und halten sie fest; erst danach kommt der Wechsel. Beim Plan „Wünsche der Vereine zuerst“ folgen auf die Wünsche gleich gewichtet der Mindestabstand und lange Serien, dann der übrige Feinschliff. Gleich viele Heim- und Auswärtsspiele zählen so viel wie die Koppeln, wenn sie für den Verband ein Wunsch sind, sonst so viel wie Mindestabstand und Serien. Auch Spiele zur selben Zeit wie eine Nachbarmannschaft kommen dann erst nach den Koppeln und zählen so viel wie Mindestabstand und Serien; ohne Koppeln bleiben sie ein Wunsch.
+
+**Zusammen mit und im Wechsel mit (HTTV).** Stehen in der click-TT-Datei die Wünsche „zusammen mit“ oder „im Wechsel mit“ einer anderen Mannschaft des Vereins, plant das Programm die ganze Staffel danach. „Zusammen mit“ heißt: An jedem Heimtag der anderen Mannschaft hat auch diese ein Heimspiel. „Im Wechsel mit“ heißt: Beide haben nie am selben Tag Heimspiel. Beides ist Pflicht; Koppeln und parallele Spiele zählen dann nicht. Die Einrichtung zeigt im Punkt **Kriterien** alle Wünsche und sagt, welche sich sicher nicht ganz erfüllen lassen oder noch nicht prüfen lassen, weil die andere Mannschaft noch keine Spiele hat. Dort können Sie auch **Normal planen** wählen.
 
 **Gerecht verteilt.** Haben zwei Pläne gleich viele Verstöße bei Pflicht, Wünschen, Mindestabstand und Serien, ziehen die Pläne zur Wahl den vor, bei dem sie sich gleichmäßiger auf die Mannschaften verteilen; dafür dürfen es ein paar Pausentage oder Wechsel mehr sein. Kein Verein verliert dadurch einen Wunsch. Unter jedem Plan steht, welche Mannschaft es am meisten trifft und womit.
 

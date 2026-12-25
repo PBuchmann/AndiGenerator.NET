@@ -170,13 +170,14 @@ internal static class VergleichBefehl
 
         (int tage, bool wochenende, int pause) = Verbandsprofil.Abstaende(verband);
         sitzung.AbstaendeFuerDieseSitzung(tage, wochenende, pause);
-        sitzung.KostenartenWeglassenFuerDieseSitzung(Verbandsprofil.Unberuecksichtigt(verband));
+        sitzung.KostenartenWeglassenFuerDieseSitzung(Verbandsprofil.NachVereinswuenschen(sitzung.Staffel) ? Verbandsprofil.OhneBeiVereinswuenschen() : Verbandsprofil.Unberuecksichtigt(verband));
         return sitzung;
     }
 
     private static Schwerpunktlauf? Rechnen(Plansitzung sitzung, Verband verband, Vorgabenvorrang vorrang, TimeSpan dauer, string kopf)
     {
-        Stufeneinteilung einteilung = Verbandsprofil.Einteilung(verband) with { Vorrang = vorrang };
+        Stufeneinteilung profil = Verbandsprofil.NachVereinswuenschen(sitzung.Staffel) ? Verbandsprofil.EinteilungNachVereinswuenschen() : Verbandsprofil.Einteilung(verband);
+        Stufeneinteilung einteilung = profil with { Vorrang = vorrang };
         Staffel staffel = sitzung.Staffel with { Kriterienstufen = einteilung.Text(), Kriteriengrenzen = string.Empty, BestehenderSpielplan = [] };
         using var suche = Schwerpunktsuche.Starten(staffel, sitzung.Optionen, Schwerpunktzeiten.Standard with { Rueckfrage = dauer }, [Schwerpunkt.Wuensche]);
         Schwerpunktstand stand;

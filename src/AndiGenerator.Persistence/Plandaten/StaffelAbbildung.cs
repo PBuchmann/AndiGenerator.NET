@@ -26,6 +26,9 @@ public static class StaffelAbbildung
     /// <summary>Attribut an <c>homegameday</c> und <c>sistergame</c> mit dem Hallennamen aus click-TT (nicht im Original).</summary>
     public const string HallenAttribut = "courthall";
 
+    /// <summary>Attribut an <c>sisterteam</c> für „zusammen mit“ (<c>together</c>) und „im Wechsel mit“ (<c>avoid</c>; nicht im Original).</summary>
+    public const string WunschAttribut = "clubwish";
+
     /// <summary>Liest die Stammdaten aus dem Datenbaum.</summary>
     /// <param name="plan">Wurzelknoten <c>plan</c> (click-TT-Import, ggf. mit eingearbeiteten Änderungen).</param>
     /// <returns>Die Staffel.</returns>
@@ -59,6 +62,16 @@ public static class StaffelAbbildung
             throw new PlanDatenFormatException("Ungültiges Datum oder ungültige Uhrzeit in den Plandaten: " + ex.Message, ex);
         }
     }
+
+    /// <summary>Der Wert von <see cref="WunschAttribut"/>.</summary>
+    /// <param name="wunsch">Der Wunsch.</param>
+    /// <returns>Der Text; leer ohne Wunsch.</returns>
+    public static string WunschText(Vereinswunsch wunsch) => wunsch switch
+    {
+        Vereinswunsch.Zusammen => "together",
+        Vereinswunsch.ImWechsel => "avoid",
+        _ => string.Empty,
+    };
 
     /// <summary>Erzeugt den Datenbaum aus den Stammdaten.</summary>
     /// <param name="staffel">Die Staffel.</param>
@@ -213,7 +226,15 @@ public static class StaffelAbbildung
         Spiellokal: Spiellokale.Korrigieren(knoten.Lesen("location")),
         KeineParallelenSpiele: knoten.LesenBool("noparallelgames"),
         ParalleleHeimspiele: knoten.LesenBool("parallelhomegames"),
-        Spiele: knoten.KinderMitNamen("sistergame").Select(NachbarspielLesen).ToList());
+        Spiele: knoten.KinderMitNamen("sistergame").Select(NachbarspielLesen).ToList())
+    {
+        Wunsch = knoten.Lesen(WunschAttribut) switch
+        {
+            "together" => Vereinswunsch.Zusammen,
+            "avoid" => Vereinswunsch.ImWechsel,
+            _ => Vereinswunsch.Keiner,
+        },
+    };
 
     private static Nachbarspiel NachbarspielLesen(DatenKnoten knoten) => new(
         ZeitpunktPflicht(knoten.Lesen("datetime")),
@@ -319,6 +340,11 @@ public static class StaffelAbbildung
         knoten.Setzen("teamnumber", nachbar.Nummer);
         knoten.Setzen("parallelhomegames", nachbar.ParalleleHeimspiele);
         knoten.Setzen("noparallelgames", nachbar.KeineParallelenSpiele);
+        if (nachbar.Wunsch != Vereinswunsch.Keiner)
+        {
+            knoten.Setzen(WunschAttribut, WunschText(nachbar.Wunsch));
+        }
+
         foreach (Nachbarspiel spiel in nachbar.Spiele)
         {
             var game = new DatenKnoten("sistergame", knoten);

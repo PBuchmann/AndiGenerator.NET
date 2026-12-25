@@ -49,7 +49,7 @@ public static class Planqualitaet
     public static string Name(Kostenkriterium k) => k switch
     {
         Kostenkriterium.ParalleleSpiele => "Parallele Spiele",
-        Kostenkriterium.GleicheHeimtermine => "Synchrone Heimspiele",
+        Kostenkriterium.GleicheHeimtermine => "Zusammen/im Wechsel mit",
         Kostenkriterium.SechzigKilometerRegel => "60-km-Regel",
         Kostenkriterium.DreiTageAbstand => "Mindestabstand",
         Kostenkriterium.ZweiSpieleProWoche => "2 Spiele pro Woche",

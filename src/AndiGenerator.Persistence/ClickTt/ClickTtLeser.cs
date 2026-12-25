@@ -14,6 +14,12 @@ namespace AndiGenerator.Persistence.ClickTt;
 /// </summary>
 public static class ClickTtLeser
 {
+    private static readonly (string Name, DayOfWeek Tag)[] Wochentage =
+    [
+        ("mon", DayOfWeek.Monday), ("tue", DayOfWeek.Tuesday), ("wed", DayOfWeek.Wednesday), ("thu", DayOfWeek.Thursday),
+        ("fri", DayOfWeek.Friday), ("sat", DayOfWeek.Saturday), ("sun", DayOfWeek.Sunday),
+    ];
+
     /// <summary>Prüft, ob die Datei ein click-TT-Export ist (Wurzel <c>TT</c>), ohne sie vollständig zu laden.</summary>
     /// <param name="pfad">Pfad der Datei.</param>
     /// <returns><c>true</c>, wenn das Wurzelelement <c>TT</c> heißt.</returns>
@@ -72,7 +78,10 @@ public static class ClickTtLeser
                 .Where(d => d.HasValue)
                 .Select(d => d!.Value)
                 .ToList(),
-            BestehenderSpielplan: Spiele(Kind(wurzel, "existingSchedule")));
+            BestehenderSpielplan: Spiele(Kind(wurzel, "existingSchedule")))
+        {
+            Spielwochentage = [.. Wochentage.Where(w => Kind(wurzel, "mandatoryGameDays") is { } tage && DelphiKompatibel.BoolLesen(Attribut(tage, w.Name), standard: false)).Select(w => w.Tag)],
+        };
     }
 
     private static ClickTtMannschaft LeseMannschaft(XElement team)
@@ -91,8 +100,15 @@ public static class ClickTtLeser
                 .Select(k => new ClickTtAuswaertskoppel(Text(k, "teamA"), Text(k, "teamB"), DelphiKompatibel.BoolLesen(Attribut(k, "onSameDay"), standard: false)))
                 .ToList(),
             KeinWochenspielGegen: Kinder(spieltage, "noWeekGame").Select(g => Text(g, "team")).ToList(),
-            Nachbarmannschaften: Kinder(Kind(team, "sisterTeams"), "team").Select(LeseNachbarmannschaft).ToList());
+            Nachbarmannschaften: Kinder(Kind(team, "sisterTeams"), "team").Select(LeseNachbarmannschaft).ToList())
+        {
+            Vereinswuensche = [.. Kinder(team, "together").Select(w => LeseVereinswunsch(w, true)), .. Kinder(team, "avoid").Select(w => LeseVereinswunsch(w, false))],
+            NurSpielwochentage = DelphiKompatibel.BoolLesen(Attribut(team, "mandatoryGameDaysOnly"), standard: false),
+        };
     }
+
+    private static ClickTtVereinswunsch LeseVereinswunsch(XElement wunsch, bool zusammen) =>
+        new(zusammen, Text(wunsch, "gender"), DelphiKompatibel.ZahlLesen(Attribut(wunsch, "number"), 1));
 
     private static ClickTtHeimspieltermin? LeseHeimspieltermin(XElement termin)
     {

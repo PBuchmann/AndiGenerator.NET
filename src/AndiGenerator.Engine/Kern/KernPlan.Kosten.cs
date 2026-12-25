@@ -810,13 +810,9 @@ internal sealed partial class KernPlan
     private void GleicheHeimtermine(int t, int k, double faktor)
     {
         int[] teams = D.GleicheHeimtageTeams[t];
-        if (teams.Length == 0)
-        {
-            return;
-        }
-
+        KostenAnzahl[k] += VereinswunschVerstoesse(t);
         int[] liste = Spiele[t];
-        for (int i = 0; i < SpieleAnzahl[t]; i++)
+        for (int i = 0; teams.Length > 0 && i < SpieleAnzahl[t]; i++)
         {
             int s = liste[i];
             if (Heim[s] == t && Aktiv(s))
@@ -827,6 +823,69 @@ internal sealed partial class KernPlan
 
         double wert = KostenAnzahl[k];
         KostenWert[k] = Math.Pow(wert, 3) * 10 * faktor;
+    }
+
+    /// <summary>Wie <c>RefMannschaft.VereinswunschVerstoesse</c>: „zusammen mit“ und „im Wechsel mit“ nicht erfüllt.</summary>
+    private int VereinswunschVerstoesse(int t)
+    {
+        int anzahl = 0;
+        foreach (int tag in D.ZusammenTage[t])
+        {
+            anzahl += HatHeimspielAm(t, tag) ? 0 : 1;
+        }
+
+        foreach (int tag in D.WechselTage[t])
+        {
+            anzahl += HatHeimspielAm(t, tag) ? 1 : 0;
+        }
+
+        foreach (int p in D.ZusammenTeams[t])
+        {
+            anzahl += HeimtageMit(p, t, false);
+        }
+
+        foreach (int p in D.WechselTeams[t])
+        {
+            anzahl += HeimtageMit(p, t, true);
+        }
+
+        return anzahl;
+    }
+
+    /// <summary>Die Heimtage von <paramref name="p"/>, an denen <paramref name="t"/> auch (bzw. kein) Heimspiel hat.</summary>
+    private int HeimtageMit(int p, int t, bool auch)
+    {
+        int anzahl = 0;
+        int letzter = -1;
+        int[] liste = Spiele[p];
+        for (int i = 0; i < SpieleAnzahl[p]; i++)
+        {
+            int s = liste[i];
+            if (Heim[s] != p || !Aktiv(s) || Tag[s] == letzter)
+            {
+                continue;
+            }
+
+            letzter = Tag[s];
+            anzahl += HatHeimspielAm(t, letzter) == auch ? 1 : 0;
+        }
+
+        return anzahl;
+    }
+
+    private bool HatHeimspielAm(int t, int tag)
+    {
+        int[] liste = Spiele[t];
+        for (int i = 0; i < SpieleAnzahl[t]; i++)
+        {
+            int s = liste[i];
+            if (Tag[s] == tag && Heim[s] == t && Aktiv(s))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>Original <c>GetMissingParallelHomeGames</c>.</summary>

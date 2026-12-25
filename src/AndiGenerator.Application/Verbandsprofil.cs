@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 using AndiGenerator.Domain.Optionen;
+using AndiGenerator.Domain.Stammdaten;
 using AndiGenerator.Engine.Inseln;
 using K = AndiGenerator.Engine.Inseln.Kostenkriterium;
 
@@ -50,6 +51,34 @@ public static class Verbandsprofil
             _ => Stufeneinteilung.Standard.Vervollstaendigt(),
         };
     }
+
+    /// <summary>
+    /// Ob die Staffel nach „zusammen mit“ und „im Wechsel mit“ geplant wird (Peter, 25.12.2026): Im HTTV ist das ein eigenes Verfahren,
+    /// immer für die ganze Staffel. Erkannt an den Wünschen in der click-TT-Datei.
+    /// </summary>
+    /// <param name="staffel">Die Staffel.</param>
+    /// <returns><c>true</c>, wenn eine Mannschaft einen solchen Wunsch hat.</returns>
+    public static bool NachVereinswuenschen(Staffel staffel)
+    {
+        ArgumentNullException.ThrowIfNull(staffel);
+        return staffel.Mannschaften.SelectMany(m => m.Nachbarmannschaften).Any(n => n.Wunsch != Vereinswunsch.Keiner);
+    }
+
+    /// <summary>
+    /// Die Einteilung für eine Planung nach „zusammen mit“ und „im Wechsel mit“ (<see cref="NachVereinswuenschen"/>), gleich für alle
+    /// Verbände: Beide Wünsche und die Sperrtermine sind Pflicht; Wünsche sind Ausweichtermine, gleich viele Heim- und Auswärtsspiele und
+    /// der Mindestabstand. Koppeln und parallele Spiele zählen nicht (<see cref="OhneBeiVereinswuenschen"/>).
+    /// </summary>
+    /// <returns>Die vollständige Einteilung.</returns>
+    public static Stufeneinteilung EinteilungNachVereinswuenschen() => Bilden(
+        [K.VereinsinterneSpieleAmAnfang, K.Hallenbelegung, K.Pflichtspieltage, K.GleicheHeimtermine, K.Sperrtermine, K.SperrtermineViele],
+        [K.Ausweichtermine, K.UngleichHeimAuswaerts, K.DreiTageAbstand],
+        [K.ParalleleSpiele, K.Heimkoppel, K.HeimkoppelWennMoeglich, K.Auswaertskoppel]);
+
+    /// <summary>Die Kostenarten, die bei einer Planung nach „zusammen mit“ und „im Wechsel mit“ nicht zählen.</summary>
+    /// <returns>Die Kostenarten.</returns>
+    public static IReadOnlyList<MannschaftsKostenart> OhneBeiVereinswuenschen() =>
+        [MannschaftsKostenart.ParalleleSpiele, MannschaftsKostenart.Heimkoppel, MannschaftsKostenart.Auswaertskoppel];
 
     /// <summary>
     /// Die Kostenarten, die der Verband nicht prüft (Peter, 22.12.2026; vorher standen sie ganz hinten in C): Sie werden weder

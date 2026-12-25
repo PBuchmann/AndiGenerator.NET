@@ -1,0 +1,148 @@
+// SPDX-FileCopyrightText: 2017 Andreas Hofmann
+// SPDX-FileCopyrightText: 2026 Peter Buchmann
+// SPDX-License-Identifier: GPL-3.0-only
+
+using System.Text;
+using AndiGenerator.Application;
+using AndiGenerator.Domain.Optionen;
+using AndiGenerator.Domain.Stammdaten;
+using AndiGenerator.Engine.Inseln;
+using AndiGenerator.Engine.Kern;
+using AndiGenerator.Engine.Referenz;
+using AndiGenerator.Engine.Schranke;
+using AndiGenerator.Persistence.ClickTt;
+using AndiGenerator.Persistence.Plandaten;
+
+namespace AndiGenerator.Persistence.Tests;
+
+/// <summary>„Zusammen mit“ und „im Wechsel mit“ (Peter, 25.12.2026; HTTV, click-TT <c>together</c> und <c>avoid</c>) an einer erfundenen Staffel.</summary>
+public sealed class VereinswunschTests
+{
+    [Fact]
+    public void Wuensche_und_Wochentage_kommen_aus_click_TT()
+    {
+        Staffel staffel = Laden();
+        Nachbarmannschaft partner = Assert.Single(Mannschaft(staffel, "Astadt").Nachbarmannschaften, n => n.Wunsch != Vereinswunsch.Keiner);
+        Assert.Equal((Vereinswunsch.Zusammen, "Damen", 4), (partner.Wunsch, partner.Geschlecht, partner.Spiele.Count(s => s.Heim == partner.Name)));
+
+        // Die andere Mannschaft spielt in derselben Staffel und steht nicht unter „sisterTeams“.
+        Nachbarmannschaft eigene = Assert.Single(Mannschaft(staffel, "Bdorf II").Nachbarmannschaften);
+        Assert.Equal((Vereinswunsch.ImWechsel, "Bdorf"), (eigene.Wunsch, eigene.Name));
+
+        // Astadt spielt nur samstags und sonntags: Freitags hat Dheim Heimtermine, sie sind für Astadt gesperrt.
+        Assert.NotEmpty(Mannschaft(staffel, "Astadt").Sperrtermine);
+        Assert.All(Mannschaft(staffel, "Astadt").Sperrtermine, t => Assert.Equal(DayOfWeek.Friday, t.DayOfWeek));
+        Assert.Empty(Mannschaft(staffel, "Bdorf").Sperrtermine);
+
+        Staffel zurueck = StaffelAbbildung.AusPlanDaten(StaffelAbbildung.NachPlanDaten(staffel));
+        Assert.Equal(Wuensche(staffel), Wuensche(zurueck));
+        Assert.True(Verbandsprofil.NachVereinswuenschen(staffel));
+
+        // Astadt hat drei Heimspiele, die Damen vier Heimtage.
+        IReadOnlyList<string> zeilen = Vereinswunschpruefung.Zeilen(staffel, Berechnungsoptionen.Standard);
+        Assert.Contains(zeilen, z => z.StartsWith("Astadt zusammen mit", StringComparison.Ordinal) && z.EndsWith("mindestens 1 nicht erfüllbar", StringComparison.Ordinal));
+        Assert.Contains(zeilen, z => z.EndsWith("dieselbe Staffel, wird gemeinsam geplant", StringComparison.Ordinal));
+        Assert.Contains(zeilen, z => z.StartsWith("Dheim im Wechsel mit", StringComparison.Ordinal) && z.Contains("noch nicht prüfbar", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Gezaehlt_werden_fehlende_gemeinsame_und_ungewollte_gemeinsame_Heimtage()
+    {
+        // Astadt hat an zwei der vier Heimtage der Damen Heimspiel und einmal ohne sie (zählt nicht); Bdorf und Bdorf II einmal am selben Tag.
+        Staffel staffel = Laden();
+        staffel = staffel with
+        {
+            BestehenderSpielplan =
+            [
+                new(new DateTime(2025, 9, 6, 18, 0, 0, DateTimeKind.Unspecified), "Astadt", "Dheim", string.Empty),
+                new(new DateTime(2025, 9, 20, 18, 0, 0, DateTimeKind.Unspecified), "Astadt", "Bdorf", string.Empty),
+                new(new DateTime(2025, 9, 27, 18, 0, 0, DateTimeKind.Unspecified), "Astadt", "Bdorf II", string.Empty),
+                new(new DateTime(2025, 10, 4, 18, 0, 0, DateTimeKind.Unspecified), "Bdorf", "Dheim", string.Empty),
+                new(new DateTime(2025, 10, 4, 18, 0, 0, DateTimeKind.Unspecified), "Bdorf II", "Astadt", string.Empty),
+            ],
+        };
+        Planbewertung b = Referenzbewertung.Bewerten(staffel, Berechnungsoptionen.Standard);
+        Assert.Equal(2, Anzahl(b, "Astadt"));
+        Assert.Equal(1, Anzahl(b, "Bdorf II"));
+        Assert.Equal(0, Anzahl(b, "Bdorf"));
+        Assert.Equal(0, Anzahl(b, "Dheim"));
+    }
+
+    /// <summary>Die Abkühlsuche zählt nur, was ein Zug ändert, auch wenn sich nur die Spiele des Partners ändern.</summary>
+    [Fact]
+    public void Suche_zaehlt_wie_die_Bewertung()
+    {
+        Staffel staffel = Laden();
+        Stufeneinteilung einteilung = Verbandsprofil.EinteilungNachVereinswuenschen();
+        Berechnungsoptionen optionen = Berechnungsoptionen.Standard;
+        var kette = new Abkuehlkette(new KernPlan(RefPlan.Laden(staffel, optionen)), new Abkuehlgewichte(einteilung, [], optionen), 3);
+        for (double temperatur = 12; temperatur > 2; temperatur *= 0.8)
+        {
+            kette.Rechnen(temperatur, 2_000);
+            int mitgezaehlt = kette.Wert;
+            kette.Strenge(1);
+            Assert.Equal(kette.Wert, mitgezaehlt);
+        }
+
+        var plan = new KernPlan(RefPlan.Laden(staffel, optionen));
+        plan.LoesungUebernehmen(kette.Bester);
+        plan.Zuruecksetzen();
+        plan.Sortieren();
+        Stufenwert ganz = plan.StufenBewerten(einteilung.AlsFeld(), new double[Stufeneinteilung.AnzahlKriterien], new double[Stufeneinteilung.AnzahlKriterien]);
+        Assert.Equal(ganz.A, (kette.BesterWert / 1_000_000_000_000L) % 1000);
+        Assert.Equal(ganz.B, (kette.BesterWert / 1_000_000_000L) % 1000);
+    }
+
+    /// <summary>CP-SAT beweist die Pflicht: Genau ein Heimtag der Damen lässt sich nicht erfüllen, und so zählt auch die Bewertung.</summary>
+    [HighsFact]
+    public void Der_Loeser_beweist_was_moeglich_ist()
+    {
+        Staffel staffel = Laden();
+        Schrankenbericht bericht = Ligaschranke.Berechnen(
+            staffel, Berechnungsoptionen.Standard, new Cpsatbruecke(2), TimeSpan.FromSeconds(20), Verbandsprofil.EinteilungNachVereinswuenschen(), mitVarianten: false, mitStufeC: false);
+        Assert.Equal(1, bericht.SchrankeA);
+
+        Planbewertung b = Referenzbewertung.Bewerten(staffel with { BestehenderSpielplan = bericht.Plan }, Berechnungsoptionen.Standard);
+        Assert.Equal(1, Anzahl(b, "Astadt"));
+        Assert.Equal(1, b.Mannschaften.Sum(m => m.JeKostenart[(int)MannschaftsKostenart.GleicheHeimtermine].Anzahl));
+    }
+
+    private static string[] Wuensche(Staffel s) => [.. s.Mannschaften.SelectMany(m => m.Nachbarmannschaften.Select(n => $"{m.Name}/{n.Name}/{n.Geschlecht}/{n.Wunsch}")).Order(StringComparer.Ordinal)];
+
+    private static int Anzahl(Planbewertung b, string name) => b.Mannschaften.Single(m => m.Name == name).JeKostenart[(int)MannschaftsKostenart.GleicheHeimtermine].Anzahl;
+
+    private static Mannschaft Mannschaft(Staffel s, string name) => s.Mannschaften.Single(m => m.Name == name);
+
+    /// <summary>Vier Mannschaften, Hin- und Rückrunde: Astadt (nur Sa/So) zusammen mit den Damen, Bdorf II im Wechsel mit Bdorf, Dheim freitags.</summary>
+    private static Staffel Laden()
+    {
+        static string Termine(DayOfWeek tag, string zeit)
+        {
+            var xml = new StringBuilder();
+            foreach ((DateOnly von, int wochen) in new[] { (new DateOnly(2025, 9, 1), 12), (new DateOnly(2026, 1, 12), 12) })
+            {
+                for (int i = 0; i < wochen * 7; i++)
+                {
+                    DateOnly t = von.AddDays(i);
+                    xml.Append(t.DayOfWeek == tag ? $"<homeGame secondary=\"false\" day=\"{t:dd.MM.yyyy}\" time=\"{zeit}\"/>" : string.Empty);
+                }
+            }
+
+            return xml.ToString();
+        }
+
+        static string Team(string name, string verein, int nummer, string attribute, string termine, string rest) =>
+            $"<team gender=\"Herren\" clubId=\"{verein}\" number=\"{nummer}\" id=\"{verein}{nummer}\" {attribute}><name>{name}</name><gameDays>{termine}</gameDays>{rest}</team>";
+
+        string damen = string.Concat(new[] { "06.09.2025", "20.09.2025", "24.01.2026", "07.02.2026" }.Select(t => $"<game day=\"{t}\" time=\"15:00\" homeTeam=\"Astadt\" guestTeam=\"Fremd\"/>"));
+        string xml = "<?xml version=\"1.0\" encoding=\"utf-8\"?><TT name=\"Probe\" mid=\"15.12.2025\" from=\"01.09.2025\" until=\"01.05.2026\" gender=\"Herren\" id=\"1\">"
+            + "<mandatoryGameDays mon=\"false\" fri=\"false\" sat=\"true\" sun=\"true\"/><teams>"
+            + Team("Astadt", "1", 1, "mandatoryGameDaysOnly=\"true\"", Termine(DayOfWeek.Saturday, "18:00"), $"<sisterTeams><team gender=\"Damen\" number=\"1\"><name>Astadt</name>{damen}</team></sisterTeams><together gender=\"Damen\" number=\"1\"/>")
+            + Team("Bdorf", "2", 1, string.Empty, Termine(DayOfWeek.Saturday, "18:00"), string.Empty)
+            + Team("Bdorf II", "2", 2, string.Empty, Termine(DayOfWeek.Saturday, "18:00"), "<avoid gender=\"Herren\" number=\"1\"/>")
+            + Team("Dheim", "4", 1, string.Empty, Termine(DayOfWeek.Saturday, "17:00") + Termine(DayOfWeek.Friday, "20:00"), "<sisterTeams><team gender=\"Herren\" number=\"2\"><name>Dheim II</name></team></sisterTeams><avoid gender=\"Herren\" number=\"2\"/>")
+            + "</teams></TT>";
+        using var strom = new MemoryStream(Encoding.UTF8.GetBytes(xml));
+        return StaffelAbbildung.AusPlanDaten(ClickTtNachPlanDaten.Erzeugen(ClickTtLeser.Lesen(strom)));
+    }
+}

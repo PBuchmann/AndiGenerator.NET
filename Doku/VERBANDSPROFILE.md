@@ -101,8 +101,8 @@ Stand 19.12.2026, noch nicht umgesetzt. Ein Verbandsprofil ist eine Voreinstellu
 | Fehlende Heimkoppelspiele (unbedingt) | `Heimkoppel` | vorhanden |
 | Fehlende optionale Heimkoppelspiele | `HeimkoppelWennMoeglich` | vorhanden |
 | Nicht erfüllte Auswärtskoppelwünsche | `Auswaertskoppel` | vorhanden |
-| Zusammen mit | `GleicheHeimtermine` (synchrone Heimspiele) | vorhanden |
-| Im Wechsel mit | – | nicht geplant |
+| Zusammen mit | `GleicheHeimtermine` | vorhanden (eigenes Verfahren, unten) |
+| Im Wechsel mit | `GleicheHeimtermine` | vorhanden (eigenes Verfahren, unten) |
 | Schwestermannschaft spielt gleichzeitig | `ParalleleSpiele` | vorhanden; Meinl erlaubt 1. und 3. am selben Tag, wir zählen nur direkte Nachbarn – passt |
 | Verwendete Ausweichspieltage | `Ausweichtermine` | vorhanden |
 | Unausgeglichene Heimspielanzahl | `UngleichHeimAuswaerts` | vorhanden; es gilt unsere Regel ohne Toleranz (Peter, 19.12.2026) |
@@ -167,10 +167,28 @@ Ein Plan der Verbandsliga Süd-West, in Meinl nacheinander mit jeder Konfigurati
 
 Die geprüften Kriterien stimmen mit den Profilen überein. Der Heim-/Auswärtswechsel ist überall schwer, wenn es Serien ab drei Spielen gibt. Offen: Punkte je Verstoß außerhalb des DTTB (dafür fehlen die Verstoßlisten) und die Ursache der 2 „zu vielen Spiele an einem Tag“. „Zusammen mit“ braucht eine Staffel aus dem HTTV oder BaTTV.
 
+## Eigenes Verfahren: „zusammen mit“ und „im Wechsel mit“ (Peter, 25.12.2026)
+
+Im HTTV planen Staffeln nach zwei Wünschen: `<together>` und `<avoid>` an der Mannschaft in der click-TT-Datei. Koppeln und andere Wünsche gibt es dort nicht. Das Verfahren gilt immer für die ganze Staffel (Peter); erkannt wird es an diesen Wünschen (`Verbandsprofil.NachVereinswuenschen`), abwählbar in der Einrichtung.
+
+- **Zusammen mit:** Verstoß ist ein Heimtag der anderen Mannschaft ohne eigenes Heimspiel. Eigene Heimspiele ohne sie zählen nicht. So zählt Meinl in den gerechneten Plänen.
+- **Im Wechsel mit:** Verstoß ist ein Tag, an dem beide Heimspiel haben. Gemeinsam auswärts ist erlaubt.
+- Spielt die andere Mannschaft in derselben Staffel, zählen ihre geplanten Spiele. Hat sie noch keine Spiele, lässt sich der Wunsch nicht prüfen (`Vereinswunschpruefung`).
+- `mandatoryGameDaysOnly="true"`: Die Mannschaft spielt nur an den Wochentagen, die `mandatoryGameDays` nennt (z. B. Sa und So); die übrigen Heimtermine der Staffel sind für sie Sperrtermine.
+
+| Stufe | Kriterien |
+|---|---|
+| A | vereinsinterne Spiele am Anfang, Hallenbelegung, Pflichtspieltage, zusammen/im Wechsel mit, Sperrtermine (alle) |
+| B | Ausweichtermine, Ungleich H/A, Mindestabstand (HTTV: Wochenende dazwischen) |
+| C | lange Serien, Wechsel, Pausen, Hin-/Rückspiel, Schlussspieltag |
+| aus | Koppeln, parallele Spiele |
+
+Preise bei Meinl (HTTV): zusammen mit 34.783 je Tag, Ausweichtermin 3.704, Schlussspieltag 1.235 je Mannschaft, Rückspiel zu nah 988, zwei gleiche Spiele in Folge 494, Pause 124 je Tag über 14, Schwestermannschaft gleichzeitig 0. Offen: Beim Bewerten eines vorhandenen Plans zeigte Meinl 4 statt 3 fehlende gemeinsame Tage und keine Ausweichtermine.
+
 ## Entscheidung: keine neuen Kriterien
 
-Peter, 19.12.2026: Wir brauchen keine weiteren Kriterien. Zu lange Spielpausen deckt die `Spielverteilung` ab, Hin- und Rückspiel zu eng der `AbstandHeimAuswaerts`. Das gilt für alle Verbände: Wo Meinl zu lange Pausen oder zu enge Hin- und Rückspiele zählt, zählen im Profil dieses Verbands unsere Kriterien `Spielverteilung` bzw. `AbstandHeimAuswaerts` (Peter, 19.12.2026). Gerechtigkeit und „im Wechsel mit“ kommen nicht als Kriterien dazu. Ein Profil setzt nur Stufen, Reihenfolge und die Parameter oben (Mindestabstand und Wochenende bei dicht gedrängten Spielen, Mindestspiele je Monat, Pflicht oder Wunsch bei „zusammen mit“).
+Peter, 19.12.2026: Wir brauchen keine weiteren Kriterien. Zu lange Spielpausen deckt die `Spielverteilung` ab, Hin- und Rückspiel zu eng der `AbstandHeimAuswaerts`. Das gilt für alle Verbände: Wo Meinl zu lange Pausen oder zu enge Hin- und Rückspiele zählt, zählen im Profil dieses Verbands unsere Kriterien `Spielverteilung` bzw. `AbstandHeimAuswaerts` (Peter, 19.12.2026). Gerechtigkeit kommt nicht als Kriterium dazu; „im Wechsel mit“ zählt seit dem 25.12.2026 im eigenen Verfahren unter `GleicheHeimtermine`. Ein Profil setzt nur Stufen, Reihenfolge und die Parameter oben (Mindestabstand und Wochenende bei dicht gedrängten Spielen, Mindestspiele je Monat, Pflicht oder Wunsch bei „zusammen mit“).
 
 ## ToDo
 
-- **Später: HTTV-Planungsart „nur Wechsel“ (Peter, 19.12.2026):** Im HTTV gibt es eine weitere Planungsart, bei der nur die Wechsel zwischen Mannschaften geplant werden: Es gibt nur „im Wechsel mit“ und „zusammen mit“, die Hallen werden nur bis zur Belegungsgrenze beplant, und die XML-Datei enthält dafür eine andere Art von Wünschen. Vor der Umsetzung eine solche Datei besorgen und ihr Format auswerten.
+- Verstoßlisten der Verbände BTTV, BaTTV und TTVWH (Punkte je Verstoß); ein Plan mit „zusammen/im Wechsel mit“ aus dem BaTTV.

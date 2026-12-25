@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 using AndiGenerator.Domain.Optionen;
+using AndiGenerator.Domain.Stammdaten;
 using AndiGenerator.Engine.Referenz;
 
 namespace AndiGenerator.Engine.Kern;
@@ -145,6 +146,12 @@ internal sealed class KernDefinition
         }
 
         AnzahlZwangsSchluessel = zwangsSchluessel.Count;
+
+        // „Zusammen mit“ und „im Wechsel mit“: Tage der Mannschaften anderer Staffeln, Nummern der eigenen
+        ZusammenTage = Wunschtage(plan, Vereinswunsch.Zusammen);
+        WechselTage = Wunschtage(plan, Vereinswunsch.ImWechsel);
+        ZusammenTeams = Wunschteams(plan, Vereinswunsch.Zusammen);
+        WechselTeams = Wunschteams(plan, Vereinswunsch.ImWechsel);
 
         // Spiele (erlaubte, in Erzeugungsreihenfolge des Originals) und Paarungen
         SpielHeim = plan.SpieleErlaubt.Select(s => s.Heim.Index).ToArray();
@@ -378,6 +385,18 @@ internal sealed class KernDefinition
 
     public int[][] GleicheHeimtageTeams { get; }
 
+    /// <summary>Holt je Mannschaft die Heimtage ihrer Partner „zusammen mit“ aus anderen Staffeln (je Partner einmal).</summary>
+    public int[][] ZusammenTage { get; }
+
+    /// <summary>Holt je Mannschaft die Heimtage ihrer Partner „im Wechsel mit“ aus anderen Staffeln (je Partner einmal).</summary>
+    public int[][] WechselTage { get; }
+
+    /// <summary>Holt je Mannschaft ihre Partner „zusammen mit“ aus derselben Staffel.</summary>
+    public int[][] ZusammenTeams { get; }
+
+    /// <summary>Holt je Mannschaft ihre Partner „im Wechsel mit“ aus derselben Staffel.</summary>
+    public int[][] WechselTeams { get; }
+
     public int AnzahlZwangsSchluessel { get; }
 
     public int[] SpielHeim { get; }
@@ -523,6 +542,12 @@ internal sealed class KernDefinition
             _ => true,
         };
     }
+
+    private static int[][] Wunschtage(RefPlan plan, Vereinswunsch art) =>
+        [.. plan.Mannschaften.Select(m => m.Vereinswuensche.Where(w => w.Art == art && w.Partner is null).SelectMany(w => w.Heimtage).Where(t => plan.IstInZuPlanenderRunde(t)).ToArray())];
+
+    private static int[][] Wunschteams(RefPlan plan, Vereinswunsch art) =>
+        [.. plan.Mannschaften.Select(m => m.Vereinswuensche.Where(w => w.Art == art && w.Partner is not null).Select(w => w.Partner!.Index).ToArray())];
 
     private static int Schluessel(Dictionary<string, int> tabelle, string text)
     {

@@ -62,6 +62,8 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
     private IReadOnlyList<PlanQuelle> planquellen = [PlanQuelle.Laufend];
     private PlanQuelle? gewaehlterPlan;
     private string csvHinweis = KeinExportplan;
+    private bool normalTrotzVereinswuenschen;
+    private Einrichtungsschritt? verfahrensschritt;
     private bool automodus;
     private OptionenAnsichtViewModel? optionenAnsicht;
     private TerminwunschAnsichtViewModel? terminwunschAnsicht;
@@ -1593,6 +1595,8 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
     /// <returns>Die Seite oder <c>null</c>, wenn es nichts zu klären gibt.</returns>
     private EinrichtungViewModel? EinrichtungErstellen(Plansitzung neu)
     {
+        normalTrotzVereinswuenschen = false;
+        verfahrensschritt = null;
         var schritte = new List<Einrichtungsschritt>();
 
         // Als erster Punkt weitere Exporte aus click-TT (nicht im Original); schon übernommen: als erledigt markiert.
@@ -1728,6 +1732,15 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
             return false;
         }
 
+        if (ReferenceEquals(schritt, verfahrensschritt))
+        {
+            normalTrotzVereinswuenschen = schritt.Auswahl == 1;
+            s.KostenartenWeglassenFuerDieseSitzung(OhneKostenarten(s.Staffel));
+            s.KriterienstufenFuerDieseSitzung(Sitzungstext(VerbandsEinteilung(s.Staffel)));
+            AlleAnsichtenAktualisieren();
+            return true;
+        }
+
         // Zwei Optionen nur bei einer gespeicherten eigenen Einteilung: die zweite ist die des Verbands, nur für diese Sitzung.
         if (schritt.Optionen.Count > 1 && schritt.Auswahl == 1)
         {
@@ -1759,7 +1772,7 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
             neu.AbstaendeFuerDieseSitzung(tage, wochenende, pause);
         }
 
-        neu.KostenartenWeglassenFuerDieseSitzung(Verbandsprofil.Unberuecksichtigt(verband));
+        neu.KostenartenWeglassenFuerDieseSitzung(OhneKostenarten(neu.Staffel));
         string abstandszeile = neu.Optionen.WochenendeDazwischen
             ? "  Zwischen zwei Spielen ein Wochenende"
             : string.Create(Deutsch, $"  Mindestens {neu.Optionen.Mindestabstand} Tage zwischen zwei Spielen");
@@ -1786,6 +1799,21 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
         if (abweichend)
         {
             neu.KriterienstufenFuerDieseSitzung(Sitzungstext(profil));
+        }
+
+        if (Verbandsprofil.NachVereinswuenschen(neu.Staffel))
+        {
+            verfahrensschritt = new Einrichtungsschritt(
+                nummer,
+                "Kriterien",
+                "In dieser Staffel gibt es die Wünsche „zusammen mit“ und „im Wechsel mit“. Dafür gibt es ein eigenes Verfahren für die ganze Staffel: Beide Wünsche sind Pflicht, Koppeln und parallele Spiele zählen nicht. A muss eingehalten werden, B sind Wünsche, C der Feinschliff.",
+                [.. Einteilungszeilen(profil, neu.Optionen), string.Empty, "Wünsche der Mannschaften", .. Vereinswunschpruefung.Zeilen(neu.Staffel, neu.Optionen).Select(z => "  " + z), string.Empty, "Abstände (änderbar in den Einstellungen)", abstandszeile, pausenzeile],
+                [
+                    new Einrichtungsoption("Zusammen/im Wechsel planen", "für die ganze Staffel"),
+                    new Einrichtungsoption("Normal planen", verbandText + ", nur für diese Sitzung"),
+                ]);
+            verfahrensschritt.Vorwaehlen(0);
+            return verfahrensschritt;
         }
 
         var schritt = new Einrichtungsschritt(
@@ -1885,9 +1913,15 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
         return true;
     }
 
-    /// <summary>Die Einteilung des gewählten Verbands, mit der Wechselregel der Staffel.</summary>
+    /// <summary>Ob nach „zusammen mit“ und „im Wechsel mit“ geplant wird: erkannt an den Wünschen und in der Einrichtung nicht abgewählt.</summary>
+    private bool NachVereinswuenschen(Staffel staffel) => !normalTrotzVereinswuenschen && Verbandsprofil.NachVereinswuenschen(staffel);
+
+    private IReadOnlyList<MannschaftsKostenart> OhneKostenarten(Staffel staffel) =>
+        NachVereinswuenschen(staffel) ? Verbandsprofil.OhneBeiVereinswuenschen() : Verbandsprofil.Unberuecksichtigt(GewaehlterVerband);
+
+    /// <summary>Die Einteilung des Verfahrens „zusammen/im Wechsel mit“ oder des gewählten Verbands, mit der Wechselregel der Staffel.</summary>
     private Stufeneinteilung VerbandsEinteilung(Staffel staffel) =>
-        (Verbandsprofil.Einteilung(GewaehlterVerband) with { Wechsel = Stufeneinteilung.FuerStaffel(staffel).Wechsel }).Vervollstaendigt();
+        ((NachVereinswuenschen(staffel) ? Verbandsprofil.EinteilungNachVereinswuenschen() : Verbandsprofil.Einteilung(GewaehlterVerband)) with { Wechsel = Stufeneinteilung.FuerStaffel(staffel).Wechsel }).Vervollstaendigt();
 
     /// <summary>
     /// Übernimmt einen Punkt der Einrichtung (Original: „Ja“ bzw. OK im jeweiligen Dialog). <paramref name="vorschlag"/> ist
@@ -1922,7 +1956,7 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
             s.StandardoptionenFuerDieseSitzung();
             (int tage, bool wochenende, int pause) = Verbandsprofil.Abstaende(GewaehlterVerband);
             s.AbstaendeFuerDieseSitzung(tage, wochenende, pause);
-            s.KostenartenWeglassenFuerDieseSitzung(Verbandsprofil.Unberuecksichtigt(GewaehlterVerband));
+            s.KostenartenWeglassenFuerDieseSitzung(OhneKostenarten(s.Staffel));
         }
 
         NachAenderung(s);

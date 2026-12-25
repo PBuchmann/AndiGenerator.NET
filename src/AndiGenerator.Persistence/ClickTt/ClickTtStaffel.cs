@@ -22,4 +22,8 @@ public sealed record ClickTtStaffel(
     IReadOnlyList<ClickTtSpiel> VorgegebeneSpiele,
     IReadOnlyList<ClickTtZeitraum> SpielfreieZeitraeume,
     IReadOnlyList<DateOnly> Pflichtspieltage,
-    IReadOnlyList<ClickTtSpiel> BestehenderSpielplan);
+    IReadOnlyList<ClickTtSpiel> BestehenderSpielplan)
+{
+    /// <summary>Holt die Wochentage, an denen in der Staffel gespielt wird (Attribute <c>mon</c> bis <c>sun</c> von <c>mandatoryGameDays</c>).</summary>
+    public IReadOnlyList<DayOfWeek> Spielwochentage { get; init; } = [];
+}

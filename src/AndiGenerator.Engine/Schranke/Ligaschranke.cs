@@ -1617,8 +1617,11 @@ public sealed partial class Ligaschranke
     }
 
     /// <summary>Wie <c>KernPlan.GleicheHeimtermine</c>: je Heimspiel die gewünschten Nachbar-Heimspiele, die an dem Tag fehlen.</summary>
-    private List<(int Spalte, double Faktor)> GleicheHeimtermine() =>
-        termine
+    private List<(int Spalte, double Faktor)> GleicheHeimtermine()
+    {
+        List<(int Spalte, double Faktor)> ziel = Vereinswuensche();
+        ziel.AddRange(termine
+            .Where(e => d.GleicheHeimtageTeams[d.SpielHeim[e.Spiel]].Length > 0)
             .Select(e =>
             {
                 int t = d.SpielHeim[e.Spiel];
@@ -1632,8 +1635,63 @@ public sealed partial class Ligaschranke
                 int fehlend = teams.Count(team => !Array.Exists(liste, n => n.IstHeimspiel && n.ParalleleHeimspiele && n.Tag == tag && n.Schluessel == team));
                 return (e.Spalte, (double)fehlend);
             })
-            .Where(e => e.Item2 > 0)
-            .ToList();
+            .Where(e => e.Item2 > 0));
+        return ziel;
+    }
+
+    /// <summary>
+    /// Wie <c>KernPlan.VereinswunschVerstoesse</c>: „zusammen mit“ – je Heimtag der anderen Mannschaft eine Spalte, die 1 ist, wenn das
+    /// eigene Heimspiel fehlt; „im Wechsel mit“ – 1, wenn beide am selben Tag Heimspiel haben.
+    /// </summary>
+    private List<(int Spalte, double Faktor)> Vereinswuensche()
+    {
+        var ziel = new List<(int Spalte, double Faktor)>();
+        for (int t = 0; t < d.N; t++)
+        {
+            foreach (int tag in d.ZusammenTage[t])
+            {
+                Fehlt(t, tag, null);
+            }
+
+            foreach (int tag in d.WechselTage[t])
+            {
+                ziel.AddRange(Heimspiele(t, tag).Select(s => (s, 1.0)));
+            }
+
+            foreach (int p in d.ZusammenTeams[t])
+            {
+                foreach (int tag in Heimtage(p))
+                {
+                    Fehlt(t, tag, Heimspiele(p, tag));
+                }
+            }
+
+            foreach (int p in d.WechselTeams[t])
+            {
+                foreach (int tag in Heimtage(p).Intersect(Heimtage(t)).ToList())
+                {
+                    // z ≥ Heimspiel von t + Heimspiel von p − 1
+                    int z = modell.Spalte(0);
+                    modell.Zeile([(z, 1), .. Heimspiele(t, tag).Concat(Heimspiele(p, tag)).Select(s => (s, -1.0))], -1, double.PositiveInfinity);
+                    ziel.Add((z, 1));
+                }
+            }
+        }
+
+        return ziel;
+
+        // z ≥ Heimspiel der anderen Mannschaft (ohne Angabe: 1) − eigene Heimspiele
+        void Fehlt(int t, int tag, List<int>? andere)
+        {
+            int z = modell.Spalte(0);
+            modell.Zeile([(z, 1), .. Heimspiele(t, tag).Select(s => (s, 1.0)), .. (andere ?? []).Select(s => (s, -1.0))], andere is null ? 1 : 0, double.PositiveInfinity);
+            ziel.Add((z, 1));
+        }
+
+        IEnumerable<int> Heimtage(int t) => jeMannschaft[t].Where(i => d.SpielHeim[termine[i].Spiel] == t).Select(i => d.WunschTag[termine[i].Wunsch]).Distinct();
+
+        List<int> Heimspiele(int t, int tag) => [.. jeMannschaft[t].Where(i => d.SpielHeim[termine[i].Spiel] == t && d.WunschTag[termine[i].Wunsch] == tag).Select(i => termine[i].Spalte)];
+    }
 
     /// <summary>
     /// Gekoppelte Paare von t (zwei Heimspiele auf Koppelterminen höchstens einen Tag auseinander, zwei Auswärtsspiele nach

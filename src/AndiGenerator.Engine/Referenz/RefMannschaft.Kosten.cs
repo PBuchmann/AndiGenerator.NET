@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 using AndiGenerator.Domain.Optionen;
+using AndiGenerator.Domain.Stammdaten;
 
 namespace AndiGenerator.Engine.Referenz;
 
@@ -759,9 +760,20 @@ internal sealed partial class RefMannschaft
 
     private void GleicheHeimtermine(RefPlan plan, MannschaftsKostenart art, RefMannschaftsKosten kosten, bool meldungen)
     {
-        if (TeamsFuerGleicheHeimspieltage().Count == 0)
+        if (TeamsFuerGleicheHeimspieltage().Count == 0 && Vereinswuensche.Count == 0)
         {
             return;
+        }
+
+        foreach ((int tag, RefVereinswunsch wunsch) in VereinswunschVerstoesse(plan))
+        {
+            string text = wunsch.Art == Vereinswunsch.Zusammen ? "Kein Heimspiel zusammen mit " : "Heimspiel am selben Tag wie ";
+            kosten.Werte[(int)art].Anzahl++;
+            kosten.Fund(art, tag, tag, text + wunsch.Name);
+            if (meldungen)
+            {
+                kosten.Meldungen.Add($"{text}{wunsch.Name} ({wunsch.Geschlecht}): {DelphiDatum.Text(tag)}");
+            }
         }
 
         foreach (double datum in Spiele.Where(s => s.DatumGueltig && plan.IstInZuPlanenderRunde(s.Datum) && ReferenceEquals(s.Heim, this)).Select(s => s.Datum))

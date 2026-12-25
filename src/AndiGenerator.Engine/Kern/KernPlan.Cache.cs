@@ -74,7 +74,7 @@ internal sealed partial class KernPlan
         // Mit der Regel für den Pflichtspieltag hängen die Kosten jeder Mannschaft von allen ab (Befund #33).
         bool alle = !artBerechnet[(int)art]
             || (art == MannschaftsKostenart.Pflichtspieltage && D.SpielfreiAmPflichtspieltag && Array.IndexOf(geaendert, true) >= 0);
-        bool[] betroffen = art is MannschaftsKostenart.Hallenbelegung or MannschaftsKostenart.ParalleleSpiele ? vereinGeaendert : geaendert;
+        bool[] betroffen = art is MannschaftsKostenart.Hallenbelegung or MannschaftsKostenart.ParalleleSpiele or MannschaftsKostenart.GleicheHeimtermine ? vereinGeaendert : geaendert;
         double ergebnis = 0;
         for (int t = 0; t < D.N; t++)
         {

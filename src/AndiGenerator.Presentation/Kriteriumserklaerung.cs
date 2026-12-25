@@ -27,7 +27,7 @@ public static class Kriteriumserklaerung
         Kostenkriterium.ParalleleSpiele =>
             "Eine Nachbarmannschaft desselben Vereins (die nächsthöhere oder nächstniedrigere) spielt am selben Tag. Dann können sich die Mannschaften nicht mit Ersatzspielern aushelfen.",
         Kostenkriterium.GleicheHeimtermine =>
-            "Zwei Mannschaften eines Vereins wünschen ihre Heimspiele an denselben Tagen (synchrone Heimspiele), haben sie aber nicht zusammen.",
+            "„Zusammen mit“: An einem Heimtag der anderen Mannschaft des Vereins hat diese kein Heimspiel. „Im Wechsel mit“: Beide haben am selben Tag Heimspiel. Hat die andere Mannschaft mehr Heimtage als diese Heimspiele, lassen sich nicht alle erfüllen.",
         Kostenkriterium.Sperrtermine =>
             "Ein Spiel liegt auf einem Termin, an dem eine der beiden Mannschaften gemeldet hat, dass sie nicht kann (Sperrtermin). Das Spiel muss dann meist verlegt werden. Hier zählen Mannschaften mit wenigen Sperrterminen – ihre Sperrtermine gelten wie bei Meinl als Pflicht.",
         Kostenkriterium.SperrtermineViele =>
@@ -84,7 +84,7 @@ public static class Kriteriumserklaerung
     {
         Kostenkriterium.Hallenbelegung => "Weniger überbelegte Hallen",
         Kostenkriterium.ParalleleSpiele => "Weniger parallele Spiele",
-        Kostenkriterium.GleicheHeimtermine => "Mehr gemeinsame Heimtermine",
+        Kostenkriterium.GleicheHeimtermine => "„Zusammen/im Wechsel mit“ öfter erfüllt",
         Kostenkriterium.Sperrtermine => "Weniger Spiele an Sperrterminen",
         Kostenkriterium.SperrtermineViele => "Weniger Spiele an Sperrterminen (viele)",
         Kostenkriterium.Ausweichtermine => "Weniger Spiele an Ausweichterminen",
@@ -122,7 +122,7 @@ public static class Kriteriumserklaerung
         {
             Kostenkriterium.Hallenbelegung => "Halle überbelegt",
             Kostenkriterium.ParalleleSpiele => "Nachbarmannschaften eines Vereins am selben Tag",
-            Kostenkriterium.GleicheHeimtermine => "gewünschte gemeinsame Heimtermine getrennt",
+            Kostenkriterium.GleicheHeimtermine => "„zusammen/im Wechsel mit“ nicht erfüllt",
             Kostenkriterium.Sperrtermine or Kostenkriterium.SperrtermineViele => "Spiel auf einem Sperrtermin",
             Kostenkriterium.Ausweichtermine => "Heimspiel auf einem Ausweichtermin",
             Kostenkriterium.SechzigKilometerRegel => "weite Fahrt (über 60 km) unter der Woche",
@@ -155,7 +155,7 @@ public static class Kriteriumserklaerung
     {
         Kostenkriterium.Hallenbelegung => "Alle Hallen passen",
         Kostenkriterium.ParalleleSpiele => "Keine Nachbarmannschaften eines Vereins am selben Tag",
-        Kostenkriterium.GleicheHeimtermine => "Gewünschte gemeinsame Heimtermine eingehalten",
+        Kostenkriterium.GleicheHeimtermine => "„Zusammen mit“ und „im Wechsel mit“ eingehalten",
         Kostenkriterium.Sperrtermine or Kostenkriterium.SperrtermineViele => "Kein Spiel auf einem Sperrtermin",
         Kostenkriterium.Ausweichtermine => "Kein Heimspiel auf einem Ausweichtermin",
         Kostenkriterium.SechzigKilometerRegel => "Weite Fahrten nur am Wochenende",
@@ -199,7 +199,7 @@ public static class Kriteriumserklaerung
     {
         Kostenkriterium.Hallenbelegung => "Genug Platz in jeder Halle",
         Kostenkriterium.ParalleleSpiele => "Mannschaften eines Vereins nicht am selben Tag",
-        Kostenkriterium.GleicheHeimtermine => "Gemeinsame Heimtermine, wo gewünscht",
+        Kostenkriterium.GleicheHeimtermine => "Zusammen oder im Wechsel mit einer anderen Mannschaft, wo gewünscht",
         Kostenkriterium.Sperrtermine => "Keine Spiele an gesperrten Terminen",
         Kostenkriterium.SperrtermineViele => "Keine Spiele an gesperrten Terminen (viele)",
         Kostenkriterium.Ausweichtermine => "Heimspiele an Wunschterminen statt Ausweichterminen",

@@ -18,4 +18,14 @@ public sealed record ClickTtMannschaft(
     IReadOnlyList<ClickTtZeitraum> Sperrzeitraeume,
     IReadOnlyList<ClickTtAuswaertskoppel> Auswaertskoppeln,
     IReadOnlyList<string> KeinWochenspielGegen,
-    IReadOnlyList<ClickTtNachbarmannschaft> Nachbarmannschaften);
+    IReadOnlyList<ClickTtNachbarmannschaft> Nachbarmannschaften)
+{
+    /// <summary>Holt die Wünsche „zusammen mit“ und „im Wechsel mit“.</summary>
+    public IReadOnlyList<ClickTtVereinswunsch> Vereinswuensche { get; init; } = [];
+
+    /// <summary>
+    /// Holt einen Wert, der angibt, ob die Mannschaft nur an den Wochentagen der Staffel spielt (Attribut
+    /// <c>mandatoryGameDaysOnly</c>, siehe <see cref="ClickTtStaffel.Spielwochentage"/>).
+    /// </summary>
+    public bool NurSpielwochentage { get; init; }
+}

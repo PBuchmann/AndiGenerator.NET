@@ -325,7 +325,7 @@ internal sealed partial class RefPlan
 
     /// <summary>Original <c>CalcHasForceSameHomeGames</c>.</summary>
     public bool HatGleicheHeimspieltage() =>
-        Mannschaften.SelectMany(m => m.Nachbarspiele.Values).SelectMany(l => l).Any(s => s.ParalleleHeimspiele);
+        Mannschaften.Exists(m => m.Vereinswuensche.Count > 0) || Mannschaften.SelectMany(m => m.Nachbarspiele.Values).SelectMany(l => l).Any(s => s.ParalleleHeimspiele);
 
     /// <summary>Original <c>HasRanking</c>.</summary>
     public bool HatSetzliste() => Setzlistenplaetze.Count > 0;

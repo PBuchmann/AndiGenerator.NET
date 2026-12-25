@@ -187,6 +187,20 @@ public sealed class UeberTests
         Assert.Equal((Berechnungsoptionen.StandardMindestabstand, false, 0), Verbandsprofil.Abstaende(Verband.Rttvr));
     }
 
+    /// <summary>Das Verfahren „zusammen/im Wechsel mit“ (Peter, 25.12.2026): beide Wünsche und Sperrtermine Pflicht, Koppeln und parallele Spiele zählen nicht.</summary>
+    [Fact]
+    public void Zusammen_und_im_Wechsel_mit_haben_eine_eigene_Einteilung()
+    {
+        Stufeneinteilung e = Verbandsprofil.EinteilungNachVereinswuenschen();
+        List<Kostenkriterium> alle = [.. e.A, .. e.B, .. e.C];
+        Assert.Equal(Enum.GetValues<Kostenkriterium>().Count(k => !Stufeneinteilung.Ersetzt(k)), alle.Distinct().Count());
+        Assert.Equal(alle.Count, alle.Distinct().Count());
+        Assert.Equal(Stufe.A, e.StufeVon(Kostenkriterium.GleicheHeimtermine));
+        Assert.Equal(Stufe.A, e.StufeVon(Kostenkriterium.SperrtermineViele));
+        Assert.Equal(Stufe.B, e.StufeVon(Kostenkriterium.Ausweichtermine));
+        Assert.All(Verbandsprofil.OhneBeiVereinswuenschen(), a => Assert.Equal(Stufe.C, e.StufeVon((Kostenkriterium)(int)a)));
+    }
+
     [Fact]
     public void Plaene_zur_Wahl_beschreiben_Abstand_und_Wuensche_des_Verbands()
     {

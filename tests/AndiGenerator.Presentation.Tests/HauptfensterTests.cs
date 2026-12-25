@@ -2,10 +2,12 @@
 // SPDX-FileCopyrightText: 2026 Peter Buchmann
 // SPDX-License-Identifier: GPL-3.0-only
 
+using System.Xml.Linq;
 using AndiGenerator.Application;
 using AndiGenerator.Domain.Optionen;
 using AndiGenerator.Engine.Inseln;
 using AndiGenerator.Engine.Schranke;
+using AndiGenerator.Persistence.Gemeinsam;
 using AndiGenerator.Rendering;
 using Dock.Model.Core;
 
@@ -1062,6 +1064,31 @@ public sealed class HauptfensterTests : IDisposable
         Assert.Contains("Bericht „Terminwünsche“ (Terminmeldungen.pdf)", einrichtung.Meldung, StringComparison.Ordinal);
         Assert.Equal(string.Empty, Zusatzseite(einrichtung).AufstellungsVermerk);
         Assert.Equal(string.Empty, Zusatzseite(einrichtung).TerminwunschVermerk);
+    }
+
+    [Fact]
+    public async Task Zusammen_mit_waehlt_das_eigene_Verfahren_und_laesst_sich_abwaehlen()
+    {
+        DelphiKompatibel.CodepagesRegistrieren();
+        XDocument dokument = XDocument.Load(datei);
+        XElement team = dokument.Descendants().First(e => e.Name.LocalName == "sisterTeams" && e.HasElements).Parent!;
+        XElement partner = team.Elements().First(e => e.Name.LocalName == "sisterTeams").Elements().First();
+        team.Add(new XElement(team.Name.Namespace + "together", new XAttribute("gender", partner.Attribute("gender")!.Value), new XAttribute("number", partner.Attribute("number")!.Value)));
+        dokument.Save(datei);
+
+        await hf.OeffnenCommand.ExecuteAsync(null);
+        EinrichtungViewModel einrichtung = Assert.IsType<EinrichtungViewModel>(hf.Einrichtung);
+        Einrichtungsschritt schritt = einrichtung.Schritte.Single(s => s.Titel == "Kriterien");
+        Assert.Equal(0, schritt.Auswahl);
+        Assert.Contains(schritt.Details, z => z.Text.Contains(" zusammen mit ", StringComparison.Ordinal));
+        Assert.Equal(Stufe.A, hf.Einteilung.StufeVon(Kostenkriterium.GleicheHeimtermine));
+        Assert.Equal(Gewichtung.NichtBeruecksichtigen, hf.Optionen!.JeKostenart[(int)MannschaftsKostenart.ParalleleSpiele]);
+
+        schritt.WaehlenCommand.Execute(null);
+        schritt.Auswahl = 1;
+        await einrichtung.UebernehmenCommand.ExecuteAsync(null);
+        Assert.Equal(Stufe.C, hf.Einteilung.StufeVon(Kostenkriterium.GleicheHeimtermine));
+        Assert.Equal(Gewichtung.Normal, hf.Optionen.JeKostenart[(int)MannschaftsKostenart.ParalleleSpiele]);
     }
 
     [Fact]

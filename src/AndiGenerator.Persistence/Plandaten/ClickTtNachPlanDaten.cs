@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 using System.Globalization;
+using AndiGenerator.Domain.Stammdaten;
 using AndiGenerator.Persistence.ClickTt;
 
 namespace AndiGenerator.Persistence.Plandaten;
@@ -44,6 +45,9 @@ public static class ClickTtNachPlanDaten
         {
             MannschaftAnlegen(plan, mannschaft, doppelspieltageWieOriginal);
         }
+
+        VereinswuenscheAnlegen(plan, staffel);
+        WochentageSperren(plan, staffel);
 
         if (staffel.VorgegebeneSpiele.Count > 0)
         {
@@ -253,6 +257,50 @@ public static class ClickTtNachPlanDaten
             spielKnoten.Setzen("hometeamname", spiel.Heim);
             spielKnoten.Setzen("guestteamname", spiel.Gast);
             HalleSetzen(spielKnoten, spiel.Halle);
+        }
+    }
+
+    /// <summary>
+    /// „Zusammen mit“ und „im Wechsel mit“ (HTTV; nicht im Original): der Wunsch steht an der anderen Mannschaft des Vereins, auch wenn
+    /// sie in derselben Staffel spielt.
+    /// </summary>
+    private static void VereinswuenscheAnlegen(DatenKnoten plan, ClickTtStaffel staffel)
+    {
+        foreach ((ClickTtMannschaft mannschaft, DatenKnoten team) in staffel.Mannschaften.Zip(plan.KinderMitNamen("team").ToList()))
+        {
+            foreach (ClickTtVereinswunsch wunsch in mannschaft.Vereinswuensche)
+            {
+                DatenKnoten? partner = team.KinderMitNamen("sisterteam").FirstOrDefault(k => k.Lesen("gender") == wunsch.Geschlecht && k.LesenZahl("teamnumber") == wunsch.Nummer);
+                if (partner is null && staffel.Mannschaften.FirstOrDefault(m => m.VereinsId == mannschaft.VereinsId && m.Geschlecht == wunsch.Geschlecht && m.Nummer == wunsch.Nummer) is { } andere)
+                {
+                    NachbarmannschaftAnlegen(plan, team, new ClickTtNachbarmannschaft(andere.Name, andere.Geschlecht, andere.Nummer, []));
+                    partner = team.Kinder[team.KindIndex(KnotenSchluessel.Von("sisterteam", andere.Name, andere.Geschlecht))];
+                }
+
+                partner?.Setzen(StaffelAbbildung.WunschAttribut, StaffelAbbildung.WunschText(wunsch.Zusammen ? Vereinswunsch.Zusammen : Vereinswunsch.ImWechsel));
+            }
+        }
+    }
+
+    /// <summary>
+    /// Mannschaften, die nur an den Wochentagen der Staffel spielen (<c>mandatoryGameDaysOnly</c>): An den übrigen Wochentagen ist jeder
+    /// Heimtermin der Staffel für sie ein Sperrtermin.
+    /// </summary>
+    private static void WochentageSperren(DatenKnoten plan, ClickTtStaffel staffel)
+    {
+        if (staffel.Spielwochentage.Count is 0 or 7)
+        {
+            return;
+        }
+
+        List<DateOnly> gesperrt = [.. staffel.Mannschaften.SelectMany(m => m.Heimspieltermine).Select(t => DateOnly.FromDateTime(t.Zeitpunkt))
+            .Where(t => !staffel.Spielwochentage.Contains(t.DayOfWeek)).Distinct().Order()];
+        foreach ((_, DatenKnoten team) in staffel.Mannschaften.Zip(plan.KinderMitNamen("team").ToList()).Where(m => m.First.NurSpielwochentage))
+        {
+            foreach (string tag in gesperrt.Select(Datum).Where(t => team.KindIndex(KnotenSchluessel.Von("nogameday", t)) < 0).ToList())
+            {
+                new DatenKnoten("nogameday", team).Setzen("date", tag);
+            }
         }
     }
 

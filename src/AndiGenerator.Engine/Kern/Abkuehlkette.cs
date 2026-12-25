@@ -487,7 +487,7 @@ internal sealed class Abkuehlkette
 
         return gewichte.Kriterien[zeile - 1] switch
         {
-            Kostenkriterium.Hallenbelegung or Kostenkriterium.ParalleleSpiele => mitVerein.AsSpan(0, mitVereinAnzahl),
+            Kostenkriterium.Hallenbelegung or Kostenkriterium.ParalleleSpiele or Kostenkriterium.GleicheHeimtermine => mitVerein.AsSpan(0, mitVereinAnzahl),
             Kostenkriterium.Pflichtspieltage when d.SpielfreiAmPflichtspieltag => alle,
             _ => betroffen.AsSpan(0, betroffenAnzahl),
         };

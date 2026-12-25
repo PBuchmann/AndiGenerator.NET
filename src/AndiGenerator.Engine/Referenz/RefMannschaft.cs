@@ -50,6 +50,9 @@ internal sealed partial class RefMannschaft
 
     public List<RefMannschaft> VereinsteamsImPlan { get; } = [];
 
+    /// <summary>Holt die Wünsche „zusammen mit“ und „im Wechsel mit“ (nicht im Original).</summary>
+    public List<RefVereinswunsch> Vereinswuensche { get; } = [];
+
     /// <summary>Spiele nach Datum sortiert, undatierte vorne (Original <c>gamesRef</c>).</summary>
     public List<RefSpiel> Spiele { get; } = [];
 
@@ -353,6 +356,30 @@ internal sealed partial class RefMannschaft
         return anzahl;
     }
 
+    /// <summary>
+    /// Die Tage, an denen „zusammen mit“ oder „im Wechsel mit“ nicht erfüllt ist (Peter, 25.12.2026, gezählt wie der Meinl-Generator):
+    /// „zusammen“ – ein Heimtag der anderen Mannschaft ohne eigenes Heimspiel; „im Wechsel“ – beide haben am selben Tag Heimspiel.
+    /// </summary>
+    /// <param name="plan">Der Plan.</param>
+    /// <returns>Je Verstoß der Tag und der Wunsch.</returns>
+    public IEnumerable<(int Tag, RefVereinswunsch Wunsch)> VereinswunschVerstoesse(RefPlan plan)
+    {
+        if (Vereinswuensche.Count == 0)
+        {
+            yield break;
+        }
+
+        HashSet<int> eigene = [.. Heimtage(plan)];
+        foreach (RefVereinswunsch wunsch in Vereinswuensche)
+        {
+            IEnumerable<int> andere = wunsch.Partner is { } partner ? partner.Heimtage(plan) : wunsch.Heimtage.Where(t => plan.IstInZuPlanenderRunde(t));
+            foreach (int tag in andere.Where(t => eigene.Contains(t) != (wunsch.Art == Vereinswunsch.Zusammen)))
+            {
+                yield return (tag, wunsch);
+            }
+        }
+    }
+
     /// <summary>Original <c>GetMissingParallelHomeGames</c>.</summary>
     public int FehlendeGleichzeitigeHeimspiele(double datum)
     {
@@ -547,9 +574,24 @@ internal sealed partial class RefMannschaft
         }
     }
 
+    private IEnumerable<int> Heimtage(RefPlan plan) => Spiele
+        .Where(s => s.DatumGueltig && ReferenceEquals(s.Heim, this) && plan.IstInZuPlanenderRunde(s.Datum))
+        .Select(s => DelphiDatum.Trunc(s.Datum)).Distinct();
+
     /// <summary>Original <c>loadSisterTeam</c>.</summary>
     private void NachbarmannschaftLaden(Nachbarmannschaft nachbar)
     {
+        if (nachbar.Wunsch != Vereinswunsch.Keiner)
+        {
+            Vereinswuensche.Add(new RefVereinswunsch
+            {
+                Art = nachbar.Wunsch,
+                Name = nachbar.Name,
+                Geschlecht = nachbar.Geschlecht,
+                Heimtage = [.. nachbar.Spiele.Where(s => s.Heim == nachbar.Name).Select(s => DelphiDatum.Trunc(DelphiDatum.Wert(s.Zeitpunkt))).Distinct().Order()],
+            });
+        }
+
         // Heimspiele ohne Hallennamen: die Halle ihrer übrigen Heimspiele (siehe Ersatzhalle).
         string ersatzhalle = Ersatzhalle(nachbar.Spiele.Where(s => s.Heim == nachbar.Name).Select(s => s.Halle));
         foreach (Nachbarspiel spiel in nachbar.Spiele)
