@@ -3,15 +3,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 using AndiGenerator.Engine.Referenz;
+using AndiGenerator.Rendering;
 
 namespace AndiGenerator.Presentation;
 
-/// <summary>Ein Plan im Diagrammvergleich unter der Tabelle „Pläne zur Wahl“.</summary>
-/// <param name="Name">Der Name des Plans, z. B. „Ausgewogen“.</param>
-/// <param name="Wert">Der Wert des Kriteriums, z. B. „3-Tage-Abstand: 4“.</param>
+/// <summary>Das Bild zu einer angeklickten Zahl der Seite „Pläne zur Wahl“, für einen Plan.</summary>
+/// <param name="Name">Der Plan, z. B. „Ausgewogen“.</param>
 /// <param name="Daten">Die Diagrammdaten des Plans, oder <c>null</c>, wenn das Kriterium kein eigenes Diagramm hat.</param>
-/// <param name="Hervorgehoben">Ob es der angeklickte Plan ist.</param>
-public sealed record Plandiagramm(string Name, string Wert, Diagrammdaten? Daten, bool Hervorgehoben)
+/// <param name="Teile">Der Teil der Diagramme, der zum Kriterium gehört.</param>
+public sealed record Plandiagramm(string Name, Diagrammdaten? Daten, IReadOnlyList<Diagrammteil> Teile)
 {
     /// <summary>Holt einen Wert, der angibt, ob es ein Diagramm gibt.</summary>
     public bool HatDiagramm => Daten is not null;

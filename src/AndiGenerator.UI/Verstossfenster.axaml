@@ -1,0 +1,69 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:p="using:AndiGenerator.Presentation"
+        xmlns:ui="using:AndiGenerator.UI"
+        x:Class="AndiGenerator.UI.Verstossfenster"
+        x:DataType="p:NormalmodusViewModel"
+        Title="{Binding DiagrammTitel}"
+        SizeToContent="WidthAndHeight" MinWidth="620" MinHeight="260" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner" Classes="dialog">
+  <!-- Ein Klick auf eine Zahl der Pläne zur Wahl (Peter, 26.12.2026): nur dieses Kriterium in diesem Plan. Das Fenster sperrt das
+       Hauptfenster nicht; der nächste Klick auf eine Zahl tauscht den Inhalt. -->
+  <Window.Styles>
+    <Style Selector="Border.verstoss">
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="Padding" Value="7,2" />
+      <Setter Property="Margin" Value="0,2,5,2" />
+      <Setter Property="Background" Value="#FBE6C8" />
+    </Style>
+    <Style Selector="Border.verstoss.erfuellt">
+      <Setter Property="Background" Value="#CFE8D6" />
+    </Style>
+  </Window.Styles>
+  <DockPanel Margin="0,0,0,12">
+    <Border Classes="dialogfuss" DockPanel.Dock="Bottom">
+      <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right" Margin="16,0">
+        <Button x:Name="Schliessen" Classes="gross primaer" Content="Schließen" IsDefault="True" IsCancel="True" />
+      </StackPanel>
+    </Border>
+    <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+      <StackPanel Spacing="12" Margin="20,16">
+        <StackPanel Spacing="3">
+          <TextBlock Text="{Binding DiagrammTitel}" FontSize="18" FontWeight="Bold" />
+          <TextBlock Text="{Binding Planbild.Name, StringFormat='Plan „{0}“'}" FontSize="13.5" FontWeight="SemiBold" />
+          <TextBlock Text="{Binding DiagrammErklaerung}" FontSize="12" Foreground="{StaticResource Tinte2}" TextWrapping="Wrap" MaxWidth="860" HorizontalAlignment="Left" Margin="0,4,0,0" />
+        </StackPanel>
+        <TextBlock Text="Hier verletzt der Plan nichts." FontSize="12.5" IsVisible="{Binding Planbild.OhneVerstoss, FallbackValue=False}" />
+        <ItemsControl ItemsSource="{Binding Planbild.Zeilen}" IsVisible="{Binding Planbild.HatZeilen, FallbackValue=False}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="p:Verstosszeile">
+              <Grid ColumnDefinitions="290,40,170,Auto" Margin="0,2">
+                <TextBlock Text="{Binding Mannschaft}" FontSize="12.5" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip.Tip="{Binding Mannschaft}" />
+                <TextBlock Grid.Column="1" Text="{Binding Anzahl}" FontSize="13" FontWeight="Bold" HorizontalAlignment="Right" Margin="0,0,8,0" VerticalAlignment="Center" />
+                <Border Grid.Column="2" Height="10" CornerRadius="3" Background="#D98C1F" Width="{Binding Balken}" HorizontalAlignment="Left" VerticalAlignment="Center" />
+                <ItemsControl Grid.Column="3" ItemsSource="{Binding Marken}" VerticalAlignment="Center" MaxWidth="760">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <WrapPanel />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="p:Verstossmarke">
+                      <Border Classes="verstoss" Classes.erfuellt="{Binding Erfuellt}" ToolTip.Tip="{Binding Hinweis}">
+                        <TextBlock Text="{Binding Text}" FontSize="12" />
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <ui:Saisonmatrixzeichnung Matrix="{Binding Planbild.Matrix}" IsVisible="{Binding Planbild.HatMatrix, FallbackValue=False}" Width="1240" HorizontalAlignment="Left" />
+        <Viewbox MaxHeight="560" MaxWidth="1240" Stretch="Uniform" HorizontalAlignment="Left" IsVisible="{Binding Planbild.HatDiagramm, FallbackValue=False}">
+          <ui:Diagrammzeichnung Daten="{Binding Planbild.Daten}" Teile="{Binding Planbild.Teile}" />
+        </Viewbox>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</Window>

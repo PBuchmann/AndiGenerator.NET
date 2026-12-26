@@ -182,8 +182,7 @@ public sealed partial class NormalmodusViewModel
                 erklaerung,
                 unter,
                 [.. werte.Select((w, i) => new Planvergleichswert(w < 0 ? "–" : w.ToString(CultureInfo.GetCultureInfo("de-DE")), unterschiedlich && w == beste, plaene[i].Schwerpunkt, k) { HatDiagramm = w >= 0, Kriterien = teile, Zeile = name })],
-                k)
-            { HatDiagramm = teile.Count > 0, Kriterien = teile });
+                k));
         }
 
         static int Je(Planmerkmale m, Kostenkriterium k) => m.Anzahl.GetValueOrDefault(k);
@@ -345,9 +344,7 @@ public sealed partial class NormalmodusViewModel
         Vergleich = [];
         WahlFrage = string.Empty;
         Zusammengelegt = string.Empty;
-        diagrammKriterien = [];
-        diagrammPlan = null;
-        DiagrammeBilden();
+        DiagrammSchliessen();
         wahlbewertungen.Clear();
         ausweichgrenze = null;
         WahlStatus = "Das Programm rechnet zuerst den Grundplan …";
@@ -387,8 +384,7 @@ public sealed partial class NormalmodusViewModel
         wahlstand = null;
         Kacheln = [];
         Vergleich = [];
-        diagrammKriterien = [];
-        DiagrammeBilden();
+        DiagrammSchliessen();
         OnPropertyChanged(nameof(HatAuswahl));
     }
 
@@ -473,7 +469,7 @@ public sealed partial class NormalmodusViewModel
 
         Kacheln = liste;
         Vergleich = Vergleichszeilen([.. liste.Select(k => (k.Schwerpunkt, st.Laeufe.First(l => l.Schwerpunkt == k.Schwerpunkt).Merkmale))], hauptfenster.Einteilung);
-        DiagrammeBilden();
+        DiagrammBilden();
         Zusammengelegt = weg.Count == 0 ? string.Empty : "Zusammengelegt, weil der andere Plan dasselbe erreicht: " + string.Join(", ", weg) + ".";
         WahlStatus = Statuszeile(st, laeuft, liste.Count(k => k.HatPlan), Wahlzeiten.Ruhe, Wahlzeiten.Mindestens);
         NehmenCommand.NotifyCanExecuteChanged();

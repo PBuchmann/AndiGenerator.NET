@@ -141,8 +141,11 @@ public sealed class Bildschirmfotos : IDisposable
             if (n.Vergleich.FirstOrDefault(z => z.Name == "Mindestabstand")?.Werte.FirstOrDefault(w => w.HatDiagramm) is { } wert)
             {
                 n.DiagrammCommand.Execute(wert);
+                var zahl = new Verstossfenster(n, fenster);
+                zahl.Show(fenster);
                 await WartenAsync(o, TimeSpan.FromSeconds(1), () => false);
-                Foto(ziel, "62b-normal-wahl-diagramme", fenster, o);
+                Foto(ziel, "62b-normal-wahl-diagramme", zahl, o);
+                zahl.Close();
                 n.DiagrammSchliessenCommand.Execute(null);
             }
 

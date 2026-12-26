@@ -103,6 +103,7 @@ public sealed partial class NormalmodusViewModel : ObservableObject, IDisposable
                 OnPropertyChanged(nameof(ZeigtPlanung));
                 OnPropertyChanged(nameof(ZeigtErgebnis));
                 OnPropertyChanged(nameof(ZeigtWahl));
+                DiagrammSchliessen();
                 OnPropertyChanged(nameof(HatAuswahl));
                 OnPropertyChanged(nameof(PlanungOhneAnsicht));
             }

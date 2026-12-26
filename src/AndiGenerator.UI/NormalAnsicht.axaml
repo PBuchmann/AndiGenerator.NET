@@ -273,7 +273,7 @@
       <Setter Property="Background" Value="#F3F7FC" />
       <Setter Property="BorderBrush" Value="#C9DAF0" />
     </Style>
-    <!-- Anklickbare Zellen der Vergleichstabelle „Pläne zur Wahl“: ein Klick zeigt das Diagramm des Kriteriums -->
+    <!-- Anklickbare Zellen der Vergleichstabelle „Pläne zur Wahl“: ein Klick öffnet das Fenster dazu -->
     <Style Selector="Button.zelle">
       <Setter Property="Padding" Value="0" />
       <Setter Property="CornerRadius" Value="0" />
@@ -312,25 +312,6 @@
     </Style>
     <Style Selector="Border.rat.nehmen">
       <Setter Property="Background" Value="#CFE8D6" />
-    </Style>
-    <Style Selector="Border.verstoss">
-      <Setter Property="CornerRadius" Value="4" />
-      <Setter Property="Padding" Value="7,2" />
-      <Setter Property="Margin" Value="0,2,5,2" />
-      <Setter Property="Background" Value="#FBE6C8" />
-    </Style>
-    <Style Selector="Border.verstoss.erfuellt">
-      <Setter Property="Background" Value="#CFE8D6" />
-    </Style>
-    <Style Selector="Border.plandiagramm">
-      <Setter Property="BorderBrush" Value="{StaticResource Linie}" />
-      <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="8" />
-      <Setter Property="Padding" Value="10" />
-    </Style>
-    <Style Selector="Border.plandiagramm.gewaehlt">
-      <Setter Property="BorderBrush" Value="#E8A33D" />
-      <Setter Property="BorderThickness" Value="2" />
     </Style>
     <Style Selector="Button.klein">
       <Setter Property="Padding" Value="9,3" />
@@ -1055,13 +1036,10 @@
                       <Border BorderBrush="{StaticResource Linie}" BorderThickness="0,0,0,1">
                         <StackPanel Orientation="Horizontal">
                           <Panel Width="290" Background="Transparent" ToolTip.Tip="{Binding Erklaerung}">
-                            <Button Classes="zelle" IsHitTestVisible="{Binding HatDiagramm}" CommandParameter="{Binding}"
-                                    Command="{Binding $parent[ui:NormalAnsicht].((p:HauptfensterViewModel)DataContext).Normal.DiagrammCommand}">
-                              <Panel>
-                                <TextBlock Text="{Binding Name}" FontSize="13.5" FontWeight="SemiBold" Margin="16,8,8,8" TextWrapping="Wrap" IsVisible="{Binding !Unterzeile}" VerticalAlignment="Center" />
-                                <TextBlock Text="{Binding Name, StringFormat='davon {0}'}" FontSize="12.5" Foreground="{StaticResource Tinte2}" Margin="32,5,8,5" TextWrapping="Wrap" IsVisible="{Binding Unterzeile}" VerticalAlignment="Center" />
-                              </Panel>
-                            </Button>
+                            <Panel>
+                            <TextBlock Text="{Binding Name}" FontSize="13.5" FontWeight="SemiBold" Margin="16,8,8,8" TextWrapping="Wrap" IsVisible="{Binding !Unterzeile}" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding Name, StringFormat='davon {0}'}" FontSize="12.5" Foreground="{StaticResource Tinte2}" Margin="32,5,8,5" TextWrapping="Wrap" IsVisible="{Binding Unterzeile}" VerticalAlignment="Center" />
+                          </Panel>
                           </Panel>
                           <ItemsControl ItemsSource="{Binding Werte}">
                             <ItemsControl.ItemsPanel>
@@ -1072,7 +1050,7 @@
                             <ItemsControl.ItemTemplate>
                               <DataTemplate x:DataType="p:Planvergleichswert">
                                 <Border Width="230" BorderBrush="{StaticResource Linie}" BorderThickness="1,0,0,0" Background="{Binding Beste, Converter={x:Static ui:Konverter.BesterHintergrund}}">
-                                  <Button Classes="zelle" IsHitTestVisible="{Binding HatDiagramm}" CommandParameter="{Binding}" ToolTip.Tip="Klick: wen es trifft und wann, in allen Plänen"
+                                  <Button Classes="zelle" IsHitTestVisible="{Binding HatDiagramm}" CommandParameter="{Binding}" ToolTip.Tip="Klick: wen es in diesem Plan trifft und wann"
                                           Command="{Binding $parent[ui:NormalAnsicht].((p:HauptfensterViewModel)DataContext).Normal.DiagrammCommand}">
                                     <TextBlock Text="{Binding Text}" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,6"
                                                FontWeight="{Binding Beste, Converter={x:Static ui:Konverter.Fett}}" />
@@ -1108,70 +1086,6 @@
                 </StackPanel>
               </StackPanel>
             </ScrollViewer>
-          </Border>
-
-          <!-- Ein Klick in die Tabelle (Peter, 17.12.2026): das Diagramm des Kriteriums für alle Pläne untereinander (gleiche Wochen
-               übereinander), der angeklickte orange -->
-          <Border x:Name="Vergleichskarte" Classes="normalkarte" IsVisible="{Binding Normal.HatVergleichsdiagramme}">
-            <StackPanel Spacing="12">
-              <Grid ColumnDefinitions="*,Auto">
-                <StackPanel Spacing="3">
-                  <TextBlock Text="{Binding Normal.DiagrammTitel}" FontSize="16" FontWeight="Bold" />
-                  <TextBlock Text="{Binding Normal.DiagrammErklaerung}" FontSize="12" Foreground="{StaticResource Tinte2}" TextWrapping="Wrap" />
-                </StackPanel>
-                <Button Grid.Column="1" Classes="kopf" Content="Schließen" VerticalAlignment="Top" Command="{Binding Normal.DiagrammSchliessenCommand}" />
-              </Grid>
-              <ItemsControl ItemsSource="{Binding Normal.Vergleichsdiagramme}">
-                <ItemsControl.ItemsPanel>
-                  <ItemsPanelTemplate>
-                    <StackPanel Spacing="12" />
-                  </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="p:Plandiagramm">
-                    <Border Classes="plandiagramm" Classes.gewaehlt="{Binding Hervorgehoben}" MaxWidth="1400" HorizontalAlignment="Left">
-                      <StackPanel Spacing="4">
-                        <Grid ColumnDefinitions="*,Auto">
-                          <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" />
-                          <TextBlock Grid.Column="1" Text="{Binding Wert}" FontSize="12.5" Foreground="{StaticResource Tinte2}" Margin="8,0,0,0" />
-                        </Grid>
-                        <TextBlock Text="Hier verletzt der Plan nichts." FontSize="12.5" IsVisible="{Binding OhneVerstoss}" />
-                        <ItemsControl ItemsSource="{Binding Zeilen}" IsVisible="{Binding HatZeilen}">
-                          <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="p:Verstosszeile">
-                              <Grid ColumnDefinitions="230,40,170,*" Margin="0,2">
-                                <TextBlock Text="{Binding Mannschaft}" FontSize="12.5" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip.Tip="{Binding Mannschaft}" />
-                                <TextBlock Grid.Column="1" Text="{Binding Anzahl}" FontSize="13" FontWeight="Bold" HorizontalAlignment="Right" Margin="0,0,8,0" VerticalAlignment="Center" />
-                                <Border Grid.Column="2" Height="10" CornerRadius="3" Background="#D98C1F" Width="{Binding Balken}" HorizontalAlignment="Left" VerticalAlignment="Center" />
-                                <ItemsControl Grid.Column="3" ItemsSource="{Binding Marken}" VerticalAlignment="Center">
-                                  <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                      <WrapPanel />
-                                    </ItemsPanelTemplate>
-                                  </ItemsControl.ItemsPanel>
-                                  <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="p:Verstossmarke">
-                                      <Border Classes="verstoss" Classes.erfuellt="{Binding Erfuellt}" ToolTip.Tip="{Binding Hinweis}">
-                                        <TextBlock Text="{Binding Text}" FontSize="12" />
-                                      </Border>
-                                    </DataTemplate>
-                                  </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                              </Grid>
-                            </DataTemplate>
-                          </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                        <ui:Saisonmatrixzeichnung Matrix="{Binding Matrix}" IsVisible="{Binding HatMatrix}" Width="1340" HorizontalAlignment="Left" Margin="0,8,0,0" />
-                        <Viewbox MaxHeight="460" Stretch="Uniform" HorizontalAlignment="Left" IsVisible="{Binding HatDiagramm}">
-                          <ui:Diagrammzeichnung Daten="{Binding Daten}" IsHitTestVisible="False"
-                                                Teile="{Binding $parent[ui:NormalAnsicht].((p:HauptfensterViewModel)DataContext).Normal.Vergleichsteile}" />
-                        </Viewbox>
-                      </StackPanel>
-                    </Border>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-            </StackPanel>
           </Border>
 
           <TextBlock Text="{Binding Normal.Zusammengelegt}" Classes="klein" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding Normal.HatZusammengelegt}" />

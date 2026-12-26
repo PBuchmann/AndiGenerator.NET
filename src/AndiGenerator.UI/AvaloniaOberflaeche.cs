@@ -173,10 +173,11 @@ public sealed class AvaloniaOberflaeche(Window fenster) : IOberflaeche
 
     /// <summary>
     /// Besitzer eines neuen Dialogs: das oberste sichtbare Fenster (z. B. „Spielplandaten bearbeiten“), damit ein Dialog
-    /// aus einem Dialog nicht hinter diesen rutscht.
+    /// aus einem Dialog nicht hinter diesen rutscht. Das Fenster zu einer Zahl der Pläne zählt nicht: Es sperrt das Hauptfenster nicht,
+    /// ein Dialog darüber täte es dann auch nicht.
     /// </summary>
     private Window Besitzer() =>
         Avalonia.Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop
-            ? desktop.Windows.LastOrDefault(w => w.IsVisible) ?? fenster
+            ? desktop.Windows.LastOrDefault(w => w.IsVisible && w is not Verstossfenster) ?? fenster
             : fenster;
 }

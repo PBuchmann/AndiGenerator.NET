@@ -366,25 +366,22 @@ public sealed class NormalmodusTests : IDisposable
 
         Assert.False(n.Laeuft);
 
-        // Ein Klick auf einen Wert zeigt das Diagramm des Kriteriums für alle Pläne, der angeklickte hervorgehoben.
-        Planvergleichszeile drei = n.Vergleich.First(z => z.Name == "Mindestabstand");
-        Assert.True(drei.HatDiagramm);
-        Planvergleichswert wert = drei.Werte.First(w => w.HatDiagramm);
+        // Ein Klick auf eine Zahl zeigt das Kriterium nur für diesen Plan (Peter, 26.12.2026), hier mit seinem Diagramm.
+        Planvergleichswert wert = n.Vergleich.First(z => z.Name == "Mindestabstand").Werte.First(w => w.HatDiagramm);
         n.DiagrammCommand.Execute(wert);
-        Assert.True(n.HatVergleichsdiagramme);
-        Assert.Equal(n.Kacheln.Count(k => k.HatPlan), n.Vergleichsdiagramme.Count);
-        Assert.Single(n.Vergleichsdiagramme, d => d.Hervorgehoben);
-        Assert.Contains("Mindestabstand", n.DiagrammTitel, StringComparison.Ordinal);
-        Assert.All(n.Vergleichsdiagramme, d => Assert.True(d.HatDiagramm));
+        Assert.True(n.HatPlanbild);
+        Assert.Equal(Schwerpunkte.Name(wert.Schwerpunkt), n.Planbild!.Name);
+        Assert.Equal($"Mindestabstand: {wert.Text}", n.DiagrammTitel);
+        Assert.True(n.Planbild.HatDiagramm);
+        Assert.Single(n.Planbild.Teile);
 
-        // Jede Zahl ist anklickbar (Peter, 26.12.2026): Die Summe zeigt, wen es trifft, der angeklickte Plan steht vorn.
-        Assert.All(n.Vergleich, z => Assert.True(z.HatDiagramm));
-        n.DiagrammCommand.Execute(n.Vergleich.First(z => z.Name == "Wünsche der Vereine offen").Werte[^1]);
-        Assert.StartsWith("Wünsche der Vereine", n.DiagrammTitel, StringComparison.Ordinal);
-        Assert.True(n.Vergleichsdiagramme[0].Hervorgehoben);
-        Assert.All(n.Vergleichsdiagramme, d => Assert.False(d.HatDiagramm));
+        // Der nächste Klick tauscht den Inhalt; eine Summe zeigt, wen es trifft.
+        Planvergleichswert summe = n.Vergleich.First(z => z.Name == "Wünsche der Vereine offen").Werte[^1];
+        n.DiagrammCommand.Execute(summe);
+        Assert.Equal(Schwerpunkte.Name(summe.Schwerpunkt), n.Planbild.Name);
+        Assert.EndsWith($": {summe.Text}", n.DiagrammTitel, StringComparison.Ordinal);
         n.DiagrammSchliessenCommand.Execute(null);
-        Assert.False(n.HatVergleichsdiagramme);
+        Assert.False(n.HatPlanbild);
 
         Plankachel kachel = n.Kacheln.First(k => k.HatPlan);
         Assert.True(kachel.HatUrteil);
