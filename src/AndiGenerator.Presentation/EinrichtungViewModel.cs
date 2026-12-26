@@ -53,12 +53,13 @@ public sealed class EinrichtungViewModel : ObservableObject
         foreach (Einrichtungsschritt schritt in schritte)
         {
             schritt.Gewaehlt += (_, _) => Aktiv = schritt;
+            schritt.VerbandGeaendert += (_, _) => FortschrittMelden();
         }
 
-        aktiv = schritte.FirstOrDefault(s => s.Zustand == Schrittzustand.Offen) ?? schritte[0];
+        aktiv = schritte.FirstOrDefault(s => s.Zustand == Schrittzustand.Offen && !s.IstFreiwillig) ?? schritte[0];
         Zeigen(aktiv);
         UebernehmenCommand = new AsyncRelayCommand(UebernehmenAsync);
-        UeberspringenCommand = new RelayCommand(Ueberspringen, () => !Aktiv.FehltPflicht);
+        UeberspringenCommand = new RelayCommand(Ueberspringen, () => Aktiv.IstUeberspringbar);
         AbschliessenCommand = new AsyncRelayCommand(AbschliessenAsync);
         AbbrechenCommand = new AsyncRelayCommand(() => this.abbrechen());
     }
@@ -94,10 +95,10 @@ public sealed class EinrichtungViewModel : ObservableObject
     public string UebernehmenText => Aktiv.IstEntscheidung ? "Auswahl übernehmen" : "Übernehmen und weiter";
 
     /// <summary>Holt den Fortschritt als Text, z. B. „2 von 6 Punkten erledigt“.</summary>
-    public string FortschrittText => string.Create(CultureInfo.InvariantCulture, $"{Bearbeitet} von {Schritte.Count} Punkten erledigt");
+    public string FortschrittText => string.Create(CultureInfo.InvariantCulture, $"{Bearbeitet} von {Noetige} Punkten erledigt");
 
     /// <summary>Holt den Fortschritt als Anteil (0 … 100) für den Balken.</summary>
-    public double Fortschritt => 100.0 * Bearbeitet / Schritte.Count;
+    public double Fortschritt => Noetige == 0 ? 100 : 100.0 * Bearbeitet / Noetige;
 
     /// <summary>Holt eine Meldung, wenn ein Punkt nicht übernommen werden konnte (z. B. ungültige Eingaben).</summary>
     public string Meldung
@@ -130,7 +131,9 @@ public sealed class EinrichtungViewModel : ObservableObject
     /// <summary>Holt den Befehl „Abbrechen“: schließt die Staffel; schon übernommene Punkte bleiben gespeichert.</summary>
     public IAsyncRelayCommand AbbrechenCommand { get; }
 
-    private int Bearbeitet => Schritte.Count(s => s.Zustand != Schrittzustand.Offen);
+    private int Noetige => Schritte.Count(s => !s.IstFreiwillig);
+
+    private int Bearbeitet => Schritte.Count(s => !s.IstFreiwillig && s.Zustand != Schrittzustand.Offen);
 
     /// <summary>
     /// Übernimmt alle offenen Entscheidungen mit ihrem Vorschlag (der vorgewählten bzw. ersten Möglichkeit) und schließt ab
@@ -197,17 +200,22 @@ public sealed class EinrichtungViewModel : ObservableObject
         await abschliessen();
     }
 
+    private void FortschrittMelden()
+    {
+        OnPropertyChanged(nameof(FortschrittText));
+        OnPropertyChanged(nameof(Fortschritt));
+    }
+
     private void Ueberspringen() => Abhaken(Aktiv, Schrittzustand.Uebersprungen);
 
     private void Abhaken(Einrichtungsschritt schritt, Schrittzustand zustand)
     {
         schritt.Zustand = zustand;
-        OnPropertyChanged(nameof(FortschrittText));
-        OnPropertyChanged(nameof(Fortschritt));
+        FortschrittMelden();
 
         // Weiter zum nächsten offenen Punkt, zuerst nach dem aktuellen, dann von vorn.
         int index = Schritte.ToList().IndexOf(schritt);
-        Einrichtungsschritt? naechster = Schritte.Skip(index + 1).Concat(Schritte.Take(index)).FirstOrDefault(s => s.Zustand == Schrittzustand.Offen);
+        Einrichtungsschritt? naechster = Schritte.Skip(index + 1).Concat(Schritte.Take(index)).FirstOrDefault(s => s.Zustand == Schrittzustand.Offen && !s.IstFreiwillig);
         if (naechster is not null)
         {
             Aktiv = naechster;

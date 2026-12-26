@@ -128,6 +128,29 @@ public static class Verbandsprofil
         };
     }
 
+    /// <summary>Ob die Abstände die eines Verbandsprofils sind (nicht vom Staffelleiter eingestellt): Sie wechseln mit dem Profil.</summary>
+    /// <param name="mindestabstand">Mindestabstand in Tagen.</param>
+    /// <param name="wochenendeDazwischen">Höchstens ein Spiel je Woche.</param>
+    /// <param name="mindestpause">Mindestpause zwischen Heim- und Auswärtsspiel in Stunden.</param>
+    /// <returns><c>true</c>, wenn ein Verband genau diese Abstände hat.</returns>
+    public static bool SindAbstaendeEinesProfils(int mindestabstand, bool wochenendeDazwischen, int mindestpause) =>
+        Verband.Alle.Any(v => Abstaende(v) == (mindestabstand, wochenendeDazwischen, mindestpause));
+
+    /// <summary>
+    /// Ob eine gespeicherte Einteilung der Kriterien die eines Verbandsprofils ist, bis auf die Wechselregel (ein Rest aus einem
+    /// früheren Profil, keine eigene Einteilung des Staffelleiters).
+    /// </summary>
+    /// <param name="einteilung">Die gespeicherte Einteilung.</param>
+    /// <returns><c>true</c>, wenn ein Verband genau so einteilt.</returns>
+    public static bool IstEinteilungEinesProfils(Stufeneinteilung einteilung)
+    {
+        ArgumentNullException.ThrowIfNull(einteilung);
+        string text = einteilung.Vervollstaendigt().Text();
+        return Verband.Alle.Select(Einteilung)
+            .Append(EinteilungNachVereinswuenschen())
+            .Any(p => (p with { Wechsel = einteilung.Wechsel }).Vervollstaendigt().Text() == text);
+    }
+
     /// <summary>
     /// Die Mindestspiele des Verbands als Pflichtspielzeiten (Peter, 20.12.2026; Voreinstellungen des Meinl-Generators): DTTB und
     /// HTTV je Zweimonatsblock (September/Oktober bis März/April) 3 Spiele, BaTTV je Monat (Oktober und April 2, sonst 1). Jeder

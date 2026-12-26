@@ -120,7 +120,7 @@
         <DockPanel>
           <!-- Entscheidungen und Knöpfe stehen fest unten, die Erklärung darüber scrollt -->
           <StackPanel DockPanel.Dock="Bottom" Spacing="10" Margin="0,12,0,0">
-            <ListBox Classes="wahl" IsVisible="{Binding Aktiv.IstEntscheidung}" ItemsSource="{Binding Aktiv.Optionen}" SelectedIndex="{Binding Aktiv.Auswahl}">
+            <ListBox Classes="wahl" IsVisible="{Binding Aktiv.HatOptionen}" ItemsSource="{Binding Aktiv.Optionen}" SelectedIndex="{Binding Aktiv.Auswahl}">
               <ListBox.ItemsPanel>
                 <ItemsPanelTemplate>
                   <UniformGrid Columns="2" />
@@ -152,6 +152,8 @@
             <StackPanel Spacing="12" Margin="0,0,12,0">
               <TextBlock Text="{Binding Aktiv.Titel}" FontSize="17" FontWeight="Bold" />
               <TextBlock Text="{Binding Aktiv.Text}" FontSize="12" LineHeight="23" Foreground="{StaticResource Tinte2}" TextWrapping="Wrap" MaxWidth="900" HorizontalAlignment="Left" />
+              <!-- Verbandsprofil (Peter, 26.12.2026): bei jedem Öffnen wählbar; die Aufzählung zeigt sofort, was gilt -->
+              <ComboBox IsVisible="{Binding Aktiv.HatVerbaende}" ItemsSource="{x:Static p:OptionenAnsichtViewModel.Verbaende}" SelectedItem="{Binding Aktiv.GewaehlterVerband}" MinWidth="420" HorizontalAlignment="Left" AutomationProperties.Name="Verbandsprofil" />
               <Border IsVisible="{Binding Aktiv.HatDetails}" Background="#F7F6F2" CornerRadius="12" Padding="16,10">
                 <ItemsControl ItemsSource="{Binding Aktiv.Details}">
                   <ItemsControl.ItemTemplate>

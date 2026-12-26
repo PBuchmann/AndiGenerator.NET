@@ -140,7 +140,7 @@ public sealed partial class HauptfensterViewModel
     internal Task EinrichtungUebernehmenAsync() => Einrichtung is null ? Task.CompletedTask : Einrichtung.VorschlaegeUebernehmenAsync();
 
     /// <summary>Zeigt die Einrichtung der geöffneten Staffel noch einmal (normaler Modus: „Einstellungen durchgehen“).</summary>
-    /// <returns><c>true</c>, wenn es etwas durchzugehen gibt; sonst bleibt sie geschlossen.</returns>
+    /// <returns><c>true</c>, wenn sie offen ist (nicht ohne Staffel oder während einer Generierung).</returns>
     internal bool EinrichtungNeuAnzeigen()
     {
         if (sitzung is not Plansitzung s || Laeuft)
@@ -149,7 +149,7 @@ public sealed partial class HauptfensterViewModel
         }
 
         Einrichtung = EinrichtungErstellen(s);
-        return Einrichtung is not null;
+        return true;
     }
 
     /// <summary>

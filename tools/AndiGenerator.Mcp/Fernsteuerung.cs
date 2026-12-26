@@ -116,7 +116,7 @@ internal sealed partial class Fernsteuerung : IDisposable
     /// <returns>Die Punkte (leer ohne Einrichtung).</returns>
     public Task<IReadOnlyList<Einrichtungspunkt>> EinrichtungAsync() => faden.Ausfuehren<IReadOnlyList<Einrichtungspunkt>>(() =>
         hf.Einrichtung is { } e
-            ? e.Schritte.Select(s => new Einrichtungspunkt(s.Nummer, s.Titel, s.Status, s.Text, s.Optionen.Select(o => o.Titel).ToList(), s.Auswahl)).ToList()
+            ? e.Schritte.Select(s => new Einrichtungspunkt(s.Nummer, s.Titel, s.Status, s.GewaehlterVerband is { } v ? $"{s.Text} Gewählt: {v.Name}." : s.Text, [.. s.Verbaende.Select(x => x.Name), .. s.Optionen.Select(o => o.Titel)], s.HatOptionen ? s.Verbaende.Count + s.Auswahl : s.Verbaende.ToList().IndexOf(s.GewaehlterVerband!))).ToList()
             : []);
 
     /// <summary>Wählt bei einem Punkt der Einrichtung eine Option.</summary>
@@ -130,10 +130,16 @@ internal sealed partial class Fernsteuerung : IDisposable
             return Ergebnis(false, $"Die Einrichtung hat keinen Punkt {nummer}.");
         }
 
+        if (schritt.Verbaende.FirstOrDefault(v => Gleich(v.Name, option) || Gleich(v.Kennung, option)) is { } verband)
+        {
+            schritt.GewaehlterVerband = verband;
+            return Ergebnis(true, $"Punkt {nummer}: „{verband.Name}“ gewählt.");
+        }
+
         int index = schritt.Optionen.ToList().FindIndex(o => Gleich(o.Titel, option));
         if (index < 0)
         {
-            return Ergebnis(false, $"Punkt {nummer} hat keine Option „{option}“. Möglich: {string.Join(", ", schritt.Optionen.Select(o => o.Titel))}.");
+            return Ergebnis(false, $"Punkt {nummer} hat keine Option „{option}“. Möglich: {string.Join(", ", schritt.Verbaende.Select(v => v.Name).Concat(schritt.Optionen.Select(o => o.Titel)))}.");
         }
 
         schritt.Auswahl = index;

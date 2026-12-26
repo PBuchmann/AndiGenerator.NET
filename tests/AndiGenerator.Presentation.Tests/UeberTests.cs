@@ -87,7 +87,7 @@ public sealed class UeberTests
 
             Assert.False(Programmeinstellungen.Laden(basis).VerbandFestgelegt);
 
-            // Ohne Wahl wird kein Verband gespeichert (dann fragt das Programm beim nächsten Start), mit Wahl schon.
+            // Ohne Wahl wird kein Verband gespeichert (dann ist der RTTVR vorgewählt), mit Wahl schon.
             (Programmeinstellungen.Laden(basis) with { UpdatesSuchen = false }).Speichern(basis);
             Assert.DoesNotContain(File.ReadAllLines(Path.Combine(basis, Programmeinstellungen.Dateiname)), z => z.StartsWith("verband=", StringComparison.Ordinal));
             Assert.False(Programmeinstellungen.Laden(basis).VerbandFestgelegt);
@@ -100,39 +100,6 @@ public sealed class UeberTests
             Assert.Equal(Verband.Standard, Programmeinstellungen.Laden(basis).GewaehlterVerband);
             Assert.False(Programmeinstellungen.Laden(basis).VerbandFestgelegt);
             Assert.False(Programmeinstellungen.Laden(basis).UpdatesSuchen);
-        }
-        finally
-        {
-            if (Directory.Exists(basis))
-            {
-                Directory.Delete(basis, recursive: true);
-            }
-        }
-    }
-
-    [Fact]
-    public async Task Verband_wird_beim_ersten_Start_einmal_gefragt()
-    {
-        var o = new TestOberflaeche { VerbandZumWaehlen = Verband.Alle[^1] };
-        string basis = Path.Combine(Path.GetTempPath(), "andigen-verbandswahl-" + Guid.NewGuid().ToString("N"));
-        try
-        {
-            using (var hf = new HauptfensterViewModel(o, () => throw new InvalidOperationException("Keine Fenster im Test"), basis, null))
-            {
-                await hf.VerbandBeimErstenStartAsync();
-                Assert.Equal(["Verband"], o.Aufrufe);
-                Assert.NotNull(o.Verbandswahl);
-                Assert.Equal(Verband.Alle[^1], Programmeinstellungen.Laden(basis).GewaehlterVerband);
-                Assert.Contains(VerbandswahlViewModel.Verbaende, v => v == Verband.Rttvr);
-                Assert.Contains("Einstellungen", VerbandswahlViewModel.Hinweis, StringComparison.Ordinal);
-            }
-
-            // Beim nächsten Start fragt es nicht wieder.
-            using (var hf = new HauptfensterViewModel(o, () => throw new InvalidOperationException("Keine Fenster im Test"), basis, null))
-            {
-                await hf.VerbandBeimErstenStartAsync();
-                Assert.Equal(["Verband"], o.Aufrufe);
-            }
         }
         finally
         {
@@ -310,6 +277,41 @@ public sealed class UeberTests
 
         // Einzelne Zeiträume können vom Klassenleiter stammen: Sie bleiben.
         Assert.Equal([baden[0], woche], Verbandsprofil.OhneAndereVerbaende([baden[0], woche], dttb, beginn, ende));
+    }
+
+    [Fact]
+    public void Mindestspiele_wechseln_mit_dem_Profil_und_lassen_eigene_Zeitraeume_stehen()
+    {
+        var beginn = new DateOnly(2026, 9, 1);
+        var ende = new DateOnly(2027, 4, 30);
+        string basis = Directory.CreateTempSubdirectory("andigen-mindestspiele-").FullName;
+        string datei = Path.Combine(basis, "leer.xml");
+        Plansitzung.NeueDateiAnlegen(datei);
+        Datenbearbeitung d = Plansitzung.Oeffnen(datei, basis).DatenBearbeiten();
+        Directory.Delete(basis, recursive: true);
+        var eigene = new Pflichtspielzeit(new DateOnly(2027, 4, 12), new DateOnly(2027, 4, 18), 1);
+        d.PflichtspielzeitenSpeichern([eigene]);
+        Verband dttb = Verband.Finden("dttb");
+        Verband battv = Verband.Finden("battv");
+
+        // Ohne Mindestspiele und ohne Reste bleibt alles, wie es ist.
+        Assert.False(d.MindestspieleAnwenden(Verband.Rttvr, beginn, ende));
+
+        Assert.True(d.MindestspieleAnwenden(dttb, beginn, ende));
+        Assert.Equal(5, d.Pflichtspielzeiten().Count);
+
+        // Dasselbe Profil noch einmal: Was der Staffelleiter danach geändert hat, bleibt.
+        List<Pflichtspielzeit> geaendert = [.. d.Pflichtspielzeiten().Skip(1).Select(z => z == eigene ? z : z with { Anzahl = 2 })];
+        d.PflichtspielzeitenSpeichern(geaendert);
+        Assert.False(d.MindestspieleAnwenden(dttb, beginn, ende));
+        Assert.Equal(geaendert, d.Pflichtspielzeiten());
+
+        // Der Wechsel entfernt auch geänderte und unvollständige Reste.
+        Assert.True(d.MindestspieleAnwenden(battv, beginn, ende));
+        Assert.Equal(Verbandsprofil.Mindestspielzeiten(battv, beginn, ende).Append(eigene).OrderBy(z => z.Von).ThenBy(z => z.Bis), d.Pflichtspielzeiten());
+        Assert.True(d.MindestspieleAnwenden(Verband.Rttvr, beginn, ende));
+        Assert.Equal([eigene], d.Pflichtspielzeiten());
+        Assert.False(d.MindestspieleAnwenden(Verband.Rttvr, beginn, ende));
     }
 
     [Fact]

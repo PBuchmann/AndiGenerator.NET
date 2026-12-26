@@ -66,17 +66,17 @@ public sealed class OptionenAnsichtViewModel : Document
     public static IReadOnlyList<int> Mindestpausen { get; } = [.. Enumerable.Range(0, 25)];
 
     /// <summary>
-    /// Holt oder setzt den Verband der Staffeln (Peter, 19.12.2026). Die Wahl gilt für alle Staffeln und wird sofort in den
-    /// Programmeinstellungen gespeichert.
+    /// Holt oder setzt das Verbandsprofil (Peter, 19.12.2026). Die Wahl gilt sofort für die geöffnete Staffel, mit Abständen,
+    /// Mindestspielen und Kriterien (Peter, 26.12.2026), und ist beim nächsten Öffnen vorgewählt.
     /// </summary>
     public Verband GewaehlterVerband
     {
         get => verband;
         set
         {
-            if (value is not null && SetProperty(ref verband, value))
+            if (value is not null && SetProperty(ref verband, value) && !laden)
             {
-                hauptfenster.VerbandWaehlen(value);
+                _ = VerbandWechselnAsync(value);
             }
         }
     }
@@ -286,6 +286,7 @@ public sealed class OptionenAnsichtViewModel : Document
         laden = true;
         try
         {
+            GewaehlterVerband = hauptfenster.GewaehlterVerband;
             FreitagZaehltZumWochenende = o.FreitagZaehltZumWochenende;
             Mindestabstand = o.Mindestabstand;
             WochenendeDazwischen = o.WochenendeDazwischen;
@@ -326,6 +327,12 @@ public sealed class OptionenAnsichtViewModel : Document
             // Automatisch ermittelte Daten hängen z. B. von der Rundenplanung ab.
             Laden();
         }
+    }
+
+    private async Task VerbandWechselnAsync(Verband neu)
+    {
+        await hauptfenster.VerbandWaehlenAsync(neu).ConfigureAwait(true);
+        Laden();
     }
 
     private async Task StandardAsync()

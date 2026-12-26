@@ -164,9 +164,10 @@ internal static class VergleichBefehl
         if (sitzung.Staffel is { Beginn: DateOnly beginn, Ende: DateOnly ende })
         {
             Datenbearbeitung daten = sitzung.DatenBearbeiten();
-            IReadOnlyList<Pflichtspielzeit> zeiten = Verbandsprofil.OhneAndereVerbaende(daten.Pflichtspielzeiten(), verband, beginn, ende);
-            daten.PflichtspielzeitenSpeichern(zeiten.Union(Verbandsprofil.Mindestspielzeiten(verband, beginn, ende)));
-            sitzung.DatenUebernehmen(daten);
+            if (daten.MindestspieleAnwenden(verband, beginn, ende))
+            {
+                sitzung.DatenUebernehmen(daten);
+            }
         }
 
         (int tage, bool wochenende, int pause) = Verbandsprofil.Abstaende(verband);

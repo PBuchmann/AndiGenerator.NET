@@ -63,9 +63,9 @@
       <WrapPanel Orientation="Horizontal">
         <Border Classes="karte bereich">
           <StackPanel Spacing="8">
-            <TextBlock Text="Verband" Classes="bereichstitel" />
+            <TextBlock Text="Verbandsprofil" Classes="bereichstitel" />
             <ComboBox HorizontalAlignment="Stretch" ItemsSource="{x:Static p:OptionenAnsichtViewModel.Verbaende}" SelectedItem="{Binding GewaehlterVerband}" />
-            <TextBlock Text="Die Regeln des Verbands bestimmen, welche Wünsche zählen. Die Wahl gilt für alle Staffeln." Classes="klein" FontSize="12" TextWrapping="Wrap" />
+            <TextBlock Text="Bestimmt Kriterien, Abstände und Mindestspiele. Ein Wechsel gilt sofort und entfernt die Vorgaben des vorigen Profils; beim nächsten Öffnen ist das Profil vorgewählt." Classes="klein" FontSize="12" TextWrapping="Wrap" />
           </StackPanel>
         </Border>
 

@@ -104,12 +104,16 @@ public sealed class HauptfensterTests : IDisposable
         Assert.NotSame(lokale, einrichtung.Aktiv);
         Assert.True(File.Exists(Path.ChangeExtension(datei, ".modifications")));
 
-        // Erledigt: die Spiellokale und der Punkt „Kriterien“ (RTTVR mit Standardeinteilung, im Expertenmodus schon bestätigt).
-        Assert.Equal(Schrittzustand.Erledigt, einrichtung.Schritte.Single(s => s.Titel == "Kriterien").Zustand);
-        Assert.StartsWith("2 von ", einrichtung.FortschrittText, StringComparison.Ordinal);
+        // Die Angaben der Vereine sind freiwillig: Sie zählen nicht zum Fortschritt; weiter geht es mit dem Verbandsprofil.
+        Assert.True(lokale.IstFreiwillig);
+        Assert.StartsWith("0 von ", einrichtung.FortschrittText, StringComparison.Ordinal);
+        Assert.Equal("Verbandsprofil", einrichtung.Aktiv.Titel);
+        Assert.False(einrichtung.UeberspringenCommand.CanExecute(null));
+        await einrichtung.UebernehmenCommand.ExecuteAsync(null);
+        Assert.StartsWith("1 von ", einrichtung.FortschrittText, StringComparison.Ordinal);
 
         // Alle übrigen überspringen: nichts ändert sich, die Liste ist komplett bearbeitet.
-        while (einrichtung.Schritte.Any(s => s.Zustand == Schrittzustand.Offen))
+        while (einrichtung.Schritte.Any(s => s.Zustand == Schrittzustand.Offen && !s.IstFreiwillig))
         {
             einrichtung.UeberspringenCommand.Execute(null);
         }
@@ -136,7 +140,7 @@ public sealed class HauptfensterTests : IDisposable
 
         await hf.OeffnenCommand.ExecuteAsync(null);
         EinrichtungViewModel einrichtung = hf.Einrichtung!;
-        Einrichtungsschritt stufen = einrichtung.Schritte.Single(s => s.Titel == "Kriterien");
+        Einrichtungsschritt stufen = einrichtung.Schritte.Single(s => s.Titel == "Verbandsprofil");
         Assert.Contains(stufen.Details, d => d.Text == "B1 " + halle);
         stufen.WaehlenCommand.Execute(null);
         Assert.Same(stufen, einrichtung.Aktiv);
@@ -156,7 +160,7 @@ public sealed class HauptfensterTests : IDisposable
         // Beim nächsten Öffnen mit „Diese Reihenfolge verwenden“ gilt die eigene Einteilung.
         await hf.OeffnenCommand.ExecuteAsync(null);
         einrichtung = hf.Einrichtung!;
-        stufen = einrichtung.Schritte.Single(s => s.Titel == "Kriterien");
+        stufen = einrichtung.Schritte.Single(s => s.Titel == "Verbandsprofil");
         stufen.WaehlenCommand.Execute(null);
         await einrichtung.UebernehmenCommand.ExecuteAsync(null);
         await einrichtung.AbschliessenCommand.ExecuteAsync(null);
@@ -164,6 +168,53 @@ public sealed class HauptfensterTests : IDisposable
         qualitaet = Assert.Single(Ansichten<QualitaetAnsichtViewModel>());
         qualitaet.Quelle = PlanQuelle.ClickTt;
         Assert.Equal(halle, qualitaet.Zeilen.First(z => z.Stufe == "B1").Name);
+    }
+
+    [Fact]
+    public async Task Verbandsprofil_ist_bei_jedem_Oeffnen_waehlbar_und_der_Wechsel_entfernt_alle_Reste()
+    {
+        string basis = Path.Combine(ordner, "basis");
+        IReadOnlyList<Pflichtspielzeit> anfangs = Plansitzung.Oeffnen(datei, basis).DatenBearbeiten().Pflichtspielzeiten();
+        Verband dttb = Verband.Finden("dttb");
+        await ProfilWaehlenAsync(Verband.Rttvr, dttb);
+        Assert.Equal(dttb, hf.GewaehlterVerband);
+        Assert.Equal((5, 14), (hf.Optionen!.Mindestabstand, hf.Optionen.MindestpauseHeimAuswaerts));
+        Assert.Equal(Verbandsprofil.Einteilung(dttb).Text(), hf.Einteilung.Text());
+        Assert.True(Plansitzung.Oeffnen(datei, basis).DatenBearbeiten().Pflichtspielzeiten().Count > anfangs.Count);
+
+        // Andere Einstellungen speichern und eine eigene Einteilung: Die Abstände des Profils kommen dabei nicht in die Datei.
+        Assert.True(hf.OptionenAnwenden(hf.Optionen with { FreitagZaehltZumWochenende = false }));
+        Assert.Equal(Berechnungsoptionen.StandardMindestabstand, Plansitzung.Oeffnen(datei, basis).Optionen.Mindestabstand);
+        Plansitzung.Oeffnen(datei, basis).KriterienstufenSpeichern(Verbandsprofil.Einteilung(dttb).Einstufen(Kostenkriterium.Hallenbelegung, Stufe.B).Text());
+
+        // Beim nächsten Öffnen ist das Profil vorgewählt; der Wechsel nennt die Reste und entfernt sie.
+        await ProfilWaehlenAsync(dttb, Verband.Rttvr);
+        Assert.Equal((Berechnungsoptionen.StandardMindestabstand, 0), (hf.Optionen.Mindestabstand, hf.Optionen.MindestpauseHeimAuswaerts));
+        Assert.False(hf.Optionen.FreitagZaehltZumWochenende);
+        Assert.Equal(Verbandsprofil.Einteilung(Verband.Rttvr).Text(), hf.Einteilung.Text());
+        Plansitzung danach = Plansitzung.Oeffnen(datei, basis);
+        Assert.Equal(anfangs, danach.DatenBearbeiten().Pflichtspielzeiten());
+        Assert.Empty(danach.GespeicherteKriterienstufen);
+
+        // In den Einstellungen gilt der Wechsel ebenso sofort für die geöffnete Staffel.
+        hf.EinstellungenCommand.Execute(null);
+        OptionenAnsichtViewModel optionen = Assert.Single(Ansichten<OptionenAnsichtViewModel>());
+        optionen.GewaehlterVerband = dttb;
+        Assert.Equal((5, 14), (optionen.Mindestabstand, optionen.MindestpauseHeimAuswaerts));
+        Assert.True(Plansitzung.Oeffnen(datei, basis).DatenBearbeiten().Pflichtspielzeiten().Count > anfangs.Count);
+    }
+
+    [Fact]
+    public async Task Einrichtung_hat_im_normalen_und_im_Expertenmodus_dieselben_Punkte()
+    {
+        await hf.OeffnenCommand.ExecuteAsync(null);
+        List<string> experte = [.. hf.Einrichtung!.Schritte.Where(s => s.Titel != "Rundenplanung").Select(s => s.Titel)];
+        await hf.Einrichtung.AbbrechenCommand.ExecuteAsync(null);
+
+        hf.NormalCommand.Execute(null);
+        await hf.OeffnenCommand.ExecuteAsync(null);
+        Assert.Equal(experte, hf.Einrichtung.Schritte.Where(s => s.Titel != "Rundenplanung").Select(s => s.Titel));
+        await hf.Einrichtung.AbbrechenCommand.ExecuteAsync(null);
     }
 
     [Fact]
@@ -1045,7 +1096,7 @@ public sealed class HauptfensterTests : IDisposable
         Assert.Contains(Path.GetFileName(csv), Zusatzseite(einrichtung).AufstellungsVermerk, StringComparison.Ordinal);
 
         // Erledigt ist der Punkt erst mit beiden Dateien; ein unlesbarer Bericht bleibt offen und wird genannt.
-        Assert.False(einrichtung.Schritte[0].IstErledigt);
+        Assert.False(einrichtung.Schritte[1].IstErledigt);
     }
 
     [Fact]
@@ -1078,7 +1129,7 @@ public sealed class HauptfensterTests : IDisposable
 
         await hf.OeffnenCommand.ExecuteAsync(null);
         EinrichtungViewModel einrichtung = Assert.IsType<EinrichtungViewModel>(hf.Einrichtung);
-        Einrichtungsschritt schritt = einrichtung.Schritte.Single(s => s.Titel == "Kriterien");
+        Einrichtungsschritt schritt = einrichtung.Schritte.Single(s => s.Titel == "Verbandsprofil");
         Assert.Equal(0, schritt.Auswahl);
         Assert.Contains(schritt.Details, z => z.Text.Contains(" zusammen mit ", StringComparison.Ordinal));
         Assert.Equal(Stufe.A, hf.Einteilung.StufeVon(Kostenkriterium.GleicheHeimtermine));
@@ -1087,7 +1138,7 @@ public sealed class HauptfensterTests : IDisposable
         // Gewählt ist der RTTVR; in diesem Verfahren gelten trotzdem Abstände und Mindestspiele des HTTV.
         Assert.Equal(Verband.Rttvr, hf.GewaehlterVerband);
         Assert.True(hf.Optionen.WochenendeDazwischen);
-        Assert.Contains(einrichtung.Schritte, s => s.Titel == "Mindestspiele");
+        Assert.Contains(schritt.Details, z => z.Text.EndsWith("mindestens 3 Spiele", StringComparison.Ordinal));
 
         schritt.WaehlenCommand.Execute(null);
         schritt.Auswahl = 1;
@@ -1181,7 +1232,7 @@ public sealed class HauptfensterTests : IDisposable
     {
         await hf.OeffnenCommand.ExecuteAsync(null);
         EinrichtungViewModel einrichtung = Assert.IsType<EinrichtungViewModel>(hf.Einrichtung);
-        Assert.Equal("Daten aus click-TT ergänzen", einrichtung.Schritte[0].Titel);
+        Assert.Equal(["Verbandsprofil", "Daten aus click-TT ergänzen"], einrichtung.Schritte.Take(2).Select(s => s.Titel));
         Assert.False(hf.OeffnenCommand.CanExecute(null));
         Assert.False(hf.NeuCommand.CanExecute(null));
 
@@ -1302,12 +1353,11 @@ public sealed class HauptfensterTests : IDisposable
         }
     }
 
-    /// <summary>Öffnet die Testdatei und schließt die Einrichtung ohne Änderungen ab.</summary>
     /// <summary>Die Seite „Daten aus click-TT“ des ersten Einrichtungspunkts.</summary>
     private static ZusatzdatenSeiteViewModel Zusatzseite(EinrichtungViewModel einrichtung)
     {
-        einrichtung.Aktiv = einrichtung.Schritte[0];
-        return Assert.IsType<ZusatzdatenSeiteViewModel>(Assert.Single(einrichtung.Schritte[0].Seite!.Seiten));
+        einrichtung.Aktiv = einrichtung.Schritte[1];
+        return Assert.IsType<ZusatzdatenSeiteViewModel>(Assert.Single(einrichtung.Schritte[1].Seite!.Seiten));
     }
 
     /// <summary>Schreibt eine Mannschaftsmeldung (CSV) für alle Mannschaften der Staffel oder nur für die erste.</summary>
@@ -1373,5 +1423,25 @@ public sealed class HauptfensterTests : IDisposable
         }
 
         Assert.True(hf.PlanMerkenCommand.CanExecute(null));
+    }
+
+    /// <summary>Öffnet die Testdatei, prüft das vorgewählte Verbandsprofil, wählt ein anderes und schließt die Einrichtung ab.</summary>
+    private async Task ProfilWaehlenAsync(Verband vorgewaehlt, Verband neu)
+    {
+        await hf.OeffnenCommand.ExecuteAsync(null);
+        EinrichtungViewModel einrichtung = hf.Einrichtung!;
+        Einrichtungsschritt profil = einrichtung.Schritte[0];
+        Assert.Same(profil, einrichtung.Aktiv);
+        Assert.Equal(vorgewaehlt, profil.GewaehlterVerband);
+        Assert.Equal(Verband.Alle, profil.Verbaende);
+
+        // Erst einen anderen übernehmen, dann neu wählen: Beim Abschließen gilt die letzte Wahl.
+        profil.GewaehlterVerband = Verband.Finden("battv");
+        await einrichtung.UebernehmenCommand.ExecuteAsync(null);
+        Assert.Equal(Schrittzustand.Erledigt, profil.Zustand);
+        profil.GewaehlterVerband = neu;
+        Assert.Equal(Schrittzustand.Offen, profil.Zustand);
+        Assert.Contains(profil.Details, z => z.Text.StartsWith("Wird gelöscht", StringComparison.Ordinal));
+        await einrichtung.AbschliessenCommand.ExecuteAsync(null);
     }
 }

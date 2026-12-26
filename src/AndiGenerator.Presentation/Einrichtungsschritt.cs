@@ -10,7 +10,7 @@ using CommunityToolkit.Mvvm.Input;
 namespace AndiGenerator.Presentation;
 
 /// <summary>
-/// Ein Punkt der Einrichtungsseite: entweder eine Entscheidung (gespeicherte Einstellungen, Rundenplanung) mit
+/// Ein Punkt der Einrichtungsseite: entweder eine Entscheidung (Verbandsprofil, gespeicherte Einstellungen, Rundenplanung) mit
 /// wählbaren Optionen oder ein Punkt des Erststart-Assistenten mit eingebetteter Seite der Spielplandaten.
 /// </summary>
 public sealed class Einrichtungsschritt : ObservableObject
@@ -19,6 +19,7 @@ public sealed class Einrichtungsschritt : ObservableObject
     private bool istAktiv;
     private int auswahl;
     private DatenDialogViewModel? seite;
+    private Verband? verband;
 
     /// <summary>Initialisiert eine Entscheidung.</summary>
     /// <param name="nummer">Laufende Nummer ab 1.</param>
@@ -50,6 +51,9 @@ public sealed class Einrichtungsschritt : ObservableObject
     /// <summary>Tritt ein, wenn der Schritt in der Liste angeklickt wird.</summary>
     public event EventHandler? Gewaehlt;
 
+    /// <summary>Tritt ein, wenn beim Punkt „Verbandsprofil“ ein anderer Verband gewählt wird.</summary>
+    public event EventHandler? VerbandGeaendert;
+
     /// <summary>Holt die laufende Nummer.</summary>
     public int Nummer { get; }
 
@@ -57,19 +61,50 @@ public sealed class Einrichtungsschritt : ObservableObject
     public string Titel { get; }
 
     /// <summary>Holt die Erklärung bzw. Frage.</summary>
-    public string Text { get; }
+    public string Text { get; private set; }
+
+    /// <summary>Holt die Verbände der Auswahlliste (nur beim Punkt „Verbandsprofil“, sonst leer).</summary>
+    public IReadOnlyList<Verband> Verbaende { get; init; } = [];
+
+    /// <summary>Holt einen Wert, der angibt, ob der Schritt eine Auswahlliste der Verbände hat.</summary>
+    public bool HatVerbaende => Verbaende.Count > 0;
+
+    /// <summary>Holt oder setzt den gewählten Verband (nur beim Punkt „Verbandsprofil“).</summary>
+    public Verband? GewaehlterVerband
+    {
+        get => verband;
+        set
+        {
+            if (value is not null && SetProperty(ref verband, value))
+            {
+                VerbandGeaendert?.Invoke(this, EventArgs.Empty);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Holt einen Wert, der angibt, ob der Schritt freiwillig ist (Peter, 26.12.2026): Er steht zum Nachsehen in der Liste, zählt aber
+    /// nicht zum Fortschritt, und es geht nicht von selbst zu ihm weiter.
+    /// </summary>
+    public bool IstFreiwillig { get; init; }
 
     /// <summary>Holt die Aufzählung unter dem Text.</summary>
-    public IReadOnlyList<Detailzeile> Details { get; }
+    public IReadOnlyList<Detailzeile> Details { get; private set; }
 
     /// <summary>Holt einen Wert, der angibt, ob es eine Aufzählung gibt.</summary>
     public bool HatDetails => Details.Count > 0;
 
     /// <summary>Holt die Wahlmöglichkeiten einer Entscheidung (leer bei Datenpunkten).</summary>
-    public IReadOnlyList<Einrichtungsoption> Optionen { get; }
+    public IReadOnlyList<Einrichtungsoption> Optionen { get; private set; }
+
+    /// <summary>Holt einen Wert, der angibt, ob es Karten zur Auswahl gibt.</summary>
+    public bool HatOptionen => Optionen.Count > 0;
 
     /// <summary>Holt einen Wert, der angibt, ob der Schritt eine Entscheidung ist.</summary>
-    public bool IstEntscheidung => Optionen.Count > 0;
+    public bool IstEntscheidung => HatOptionen || HatVerbaende;
+
+    /// <summary>Holt einen Wert, der angibt, ob sich der Schritt überspringen lässt (nicht das Verbandsprofil: Eines gilt immer).</summary>
+    public bool IstUeberspringbar => !HatVerbaende && !FehltPflicht;
 
     /// <summary>
     /// Holt oder setzt, ob ein Punkt nach dem Übernehmen vollständig erledigt ist (z. B. erst, wenn beide Dateien geladen
@@ -150,6 +185,7 @@ public sealed class Einrichtungsschritt : ObservableObject
         (Schrittzustand.Erledigt, _) => "erledigt",
         (Schrittzustand.Uebersprungen, _) => "übersprungen",
         (_, true) => "jetzt dran",
+        _ when IstFreiwillig => "freiwillig",
         _ => "offen",
     };
 
@@ -176,6 +212,27 @@ public sealed class Einrichtungsschritt : ObservableObject
     {
         Auswahl = index;
         IstGewaehlt = true;
+    }
+
+    /// <summary>Ersetzt Erklärung, Aufzählung und Wahlmöglichkeiten (Punkt „Verbandsprofil“ nach der Wahl eines anderen Verbands).</summary>
+    /// <param name="text">Die Erklärung.</param>
+    /// <param name="details">Die Aufzählung.</param>
+    /// <param name="optionen">Die Wahlmöglichkeiten; die erste ist vorgewählt, wenn es andere als bisher sind.</param>
+    internal void Neufassen(string text, IReadOnlyList<string> details, IReadOnlyList<Einrichtungsoption> optionen)
+    {
+        Text = text;
+        Details = Detailzeile.Aus(details);
+        OnPropertyChanged(nameof(Text));
+        OnPropertyChanged(nameof(Details));
+        OnPropertyChanged(nameof(HatDetails));
+        if (!optionen.SequenceEqual(Optionen))
+        {
+            Optionen = optionen;
+            OnPropertyChanged(nameof(Optionen));
+            OnPropertyChanged(nameof(HatOptionen));
+            auswahl = 0;
+            OnPropertyChanged(nameof(Auswahl));
+        }
     }
 
     private void Anzeigeaendern()

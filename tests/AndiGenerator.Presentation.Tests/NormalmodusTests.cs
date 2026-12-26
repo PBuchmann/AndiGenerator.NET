@@ -108,7 +108,7 @@ public sealed class NormalmodusTests : IDisposable
         Assert.True(hf.ZeigtEinrichtung);
         Assert.True(n.EinrichtungAnzeigen);
         Assert.False(hf.ZeigtNormalAnsicht);
-        Assert.Contains(hf.Einrichtung!.Schritte, s => s.Titel == "Kriterien" && s.Zustand == Schrittzustand.Offen);
+        Assert.Contains(hf.Einrichtung!.Schritte, s => s.Titel == "Verbandsprofil" && s.Zustand == Schrittzustand.Offen);
         Assert.False(n.Laeuft);
         await hf.Einrichtung.AbschliessenCommand.ExecuteAsync(null);
         Assert.False(hf.ZeigtEinrichtung);

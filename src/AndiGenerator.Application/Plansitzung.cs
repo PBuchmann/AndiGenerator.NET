@@ -38,6 +38,7 @@ public sealed class Plansitzung
     private (DateTime Geaendert, DatenKnoten Knoten)? import;
     private string? sitzungsKriterienstufen;
     private IReadOnlyList<MannschaftsKostenart> sitzungOhne = [];
+    private (int Tage, bool Wochenende, int Pause)? sitzungsabstaende;
 
     private Plansitzung(string pfad, DatenKnoten stand, bool istClickTt, bool ersterStart, string basisordner, string? uebernahmeAus, bool nurImSpeicher = false)
     {
@@ -95,6 +96,9 @@ public sealed class Plansitzung
 
     /// <summary>Staffelordner des Originals, aus dem Optionen und gemerkte Pläne beim ersten Öffnen kopiert wurden; sonst <c>null</c>.</summary>
     public string? UebernommenAus { get; }
+
+    /// <summary>Holt die mit der Staffel gespeicherte Einteilung der Kriterien (leer ohne eigene), auch wenn in dieser Sitzung eine andere gilt.</summary>
+    public string GespeicherteKriterienstufen => stand.Lesen(StaffelAbbildung.KriterienAttribut);
 
     /// <summary>Aktuelle Berechnungsoptionen (bei „(HR)“ bzw. „(FR)“ im Klassennamen immer mit der passenden Halbrunde).</summary>
     public Berechnungsoptionen Optionen { get; private set; }
@@ -364,9 +368,28 @@ public sealed class Plansitzung
             return;
         }
 
-        // Was nur der Verband weglässt, wird nicht gespeichert: Nach einem Wechsel des Verbands zählte es sonst weiter nicht.
-        Berechnungsoptionen datei = Optionen with { JeKostenart = [.. Optionen.JeKostenart.Select((g, i) => g == Gewichtung.NichtBeruecksichtigen && sitzungOhne.Contains((MannschaftsKostenart)i) ? Gewichtung.Normal : g)] };
-        OptionenDatei.Speichern(Path.Combine(Staffelordner, OptionenDatei.Dateiname), datei);
+        OptionenDatei.Speichern(Path.Combine(Staffelordner, OptionenDatei.Dateiname), OhneProfil(Optionen));
+    }
+
+    /// <summary>
+    /// Entfernt aus den gespeicherten Optionen die Abstände (Peter, 26.12.2026: beim Wechsel des Verbandsprofils), damit beim nächsten
+    /// Öffnen die des Profils gelten. Die übrigen gespeicherten Einstellungen bleiben.
+    /// </summary>
+    public void GespeicherteAbstaendeEntfernen()
+    {
+        string datei = Path.Combine(Staffelordner, OptionenDatei.Dateiname);
+        if (NurImSpeicher || !File.Exists(datei))
+        {
+            return;
+        }
+
+        Berechnungsoptionen gespeichert = OptionenDatei.Laden(datei);
+        Berechnungsoptionen neu = MitStandardabstaenden(gespeichert);
+        if ((gespeichert.Mindestabstand, gespeichert.WochenendeDazwischen, gespeichert.MindestpauseHeimAuswaerts)
+            != (neu.Mindestabstand, neu.WochenendeDazwischen, neu.MindestpauseHeimAuswaerts))
+        {
+            OptionenDatei.Speichern(datei, neu);
+        }
     }
 
     /// <summary>
@@ -400,8 +423,11 @@ public sealed class Plansitzung
     /// <param name="mindestabstand">Mindestabstand in Tagen.</param>
     /// <param name="wochenendeDazwischen">Höchstens ein Spiel je Kalenderwoche.</param>
     /// <param name="mindestpause">Mindestpause zwischen Heim- und Auswärtsspiel in Stunden (0 = aus).</param>
-    public void AbstaendeFuerDieseSitzung(int mindestabstand, bool wochenendeDazwischen, int mindestpause) =>
+    public void AbstaendeFuerDieseSitzung(int mindestabstand, bool wochenendeDazwischen, int mindestpause)
+    {
+        sitzungsabstaende = (mindestabstand, wochenendeDazwischen, mindestpause);
         Optionen = Optionen with { Mindestabstand = mindestabstand, WochenendeDazwischen = wochenendeDazwischen, MindestpauseHeimAuswaerts = mindestpause };
+    }
 
     /// <summary>
     /// Vorschlag zur Rundenplanung wie im Original beim Öffnen (ohne die fest einkodierte Corona-Abfrage 2020). Neu: Bei
@@ -531,9 +557,9 @@ public sealed class Plansitzung
     public IReadOnlyList<Terminplanzeile> Terminplan(IReadOnlyList<Spiel> spiele) =>
         Terminplanauswertung.Zeilen(Staffel with { BestehenderSpielplan = spiele }, Optionen);
 
-    /// <summary>Abweichungen der aktuellen Optionen vom Standard (Rückfrage beim Öffnen wie im Original).</summary>
+    /// <summary>Abweichungen der aktuellen Optionen vom Standard (Rückfrage beim Öffnen wie im Original), ohne das, was nur das Verbandsprofil vorgibt.</summary>
     /// <returns>Die Meldungen; leer, wenn alles Standard ist.</returns>
-    public IReadOnlyList<string> AbweichungenVomStandard() => Optionsabweichungen.Meldungen(Optionen, Staffel);
+    public IReadOnlyList<string> AbweichungenVomStandard() => Optionsabweichungen.Meldungen(OhneProfil(Optionen), Staffel);
 
     /// <summary>Hinweise für den ersten Start (nur sinnvoll, wenn <see cref="ErsterStart"/> gesetzt ist).</summary>
     /// <returns>Die Hinweise.</returns>
@@ -664,6 +690,13 @@ public sealed class Plansitzung
     private static bool Gleich(Berechnungsoptionen a, Berechnungsoptionen b) =>
         OptionenDatei.ErzeugenBytes(a).AsSpan().SequenceEqual(OptionenDatei.ErzeugenBytes(b));
 
+    private static Berechnungsoptionen MitStandardabstaenden(Berechnungsoptionen optionen) => optionen with
+    {
+        Mindestabstand = Berechnungsoptionen.Standard.Mindestabstand,
+        WochenendeDazwischen = Berechnungsoptionen.Standard.WochenendeDazwischen,
+        MindestpauseHeimAuswaerts = Berechnungsoptionen.Standard.MindestpauseHeimAuswaerts,
+    };
+
     private static void Hinzufuegen(List<string> meldungen, double kosten, string text)
     {
         int anzahl = (int)Math.Round(kosten / KostenJeHartemFehler);
@@ -724,6 +757,16 @@ public sealed class Plansitzung
     {
         Staffel staffel = StaffelAbbildung.AusPlanDaten(daten);
         return NurImSpeicher ? staffel with { BestehenderSpielplan = [] } : staffel;
+    }
+
+    /// <summary>
+    /// Die Optionen ohne das, was nur das Verbandsprofil vorgibt (weggelassene Kostenarten, Abstände): So stehen sie in der Datei,
+    /// sonst gälten sie nach einem Wechsel des Profils weiter.
+    /// </summary>
+    private Berechnungsoptionen OhneProfil(Berechnungsoptionen optionen)
+    {
+        Berechnungsoptionen ohne = optionen with { JeKostenart = [.. optionen.JeKostenart.Select((g, i) => g == Gewichtung.NichtBeruecksichtigen && sitzungOhne.Contains((MannschaftsKostenart)i) ? Gewichtung.Normal : g)] };
+        return sitzungsabstaende == (optionen.Mindestabstand, optionen.WochenendeDazwischen, optionen.MindestpauseHeimAuswaerts) ? MitStandardabstaenden(ohne) : ohne;
     }
 
     private Berechnungsoptionen MitHalbrunde(Berechnungsoptionen optionen) =>

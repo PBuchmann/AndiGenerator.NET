@@ -82,6 +82,8 @@ Umgesetzt am 20./21.12.2026 als Einstellungen der Staffel (Bereich „Abstände�
 
 Umgesetzt am 20.12.2026 (`Verbandsprofil.Mindestspielzeiten`, Einrichtungspunkt „Mindestspiele“). Bei uns als Pflichtspielzeiten (`Pflichtspielzeit`: von, bis, Anzahl): je Block ein Zeitraum vom ersten bis zum letzten Tag der beiden Monate, auf die Runden der Staffel begrenzt, mit der Mindestzahl des Verbands. Die Einrichtung zeigt sie zum Bestätigen; vorhandene Pflichtspielzeiten aus click-TT bleiben.
 
+Seit dem 26.12.2026 (Peter) gibt es dafür keinen eigenen Punkt mehr: Das Verbandsprofil ist bei jedem Öffnen der erste Punkt der Einrichtung, mit Auswahlliste, und trägt die Mindestspiele selbst ein (`Datenbearbeitung.MindestspieleAnwenden`). Das Attribut `mindestspiele` am Knoten `plan` hält Verband und Zeiträume fest. So entfernt ein Wechsel genau diese, auch geänderte oder unvollständige; ältere Dateien ohne Vermerk werden am vollständigen Satz eines Verbands erkannt. Abstände des Profils stehen nicht mehr in den gespeicherten Optionen (`Plansitzung.OhneProfil`).
+
 ## Planung: Was ein Verbandsprofil festlegen muss
 
 Stand 19.12.2026, noch nicht umgesetzt. Ein Verbandsprofil ist eine Voreinstellung; die Staffel kann sie wie bisher überstimmen (Expertenmodus). Es besteht aus drei Teilen:

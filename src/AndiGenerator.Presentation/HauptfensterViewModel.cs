@@ -62,9 +62,6 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
     private IReadOnlyList<PlanQuelle> planquellen = [PlanQuelle.Laufend];
     private PlanQuelle? gewaehlterPlan;
     private string csvHinweis = KeinExportplan;
-    private bool normalTrotzVereinswuenschen;
-    private bool abstaendeVomVerband;
-    private Einrichtungsschritt? verfahrensschritt;
     private bool automodus;
     private OptionenAnsichtViewModel? optionenAnsicht;
     private TerminwunschAnsichtViewModel? terminwunschAnsicht;
@@ -1122,10 +1119,6 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
     private static string Sitzungstext(Stufeneinteilung einteilung) =>
         einteilung.Text() == Stufeneinteilung.Standard.Vervollstaendigt().Text() ? string.Empty : einteilung.Text();
 
-    /// <summary>Die Mindestspiele als Zeilen der Einrichtung.</summary>
-    private static List<string> Mindestspielzeilen(IReadOnlyList<Pflichtspielzeit> zeiten) =>
-        [.. zeiten.Select(z => string.Create(Deutsch, $"{z.Bezeichnung}: mindestens {z.Anzahl} {(z.Anzahl == 1 ? "Spiel" : "Spiele")}"))];
-
     /// <summary>Die Einteilung als Aufzählung für die Einrichtung: je Stufe eine Überschrift, darunter die Kriterien mit Nummer.</summary>
     private static List<string> Einteilungszeilen(Stufeneinteilung einteilung, Berechnungsoptionen optionen)
     {
@@ -1560,23 +1553,13 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
         // Mit ausgewählte Exporte aus click-TT gleich übernehmen; was nicht passt, bleibt in der Einrichtung offen.
         bool zusatz = mannschaftsmeldung is not null || terminwuensche is not null;
         List<string> hinweise = zusatz ? await ZusatzdateienUebernehmenAsync(neu, mannschaftsmeldung, terminwuensche) : [];
-        Einrichtung = EinrichtungErstellen(neu);
-        if (Einrichtung is null)
-        {
-            ArbeitsbereichEinrichten();
-        }
-
+        EinrichtungViewModel seite = EinrichtungErstellen(neu);
+        Einrichtung = seite;
         if (hinweise.Count > 0)
         {
-            string text = string.Join(Environment.NewLine, hinweise) + " Bitte die passende Datei unter „Daten aus click-TT ergänzen“ laden.";
-            if (Einrichtung is not null)
-            {
-                Einrichtung.Meldung = text;
-            }
-            else
-            {
-                await oberflaeche.MeldenAsync("Daten aus click-TT", text);
-            }
+            // Passte eine Datei nicht, steht gleich der Punkt da, an dem sie sich neu laden lässt (der zweite, nach dem Verbandsprofil).
+            seite.Aktiv = seite.Schritte[1];
+            seite.Meldung = string.Join(Environment.NewLine, hinweise) + " Bitte die passende Datei unter „Daten aus click-TT ergänzen“ laden.";
         }
         else if (zusatz)
         {
@@ -1588,25 +1571,27 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
     }
 
     /// <summary>
-    /// Rückfragen des Originals nach dem Öffnen (<c>OpenFile</c>) als Einrichtungsseite statt einzelner Fenster: gespeicherte
-    /// Benutzereinstellungen weiterverwenden, Rundenvorschlag (Halbrunde bzw. nur Rückrunde) und beim ersten Öffnen die
-    /// Punkte des Erststart-Assistenten.
+    /// Die Einrichtungsseite nach dem Öffnen, im normalen und im Expertenmodus mit denselben Punkten (Peter, 26.12.2026): das
+    /// Verbandsprofil und die Rückfragen des Originals (<c>OpenFile</c>) statt einzelner Fenster – gespeicherte Benutzereinstellungen
+    /// weiterverwenden, Rundenvorschlag (Halbrunde bzw. nur Rückrunde) –, dazu freiwillig die Punkte des Erststart-Assistenten.
     /// </summary>
     /// <param name="neu">Die gerade geöffnete Staffel.</param>
-    /// <returns>Die Seite oder <c>null</c>, wenn es nichts zu klären gibt.</returns>
-    private EinrichtungViewModel? EinrichtungErstellen(Plansitzung neu)
+    /// <returns>Die Seite; es gibt sie bei jedem Öffnen (Verbandsprofil).</returns>
+    private EinrichtungViewModel EinrichtungErstellen(Plansitzung neu)
     {
-        normalTrotzVereinswuenschen = false;
-        verfahrensschritt = null;
         var schritte = new List<Einrichtungsschritt>();
 
-        // Als erster Punkt weitere Exporte aus click-TT (nicht im Original); schon übernommen: als erledigt markiert.
+        // Zuerst immer das Verbandsprofil (Peter, 26.12.2026): bei jedem Öffnen wählbar, mit Abständen, Mindestspielen und Kriterien.
+        Einrichtungsschritt profilschritt = ProfilschrittErstellen(neu, 1);
+        schritte.Add(profilschritt);
+
+        // Danach weitere Exporte aus click-TT (nicht im Original); schon übernommen: als erledigt markiert.
         // Erledigt erst, wenn Mannschaftsmeldung und Terminwünsche übernommen sind – auch über mehrere Sitzungen.
         static bool BeideGeladen(Datenbearbeitung d) => d.MannschaftsmeldungVermerk.Length > 0 && d.TerminwunschVermerk.Length > 0;
 
         // Für Kompaktspieltage ist der Bericht „Terminwünsche“ Pflicht: ohne Hallenadressen keine Karte und keine Entfernungen.
         bool kompakt = neu.IstClickTtDatei && Kompaktplanung.InFrage(neu.Staffel, neu.Optionen.Rundenplanung, false);
-        var zusatzschritt = new Einrichtungsschritt(1, "Daten aus click-TT ergänzen", ZusatzdatenSeiteViewModel.Einrichtungstext, [], [])
+        var zusatzschritt = new Einrichtungsschritt(schritte.Count + 1, "Daten aus click-TT ergänzen", ZusatzdatenSeiteViewModel.Einrichtungstext, [], [])
         {
             IstVollstaendig = () => BeideGeladen(neu.DatenBearbeiten()),
             IstPflichtErfuellt = kompakt ? () => neu.DatenBearbeiten().TerminwunschVermerk.Length > 0 : null,
@@ -1619,10 +1604,9 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
 
         schritte.Add(zusatzschritt);
 
-        // Im normalen Modus nur, was die Planung dort braucht (Peter, 19.12.2026): Daten aus click-TT, Runde und Kompaktspieltage;
-        // gespeicherte Einstellungen, Kriterienreihenfolge und Erststart-Hinweise gehören zum Expertenmodus.
-        bool experte = IstExperte;
-        IReadOnlyList<string> abweichungen = experte ? neu.AbweichungenVomStandard() : [];
+        // Die Punkte sind in beiden Modi gleich (Peter, 26.12.2026). Nur gespeicherte Einstellungen gibt es allein im Expertenmodus:
+        // Der normale Modus liest sie nicht.
+        IReadOnlyList<string> abweichungen = IstExperte ? neu.AbweichungenVomStandard() : [];
         if (abweichungen.Count > 0)
         {
             schritte.Add(new Einrichtungsschritt(
@@ -1634,14 +1618,6 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
                     new Einrichtungsoption("Diese Einstellungen verwenden", "wie bei der letzten Verwendung"),
                     new Einrichtungsoption("Standardeinstellungen verwenden", "nur für diese Sitzung; die gespeicherten bleiben erhalten"),
                 ]));
-        }
-
-        Einrichtungsschritt stufenschritt = KriterienschrittErstellen(neu, schritte.Count + 1, experte);
-        schritte.Add(stufenschritt);
-        Einrichtungsschritt? mindestschritt = MindestspielschrittErstellen(neu, schritte.Count + 1);
-        if (mindestschritt is not null)
-        {
-            schritte.Add(mindestschritt);
         }
 
         Rundenvorschlag vorschlag = neu.RundeVorschlagen(DateOnly.FromDateTime(DateTime.Today));
@@ -1658,24 +1634,39 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
             schritte.Add(kompaktschritt);
         }
 
-        if (experte && neu.ErsterStart)
+        // Zum Nachsehen, freiwillig: die Angaben der Vereine (im Original der Erststart-Assistent, dort nur beim ersten Öffnen).
+        int bisher = schritte.Count;
+        schritte.AddRange(neu.Erststarthinweise().Select((h, i) => new Einrichtungsschritt(bisher + i + 1, h) { IstFreiwillig = true }));
+
+        return new EinrichtungViewModel(
+            neu.Staffel.Name + " einrichten",
+            schritte,
+            schritt => EinrichtungsschrittUebernehmenAsync(neu, schritt, profilschritt, kompaktschritt, rundenschritt, vorschlag),
+            schritt => ReferenceEquals(schritt, zusatzschritt) ? ZusatzseiteErzeugen(neu) : SeiteErzeugen(neu, schritt),
+            EinrichtungAbschliessen,
+            SchliessenAsync);
+    }
+
+    /// <summary>Übernimmt einen Punkt der Einrichtung: Verbandsprofil, Kompaktspieltage, Rundenplanung (mit Vorschlag) oder einen anderen Punkt.</summary>
+    private Task<bool> EinrichtungsschrittUebernehmenAsync(
+        Plansitzung s,
+        Einrichtungsschritt schritt,
+        Einrichtungsschritt profilschritt,
+        Einrichtungsschritt? kompaktschritt,
+        Einrichtungsschritt? rundenschritt,
+        Rundenvorschlag vorschlag)
+    {
+        if (ReferenceEquals(schritt, profilschritt))
         {
-            int bisher = schritte.Count;
-            schritte.AddRange(neu.Erststarthinweise().Select((h, i) => new Einrichtungsschritt(bisher + i + 1, h)));
+            return ProfilschrittUebernehmenAsync(s, schritt);
         }
 
-        // Im normalen Modus immer (Peter, 19.12.2026): Die Grundeinstellungen stehen stets zur Verfügung, erledigte Punkte mit Haken.
-        return experte && schritte.TrueForAll(s => s.Zustand == Schrittzustand.Erledigt)
-            ? null
-            : new EinrichtungViewModel(
-                neu.Staffel.Name + " einrichten",
-                schritte,
-                schritt => ReferenceEquals(schritt, kompaktschritt)
-                    ? KompaktschrittUebernehmenAsync(neu, schritt)
-                    : EinrichtungsschrittUebernehmenAsync(neu, schritt, stufenschritt, mindestschritt, rundenschritt, vorschlag),
-                schritt => ReferenceEquals(schritt, zusatzschritt) ? ZusatzseiteErzeugen(neu) : SeiteErzeugen(neu, schritt),
-                EinrichtungAbschliessen,
-                SchliessenAsync);
+        if (ReferenceEquals(schritt, kompaktschritt))
+        {
+            return KompaktschrittUebernehmenAsync(s, schritt);
+        }
+
+        return SchrittUebernehmenAsync(s, schritt, ReferenceEquals(schritt, rundenschritt) ? vorschlag : Rundenvorschlag.Keiner);
     }
 
     private DatenDialogViewModel ZusatzseiteErzeugen(Plansitzung s)
@@ -1702,239 +1693,6 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
         };
         return new DatenDialogViewModel(bearbeitung, [seite]);
     }
-
-    /// <summary>Übernimmt einen Punkt der Einrichtung: Kriterien, Mindestspiele, Rundenplanung (mit Vorschlag) oder einen anderen Punkt.</summary>
-    private Task<bool> EinrichtungsschrittUebernehmenAsync(
-        Plansitzung s,
-        Einrichtungsschritt schritt,
-        Einrichtungsschritt? stufenschritt,
-        Einrichtungsschritt? mindestschritt,
-        Einrichtungsschritt? rundenschritt,
-        Rundenvorschlag vorschlag)
-    {
-        if (ReferenceEquals(schritt, stufenschritt))
-        {
-            return Task.FromResult(KriterienschrittUebernehmen(s, schritt));
-        }
-
-        if (ReferenceEquals(schritt, mindestschritt))
-        {
-            return MindestspieleUebernehmenAsync(s, schritt);
-        }
-
-        return SchrittUebernehmenAsync(s, schritt, ReferenceEquals(schritt, rundenschritt) ? vorschlag : Rundenvorschlag.Keiner);
-    }
-
-    /// <summary>Einrichtung: gespeicherte Kriterienreihenfolge verwenden oder für diese Sitzung die Standardreihenfolge.</summary>
-    private bool KriterienschrittUebernehmen(Plansitzung s, Einrichtungsschritt schritt)
-    {
-        if (!ReferenceEquals(s, sitzung))
-        {
-            return false;
-        }
-
-        if (ReferenceEquals(schritt, verfahrensschritt))
-        {
-            normalTrotzVereinswuenschen = schritt.Auswahl == 1;
-            s.KostenartenWeglassenFuerDieseSitzung(OhneKostenarten(s.Staffel));
-            s.KriterienstufenFuerDieseSitzung(Sitzungstext(VerbandsEinteilung(s.Staffel)));
-            if (abstaendeVomVerband)
-            {
-                (int tage, bool wochenende, int pause) = Verbandsprofil.Abstaende(WirksamerVerband(s.Staffel));
-                s.AbstaendeFuerDieseSitzung(tage, wochenende, pause);
-                optionenAnsicht?.Laden();
-            }
-
-            AlleAnsichtenAktualisieren();
-            return true;
-        }
-
-        // Zwei Optionen nur bei einer gespeicherten eigenen Einteilung: die zweite ist die des Verbands, nur für diese Sitzung.
-        if (schritt.Optionen.Count > 1 && schritt.Auswahl == 1)
-        {
-            s.KriterienstufenFuerDieseSitzung(Sitzungstext(VerbandsEinteilung(s.Staffel)));
-            AlleAnsichtenAktualisieren();
-        }
-
-        return true;
-    }
-
-    /// <summary>
-    /// Der Punkt „Kriterien“ der Einrichtung (Peter, 20.12.2026): die Einteilung in A, B und C nach dem Verband zum Sichten und
-    /// Bestätigen. Ohne gespeicherte eigene Einteilung gilt die des Verbands gleich für diese Sitzung (sie ist der Vorschlag);
-    /// mit einer gespeicherten, die abweicht, stehen beide zur Wahl. Im normalen Modus ist der Punkt immer offen, im
-    /// Expertenmodus nur, wenn die Einteilung vom Standard oder vom Verband abweicht.
-    /// </summary>
-    private Einrichtungsschritt KriterienschrittErstellen(Plansitzung neu, int nummer, bool experte)
-    {
-        Verband verband = GewaehlterVerband;
-        Stufeneinteilung profil = VerbandsEinteilung(neu.Staffel);
-        string verbandText = "Einteilung des Verbands " + verband.Name;
-
-        // Die Abstände des Verbands gelten für diese Sitzung, solange die Staffel die Standardabstände hat (Peter, 20.12.2026).
-        (int tage, bool wochenende, int pause) = Verbandsprofil.Abstaende(WirksamerVerband(neu.Staffel));
-        bool standardabstaende = neu.Optionen.Mindestabstand == Berechnungsoptionen.StandardMindestabstand && !neu.Optionen.WochenendeDazwischen
-            && neu.Optionen.MindestpauseHeimAuswaerts == 0;
-        if (standardabstaende && (tage != Berechnungsoptionen.StandardMindestabstand || wochenende || pause > 0))
-        {
-            neu.AbstaendeFuerDieseSitzung(tage, wochenende, pause);
-        }
-
-        abstaendeVomVerband = standardabstaende;
-
-        neu.KostenartenWeglassenFuerDieseSitzung(OhneKostenarten(neu.Staffel));
-        string abstandszeile = neu.Optionen.WochenendeDazwischen
-            ? "  Höchstens ein Spiel je Woche (Montag bis Sonntag)"
-            : string.Create(Deutsch, $"  Mindestens {neu.Optionen.Mindestabstand} Tage zwischen zwei Spielen");
-        string pausenzeile = neu.Optionen.MindestpauseHeimAuswaerts > 0
-            ? string.Create(Deutsch, $"  Mindestens {neu.Optionen.MindestpauseHeimAuswaerts} Stunden zwischen Heim- und Auswärtsspiel (sonst ungültiger Termin)")
-            : "  Keine Mindestpause zwischen Heim- und Auswärtsspiel";
-        if (experte
-            && !string.IsNullOrWhiteSpace(neu.Staffel.Kriterienstufen)
-            && Stufeneinteilung.Lesen(neu.Staffel.Kriterienstufen) is Stufeneinteilung gespeichert
-            && gespeichert.Vervollstaendigt().Text() != profil.Text())
-        {
-            return new Einrichtungsschritt(
-                nummer,
-                "Kriterien",
-                "Zu dieser Staffel ist eine eigene Einteilung der Kriterien gespeichert; nach ihr richtet sich der Automodus. Sie weicht von der des Verbands " + verband.Name + " ab:",
-                Einteilungszeilen(gespeichert, neu.Optionen),
-                [
-                    new Einrichtungsoption("Diese Einteilung verwenden", "wie bei der letzten Verwendung"),
-                    new Einrichtungsoption(verbandText + " verwenden", "nur für diese Sitzung; die gespeicherte bleibt erhalten"),
-                ]);
-        }
-
-        bool abweichend = profil.Text() != Stufeneinteilung.FuerStaffel(neu.Staffel).Text();
-        if (abweichend)
-        {
-            neu.KriterienstufenFuerDieseSitzung(Sitzungstext(profil));
-        }
-
-        if (Verbandsprofil.NachVereinswuenschen(neu.Staffel))
-        {
-            verfahrensschritt = new Einrichtungsschritt(
-                nummer,
-                "Kriterien",
-                "In dieser Staffel gibt es die Wünsche „zusammen mit“ und „im Wechsel mit“. Dafür gibt es ein eigenes Verfahren für die ganze Staffel: Beide Wünsche sind Pflicht, Koppeln und parallele Spiele zählen nicht. A muss eingehalten werden; B und C zählen zusammen, jeder Verstoß nach seinem Gewicht. Abstände und Mindestspiele sind die des HTTV, auch wenn ein anderer Verband gewählt ist.",
-                [.. Einteilungszeilen(profil, neu.Optionen), string.Empty, "Wünsche der Mannschaften", .. Vereinswunschpruefung.Zeilen(neu.Staffel, neu.Optionen).Select(z => "  " + z), string.Empty, "Abstände (änderbar in den Einstellungen)", abstandszeile, pausenzeile],
-                [
-                    new Einrichtungsoption("Zusammen/im Wechsel planen", "für die ganze Staffel"),
-                    new Einrichtungsoption("Normal planen", verbandText + ", nur für diese Sitzung"),
-                ]);
-            verfahrensschritt.Vorwaehlen(0);
-            return verfahrensschritt;
-        }
-
-        var schritt = new Einrichtungsschritt(
-            nummer,
-            "Kriterien",
-            "So teilt das Programm die Kriterien für den Verband " + verband.Name + " ein: A muss eingehalten werden, B sind die Wünsche der Vereine, C der Feinschliff. Ändern lässt sich der Verband in den Einstellungen.",
-            [.. Einteilungszeilen(profil, neu.Optionen), string.Empty, "Abstände (änderbar in den Einstellungen)", abstandszeile, pausenzeile],
-            [new Einrichtungsoption("Diese Einteilung verwenden", verbandText)]);
-        if (experte && !abweichend && profil.Text() == Stufeneinteilung.Standard.Vervollstaendigt().Text())
-        {
-            schritt.Zustand = Schrittzustand.Erledigt;
-        }
-
-        return schritt;
-    }
-
-    /// <summary>
-    /// Der Punkt „Mindestspiele“ der Einrichtung (Peter, 20.12.2026): die Mindestzahl an Spielen je Monat bzw. Zweimonatsblock
-    /// des Verbands als Pflichtspielzeiten; vorgewählt, damit sie auch beim Abschließen gelten. Schon eingetragen: erledigt.
-    /// Ohne Mindestspiele im Verband oder ohne Saisondaten gibt es den Punkt nicht.
-    /// </summary>
-    private Einrichtungsschritt? MindestspielschrittErstellen(Plansitzung neu, int nummer)
-    {
-        if (neu.Staffel.Beginn is not DateOnly beginn || neu.Staffel.Ende is not DateOnly ende)
-        {
-            return null;
-        }
-
-        Verband verband = WirksamerVerband(neu.Staffel);
-        IReadOnlyList<Pflichtspielzeit> zeiten = Verbandsprofil.Mindestspielzeiten(verband, beginn, ende);
-        IReadOnlyList<Pflichtspielzeit> vorhanden = neu.DatenBearbeiten().Pflichtspielzeiten();
-        int andere = vorhanden.Count - Verbandsprofil.OhneAndereVerbaende(vorhanden, verband, beginn, ende).Count;
-        if (andere > 0)
-        {
-            var ersetzen = new Einrichtungsschritt(
-                nummer,
-                "Mindestspiele",
-                "In den gespeicherten Daten stehen noch die Mindestspiele eines anderen Verbands. Sie gelten zusätzlich und machen den Plan schlechter. Für den Verband " + verband.Name + " gelten:",
-                zeiten.Count == 0 ? ["keine Mindestspiele"] : Mindestspielzeilen(zeiten),
-                [
-                    new Einrichtungsoption("Ersetzen", string.Create(Deutsch, $"{andere} Zeiträume des anderen Verbands entfernen")),
-                    new Einrichtungsoption("Nichts ändern", "alle eingetragenen Pflichtspielzeiten behalten"),
-                ]);
-            ersetzen.Vorwaehlen(0);
-            return ersetzen;
-        }
-
-        if (zeiten.Count == 0)
-        {
-            return null;
-        }
-
-        var schritt = new Einrichtungsschritt(
-            nummer,
-            "Mindestspiele",
-            "Der Verband " + verband.Name + " verlangt je Mannschaft eine Mindestzahl an Spielen je Zeitraum. Das Programm trägt sie als Pflichtspielzeiten ein (Kriterium Pflichtspieltage); vorhandene Pflichtspielzeiten bleiben:",
-            Mindestspielzeilen(zeiten),
-            [
-                new Einrichtungsoption("Mindestspiele eintragen", "als Pflichtspielzeiten"),
-                new Einrichtungsoption("Nicht eintragen", "nur die Pflichtspielzeiten aus click-TT"),
-            ]);
-        if (zeiten.All(z => vorhanden.Any(v => v.Von == z.Von && v.Bis == z.Bis)))
-        {
-            schritt.Zustand = Schrittzustand.Erledigt;
-        }
-        else
-        {
-            schritt.Vorwaehlen(0);
-        }
-
-        return schritt;
-    }
-
-    /// <summary>Einrichtung: die Mindestspiele des Verbands als Pflichtspielzeiten eintragen (gleiche Zeiträume nicht doppelt).</summary>
-    private async Task<bool> MindestspieleUebernehmenAsync(Plansitzung s, Einrichtungsschritt schritt)
-    {
-        if (!ReferenceEquals(s, sitzung))
-        {
-            return false;
-        }
-
-        if (schritt.Auswahl != 0 || s.Staffel.Beginn is not DateOnly beginn || s.Staffel.Ende is not DateOnly ende)
-        {
-            return true;
-        }
-
-        Datenbearbeitung bearbeitung = s.DatenBearbeiten();
-        List<Pflichtspielzeit> alle = [.. Verbandsprofil.OhneAndereVerbaende(bearbeitung.Pflichtspielzeiten(), WirksamerVerband(s.Staffel), beginn, ende)];
-        alle.AddRange(Verbandsprofil.Mindestspielzeiten(WirksamerVerband(s.Staffel), beginn, ende).Where(z => !alle.Exists(v => v.Von == z.Von && v.Bis == z.Bis)).ToList());
-        bearbeitung.PflichtspielzeitenSpeichern(alle);
-        if (!await UebernehmenAsync(s, bearbeitung))
-        {
-            return false;
-        }
-
-        NachAenderung(s);
-        return true;
-    }
-
-    /// <summary>Ob nach „zusammen mit“ und „im Wechsel mit“ geplant wird: erkannt an den Wünschen und in der Einrichtung nicht abgewählt.</summary>
-    private bool NachVereinswuenschen(Staffel staffel) => !normalTrotzVereinswuenschen && Verbandsprofil.NachVereinswuenschen(staffel);
-
-    /// <summary>Der Verband, dessen Abstände und Mindestspiele gelten (<see cref="Verbandsprofil.Wirksam"/>).</summary>
-    private Verband WirksamerVerband(Staffel staffel) => Verbandsprofil.Wirksam(GewaehlterVerband, NachVereinswuenschen(staffel));
-
-    private IReadOnlyList<MannschaftsKostenart> OhneKostenarten(Staffel staffel) =>
-        NachVereinswuenschen(staffel) ? Verbandsprofil.OhneBeiVereinswuenschen() : Verbandsprofil.Unberuecksichtigt(GewaehlterVerband);
-
-    /// <summary>Die Einteilung des Verfahrens „zusammen/im Wechsel mit“ oder des gewählten Verbands, mit der Wechselregel der Staffel.</summary>
-    private Stufeneinteilung VerbandsEinteilung(Staffel staffel) =>
-        ((NachVereinswuenschen(staffel) ? Verbandsprofil.EinteilungNachVereinswuenschen() : Verbandsprofil.Einteilung(GewaehlterVerband)) with { Wechsel = Stufeneinteilung.FuerStaffel(staffel).Wechsel }).Vervollstaendigt();
 
     /// <summary>
     /// Übernimmt einen Punkt der Einrichtung (Original: „Ja“ bzw. OK im jeweiligen Dialog). <paramref name="vorschlag"/> ist
@@ -1967,8 +1725,7 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
         {
             // Befund #34: nur für diese Sitzung, die gespeicherten Einstellungen bleiben erhalten.
             s.StandardoptionenFuerDieseSitzung();
-            (int tage, bool wochenende, int pause) = Verbandsprofil.Abstaende(WirksamerVerband(s.Staffel));
-            s.AbstaendeFuerDieseSitzung(tage, wochenende, pause);
+            ProfilabstaendeSetzen(s);
             s.KostenartenWeglassenFuerDieseSitzung(OhneKostenarten(s.Staffel));
         }
 

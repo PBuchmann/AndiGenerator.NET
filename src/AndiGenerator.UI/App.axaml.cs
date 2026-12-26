@@ -39,12 +39,7 @@ public partial class App : global::Avalonia.Application
             // des Andock-Layouts noch offen sind; sonst bleibt der Prozess samt Rechen-Threads im Hintergrund stehen.
             desktop.ShutdownMode = ShutdownMode.OnMainWindowClose;
             desktop.Exit += (_, _) => modell.Dispose();
-            fenster.Opened += (_, _) =>
-            {
-                // Beim ersten Start einmal nach dem Verband fragen (Peter, 20.12.2026).
-                _ = modell.VerbandBeimErstenStartAsync();
-                Aktualisierung.Starten(oberflaeche);
-            };
+            fenster.Opened += (_, _) => Aktualisierung.Starten(oberflaeche);
             if (OperatingSystem.IsMacOS())
             {
                 NativeMenu.SetMenu(this, Programmmenue(modell));
