@@ -116,7 +116,7 @@ internal sealed partial class Fernsteuerung : IDisposable
     /// <returns>Die Punkte (leer ohne Einrichtung).</returns>
     public Task<IReadOnlyList<Einrichtungspunkt>> EinrichtungAsync() => faden.Ausfuehren<IReadOnlyList<Einrichtungspunkt>>(() =>
         hf.Einrichtung is { } e
-            ? e.Schritte.Select(s => new Einrichtungspunkt(s.Nummer, s.Titel, s.Status, s.GewaehlterVerband is { } v ? $"{s.Text} Gewählt: {v.Name}." : s.Text, [.. s.Verbaende.Select(x => x.Name), .. s.Optionen.Select(o => o.Titel)], s.HatOptionen ? s.Verbaende.Count + s.Auswahl : s.Verbaende.ToList().IndexOf(s.GewaehlterVerband!))).ToList()
+            ? e.Schritte.Select(s => new Einrichtungspunkt(s.Nummer, s.Titel, s.Status, Punkttext(s), [.. s.Verbaende.Select(x => x.Name), .. s.Optionen.Select(o => o.Titel)], s.HatOptionen ? s.Verbaende.Count + s.Auswahl : s.Verbaende.ToList().IndexOf(s.GewaehlterVerband!))).ToList()
             : []);
 
     /// <summary>Wählt bei einem Punkt der Einrichtung eine Option.</summary>
@@ -450,6 +450,16 @@ internal sealed partial class Fernsteuerung : IDisposable
     }
 
     private static IHostWindow KeinFenster() => throw new NotSupportedException("Ohne Oberfläche gibt es keine herausgelösten Fenster.");
+
+    /// <summary>Der Text eines Punkts, beim Verbandsprofil mit dem gewählten, bei den Wünschen mit allem, was auffällt.</summary>
+    private static string Punkttext(Einrichtungsschritt s) => s switch
+    {
+        { GewaehlterVerband: { } v } => $"{s.Text} Gewählt: {v.Name}.",
+        { IstHinweis: true } => string.Join(Environment.NewLine, s.Wunschbefunde
+            .Select(b => $"{(b.Loesbar ? "Schwierig" : "Nicht lösbar")}: {b.Titel} – {string.Join("; ", b.Einzelheiten)}")
+            .Prepend(s.Text)),
+        _ => s.Text,
+    };
 
     private static bool Gleich(string a, string b) => string.Equals(a.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);
 

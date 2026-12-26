@@ -1557,8 +1557,8 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
         Einrichtung = seite;
         if (hinweise.Count > 0)
         {
-            // Passte eine Datei nicht, steht gleich der Punkt da, an dem sie sich neu laden lässt (der zweite, nach dem Verbandsprofil).
-            seite.Aktiv = seite.Schritte[1];
+            // Passte eine Datei nicht, steht gleich der Punkt da, an dem sie sich neu laden lässt (der nach dem Verbandsprofil).
+            seite.Aktiv = seite.Schritte.SkipWhile(s => !s.HatVerbaende).ElementAt(1);
             seite.Meldung = string.Join(Environment.NewLine, hinweise) + " Bitte die passende Datei unter „Daten aus click-TT ergänzen“ laden.";
         }
         else if (zusatz)
@@ -1581,16 +1581,25 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
     {
         var schritte = new List<Einrichtungsschritt>();
 
-        // Zuerst immer das Verbandsprofil (Peter, 26.12.2026): bei jedem Öffnen wählbar, mit Abständen, Mindestspielen und Kriterien.
+        // Immer das Verbandsprofil (Peter, 26.12.2026): bei jedem Öffnen wählbar, mit Abständen, Mindestspielen und Kriterien.
         Einrichtungsschritt profilschritt = ProfilschrittErstellen(neu, 1);
         schritte.Add(profilschritt);
+
+        // Für Kompaktspieltage ist der Bericht „Terminwünsche“ Pflicht: ohne Hallenadressen keine Karte und keine Entfernungen.
+        bool kompakt = neu.IstClickTtDatei && Kompaktplanung.InFrage(neu.Staffel, neu.Optionen.Rundenplanung, false);
+
+        // Davor, wenn etwas auffällt, die Seite zu den Wünschen (Peter, 26.12.2026); Kompaktspieltage haben ihre eigene Prüfung.
+        Einrichtungsschritt? wunschschritt = kompakt ? null : WunschschrittErstellen(neu, profilschritt);
+        if (wunschschritt is not null)
+        {
+            schritte.Insert(0, wunschschritt);
+            profilschritt.Nummer = 2;
+        }
 
         // Danach weitere Exporte aus click-TT (nicht im Original); schon übernommen: als erledigt markiert.
         // Erledigt erst, wenn Mannschaftsmeldung und Terminwünsche übernommen sind – auch über mehrere Sitzungen.
         static bool BeideGeladen(Datenbearbeitung d) => d.MannschaftsmeldungVermerk.Length > 0 && d.TerminwunschVermerk.Length > 0;
 
-        // Für Kompaktspieltage ist der Bericht „Terminwünsche“ Pflicht: ohne Hallenadressen keine Karte und keine Entfernungen.
-        bool kompakt = neu.IstClickTtDatei && Kompaktplanung.InFrage(neu.Staffel, neu.Optionen.Rundenplanung, false);
         var zusatzschritt = new Einrichtungsschritt(schritte.Count + 1, "Daten aus click-TT ergänzen", ZusatzdatenSeiteViewModel.Einrichtungstext, [], [])
         {
             IstVollstaendig = () => BeideGeladen(neu.DatenBearbeiten()),
@@ -1641,7 +1650,7 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
         return new EinrichtungViewModel(
             neu.Staffel.Name + " einrichten",
             schritte,
-            schritt => EinrichtungsschrittUebernehmenAsync(neu, schritt, profilschritt, kompaktschritt, rundenschritt, vorschlag),
+            schritt => schritt.IstHinweis ? Task.FromResult(true) : EinrichtungsschrittUebernehmenAsync(neu, schritt, profilschritt, kompaktschritt, rundenschritt, vorschlag),
             schritt => ReferenceEquals(schritt, zusatzschritt) ? ZusatzseiteErzeugen(neu) : SeiteErzeugen(neu, schritt),
             EinrichtungAbschliessen,
             SchliessenAsync);

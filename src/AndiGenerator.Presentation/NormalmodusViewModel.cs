@@ -472,9 +472,7 @@ public sealed partial class NormalmodusViewModel : ObservableObject, IDisposable
 
     private static string Zahl(int n, string einzahl, string mehrzahl) => string.Create(Deutsch, $"{n} {(n == 1 ? einzahl : mehrzahl)}");
 
-    private static string Dauer(TimeSpan zeit) => zeit.TotalSeconds < 60
-        ? string.Create(Deutsch, $"{zeit.TotalSeconds:0} s")
-        : string.Create(Deutsch, $"{(int)zeit.TotalMinutes}:{zeit.Seconds:00} min");
+    private static string Dauer(TimeSpan zeit) => Planfazit.Dauer(zeit);
 
     private static string Marke(Stufe stufe) => stufe switch
     {

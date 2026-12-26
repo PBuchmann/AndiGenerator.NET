@@ -16,4 +16,10 @@ public sealed record Planvergleichswert(string Text, bool Beste, Schwerpunkt Sch
 {
     /// <summary>Holt einen Wert, der angibt, ob es zum Kriterium ein Diagramm gibt (dann ist der Wert anklickbar).</summary>
     public bool HatDiagramm { get; init; }
+
+    /// <summary>Holt die Kriterien, die in der Zahl stecken (bei Pflicht und Wünschen insgesamt mehrere).</summary>
+    public IReadOnlyList<Kostenkriterium> Kriterien { get; init; } = [];
+
+    /// <summary>Holt den Namen der Zeile.</summary>
+    public string Zeile { get; init; } = string.Empty;
 }

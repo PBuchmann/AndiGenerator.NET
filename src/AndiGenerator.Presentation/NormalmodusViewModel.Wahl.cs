@@ -148,36 +148,6 @@ public sealed partial class NormalmodusViewModel
         return s;
     }
 
-    private static Plankachel Kachel(Schwerpunktstand st, Schwerpunktlauf l, Planwahl? wahl, bool laeuft, string beschreibung, Planurteil? urteil)
-    {
-        Planmerkmale? m = l.Merkmale;
-        string aehnlich = (wahl?.WieBei ?? l.WieBei) is Schwerpunkt wie ? $"ähnlich wie „{Schwerpunkte.Name(Bleibender(st, wie))}“" : "ähnlich wie ein anderer";
-        string zustand = (l.Zustand, laeuft) switch
-        {
-            (Schwerpunktzustand.Wartet, true) when !st.GrundplanFertig => "wartet auf den Grundplan",
-            (Schwerpunktzustand.Wartet, true) => "kommt dran, sobald ein anderer fertig ist",
-            (Schwerpunktzustand.Wartet, false) => "nicht mehr dran gewesen",
-            (Schwerpunktzustand.Rechnet or Schwerpunktzustand.Angehalten, true) when wahl is { Bleibt: false } => aehnlich + " – rechnet noch",
-            (Schwerpunktzustand.Rechnet or Schwerpunktzustand.Angehalten, true) when m is null => "rechnet – noch kein Plan",
-            (Schwerpunktzustand.Rechnet, true) when l.SeitVerbesserung < TimeSpan.FromSeconds(30) => "wird gerade besser",
-            (Schwerpunktzustand.Rechnet or Schwerpunktzustand.Angehalten, true) => $"sucht weiter – zuletzt vor {Dauer(l.SeitVerbesserung)} besser geworden",
-            (Schwerpunktzustand.Ueberholt, _) => "rechnet nicht mehr – " + aehnlich,
-            _ => "fertig – ausgereizt",
-        };
-        return new Plankachel(
-            l.Schwerpunkt,
-            Schwerpunkte.Name(l.Schwerpunkt),
-            beschreibung,
-            zustand,
-            urteil)
-        {
-            Rechnet = laeuft && l.Zustand == Schwerpunktzustand.Rechnet,
-            Fertig = l.Zustand is Schwerpunktzustand.Ausgereizt or Schwerpunktzustand.Beendet || (!laeuft && m is not null),
-            HatPlan = m is not null && l.Plan.Count > 0,
-            Schlechteste = l.Schlechteste,
-        };
-    }
-
     /// <summary>
     /// Die Vergleichstabelle (Peter, 17.12.2026: „die Vergleichsmöglichkeiten direkt auf der ersten Seite, am besten tabellarisch“,
     /// mit den Namen der Kriterien wie im Programm): Pflicht, Wünsche der Vereine mit ihren Teilen, Heim-/Auswärtswechsel, lange
@@ -196,7 +166,7 @@ public sealed partial class NormalmodusViewModel
             return zeilen;
         }
 
-        void Zeile(string name, string erklaerung, Kostenkriterium? k, Func<Planmerkmale, int> wert, bool unter = false, bool nurWennVorhanden = false)
+        void Zeile(string name, string erklaerung, Kostenkriterium? k, Func<Planmerkmale, int> wert, IReadOnlyList<Kostenkriterium> teile, bool unter = false, bool nurWennVorhanden = false)
         {
             int[] werte = [.. plaene.Select(p => p.Merkmale is null ? -1 : wert(p.Merkmale))];
             if (nurWennVorhanden && werte.All(w => w <= 0))
@@ -207,25 +177,24 @@ public sealed partial class NormalmodusViewModel
             int[] da = [.. werte.Where(w => w >= 0)];
             bool unterschiedlich = da.Distinct().Count() > 1;
             int beste = da.Length > 0 ? da.Min() : -1;
-            bool diagramm = k is Kostenkriterium mit && Kriteriumserklaerung.Diagramm(mit) is not null;
             zeilen.Add(new Planvergleichszeile(
                 name,
                 erklaerung,
                 unter,
-                [.. werte.Select((w, i) => new Planvergleichswert(w < 0 ? "–" : w.ToString(CultureInfo.GetCultureInfo("de-DE")), unterschiedlich && w == beste, plaene[i].Schwerpunkt, k) { HatDiagramm = diagramm && w >= 0 })],
+                [.. werte.Select((w, i) => new Planvergleichswert(w < 0 ? "–" : w.ToString(CultureInfo.GetCultureInfo("de-DE")), unterschiedlich && w == beste, plaene[i].Schwerpunkt, k) { HatDiagramm = w >= 0, Kriterien = teile, Zeile = name })],
                 k)
-            { HatDiagramm = diagramm });
+            { HatDiagramm = teile.Count > 0, Kriterien = teile });
         }
 
         static int Je(Planmerkmale m, Kostenkriterium k) => m.Anzahl.GetValueOrDefault(k);
         Kostenkriterium[] wechsel = [Kostenkriterium.WechselFenster, Kostenkriterium.WechselSerie];
         Kostenkriterium[] pflicht = [.. einteilung.A.Except(wechsel).Where(Stufeneinteilung.HatAnzahl)];
         Kostenkriterium[] wuensche = [.. einteilung.B.Except(wechsel).Where(Stufeneinteilung.HatAnzahl)];
-        Zeile("Pflicht verletzt", string.Join(", ", pflicht.Select(Planqualitaet.Name)) + " – das muss eingehalten werden. Dazu Spiele ohne gültigen Termin.", null, m => m.Pflicht);
-        Zeile("Wünsche der Vereine offen", "Wünsche, die der Plan nicht erfüllt (Stufe B nach dem Verband; die Teile stehen darunter).", null, m => m.Wuensche);
+        Zeile("Pflicht verletzt", string.Join(", ", pflicht.Select(Planqualitaet.Name)) + " – das muss eingehalten werden. Dazu Spiele ohne gültigen Termin.", null, m => m.Pflicht, pflicht);
+        Zeile("Wünsche der Vereine offen", "Wünsche, die der Plan nicht erfüllt (Stufe B nach dem Verband; die Teile stehen darunter).", null, m => m.Wuensche, wuensche);
         foreach (Kostenkriterium k in wuensche)
         {
-            Zeile(Planqualitaet.Name(k), Kriteriumserklaerung.Text(k), k, m => Je(m, k), unter: true, nurWennVorhanden: true);
+            Zeile(Planqualitaet.Name(k), Kriteriumserklaerung.Text(k), k, m => Je(m, k), [k], unter: true, nurWennVorhanden: true);
         }
 
         // Die übrigen Zeilen nur, wenn sie nicht schon als Teil der Pflicht oder der Wünsche zählen.
@@ -233,38 +202,38 @@ public sealed partial class NormalmodusViewModel
 
         if (Eigen(Kostenkriterium.WechselFenster))
         {
-            Zeile(Planqualitaet.Name(Kostenkriterium.WechselFenster), Kriteriumserklaerung.Text(Kostenkriterium.WechselFenster), Kostenkriterium.WechselFenster, m => Je(m, Kostenkriterium.WechselFenster));
+            Zeile(Planqualitaet.Name(Kostenkriterium.WechselFenster), Kriteriumserklaerung.Text(Kostenkriterium.WechselFenster), Kostenkriterium.WechselFenster, m => Je(m, Kostenkriterium.WechselFenster), [Kostenkriterium.WechselFenster]);
         }
 
         if (Eigen(Kostenkriterium.WechselSerie))
         {
-            Zeile(Planqualitaet.Name(Kostenkriterium.WechselSerie), Kriteriumserklaerung.Text(Kostenkriterium.WechselSerie), Kostenkriterium.WechselSerie, m => Je(m, Kostenkriterium.WechselSerie), nurWennVorhanden: true);
+            Zeile(Planqualitaet.Name(Kostenkriterium.WechselSerie), Kriteriumserklaerung.Text(Kostenkriterium.WechselSerie), Kostenkriterium.WechselSerie, m => Je(m, Kostenkriterium.WechselSerie), [Kostenkriterium.WechselSerie], nurWennVorhanden: true);
         }
 
         if (Eigen(Kostenkriterium.DreiTageAbstand))
         {
-            Zeile(Planqualitaet.Name(Kostenkriterium.DreiTageAbstand), Kriteriumserklaerung.Text(Kostenkriterium.DreiTageAbstand), Kostenkriterium.DreiTageAbstand, m => Je(m, Kostenkriterium.DreiTageAbstand));
+            Zeile(Planqualitaet.Name(Kostenkriterium.DreiTageAbstand), Kriteriumserklaerung.Text(Kostenkriterium.DreiTageAbstand), Kostenkriterium.DreiTageAbstand, m => Je(m, Kostenkriterium.DreiTageAbstand), [Kostenkriterium.DreiTageAbstand]);
         }
 
         if (Eigen(Kostenkriterium.ZweiSpieleProWoche))
         {
-            Zeile(Planqualitaet.Name(Kostenkriterium.ZweiSpieleProWoche), Kriteriumserklaerung.Text(Kostenkriterium.ZweiSpieleProWoche), Kostenkriterium.ZweiSpieleProWoche, m => Je(m, Kostenkriterium.ZweiSpieleProWoche));
+            Zeile(Planqualitaet.Name(Kostenkriterium.ZweiSpieleProWoche), Kriteriumserklaerung.Text(Kostenkriterium.ZweiSpieleProWoche), Kostenkriterium.ZweiSpieleProWoche, m => Je(m, Kostenkriterium.ZweiSpieleProWoche), [Kostenkriterium.ZweiSpieleProWoche]);
         }
 
         if (Eigen(Kostenkriterium.UngleichHeimAuswaerts))
         {
-            Zeile(Planqualitaet.Name(Kostenkriterium.UngleichHeimAuswaerts), Kriteriumserklaerung.Text(Kostenkriterium.UngleichHeimAuswaerts), Kostenkriterium.UngleichHeimAuswaerts, m => Je(m, Kostenkriterium.UngleichHeimAuswaerts), nurWennVorhanden: true);
+            Zeile(Planqualitaet.Name(Kostenkriterium.UngleichHeimAuswaerts), Kriteriumserklaerung.Text(Kostenkriterium.UngleichHeimAuswaerts), Kostenkriterium.UngleichHeimAuswaerts, m => Je(m, Kostenkriterium.UngleichHeimAuswaerts), [Kostenkriterium.UngleichHeimAuswaerts], nurWennVorhanden: true);
         }
 
         // Peter, 23.12.2026: Diese beiden zählt auch der Meinl-Generator, und in einfachen Klassen entscheiden sie.
         if (Eigen(Kostenkriterium.Spielverteilung))
         {
-            Zeile("Lange Spielpausen (Tage)", Kriteriumserklaerung.Text(Kostenkriterium.Spielverteilung), Kostenkriterium.Spielverteilung, m => Je(m, Kostenkriterium.Spielverteilung), nurWennVorhanden: true);
+            Zeile("Lange Spielpausen (Tage)", Kriteriumserklaerung.Text(Kostenkriterium.Spielverteilung), Kostenkriterium.Spielverteilung, m => Je(m, Kostenkriterium.Spielverteilung), [Kostenkriterium.Spielverteilung], nurWennVorhanden: true);
         }
 
         if (Eigen(Kostenkriterium.AbstandHeimAuswaerts))
         {
-            Zeile("Abstand Hin-/Rückspiel", Kriteriumserklaerung.Text(Kostenkriterium.AbstandHeimAuswaerts), Kostenkriterium.AbstandHeimAuswaerts, m => Je(m, Kostenkriterium.AbstandHeimAuswaerts), nurWennVorhanden: true);
+            Zeile("Abstand Hin-/Rückspiel", Kriteriumserklaerung.Text(Kostenkriterium.AbstandHeimAuswaerts), Kostenkriterium.AbstandHeimAuswaerts, m => Je(m, Kostenkriterium.AbstandHeimAuswaerts), [Kostenkriterium.AbstandHeimAuswaerts], nurWennVorhanden: true);
         }
 
         return zeilen;
@@ -347,6 +316,24 @@ public sealed partial class NormalmodusViewModel
         return text;
     }
 
+    private Plankachel Kachel(Schwerpunktstand st, Schwerpunktlauf l, Planwahl? wahl, bool laeuft, string beschreibung, Planurteil? urteil)
+    {
+        bool gleicht = l.Zustand == Schwerpunktzustand.Ueberholt || wahl is { Bleibt: false };
+        string aehnlich = gleicht && (wahl?.WieBei ?? l.WieBei) is Schwerpunkt wie ? Schwerpunkte.Name(Bleibender(st, wie)) : string.Empty;
+        return new Plankachel(
+            l.Schwerpunkt,
+            Schwerpunkte.Name(l.Schwerpunkt),
+            beschreibung,
+            Planfazit.Bilden(l, laeuft, st.GrundplanFertig, aehnlich, urteil?.Spielbar, Wahlzeiten.Ruhe),
+            urteil)
+        {
+            Rechnet = laeuft && l.Zustand == Schwerpunktzustand.Rechnet,
+            Fertig = l.Zustand is Schwerpunktzustand.Ausgereizt or Schwerpunktzustand.Beendet || (!laeuft && l.Merkmale is not null),
+            HatPlan = l.Merkmale is not null && l.Plan.Count > 0,
+            Schlechteste = l.Schlechteste,
+        };
+    }
+
     /// <summary>Beginnt die Suche nach Plänen zur Wahl (Seite „Pläne zur Wahl“).</summary>
     private void WahlStarten(Plansitzung s)
     {
@@ -358,7 +345,7 @@ public sealed partial class NormalmodusViewModel
         Vergleich = [];
         WahlFrage = string.Empty;
         Zusammengelegt = string.Empty;
-        diagrammKriterium = null;
+        diagrammKriterien = [];
         diagrammPlan = null;
         DiagrammeBilden();
         wahlbewertungen.Clear();
@@ -400,7 +387,7 @@ public sealed partial class NormalmodusViewModel
         wahlstand = null;
         Kacheln = [];
         Vergleich = [];
-        diagrammKriterium = null;
+        diagrammKriterien = [];
         DiagrammeBilden();
         OnPropertyChanged(nameof(HatAuswahl));
     }
@@ -507,7 +494,9 @@ public sealed partial class NormalmodusViewModel
             wahlbewertungen[l.Schwerpunkt] = alt;
         }
 
-        return Planurteil.Bilden(l, alt.Bewertung, hauptfenster.Einteilung, untenPflicht, ausweichgrenze.Value);
+        bool koppeln = Schwerpunkte.KoppelnZuerst(l.Schwerpunkt, Schwerpunkte.MitKoppeln(s.Staffel, optionen), wahlWechselVorKoppeln);
+        IReadOnlyList<Kostenkriterium> vorn = Schwerpunkte.Einteilung(l.Schwerpunkt, basisEinteilung, koppeln).B;
+        return Planurteil.Bilden(l, alt.Bewertung, hauptfenster.Einteilung, untenPflicht, ausweichgrenze.Value, vorn);
     }
 
     /// <summary>„Diesen Plan nehmen“: Suche beenden, Plan als besten sichern, Ergebnis zeigen.</summary>

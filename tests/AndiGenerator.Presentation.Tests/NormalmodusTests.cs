@@ -375,14 +375,24 @@ public sealed class NormalmodusTests : IDisposable
         Assert.Equal(n.Kacheln.Count(k => k.HatPlan), n.Vergleichsdiagramme.Count);
         Assert.Single(n.Vergleichsdiagramme, d => d.Hervorgehoben);
         Assert.Contains("Mindestabstand", n.DiagrammTitel, StringComparison.Ordinal);
-        n.DiagrammCommand.Execute(n.Vergleich.First(z => z.Name == "Pflicht verletzt"));
-        Assert.Contains("Mindestabstand", n.DiagrammTitel, StringComparison.Ordinal);
+        Assert.All(n.Vergleichsdiagramme, d => Assert.True(d.HatDiagramm));
+
+        // Jede Zahl ist anklickbar (Peter, 26.12.2026): Die Summe zeigt, wen es trifft, der angeklickte Plan steht vorn.
+        Assert.All(n.Vergleich, z => Assert.True(z.HatDiagramm));
+        n.DiagrammCommand.Execute(n.Vergleich.First(z => z.Name == "Wünsche der Vereine offen").Werte[^1]);
+        Assert.StartsWith("Wünsche der Vereine", n.DiagrammTitel, StringComparison.Ordinal);
+        Assert.True(n.Vergleichsdiagramme[0].Hervorgehoben);
+        Assert.All(n.Vergleichsdiagramme, d => Assert.False(d.HatDiagramm));
         n.DiagrammSchliessenCommand.Execute(null);
         Assert.False(n.HatVergleichsdiagramme);
 
         Plankachel kachel = n.Kacheln.First(k => k.HatPlan);
         Assert.True(kachel.HatUrteil);
         Assert.Equal(3, kachel.Urteil!.Gruende.Count);
+        Assert.NotEmpty(kachel.Urteil.Besser);
+        Assert.NotEmpty(kachel.Fazit.Optimierung);
+        Assert.True(kachel.Fazit.HatEmpfehlung);
+        Assert.Contains(kachel.Beschreibung, kachel.Einzelheiten, StringComparison.Ordinal);
         Assert.True(n.NehmenCommand.CanExecute(kachel));
 
         await n.NehmenCommand.ExecuteAsync(kachel);

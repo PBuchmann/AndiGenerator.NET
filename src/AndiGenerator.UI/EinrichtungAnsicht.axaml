@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:p="using:AndiGenerator.Presentation"
+             xmlns:r="using:AndiGenerator.Engine.Referenz"
              xmlns:ui="using:AndiGenerator.UI"
              x:Class="AndiGenerator.UI.EinrichtungAnsicht"
              x:DataType="p:EinrichtungViewModel">
@@ -138,7 +139,7 @@
             <TextBlock Text="{Binding Meldung}" IsVisible="{Binding HatMeldung}" Foreground="{StaticResource Schlecht}" TextWrapping="Wrap" />
             <Border BorderBrush="#ECEAE4" BorderThickness="0,1,0,0" Padding="0,16,0,0">
               <Grid ColumnDefinitions="Auto,*,Auto">
-                <Button Classes="gross" Content="Überspringen" Command="{Binding UeberspringenCommand}" />
+                <Button Classes="gross" Content="Überspringen" Command="{Binding UeberspringenCommand}" IsVisible="{Binding !Aktiv.IstHinweis}" />
                 <Button Grid.Column="2" Classes="gross primaer" Command="{Binding UebernehmenCommand}">
                   <StackPanel Orientation="Horizontal" Spacing="10">
                     <ui:Symbol Daten="{StaticResource SymbolHaken}" Groesse="16" />
@@ -154,6 +155,39 @@
               <TextBlock Text="{Binding Aktiv.Text}" FontSize="12" LineHeight="23" Foreground="{StaticResource Tinte2}" TextWrapping="Wrap" MaxWidth="900" HorizontalAlignment="Left" />
               <!-- Verbandsprofil (Peter, 26.12.2026): bei jedem Öffnen wählbar; die Aufzählung zeigt sofort, was gilt -->
               <ComboBox IsVisible="{Binding Aktiv.HatVerbaende}" ItemsSource="{x:Static p:OptionenAnsichtViewModel.Verbaende}" SelectedItem="{Binding Aktiv.GewaehlterVerband}" MinWidth="420" HorizontalAlignment="Left" AutomationProperties.Name="Verbandsprofil" />
+              <!-- Wünsche der Vereine (Peter, 26.12.2026): je Thema eine Karte, rot „nicht lösbar“, orange „schwierig“ -->
+              <ItemsControl ItemsSource="{Binding Aktiv.Wunschbefunde}" MaxWidth="900" HorizontalAlignment="Left" IsVisible="{Binding Aktiv.IstHinweis}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="r:Wunschbefund">
+                    <Border Background="#F7F6F2" CornerRadius="12" Padding="16,12" Margin="0,0,0,10" MinWidth="560">
+                      <StackPanel Spacing="6">
+                        <Grid ColumnDefinitions="Auto,*">
+                          <Panel Margin="0,0,10,0" VerticalAlignment="Center">
+                            <Border CornerRadius="4" Padding="8,2" Background="#C0392B" IsVisible="{Binding !Loesbar}">
+                              <TextBlock Text="nicht lösbar" FontSize="11" FontWeight="SemiBold" Foreground="White" />
+                            </Border>
+                            <Border CornerRadius="4" Padding="8,2" Background="#A86A10" IsVisible="{Binding Loesbar}">
+                              <TextBlock Text="schwierig" FontSize="11" FontWeight="SemiBold" Foreground="White" />
+                            </Border>
+                          </Panel>
+                          <TextBlock Grid.Column="1" Text="{Binding Titel}" FontSize="13.5" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" />
+                        </Grid>
+                        <TextBlock Text="{Binding Erklaerung}" FontSize="12" Foreground="{StaticResource Tinte2}" TextWrapping="Wrap" />
+                        <ItemsControl ItemsSource="{Binding Einzelheiten}">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                              <Grid ColumnDefinitions="18,*" Margin="0,2">
+                                <TextBlock Text="•" FontSize="12.5" />
+                                <TextBlock Grid.Column="1" Text="{Binding}" FontSize="12.5" TextWrapping="Wrap" />
+                              </Grid>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </StackPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
               <Border IsVisible="{Binding Aktiv.HatDetails}" Background="#F7F6F2" CornerRadius="12" Padding="16,10">
                 <ItemsControl ItemsSource="{Binding Aktiv.Details}">
                   <ItemsControl.ItemTemplate>

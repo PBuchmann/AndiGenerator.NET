@@ -34,6 +34,12 @@ public sealed record Planurteil(string Text, bool Gut, IReadOnlyList<string> Gru
 
     private static readonly CultureInfo Deutsch = CultureInfo.GetCultureInfo("de-DE");
 
+    /// <summary>Holt einen Wert, der angibt, ob alle Spiele gültige Termine haben.</summary>
+    public bool Spielbar { get; init; } = true;
+
+    /// <summary>Holt die Antwort auf „Geht es theoretisch noch besser?“ (Peter, 26.12.2026).</summary>
+    public string Besser { get; init; } = string.Empty;
+
     /// <summary>Beurteilt den Plan eines Laufs.</summary>
     /// <param name="lauf">Der Lauf mit seinen Untergrenzen.</param>
     /// <param name="bewertung">Die Bewertung seines Plans.</param>
@@ -43,12 +49,14 @@ public sealed record Planurteil(string Text, bool Gut, IReadOnlyList<string> Gru
     /// zählt auch, was er zur Pflicht macht), oder <c>null</c>.
     /// </param>
     /// <param name="ausweichgrenze">So viele Ausweichtermine sind mindestens nötig (<see cref="Ausweichgrenze"/>).</param>
+    /// <param name="vorn">Die Kriterien, die der Lauf nach der Pflicht zuerst senkt (Stufe B seiner Einteilung); für sie gilt seine Untergrenze.</param>
     /// <returns>Das Urteil.</returns>
-    public static Planurteil Bilden(Schwerpunktlauf lauf, Planbewertung bewertung, Stufeneinteilung einteilung, int? untenPflicht, int ausweichgrenze)
+    public static Planurteil Bilden(Schwerpunktlauf lauf, Planbewertung bewertung, Stufeneinteilung einteilung, int? untenPflicht, int ausweichgrenze, IReadOnlyList<Kostenkriterium> vorn)
     {
         ArgumentNullException.ThrowIfNull(lauf);
         ArgumentNullException.ThrowIfNull(bewertung);
         ArgumentNullException.ThrowIfNull(einteilung);
+        ArgumentNullException.ThrowIfNull(vorn);
         double[] anzahl = Stufeneinteilung.Anzahlen(bewertung).Anzahl;
         int Summe(IEnumerable<Kostenkriterium> ks) => (int)Math.Round(ks.Where(Stufeneinteilung.HatAnzahl).Sum(k => anzahl[(int)k]));
         int harte = einteilung.Zaehlen(bewertung).Harte;
@@ -57,7 +65,8 @@ public sealed record Planurteil(string Text, bool Gut, IReadOnlyList<string> Gru
         bool pflichtBest = harte == 0 && (pflicht == 0 || pflicht <= untenPflicht);
 
         // Die Untergrenze des Lösers für die Wünsche gilt nur für den Plan, der sie zuerst erfüllt, und beide nur, wenn die Pflicht stimmt.
-        bool ausLoeser = lauf.Schwerpunkt == Schwerpunkt.Wuensche && lauf.SchrankeB is not null;
+        // Zählt der Lauf vorn auch anderes mit (beim RTTVR die Koppeln „wenn möglich“), sagt sie über die Wünsche allein nichts.
+        bool ausLoeser = lauf.Schwerpunkt == Schwerpunkt.Wuensche && lauf.SchrankeB is not null && vorn.Where(Stufeneinteilung.HatAnzahl).All(einteilung.B.Contains);
         int geprueft = ausLoeser ? lauf.SchrankeB!.Value : 0;
         int unten = pflichtBest ? Math.Max(ausweichgrenze, geprueft) : 0;
         bool wuenscheBest = pflichtBest && wuensche <= unten;
@@ -82,7 +91,31 @@ public sealed record Planurteil(string Text, bool Gut, IReadOnlyList<string> Gru
         gruende.Add("Pflicht: " + Zeile(pflicht, pflichtBest, untenPflicht ?? 0, "ganz erfüllt", "verletzt"));
         gruende.Add("Wünsche: " + Zeile(wuensche, wuenscheBest, unten, "alle erfüllt", "offen"));
         gruende.Add(auffaellig.Length == 0 ? "Übriges: unauffällig" : "Auffällig: " + auffaellig);
-        return new Planurteil(text, gut, gruende);
+        return new Planurteil(text, gut, gruende)
+        {
+            Spielbar = harte == 0,
+            Besser = Aussicht(lauf, harte, pflichtBest, wuenscheBest && auffaellig.Length == 0, vorn, anzahl),
+        };
+    }
+
+    /// <summary>
+    /// Ob es theoretisch noch besser ginge. Bewiesen ist nur die Pflicht und das, was der Lauf danach zuerst senkt; für alles Übrige gibt
+    /// es keine Untergrenze, dort bleibt es bei „vielleicht“.
+    /// </summary>
+    private static string Aussicht(Schwerpunktlauf lauf, int harte, bool pflichtBest, bool allesBest, IReadOnlyList<Kostenkriterium> vorn, double[] anzahl)
+    {
+        // Nur was in diesem Plan vorkommt; ist gar nichts offen, alles (dann ist genau das erreicht).
+        Kostenkriterium[] offen = [.. vorn.Where(k => anzahl[(int)k] > 0)];
+        string ziel = Schwerpunkte.Hauptziel(offen.Length > 0 ? offen : vorn);
+        return (harte, pflichtBest, allesBest, lauf.SchrankeB) switch
+        {
+            (> 0, _, _, _) => "Ja, es fehlen noch gültige Termine.",
+            (_, _, true, _) => "Nein, kaum noch.",
+            (_, false, _, _) => "Vielleicht, auch bei der Pflicht.",
+            (_, _, _, int unten) when ziel.Length > 0 && lauf.WuenscheVorn <= unten => $"{ziel}: nein, das ist bewiesen. Beim Übrigen vielleicht.",
+            (_, _, _, > 0) when ziel.Length > 0 => string.Create(Deutsch, $"Vielleicht. {ziel}: {lauf.WuenscheVorn} offen, sicher nötig sind {lauf.SchrankeB}."),
+            _ => "Vielleicht, das ist nicht bewiesen.",
+        };
     }
 
     /// <summary>Was unter den Kriterien der Stufe C im Schnitt je Mannschaft auffällig oft vorkommt, oder leer.</summary>

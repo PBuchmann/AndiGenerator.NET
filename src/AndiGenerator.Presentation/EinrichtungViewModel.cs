@@ -92,7 +92,12 @@ public sealed class EinrichtungViewModel : ObservableObject
     }
 
     /// <summary>Holt die Beschriftung des Übernehmen-Knopfs.</summary>
-    public string UebernehmenText => Aktiv.IstEntscheidung ? "Auswahl übernehmen" : "Übernehmen und weiter";
+    public string UebernehmenText => (Aktiv.IstHinweis, Aktiv.IstEntscheidung) switch
+    {
+        (true, _) => "Weiter",
+        (_, true) => "Auswahl übernehmen",
+        _ => "Übernehmen und weiter",
+    };
 
     /// <summary>Holt den Fortschritt als Text, z. B. „2 von 6 Punkten erledigt“.</summary>
     public string FortschrittText => string.Create(CultureInfo.InvariantCulture, $"{Bearbeitet} von {Noetige} Punkten erledigt");

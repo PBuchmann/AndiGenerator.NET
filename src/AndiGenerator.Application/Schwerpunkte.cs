@@ -190,6 +190,25 @@ public static class Schwerpunkte
         };
     }
 
+    /// <summary>
+    /// Was einem Schwerpunkt nach der Pflicht am wichtigsten ist, in Worten (Peter, 26.12.2026: für den Kopf der Pläne zur Wahl), z. B.
+    /// „Koppeln und Sperrtermine“. Dafür gilt die Untergrenze des Laufs (<see cref="Schwerpunktlauf.SchrankeB"/>).
+    /// </summary>
+    /// <param name="vorn">Die Kriterien der Stufe B seiner Einteilung (<see cref="Einteilung"/>).</param>
+    /// <returns>Der Text; leer, wenn keines eine Anzahl hat.</returns>
+    public static string Hauptziel(IEnumerable<Kostenkriterium> vorn)
+    {
+        string[] namen = [.. vorn.Where(Stufeneinteilung.HatAnzahl).Select(k => k switch
+        {
+            _ when Koppelkriterien.Contains(k) => "Koppeln",
+            _ when Wechselkriterien.Contains(k) => "Heim-/Auswärtswechsel",
+            Kostenkriterium.Sperrtermine or Kostenkriterium.SperrtermineViele => "Sperrtermine",
+            Kostenkriterium.UngleichHeimAuswaerts => "gleich viele Heimspiele",
+            _ => Planqualitaet.Name(k),
+        }).Distinct()];
+        return namen.Length < 2 ? string.Concat(namen) : string.Join(", ", namen[..^1]) + " und " + namen[^1];
+    }
+
     /// <summary>Der Abstand zwischen zwei Spielen einer Mannschaft, wie er eingestellt ist.</summary>
     private static string Abstandstext(Berechnungsoptionen optionen) => optionen.WochenendeDazwischen
         ? "höchstens ein Spiel je Woche"

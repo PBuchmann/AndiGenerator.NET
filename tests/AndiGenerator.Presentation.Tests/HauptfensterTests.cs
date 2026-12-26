@@ -104,13 +104,21 @@ public sealed class HauptfensterTests : IDisposable
         Assert.NotSame(lokale, einrichtung.Aktiv);
         Assert.True(File.Exists(Path.ChangeExtension(datei, ".modifications")));
 
-        // Die Angaben der Vereine sind freiwillig: Sie zählen nicht zum Fortschritt; weiter geht es mit dem Verbandsprofil.
+        // Die Angaben der Vereine sind freiwillig: Sie zählen nicht zum Fortschritt; weiter geht es von vorn, mit den Wünschen.
         Assert.True(lokale.IstFreiwillig);
         Assert.StartsWith("0 von ", einrichtung.FortschrittText, StringComparison.Ordinal);
+
+        // Zuerst steht da, was an den Wünschen nicht oder schwer lösbar ist (Peter, 26.12.2026), nur zum Lesen.
+        Assert.Equal((1, "Wünsche der Vereine", true), (einrichtung.Aktiv.Nummer, einrichtung.Aktiv.Titel, einrichtung.Aktiv.IstHinweis));
+        Assert.NotEmpty(einrichtung.Aktiv.Wunschbefunde);
+        Assert.Equal("Weiter", einrichtung.UebernehmenText);
+        Assert.False(einrichtung.UeberspringenCommand.CanExecute(null));
+        await einrichtung.UebernehmenCommand.ExecuteAsync(null);
+        Assert.Equal("gelesen", einrichtung.Schritte[0].Status);
         Assert.Equal("Verbandsprofil", einrichtung.Aktiv.Titel);
         Assert.False(einrichtung.UeberspringenCommand.CanExecute(null));
         await einrichtung.UebernehmenCommand.ExecuteAsync(null);
-        Assert.StartsWith("1 von ", einrichtung.FortschrittText, StringComparison.Ordinal);
+        Assert.StartsWith("2 von ", einrichtung.FortschrittText, StringComparison.Ordinal);
 
         // Alle übrigen überspringen: nichts ändert sich, die Liste ist komplett bearbeitet.
         while (einrichtung.Schritte.Any(s => s.Zustand == Schrittzustand.Offen && !s.IstFreiwillig))
@@ -1096,7 +1104,7 @@ public sealed class HauptfensterTests : IDisposable
         Assert.Contains(Path.GetFileName(csv), Zusatzseite(einrichtung).AufstellungsVermerk, StringComparison.Ordinal);
 
         // Erledigt ist der Punkt erst mit beiden Dateien; ein unlesbarer Bericht bleibt offen und wird genannt.
-        Assert.False(einrichtung.Schritte[1].IstErledigt);
+        Assert.False(Zusatzschritt(einrichtung).IstErledigt);
     }
 
     [Fact]
@@ -1232,7 +1240,7 @@ public sealed class HauptfensterTests : IDisposable
     {
         await hf.OeffnenCommand.ExecuteAsync(null);
         EinrichtungViewModel einrichtung = Assert.IsType<EinrichtungViewModel>(hf.Einrichtung);
-        Assert.Equal(["Verbandsprofil", "Daten aus click-TT ergänzen"], einrichtung.Schritte.Take(2).Select(s => s.Titel));
+        Assert.Equal(["Wünsche der Vereine", "Verbandsprofil", "Daten aus click-TT ergänzen"], einrichtung.Schritte.Take(3).Select(s => s.Titel));
         Assert.False(hf.OeffnenCommand.CanExecute(null));
         Assert.False(hf.NeuCommand.CanExecute(null));
 
@@ -1356,9 +1364,11 @@ public sealed class HauptfensterTests : IDisposable
     /// <summary>Die Seite „Daten aus click-TT“ des ersten Einrichtungspunkts.</summary>
     private static ZusatzdatenSeiteViewModel Zusatzseite(EinrichtungViewModel einrichtung)
     {
-        einrichtung.Aktiv = einrichtung.Schritte[1];
-        return Assert.IsType<ZusatzdatenSeiteViewModel>(Assert.Single(einrichtung.Schritte[1].Seite!.Seiten));
+        einrichtung.Aktiv = Zusatzschritt(einrichtung);
+        return Assert.IsType<ZusatzdatenSeiteViewModel>(Assert.Single(einrichtung.Aktiv.Seite!.Seiten));
     }
+
+    private static Einrichtungsschritt Zusatzschritt(EinrichtungViewModel einrichtung) => einrichtung.Schritte.Single(s => s.Titel == "Daten aus click-TT ergänzen");
 
     /// <summary>Schreibt eine Mannschaftsmeldung (CSV) für alle Mannschaften der Staffel oder nur für die erste.</summary>
     private async Task<string> MannschaftsmeldungAsync(bool alle)
@@ -1430,8 +1440,8 @@ public sealed class HauptfensterTests : IDisposable
     {
         await hf.OeffnenCommand.ExecuteAsync(null);
         EinrichtungViewModel einrichtung = hf.Einrichtung!;
-        Einrichtungsschritt profil = einrichtung.Schritte[0];
-        Assert.Same(profil, einrichtung.Aktiv);
+        Einrichtungsschritt profil = einrichtung.Schritte.Single(s => s.HatVerbaende);
+        einrichtung.Aktiv = profil;
         Assert.Equal(vorgewaehlt, profil.GewaehlterVerband);
         Assert.Equal(Verband.Alle, profil.Verbaende);
 

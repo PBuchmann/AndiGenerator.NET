@@ -16,4 +16,7 @@ public sealed record Planvergleichszeile(string Name, string Erklaerung, bool Un
 {
     /// <summary>Holt einen Wert, der angibt, ob es zum Kriterium ein Diagramm gibt (dann ist die Zeile anklickbar).</summary>
     public bool HatDiagramm { get; init; }
+
+    /// <summary>Holt die Kriterien, die in der Zahl stecken (bei Pflicht und Wünschen insgesamt mehrere).</summary>
+    public IReadOnlyList<Kostenkriterium> Kriterien { get; init; } = [];
 }

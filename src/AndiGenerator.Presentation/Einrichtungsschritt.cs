@@ -4,6 +4,7 @@
 
 using System.Globalization;
 using AndiGenerator.Application;
+using AndiGenerator.Engine.Referenz;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -20,6 +21,7 @@ public sealed class Einrichtungsschritt : ObservableObject
     private int auswahl;
     private DatenDialogViewModel? seite;
     private Verband? verband;
+    private IReadOnlyList<Wunschbefund> wunschbefunde = [];
 
     /// <summary>Initialisiert eine Entscheidung.</summary>
     /// <param name="nummer">Laufende Nummer ab 1.</param>
@@ -55,7 +57,7 @@ public sealed class Einrichtungsschritt : ObservableObject
     public event EventHandler? VerbandGeaendert;
 
     /// <summary>Holt die laufende Nummer.</summary>
-    public int Nummer { get; }
+    public int Nummer { get; internal set; }
 
     /// <summary>Holt den Titel.</summary>
     public string Titel { get; }
@@ -88,6 +90,16 @@ public sealed class Einrichtungsschritt : ObservableObject
     /// </summary>
     public bool IstFreiwillig { get; init; }
 
+    /// <summary>Holt, was bei den gemeldeten Wünschen auffällt (nur auf der Hinweisseite „Wünsche der Vereine“, sonst leer).</summary>
+    public IReadOnlyList<Wunschbefund> Wunschbefunde
+    {
+        get => wunschbefunde;
+        internal set => SetProperty(ref wunschbefunde, value);
+    }
+
+    /// <summary>Holt einen Wert, der angibt, ob der Schritt nur zum Lesen ist (Peter, 26.12.2026: die Seite „Wünsche der Vereine“).</summary>
+    public bool IstHinweis { get; init; }
+
     /// <summary>Holt die Aufzählung unter dem Text.</summary>
     public IReadOnlyList<Detailzeile> Details { get; private set; }
 
@@ -104,7 +116,7 @@ public sealed class Einrichtungsschritt : ObservableObject
     public bool IstEntscheidung => HatOptionen || HatVerbaende;
 
     /// <summary>Holt einen Wert, der angibt, ob sich der Schritt überspringen lässt (nicht das Verbandsprofil: Eines gilt immer).</summary>
-    public bool IstUeberspringbar => !HatVerbaende && !FehltPflicht;
+    public bool IstUeberspringbar => !HatVerbaende && !IstHinweis && !FehltPflicht;
 
     /// <summary>
     /// Holt oder setzt, ob ein Punkt nach dem Übernehmen vollständig erledigt ist (z. B. erst, wenn beide Dateien geladen
@@ -182,7 +194,7 @@ public sealed class Einrichtungsschritt : ObservableObject
     /// <summary>Holt den Stand als Text, z. B. „jetzt dran“ oder „erledigt“.</summary>
     public string Status => (Zustand, IstAktiv) switch
     {
-        (Schrittzustand.Erledigt, _) => "erledigt",
+        (Schrittzustand.Erledigt, _) => IstHinweis ? "gelesen" : "erledigt",
         (Schrittzustand.Uebersprungen, _) => "übersprungen",
         (_, true) => "jetzt dran",
         _ when IstFreiwillig => "freiwillig",
