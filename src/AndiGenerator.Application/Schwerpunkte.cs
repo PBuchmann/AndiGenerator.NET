@@ -38,8 +38,8 @@ public static class Schwerpunkte
     /// <param name="s">Der Schwerpunkt.</param>
     /// <param name="basis">Die Einteilung der Staffel.</param>
     /// <param name="koppeln">
-    /// Ob es in der Klasse Koppeln gibt, die zählen (<see cref="MitKoppeln"/>): Dann stehen sie in jedem Schwerpunkt vor dem Heim-/Auswärtswechsel
-    /// (Peter, 24.12.2026: „Koppel ist für mich IMMER wichtiger als Heim/Auswärts Wechsel“).
+    /// Ob es in der Klasse Koppeln gibt, die zählen (<see cref="MitKoppeln"/>): Dann stehen sie vor dem Heim-/Auswärtswechsel
+    /// (Peter, 24.12.2026: „Koppel ist für mich IMMER wichtiger als Heim/Auswärts Wechsel“); Ausnahme siehe <see cref="KoppelnZuerst"/>.
     /// </param>
     /// <returns>Die vollständige Einteilung.</returns>
     public static Stufeneinteilung Einteilung(Schwerpunkt s, Stufeneinteilung basis, bool koppeln = false)
@@ -126,6 +126,14 @@ public static class Schwerpunkte
         return (Stufeneinteilung.Beruecksichtigt(Kostenkriterium.Auswaertskoppel, optionen) && staffel.Mannschaften.Any(m => m.Auswaertskoppeln.Count > 0))
             || (Stufeneinteilung.Beruecksichtigt(Kostenkriterium.Heimkoppel, optionen) && staffel.Mannschaften.Any(m => m.Heimspieltermine.Any(h => h.Koppelung != Terminkoppelung.Keine)));
     }
+
+    /// <summary>Ob die Koppeln in einem Schwerpunkt vor dem Heim-/Auswärtswechsel stehen (Angabe für <see cref="Einteilung"/>, <see cref="Vorgaben"/> und <see cref="Beschreibung"/>).</summary>
+    /// <param name="s">Der Schwerpunkt.</param>
+    /// <param name="koppeln">Ob es in der Klasse Koppeln gibt, die zählen (<see cref="MitKoppeln"/>).</param>
+    /// <param name="wechselVorKoppeln">Ob „Heim und Auswärts im Wechsel“ davon ausgenommen ist (<see cref="Verbandsprofil.WechselVorKoppeln"/>).</param>
+    /// <returns><c>true</c>, wenn die Koppeln vorgehen.</returns>
+    public static bool KoppelnZuerst(Schwerpunkt s, bool koppeln, bool wechselVorKoppeln) =>
+        koppeln && !(wechselVorKoppeln && s == Schwerpunkt.Wechsel);
 
     /// <summary>Der Name für die Kachel.</summary>
     /// <param name="s">Der Schwerpunkt.</param>

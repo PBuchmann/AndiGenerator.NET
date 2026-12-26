@@ -192,7 +192,7 @@ public sealed class UeberTests
         Assert.Equal("Erst Heim-/Auswärtswechsel und Mindestabstand (4 Tage), dann die Wünsche der Vereine.", Text("rttvr", Schwerpunkt.Wechsel));
         Assert.Equal("Erst höchstens ein Spiel je Woche, dann die übrigen Wünsche der Vereine und 2 Spiele pro Woche gleich viel.", Text("httv", Schwerpunkt.WenigeDoppelbelastungen));
 
-        // Koppeln stehen immer vor dem Wechsel (Peter, 24.12.2026).
+        // Mit Koppeln stehen sie vor dem Wechsel (Peter, 24.12.2026); den Plan „Wechsel“ des RTTVR nimmt KoppelnZuerst aus.
         Assert.Equal(
             "Erst die Koppeln, dann Heim-/Auswärtswechsel und Mindestabstand (4 Tage), dann die übrigen Wünsche der Vereine.",
             Schwerpunkte.Beschreibung(Schwerpunkt.Wechsel, Verbandsprofil.Einteilung(Verband.Rttvr), Berechnungsoptionen.Standard, koppeln: true));
@@ -202,6 +202,29 @@ public sealed class UeberTests
             "Erst die Wünsche der Vereine (Koppeln, gleich viele Heim- und Auswärtsspiele), dann Mindestabstand (5 Tage) und keine langen Serien, dann der Rest.",
             Text("ttvwh", Schwerpunkt.Wuensche));
         Assert.Equal("Wünsche der Vereine und Heim-/Auswärtswechsel zählen gleich viel; 2 Spiele pro Woche, wo es nichts kostet.", Text("ttvwh", Schwerpunkt.Ausgewogen));
+    }
+
+    [Fact]
+    public void Nur_beim_RTTVR_steht_im_Plan_Wechsel_der_Wechsel_vor_den_Koppeln()
+    {
+        foreach (Verband v in Verband.Alle)
+        {
+            bool rttvr = v == Verband.Rttvr;
+            bool vorKoppeln = Verbandsprofil.WechselVorKoppeln(v);
+            Assert.Equal(rttvr, vorKoppeln);
+            foreach (Schwerpunkt s in Enum.GetValues<Schwerpunkt>())
+            {
+                Assert.Equal(!(rttvr && s == Schwerpunkt.Wechsel), Schwerpunkte.KoppelnZuerst(s, koppeln: true, vorKoppeln));
+                Assert.False(Schwerpunkte.KoppelnZuerst(s, koppeln: false, vorKoppeln));
+            }
+        }
+
+        Stufeneinteilung basis = Verbandsprofil.Einteilung(Verband.Rttvr);
+        bool koppeln = Schwerpunkte.KoppelnZuerst(Schwerpunkt.Wechsel, koppeln: true, wechselVorKoppeln: true);
+        Stufeneinteilung wechsel = Schwerpunkte.Einteilung(Schwerpunkt.Wechsel, basis, koppeln);
+        Assert.Equal([Kostenkriterium.WechselFenster, Kostenkriterium.WechselSerie, Kostenkriterium.DreiTageAbstand], wechsel.B);
+        Assert.Equal(basis.A, wechsel.A);
+        Assert.Contains(Kostenkriterium.Heimkoppel, Schwerpunkte.Vorgaben(Schwerpunkt.Wechsel, basis, koppeln).Keys);
     }
 
     [Fact]

@@ -31,6 +31,7 @@ public sealed partial class NormalmodusViewModel
     private Schwerpunktstand? wahlstand;
     private int? ausweichgrenze;
     private Plansitzung? wahlSitzung;
+    private bool wahlWechselVorKoppeln;
     private Timer? wahltakt;
     private int imWahltakt;
     private int wahltakte;
@@ -365,7 +366,8 @@ public sealed partial class NormalmodusViewModel
         WahlStatus = "Das Programm rechnet zuerst den Grundplan …";
         basisEinteilung = eigeneEinteilung ?? Normaleinteilung(s.Staffel);
         Staffel staffel = s.Staffel with { Kriterienstufen = basisEinteilung.Text(), Kriteriengrenzen = Kriteriengrenzen.Text(eigeneGrenzen) };
-        wahlsuche = Schwerpunktsuche.Starten(staffel, s.Optionen, Wahlzeiten);
+        wahlWechselVorKoppeln = hauptfenster.WechselVorKoppeln;
+        wahlsuche = Schwerpunktsuche.Starten(staffel, s.Optionen, Wahlzeiten, wechselVorKoppeln: wahlWechselVorKoppeln);
         hauptfenster.Oberflaeche.WachHalten(true);
         wahltakt?.Dispose();
         wahltakt = new Timer(_ => hauptfenster.Oberflaeche.AufOberflaeche(WahlTakt), null, TimeSpan.FromSeconds(1), TimeSpan.FromMilliseconds(250));
@@ -479,7 +481,7 @@ public sealed partial class NormalmodusViewModel
                 continue;
             }
 
-            liste.Add(Kachel(st, l, wahl, laeuft, Schwerpunkte.Beschreibung(l.Schwerpunkt, basisEinteilung, optionen, koppeln), UrteilBilden(l, optionen, st.Laeufe.FirstOrDefault(x => x.Schwerpunkt == Schwerpunkt.Wuensche)?.SchrankeA)));
+            liste.Add(Kachel(st, l, wahl, laeuft, Schwerpunkte.Beschreibung(l.Schwerpunkt, basisEinteilung, optionen, Schwerpunkte.KoppelnZuerst(l.Schwerpunkt, koppeln, wahlWechselVorKoppeln)), UrteilBilden(l, optionen, st.Laeufe.FirstOrDefault(x => x.Schwerpunkt == Schwerpunkt.Wuensche)?.SchrankeA)));
         }
 
         Kacheln = liste;

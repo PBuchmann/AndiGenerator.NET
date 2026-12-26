@@ -53,6 +53,19 @@ public static class Verbandsprofil
     }
 
     /// <summary>
+    /// Ob beim Plan „Heim und Auswärts im Wechsel“ der Wechsel auch vor den Koppeln steht (Peter, 26.12.2026): nur beim RTTVR. In der
+    /// Verbandsliga Süd-West kosteten 6 erfüllte Heimkoppeln mehr 14 Verstöße beim Wechsel und 15 Spiele auf Sperrterminen, und der Plan
+    /// war kaum anders als „Ausgewogen“. Bei den übrigen Verbänden und in allen anderen Plänen gehen die Koppeln vor.
+    /// </summary>
+    /// <param name="verband">Der Verband.</param>
+    /// <returns><c>true</c> beim RTTVR.</returns>
+    public static bool WechselVorKoppeln(Verband verband)
+    {
+        ArgumentNullException.ThrowIfNull(verband);
+        return verband == Verband.Rttvr;
+    }
+
+    /// <summary>
     /// Ob die Staffel nach „zusammen mit“ und „im Wechsel mit“ geplant wird (Peter, 25.12.2026): Im HTTV ist das ein eigenes Verfahren,
     /// immer für die ganze Staffel. Erkannt an den Wünschen in der click-TT-Datei.
     /// </summary>

@@ -37,6 +37,9 @@ public sealed partial class HauptfensterViewModel
         }
     }
 
+    /// <summary>Holt einen Wert, der angibt, ob „Heim und Auswärts im Wechsel“ den Wechsel vor die Koppeln stellt (<see cref="Verbandsprofil.WechselVorKoppeln"/>).</summary>
+    internal bool WechselVorKoppeln => Verbandsprofil.WechselVorKoppeln(AktiverVerband);
+
     /// <summary>Holt den Verband, nach dem die geöffnete Staffel geplant wird: der in der Einrichtung gewählte, sonst der gespeicherte.</summary>
     private Verband AktiverVerband => sitzungsverband ?? GewaehlterVerband;
 

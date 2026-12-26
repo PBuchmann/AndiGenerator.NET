@@ -152,6 +152,8 @@ Aus der Meinl-Einteilung abgeleitet (schwer → A, leicht → B oder C, nicht ma
 | Abstand H/A (auch Hin-/Rückspiel zu eng) | C | C | C | C | C | C |
 | Letzter Spieltag komplett | C | C | C | C | C | C |
 
+Pläne zur Wahl: Nur beim RTTVR steht im Plan „Heim und Auswärts im Wechsel“ der Wechsel vor den Koppeln (`Verbandsprofil.WechselVorKoppeln`, Peter, 26.12.2026); bei allen anderen Verbänden gehen die Koppeln auch dort vor.
+
 Anmerkungen: Sperrtermine stehen bei Meinl nicht als Zeile; dort zählen sie als „zu viele Spiele an einem Tag“ (schwer) und stehen deshalb seit dem 25.12.2026 bei allen Meinl-Verbänden ganz in A. Die Hallenbelegung prüft Meinl bei DTTB und TTVWH nicht; da click-TT die Hallen trotzdem liefert, bleibt sie dort in A.
 
 ## Vergleich mit Meinl: derselbe Plan in allen fünf Konfigurationen (Peter, 25.12.2026)
