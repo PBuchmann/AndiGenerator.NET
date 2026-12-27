@@ -502,7 +502,8 @@ internal sealed class Abkuehlkette
             return koppeln ? plan.OhneKoppel(t) : 0;
         }
 
-        return plan.Verstoesse(t, gewichte.Kriterien[zeile - 1]);
+        Kostenkriterium k = gewichte.Kriterien[zeile - 1];
+        return k == Kostenkriterium.DreiTageAbstand && gewichte.EngeNachTagen ? plan.DichteTage(t) : plan.Verstoesse(t, k);
     }
 
     private int Gewicht(int zeile) => gewicht[zeile];

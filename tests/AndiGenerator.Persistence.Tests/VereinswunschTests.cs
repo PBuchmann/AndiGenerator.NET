@@ -148,6 +148,27 @@ public sealed class VereinswunschTests
         Assert.Null(Verbandsprofil.EinteilungWieMeinl(Verband.Rttvr));
     }
 
+    /// <summary>Was die Suche für besser hält, ist es auch in Meinls Punkten: zu enge Spiele kosten je nach Tagen (Peter, 27.12.2026).</summary>
+    [Fact]
+    public void Die_Suche_rechnet_im_BaTTV_wie_Meinl()
+    {
+        static Spiel Am(int tag, int stunde, string heim, string gast) => new(new DateTime(2025, 11, tag, stunde, 0, 0, DateTimeKind.Unspecified), heim, gast, string.Empty);
+        Stufeneinteilung einteilung = Schwerpunkte.Einteilung(Schwerpunkt.Wuensche, Verbandsprofil.EinteilungWieMeinl(Verband.Finden("battv"))!);
+        Berechnungsoptionen optionen = Berechnungsoptionen.Standard with { Mindestabstand = 5 };
+        (long Suche, int Meinl) Wert(int tag)
+        {
+            Staffel staffel = Laden() with { Kriterienstufen = einteilung.Text(), BestehenderSpielplan = [Am(7, 20, "Dheim", "Bdorf"), Am(tag, 18, "Astadt", "Dheim")] };
+            var kette = new Abkuehlkette(new KernPlan(RefPlan.Laden(staffel, optionen)), new Abkuehlgewichte(einteilung, [], optionen), 3);
+            return (kette.BesterWert % 1_000_000L, Meinlwertung.Strafpunkte(Referenzbewertung.Bewerten(staffel, optionen)).Punkte);
+        }
+
+        // Dheim spielt freitags und gleich am Samstag danach wieder (1 Tag, viermal der kleinste Preis) oder erst eine Woche später.
+        (long Suche, int Meinl) eng = Wert(8);
+        (long Suche, int Meinl) weit = Wert(15);
+        Assert.True(eng.Suche > weit.Suche);
+        Assert.Equal((eng.Meinl - weit.Meinl) / 123.5, eng.Suche - weit.Suche, 3.0);
+    }
+
     /// <summary>Die Untergrenze der Ausweichtermine: Paarungen ohne gemeinsamen Haupttermin und die zweiten Spiele wegen „im Wechsel mit“.</summary>
     [Fact]
     public void So_viele_Ausweichtermine_sind_mindestens_noetig()

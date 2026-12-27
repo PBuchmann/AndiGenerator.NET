@@ -78,6 +78,9 @@ public sealed partial class Ligaschranke
     /// <summary>Die Ziele des Wechsels im Fenster und der langen Serien (einmal je Modell gebaut, sie teilen die Wochenspalten).</summary>
     private (List<(int Spalte, double Faktor)> Fenster, List<(int Spalte, double Faktor)> Serie)? strengeZiele;
 
+    /// <summary>Ob zu enge Spiele nach ihren Tagen zählen (<see cref="Meinlwertung.DichterAbstand"/>) statt jedes gleich.</summary>
+    private bool engeNachTagen;
+
     /// <summary>Bricht die Rechnung ab (auch mitten in einem Lauf von HiGHS), oder <c>null</c>.</summary>
     private Func<bool>? aufhoeren;
 
@@ -1876,7 +1879,7 @@ public sealed partial class Ligaschranke
                     zeile.AddRange(tage.Skip(a + 1).Take(b - a - 1).Select(g => (q[g.Key], 1.0)));
                     zeile.AddRange(paare.Where(p => p.Tag1 == d1 && p.Tag2 == d2).Select(p => (p.Spalte, 1.0)));
                     modell.Zeile(zeile, -1, double.PositiveInfinity);
-                    ziel.Add((z, 1));
+                    ziel.Add((z, engeNachTagen ? Meinlwertung.DichterAbstand(d2 - d1, d.Mindestabstand, d.WochenendeDazwischen) : 1));
                 }
             }
         }

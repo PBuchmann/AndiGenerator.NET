@@ -57,6 +57,14 @@ internal sealed class Abkuehlgewichte
             _ => pflicht,
         })];
         Lasten = [.. Kriterien.Select(k => einteilung.Gerecht ? Gerechtigkeit.Last(k, einteilung.Meinl) : 0)];
+        if (einteilung.Meinl == Meinlwerte.Mindestabstand && Array.IndexOf(Kriterien, Kostenkriterium.DreiTageAbstand) is >= 0 and int enge && Raenge[enge] == 3)
+        {
+            // Je enger, desto teurer, genau wie bei Meinl (Peter, 27.12.2026: Seine Punkte wurden im Lauf manchmal wieder schlechter).
+            EngeNachTagen = true;
+            Gewichte[enge] = Meinlwertung.Preis(Kostenkriterium.LetzterSpieltagLaenge);
+            Lasten[enge] = Lasten[enge] > 0 ? Gewichte[enge] : 0;
+        }
+
         Gerecht = einteilung.Gerecht;
         WieMeinl = einteilung.WieMeinl;
         if (Stufeneinteilung.Beruecksichtigt(Kostenkriterium.VereinsinterneSpieleAmAnfang, optionen) && optionen.VereinsinterneSpieleAmAnfang != Gewichtung.NichtBeruecksichtigen)
@@ -83,6 +91,9 @@ internal sealed class Abkuehlgewichte
 
     /// <summary>Holt je Kriterium, was ein Verstoß zur Last einer Mannschaft beiträgt (<see cref="Gerechtigkeit.Last"/>), sonst 0.</summary>
     public int[] Lasten { get; }
+
+    /// <summary>Holt einen Wert, der angibt, ob zu enge Spiele nach ihren Tagen zählen (<see cref="KernPlan.DichteTage"/>) statt jedes gleich.</summary>
+    public bool EngeNachTagen { get; }
 
     /// <summary>Holt einen Wert, der angibt, ob eine gleichmäßige Verteilung auf die Mannschaften zählt.</summary>
     public bool Gerecht { get; }

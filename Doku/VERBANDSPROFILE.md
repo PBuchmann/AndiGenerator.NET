@@ -228,3 +228,5 @@ Ermittelt aus elf bewerteten Plänen einer 4. Kreisklasse, auf rund 80 Punkte ge
 `andigen taeler --verband battv --wertung meinl` sucht nach der Pflicht nur mit diesen Preisen (Einteilung mit `M:21`). Ziel (Peter, 27.12.2026): alle Verbände außer RTTVR so bewerten. Für BTTV, DTTB und TTVWH fehlen dafür noch bewertete Pläne.
 
 Ergebnis (8 Minuten je Lauf, 27.12.2026, von Meinl bewertet): 168.900, 170.954 und 174.871 Punkte; Meinls eigener Plan hat 174.119. Danach geändert: Zu enge Spiele kosten in der Suche beim Mindestabstand 15 statt 100 (gemessen an einem Tag Pause), näher an Meinls Preis; je drei Läufe zu 2,5 Minuten auf einem Kern ergaben 174.300 bis 176.700 statt 179.200 bis 185.600. Im HTTV (höchstens ein Spiel je Woche) bleibt es bei 100.
+
+Drei weitere Läufe mit dem Preis 15 (8 Minuten, von uns gerechnet): 170.693, 170.443 und 170.772; Meinl kam bei längerem Rechnen auf etwas über 171.000 (Peter, 27.12.2026). Weil 15 je Spiel nur ungefähr stimmt, wurden Meinls Punkte im Lauf manchmal wieder schlechter. Seitdem rechnen Abkühlsuche und CP-SAT im Testprogramm mit 10 × (5 − Tage), genau wie Meinl.

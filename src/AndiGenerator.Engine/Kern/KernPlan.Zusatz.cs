@@ -451,6 +451,26 @@ internal sealed partial class KernPlan
         return summe;
     }
 
+    /// <summary>Was die zu engen Spiele einer Mannschaft nach der Wertung des Meinl-Generators kosten, in letzten Spieltagen.</summary>
+    /// <param name="t">Die Mannschaft.</param>
+    /// <returns>Der Preis (<see cref="Inseln.Meinlwertung.DichterAbstand"/>).</returns>
+    internal int DichteTage(int t)
+    {
+        int summe = 0;
+        int[] liste = Spiele[t];
+        for (int i = 0; i + 1 < SpieleAnzahl[t]; i++)
+        {
+            int a = liste[i];
+            int b = liste[i + 1];
+            if (Datum[a] != 0.0 && Datum[b] != 0.0 && D.IstInZuPlanenderRunde(Datum[a]) && Abstandsregel.ZuEng(Tag[a], Tag[b], D.Mindestabstand, D.WochenendeDazwischen))
+            {
+                summe += Inseln.Meinlwertung.DichterAbstand(Tag[b] - Tag[a], D.Mindestabstand, D.WochenendeDazwischen);
+            }
+        }
+
+        return summe;
+    }
+
     /// <summary>Die Kalenderwoche eines Tages (Montag bis Sonntag; Delphi-Tag 0 ist ein Samstag).</summary>
     private static int Woche(int tag) => (tag + 5) / 7;
 
@@ -598,24 +618,6 @@ internal sealed partial class KernPlan
         }
 
         return (laenge, ueberlappung, letzteLaenge, letzteUeberlappung, texte, letzterTexte, zuLang, ueberlappend);
-    }
-
-    /// <summary>Was die zu engen Spiele einer Mannschaft nach der Wertung des Meinl-Generators kosten.</summary>
-    private int DichteTage(int t)
-    {
-        int summe = 0;
-        int[] liste = Spiele[t];
-        for (int i = 0; i + 1 < SpieleAnzahl[t]; i++)
-        {
-            int a = liste[i];
-            int b = liste[i + 1];
-            if (Datum[a] != 0.0 && Datum[b] != 0.0 && D.IstInZuPlanenderRunde(Datum[a]) && Abstandsregel.ZuEng(Tag[a], Tag[b], D.Mindestabstand, D.WochenendeDazwischen))
-            {
-                summe += Inseln.Meinlwertung.DichterAbstand(Tag[b] - Tag[a], D.Mindestabstand, D.WochenendeDazwischen);
-            }
-        }
-
-        return summe;
     }
 
     /// <summary>Wie der Meinl-Generator „Hin- und Rückspiel zu eng beisammen“: die Gegner mit weniger als <see cref="KernDefinition.TageHinRueck"/> Tagen dazwischen.</summary>
