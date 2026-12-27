@@ -91,7 +91,8 @@ public static class Verbandsprofil
 
     /// <summary>
     /// Die Einteilung, mit der nach der Pflicht nur die Preise des Meinl-Generators zählen (Peter, 27.12.2026: „alle Verbände außer RTTVR
-    /// dürfen gerne wie Meinl bewertet werden“). Bisher nur für <c>andigen taeler</c> und nur, wo die Preise ermittelt sind.
+    /// dürfen gerne wie Meinl bewertet werden“), solange der Staffelleiter keinen guten Plan für die Vereine wählt (<see cref="Gewaehlt"/>),
+    /// und nur, wo die Preise ermittelt sind.
     /// </summary>
     /// <param name="verband">Der Verband.</param>
     /// <returns>Die Einteilung, oder <c>null</c>, solange die Wertung des Verbands nicht bekannt ist.</returns>
@@ -105,6 +106,18 @@ public static class Verbandsprofil
             _ => null,
         };
     }
+
+    /// <summary>
+    /// Die Einteilung nach der Wahl des Staffelleiters (Peter, 28.12.2026): Beachtet er parallele Spiele, ein guter Plan für die Vereine
+    /// mit ihnen und dem Mindestabstand unter den Wünschen; sonst die Wertung des Meinl-Generators, damit sich die Pläne vergleichen
+    /// lassen, oder die Einteilung des Verbands, wo diese Wertung nicht bekannt ist.
+    /// </summary>
+    /// <param name="verband">Der Verband.</param>
+    /// <param name="paralleleBeachten">Ob parallele Spiele zählen; <c>null</c> = wie beim Verband.</param>
+    /// <returns>Die Einteilung.</returns>
+    public static Stufeneinteilung Gewaehlt(Verband verband, bool? paralleleBeachten) => paralleleBeachten == true
+        ? MitParallelen(Einteilung(verband), true)
+        : EinteilungWieMeinl(verband) ?? Einteilung(verband);
 
     /// <summary>
     /// Der Verband, dessen Abstände und Mindestspiele gelten: beim Verfahren „zusammen/im Wechsel mit“ immer der HTTV, auch wenn ein
@@ -208,6 +221,7 @@ public static class Verbandsprofil
         string text = einteilung.Vervollstaendigt().Text();
         return Verband.Alle.Select(Einteilung)
             .Concat(Verband.Alle.Select(v => MitParallelen(Einteilung(v), true)))
+            .Concat(Verband.Alle.Select(EinteilungWieMeinl).OfType<Stufeneinteilung>())
             .Append(EinteilungNachVereinswuenschen())
             .Any(p => (p with { Wechsel = einteilung.Wechsel }).Vervollstaendigt().Text() == text);
     }

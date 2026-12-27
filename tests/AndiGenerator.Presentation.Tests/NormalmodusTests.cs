@@ -326,13 +326,13 @@ public sealed class NormalmodusTests : IDisposable
     }
 
     /// <summary>
-    /// Pläne zur Wahl (Peter, 16.12.2026): Öffnen rechnet die Schwerpunkte, die Seite zeigt sie als Kacheln; eine wählen zeigt das
-    /// Ergebnis, „Andere Pläne“ führt zurück.
+    /// Ein Plan (Peter, 28.12.2026, statt der „Pläne zur Wahl“): Öffnen rechnet ihn, die Seite zeigt ihn als Kachel; nehmen zeigt das
+    /// Ergebnis, „Zur Übersicht“ führt zurück.
     /// </summary>
     /// <returns>Erledigt.</returns>
     [HighsFact]
     [Trait("Kategorie", "Lang")]
-    public async Task Plaene_zur_Wahl_als_Kacheln_waehlen_und_zurueck()
+    public async Task Ein_Plan_als_Kachel_nehmen_und_zurueck()
     {
         o.Sammeln = true;
         using HauptfensterViewModel hf = Neu();
@@ -352,7 +352,7 @@ public sealed class NormalmodusTests : IDisposable
         Assert.True(n.Laeuft);
 
         await WartenAsync(() => n.Kacheln.Any(k => k.HatPlan), 60);
-        Assert.Contains(n.Kacheln, k => k.HatPlan);
+        Assert.True(Assert.Single(n.Kacheln).HatPlan);
         Assert.Contains(n.Vergleich, z => z.Name == "Mindestabstand" && z.Werte.Count == n.Kacheln.Count);
         Assert.NotEmpty(n.WahlStatus);
 

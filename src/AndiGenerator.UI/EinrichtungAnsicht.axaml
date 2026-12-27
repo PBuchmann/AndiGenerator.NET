@@ -155,7 +155,7 @@
               <TextBlock Text="{Binding Aktiv.Text}" FontSize="12" LineHeight="23" Foreground="{StaticResource Tinte2}" TextWrapping="Wrap" MaxWidth="900" HorizontalAlignment="Left" />
               <!-- Verbandsprofil (Peter, 26.12.2026): bei jedem Öffnen wählbar; die Aufzählung zeigt sofort, was gilt -->
               <ComboBox IsVisible="{Binding Aktiv.HatVerbaende}" ItemsSource="{x:Static p:OptionenAnsichtViewModel.Verbaende}" SelectedItem="{Binding Aktiv.GewaehlterVerband}" MinWidth="420" HorizontalAlignment="Left" AutomationProperties.Name="Verbandsprofil" />
-              <CheckBox IsVisible="{Binding Aktiv.HatVerbaende}" IsEnabled="{Binding Aktiv.ParalleleWaehlbar}" IsChecked="{Binding Aktiv.ParalleleBeachten}" Content="Parallele Spiele von Nachbarmannschaften beachten" ToolTip.Tip="Standard nach dem Verband, wie im Meinl-Generator" />
+              <CheckBox IsVisible="{Binding Aktiv.HatVerbaende}" IsEnabled="{Binding Aktiv.ParalleleWaehlbar}" IsChecked="{Binding Aktiv.ParalleleBeachten}" Content="Guter Plan: parallele und zu enge Spiele vermeiden" ToolTip.Tip="Aus: Parallele Spiele zählen nicht; bei BaTTV und HTTV wird wie im Meinl-Generator gewertet, die Pläne lassen sich vergleichen." />
               <!-- Wünsche der Vereine (Peter, 26.12.2026): je Thema eine Karte, rot „nicht lösbar“, orange „schwierig“ -->
               <ItemsControl ItemsSource="{Binding Aktiv.Wunschbefunde}" MaxWidth="900" HorizontalAlignment="Left" IsVisible="{Binding Aktiv.IstHinweis}">
                 <ItemsControl.ItemTemplate>

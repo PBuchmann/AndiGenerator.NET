@@ -1395,7 +1395,10 @@ internal sealed class Automodus
         double[] anzahl = new double[Stufeneinteilung.AnzahlKriterien];
         double[] kosten = new double[Stufeneinteilung.AnzahlKriterien];
         Stufenwert wert = bewerter.StufenBewerten(stufen, anzahl, kosten);
-        var plan = new Auswertung(wert, gesamt, anzahl, kosten, [.. bewerter.StufenAnzahl, .. bewerter.KoppelWeich, .. bewerter.WechselFensterJe, .. bewerter.SperrVieleJe, .. bewerter.WechselSerieJe]);
+        var plan = new Auswertung(wert, gesamt, anzahl, kosten, [.. bewerter.StufenAnzahl, .. bewerter.KoppelWeich, .. bewerter.WechselFensterJe, .. bewerter.SperrVieleJe, .. bewerter.WechselSerieJe])
+        {
+            FehlendeTage = einteilung.Meinl == Meinlwerte.Mindestabstand ? [.. Enumerable.Range(0, ids.Length).Select(bewerter.DichteTage)] : null,
+        };
         if (Grundlauf)
         {
             int ueberGrund = Ueberschreitung(anzahl);
@@ -1421,7 +1424,7 @@ internal sealed class Automodus
             int last = plan.Anzahl[k] > 0 ? Gerechtigkeit.Last((Kostenkriterium)k, einteilung.Meinl) : 0;
             for (int t = 0; last > 0 && t < lasten.Length; t++)
             {
-                lasten[t] += last * Math.Max(0, plan.Mannschaft[Stelle(k, t)]);
+                lasten[t] += last * (int)Meinlwertung.EngeSpiele(stufen[k], (Kostenkriterium)k, einteilung.Meinl, Math.Max(0, plan.Mannschaft[Stelle(k, t)]), plan.FehlendeTage?[t]);
             }
         }
 
@@ -1480,5 +1483,9 @@ internal sealed class Automodus
     /// Bewertung eines Plans: nach Stufen, Gesamtkosten, je Kriterium Anzahl und Kosten, je Mannschaft × Kostenart die Verstöße
     /// (siehe <see cref="Stelle"/>; dahinter je Mannschaft Heimkoppel „wenn möglich“).
     /// </summary>
-    private sealed record Auswertung(Stufenwert Wert, double Gesamt, double[] Anzahl, double[] Kosten, int[] Mannschaft);
+    private sealed record Auswertung(Stufenwert Wert, double Gesamt, double[] Anzahl, double[] Kosten, int[] Mannschaft)
+    {
+        /// <summary>Holt je Mannschaft die fehlenden Tage zu enger Spiele (<see cref="Meinlwertung.EngeSpiele"/>), oder <c>null</c>.</summary>
+        public int[]? FehlendeTage { get; init; }
+    }
 }

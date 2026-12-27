@@ -502,7 +502,11 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
         double c = 0;
         for (int k = 0; k < AnzahlKriterien; k++)
         {
-            jeStufe[(int)stufen[k]] += ImVergleich(stufen[k], (Kostenkriterium)k, anzahl[k], Meinl);
+            jeStufe[(int)stufen[k]] += ImVergleich(
+                stufen[k],
+                (Kostenkriterium)k,
+                Meinlwertung.EngeSpiele(stufen[k], (Kostenkriterium)k, Meinl, anzahl[k], bewertung.Zusatz?.DichteTage?.Sum()),
+                Meinl);
             c += stufen[k] == Stufe.C ? kosten[k] : 0;
         }
 

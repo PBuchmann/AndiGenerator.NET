@@ -90,9 +90,9 @@
 
         <Border Classes="karte bereich">
           <StackPanel Spacing="8">
-            <TextBlock Text="Parallele Spiele" Classes="bereichstitel" />
-            <CheckBox Content="Parallele Spiele beachten" IsChecked="{Binding ParalleleBeachten}" IsEnabled="{Binding ParalleleWaehlbar}" />
-            <TextBlock Text="Spiele zur selben Zeit wie eine Nachbarmannschaft des Vereins zählen dann als Wunsch der Vereine. Standard nach dem Verband: BTTV und RTTVR ja; BaTTV, DTTB, HTTV und TTVWH nein, wie im Meinl-Generator. Nicht wählbar, wenn nach „zusammen/im Wechsel mit“ geplant wird." Classes="klein" FontSize="12" TextWrapping="Wrap" />
+            <TextBlock Text="Art des Plans" Classes="bereichstitel" />
+            <CheckBox Content="Guter Plan: parallele und zu enge Spiele vermeiden" IsChecked="{Binding ParalleleBeachten}" IsEnabled="{Binding ParalleleWaehlbar}" />
+            <TextBlock Text="An: Spiele zur selben Zeit wie eine Nachbarmannschaft zählen als Wunsch der Vereine, ebenso der Mindestabstand. Aus: Parallele Spiele zählen nicht; bei BaTTV und HTTV wird wie im Meinl-Generator gewertet, die Pläne lassen sich mit seinen vergleichen. Standard: an bei BTTV und RTTVR, sonst aus. Nicht wählbar bei „zusammen/im Wechsel mit“." Classes="klein" FontSize="12" TextWrapping="Wrap" />
           </StackPanel>
         </Border>
 

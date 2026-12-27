@@ -61,8 +61,6 @@ internal sealed class Abkuehlgewichte
         {
             // Je enger, desto teurer, genau wie bei Meinl (Peter, 27.12.2026: Seine Punkte wurden im Lauf manchmal wieder schlechter).
             EngeNachTagen = true;
-            Gewichte[enge] = Meinlwertung.Preis(Kostenkriterium.LetzterSpieltagLaenge);
-            Lasten[enge] = Lasten[enge] > 0 ? Gewichte[enge] : 0;
         }
 
         Gerecht = einteilung.Gerecht;

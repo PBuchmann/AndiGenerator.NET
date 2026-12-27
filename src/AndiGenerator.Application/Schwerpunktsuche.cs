@@ -97,7 +97,7 @@ public sealed class Schwerpunktsuche : IDisposable
     /// <param name="staffel">Die Staffel (ihre Einteilung ist der Maßstab und Ausgangspunkt aller Schwerpunkte).</param>
     /// <param name="optionen">Die Optionen.</param>
     /// <param name="zeiten">Die Zeiten, oder <c>null</c> für <see cref="Schwerpunktzeiten.Standard"/>.</param>
-    /// <param name="nur">Nur diese Schwerpunkte, oder <c>null</c> für alle passenden (<see cref="Schwerpunkte.FuerStaffel"/>).</param>
+    /// <param name="nur">Nur diese Schwerpunkte, oder <c>null</c> für den des Programms (<see cref="Schwerpunkte.ImProgramm"/>).</param>
     /// <param name="loeser">Der Löser für HiGHS, oder <c>null</c> für HiGHS selbst.</param>
     /// <param name="wechselVorKoppeln">Ob „Heim und Auswärts im Wechsel“ den Wechsel vor die Koppeln stellt (<see cref="Verbandsprofil.WechselVorKoppeln"/>).</param>
     /// <returns>Die laufende Suche.</returns>
@@ -105,7 +105,7 @@ public sealed class Schwerpunktsuche : IDisposable
     {
         ArgumentNullException.ThrowIfNull(staffel);
         ArgumentNullException.ThrowIfNull(optionen);
-        IReadOnlyList<Schwerpunkt> liste = nur ?? Schwerpunkte.FuerStaffel(staffel);
+        IReadOnlyList<Schwerpunkt> liste = nur ?? Schwerpunkte.ImProgramm;
         if (liste.Count == 0)
         {
             throw new ArgumentException("Mindestens ein Schwerpunkt.", nameof(nur));

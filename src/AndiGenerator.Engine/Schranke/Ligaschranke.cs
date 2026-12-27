@@ -47,6 +47,9 @@ public sealed partial class Ligaschranke
     private static readonly double Parallelfenster = DelphiDatum.EncodeTime(3, 59);
 
     private readonly KernDefinition d;
+
+    /// <summary>Ob zu enge Spiele nach ihren Tagen zählen (<see cref="Meinlwertung.DichterAbstand"/>) statt jedes gleich.</summary>
+    private readonly bool engeNachTagen;
     private readonly Ganzzahlmodell modell = new();
 
     /// <summary>Spalte, Spiel und Wunschtermin je Termin-Entscheidung („Spiel s am Wunschtermin w“).</summary>
@@ -77,9 +80,6 @@ public sealed partial class Ligaschranke
 
     /// <summary>Die Ziele des Wechsels im Fenster und der langen Serien (einmal je Modell gebaut, sie teilen die Wochenspalten).</summary>
     private (List<(int Spalte, double Faktor)> Fenster, List<(int Spalte, double Faktor)> Serie)? strengeZiele;
-
-    /// <summary>Ob zu enge Spiele nach ihren Tagen zählen (<see cref="Meinlwertung.DichterAbstand"/>) statt jedes gleich.</summary>
-    private bool engeNachTagen;
 
     /// <summary>Bricht die Rechnung ab (auch mitten in einem Lauf von HiGHS), oder <c>null</c>.</summary>
     private Func<bool>? aufhoeren;
@@ -124,6 +124,7 @@ public sealed partial class Ligaschranke
     private Ligaschranke(KernDefinition d)
     {
         this.d = d;
+        engeNachTagen = d.Meinl == Meinlwerte.Mindestabstand;
         feste = d.Rundenplanung == Rundenplanung.NurRueckrunde
             ? d.Bestehend.Where(f => f.Datum != 0.0 && !d.IstInZuPlanenderRunde(f.Datum)).ToArray()
             : [];

@@ -72,16 +72,13 @@ public sealed partial class Ligaschranke
                 Zusammenfassen(kriterien.SelectMany(k => (s.Ziel(k, naeherung) ?? []).Select(z => (z.Spalte, z.Faktor * gewicht(k)))));
 
             bool InC(Kostenkriterium k) => voll.StufeVon(k) == Stufe.C && (Stufeneinteilung.HatAnzahl(k) || d.WieMeinl);
-            s.engeNachTagen = d.Meinl == Meinlwerte.Mindestabstand && InC(Kostenkriterium.DreiTageAbstand);
             List<(int Spalte, double Faktor)>[] gehalten =
             [
                 Summe(voll.A, false, _ => 1),
                 Summe(voll.B, false, _ => 1),
                 Summe(gruppen.Vorgaben.Where(InC), true, k => voll.Vorgabengewicht(k)),
             ];
-            List<(int Spalte, double Faktor)> fein = Summe(gruppen.Feinschliff.Where(InC), true, k => k == Kostenkriterium.DreiTageAbstand && s.engeNachTagen
-                ? Meinlwertung.Preis(Kostenkriterium.LetzterSpieltagLaenge)
-                : Stufeneinteilung.Feingewicht(k, d.Meinl));
+            List<(int Spalte, double Faktor)> fein = Summe(gruppen.Feinschliff.Where(InC), true, k => Stufeneinteilung.Feingewicht(k, d.Meinl));
             List<(int Spalte, double Faktor)> alles = Zusammenfassen(gehalten.SelectMany(z => z).Concat(fein));
             if (alles.Count == 0 || s.MitHilfsspalten(x, alles, loeser, StandardZeitJeStufe, ohneWarten: true) is not { } werte)
             {

@@ -50,9 +50,9 @@ public static class Meinlwertung
         Kostenkriterium.LetzterSpieltagLaenge => 10,
         Kostenkriterium.Ausweichtermine => 30,
 
-        // Bei einem Mindestabstand kosten sie meist 10 bis 20. Mit 100 blieb die Suche in schlechteren Plänen stehen (27.12.2026,
-        // 4. Kreisklasse, je drei Läufe: 179.200 bis 185.600 Punkte statt 174.300 bis 176.700) und hatte nicht weniger enge Spiele.
-        Kostenkriterium.DreiTageAbstand => meinl == Meinlwerte.Mindestabstand ? 15 : 100,
+        // Bei einem Mindestabstand zählt nicht jedes Spiel gleich, sondern jeder fehlende Tag (EngeSpiele). Mit 100 je Spiel blieb die Suche
+        // in schlechteren Plänen stehen (27.12.2026, 4. Kreisklasse, je drei Läufe: 179.200 bis 185.600 Punkte statt 174.300 bis 176.700).
+        Kostenkriterium.DreiTageAbstand => meinl == Meinlwerte.Mindestabstand ? 10 : 100,
         Kostenkriterium.UngleichHeimAuswaerts or Kostenkriterium.GleicheHeimtermine or Kostenkriterium.Hallenbelegung
             or Kostenkriterium.Sperrtermine or Kostenkriterium.SperrtermineViele => 280,
 
@@ -83,6 +83,19 @@ public static class Meinlwertung
         int zuschlag = lasten.Length == 0 ? 0 : (int)Math.Round(Math.Sqrt(lasten.Average(l => (l - mittel) * (l - mittel))) / 2);
         return ((int)Math.Round(summe) + zuschlag, zuschlag);
     }
+
+    /// <summary>
+    /// Was in der Summe des Feinschliffs für zu enge Spiele zählt: bei einem Mindestabstand die fehlenden Tage, damit die Suche genau wie
+    /// Meinl rechnet (Peter, 27.12.2026: Seine Punkte wurden im Lauf manchmal wieder schlechter), sonst die Zahl der Spiele.
+    /// </summary>
+    /// <param name="stufe">Die Stufe des Kriteriums.</param>
+    /// <param name="k">Das Kriterium.</param>
+    /// <param name="meinl">Welche Regel gilt.</param>
+    /// <param name="anzahl">Seine Verstöße.</param>
+    /// <param name="fehlendeTage">Die fehlenden Tage (<see cref="DichterAbstand"/>), oder <c>null</c>, wenn sie nicht ermittelt sind.</param>
+    /// <returns>Die Zahl, die mit dem Preis multipliziert wird.</returns>
+    internal static double EngeSpiele(Stufe stufe, Kostenkriterium k, Meinlwerte meinl, double anzahl, int? fehlendeTage) =>
+        k == Kostenkriterium.DreiTageAbstand && meinl == Meinlwerte.Mindestabstand && stufe == Stufe.C ? fehlendeTage ?? anzahl : anzahl;
 
     /// <summary>Der Preis eines Verstoßes in Meinls Punkten.</summary>
     private static double Punkte(Kostenkriterium k) => k switch

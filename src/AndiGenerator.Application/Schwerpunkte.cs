@@ -19,20 +19,16 @@ public static class Schwerpunkte
     private static readonly Kostenkriterium[] NachDenWuenschen = [Kostenkriterium.DreiTageAbstand, Kostenkriterium.UngleichHeimAuswaerts, Kostenkriterium.WechselSerie];
 
     /// <summary>
-    /// Die Schwerpunkte, die für eine Staffel gerechnet werden. „Keine langen Serien“ nicht mehr (Peter, 16.12.2026: in drei Tests
-    /// fiel er jedes Mal weg – der Grundplan hat kaum lange Serien –, und die Kerne fehlten den übrigen).
+    /// Holt den Plan, den das Programm rechnet (Peter, 28.12.2026: „Pläne zur Wahl brauchen wir nicht mehr“). Die übrigen Schwerpunkte
+    /// nahmen ihm die Kerne; sie gibt es nur noch zum Vergleichen (<see cref="ZumVergleichen"/>).
     /// </summary>
-    /// <param name="staffel">Die Staffel.</param>
-    /// <returns>Die Schwerpunkte in der Reihenfolge des Vorrangs.</returns>
-    public static IReadOnlyList<Schwerpunkt> FuerStaffel(Staffel staffel)
-    {
-        ArgumentNullException.ThrowIfNull(staffel);
+    public static IReadOnlyList<Schwerpunkt> ImProgramm { get; } = [Schwerpunkt.Wuensche];
 
-        // Nach der Wertung des Meinl-Generators gibt es nur einen besten Plan.
-        return Stufeneinteilung.FuerStaffel(staffel).WieMeinl
-            ? [Schwerpunkt.Wuensche]
-            : [.. Enum.GetValues<Schwerpunkt>().Where(s => s != Schwerpunkt.KeineLangenSerien)];
-    }
+    /// <summary>
+    /// Holt die Schwerpunkte für <c>andigen schwerpunkte</c>. „Keine langen Serien“ nicht (Peter, 16.12.2026: in drei Tests fiel er
+    /// jedes Mal weg – der Grundplan hat kaum lange Serien –, und die Kerne fehlten den übrigen).
+    /// </summary>
+    public static IReadOnlyList<Schwerpunkt> ZumVergleichen { get; } = [.. Enum.GetValues<Schwerpunkt>().Where(s => s != Schwerpunkt.KeineLangenSerien)];
 
     /// <summary>Die Einteilung eines Schwerpunkts, ausgehend von der Einteilung der Staffel.</summary>
     /// <param name="s">Der Schwerpunkt.</param>
@@ -165,7 +161,7 @@ public static class Schwerpunkte
         ArgumentNullException.ThrowIfNull(optionen);
         if (basis.WieMeinl)
         {
-            return "Erst die Pflicht mit „zusammen/im Wechsel mit“, dann alles Übrige zusammen, je nach Gewicht.";
+            return "Erst die Pflicht, dann zählt jeder Verstoß so viel wie im Meinl-Generator.";
         }
 
         string abstand = Abstandstext(optionen);

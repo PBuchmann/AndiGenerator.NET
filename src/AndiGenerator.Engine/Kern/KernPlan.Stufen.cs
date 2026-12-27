@@ -120,9 +120,11 @@ internal sealed partial class KernPlan
 
         double[] jeStufe = new double[3];
         double kostenC = 0;
+        int? fehlendeTage = D.Meinl == Meinlwerte.Mindestabstand ? Enumerable.Range(0, D.N).Sum(DichteTage) : null;
         for (int k = 0; k < stufen.Length; k++)
         {
-            jeStufe[(int)stufen[k]] += Stufeneinteilung.ImVergleich(stufen[k], (Kostenkriterium)k, anzahl[k], D.Meinl);
+            double zahl = Meinlwertung.EngeSpiele(stufen[k], (Kostenkriterium)k, D.Meinl, anzahl[k], fehlendeTage);
+            jeStufe[(int)stufen[k]] += Stufeneinteilung.ImVergleich(stufen[k], (Kostenkriterium)k, zahl, D.Meinl);
             if (stufen[k] == Stufe.C)
             {
                 kostenC += kosten[k];

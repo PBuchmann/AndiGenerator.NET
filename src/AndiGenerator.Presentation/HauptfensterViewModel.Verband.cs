@@ -40,6 +40,24 @@ public sealed partial class HauptfensterViewModel
     /// <summary>Holt einen Wert, der angibt, ob „Heim und Auswärts im Wechsel“ den Wechsel vor die Koppeln stellt (<see cref="Verbandsprofil.WechselVorKoppeln"/>).</summary>
     internal bool WechselVorKoppeln => Verbandsprofil.WechselVorKoppeln(AktiverVerband);
 
+    /// <summary>
+    /// Holt die Einteilung, mit der sich die Strafpunkte des Meinl-Generators nachrechnen lassen, oder <c>null</c>: nur für Verbände mit
+    /// bekannten Preisen und Klassen ohne Koppeltermine (dafür ist die Wertung nicht geprüft).
+    /// </summary>
+    internal Stufeneinteilung? ZumVergleichMitMeinl
+    {
+        get
+        {
+            if (sitzung is not Plansitzung s
+                || s.Staffel.Mannschaften.Any(m => m.Auswaertskoppeln.Count > 0 || m.Heimspieltermine.Any(h => h.Koppelung != Terminkoppelung.Keine)))
+            {
+                return null;
+            }
+
+            return NachVereinswuenschen(s.Staffel) ? Verbandsprofil.EinteilungNachVereinswuenschen() : Verbandsprofil.EinteilungWieMeinl(AktiverVerband);
+        }
+    }
+
     /// <summary>Holt einen Wert, der angibt, ob sich wählen lässt, dass parallele Spiele zählen (nicht bei „zusammen/im Wechsel mit“: Dort sind sie gewünscht).</summary>
     internal bool ParalleleWaehlbar => sitzung is Plansitzung s && !NachVereinswuenschen(s.Staffel);
 
@@ -343,6 +361,11 @@ public sealed partial class HauptfensterViewModel
         IReadOnlyList<Pflichtspielzeit> nachher = bearbeitung.Pflichtspielzeiten();
         reste.AddRange(Mindestspielzeilen([.. vorher.Except(nachher)]));
         List<string> zeilen = Abstandszeilen(abstaende.Tage, abstaende.Wochenende, abstaende.Pause);
+        if (Stufeneinteilung.FuerStaffel(s.Staffel).WieMeinl)
+        {
+            zeilen.AddRange(["Wertung", "  Wie im Meinl-Generator: Seine Strafpunkte für diesen Plan sind vergleichbar", string.Empty]);
+        }
+
         zeilen.Add("Mindestspiele und Pflichtspieltage");
         zeilen.AddRange(nachher.Count == 0 ? ["  keine"] : Mindestspielzeilen(nachher));
         zeilen.Add(string.Empty);
@@ -375,7 +398,7 @@ public sealed partial class HauptfensterViewModel
 
     /// <summary>Die Einteilung des Verfahrens „zusammen/im Wechsel mit“ oder des gewählten Verbands, mit der Wechselregel der Staffel.</summary>
     private Stufeneinteilung VerbandsEinteilung(Plansitzung s) =>
-        ((NachVereinswuenschen(s.Staffel) ? Verbandsprofil.EinteilungNachVereinswuenschen() : Verbandsprofil.MitParallelen(Verbandsprofil.Einteilung(AktiverVerband), s.Optionen.ParalleleBeachten)) with { Wechsel = Stufeneinteilung.FuerStaffel(s.Staffel).Wechsel }).Vervollstaendigt();
+        ((NachVereinswuenschen(s.Staffel) ? Verbandsprofil.EinteilungNachVereinswuenschen() : Verbandsprofil.Gewaehlt(AktiverVerband, s.Optionen.ParalleleBeachten)) with { Wechsel = Stufeneinteilung.FuerStaffel(s.Staffel).Wechsel }).Vervollstaendigt();
 
     private void VerbandSpeichern(Verband verband)
     {

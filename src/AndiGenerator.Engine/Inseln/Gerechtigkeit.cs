@@ -81,7 +81,9 @@ public static class Gerechtigkeit
     public static int[] Lasten(Planbewertung bewertung)
     {
         ArgumentNullException.ThrowIfNull(bewertung);
-        return [.. Enumerable.Range(0, bewertung.Mannschaften.Count).Select(t => Verstoesse(bewertung, t).Sum(v => v.Value * Last(v.Key, bewertung.Zusatz?.Meinl ?? Meinlwerte.Nein)))];
+        Meinlwerte meinl = bewertung.Zusatz?.Meinl ?? Meinlwerte.Nein;
+        return [.. Enumerable.Range(0, bewertung.Mannschaften.Count).Select(t => Verstoesse(bewertung, t).Sum(v =>
+            (int)Meinlwertung.EngeSpiele(Stufe.C, v.Key, meinl, v.Value, bewertung.Zusatz?.DichteTage?[t]) * Last(v.Key, meinl)))];
     }
 
     private static int Anzahl(Planbewertung bewertung, int t, Kostenkriterium k)

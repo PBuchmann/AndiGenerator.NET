@@ -148,6 +148,15 @@ internal sealed class Zaehlziel
                 }
             }
 
+            if (art == (int)MannschaftsKostenart.DreiTageAbstand && plan.D.Meinl == Meinlwerte.Mindestabstand && stufen[art] == Stufe.C)
+            {
+                summe = 0;
+                for (int t = 0; t < plan.D.N; t++)
+                {
+                    summe += plan.DichteTage(t);
+                }
+            }
+
             switch (stufen[art])
             {
                 case Stufe.A:

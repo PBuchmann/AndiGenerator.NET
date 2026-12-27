@@ -109,7 +109,7 @@ internal static class SchwerpunkteBefehl
             {
                 nummer++;
                 Console.WriteLine();
-                Console.WriteLine($"[{nummer}/{staffeln.Count * wiederholungen}] {DateTime.Now:HH:mm} {name} · Lauf {w} · {string.Join(", ", Schwerpunkte.FuerStaffel(staffel).Select(Schwerpunkte.Name))}");
+                Console.WriteLine($"[{nummer}/{staffeln.Count * wiederholungen}] {DateTime.Now:HH:mm} {name} · Lauf {w} · {string.Join(", ", Schwerpunkte.ZumVergleichen.Select(Schwerpunkte.Name))}");
                 foreach (Zeile z in Staffelrechnen(name, staffel, w, TimeSpan.FromMinutes(minuten), ziel, kerne))
                 {
                     zeilen.Add(z);
@@ -130,7 +130,7 @@ internal static class SchwerpunkteBefehl
         var ende = new Dictionary<Schwerpunkt, (TimeSpan Zeit, Schwerpunktzustand Zustand)>();
         var zeiten = Schwerpunktzeiten.Standard with { Rueckfrage = dauer, Kerne = kerne };
         Schwerpunktstand st;
-        using (var suche = Schwerpunktsuche.Starten(staffel, Berechnungsoptionen.Standard, zeiten))
+        using (var suche = Schwerpunktsuche.Starten(staffel, Berechnungsoptionen.Standard, zeiten, Schwerpunkte.ZumVergleichen))
         {
             int gemeldet = -1;
             while (true)

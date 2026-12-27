@@ -225,10 +225,14 @@ public sealed class HauptfensterTests : IDisposable
         Assert.True(profil.ParalleleWaehlbar && profil.ParalleleBeachten);
         profil.GewaehlterVerband = Verband.Finden("battv");
         Assert.False(profil.ParalleleBeachten || Zaehlen());
+
+        // Ohne sie zählt im BaTTV Meinls Wertung, mit ihnen ist es ein guter Plan für die Vereine (Peter, 28.12.2026).
+        Assert.True(hf.Einteilung.WieMeinl);
+        Assert.Contains(profil.Details, z => z.Text.Contains("Wie im Meinl-Generator", StringComparison.Ordinal));
         Assert.Equal(Stufe.C, hf.Einteilung.StufeVon(Kostenkriterium.ParalleleSpiele));
 
         profil.ParalleleBeachten = true;
-        Assert.True(Zaehlen());
+        Assert.True(Zaehlen() && !hf.Einteilung.WieMeinl);
         Assert.Equal(Stufe.B, hf.Einteilung.StufeVon(Kostenkriterium.ParalleleSpiele));
         await einrichtung.UebernehmenCommand.ExecuteAsync(null);
         await einrichtung.AbschliessenCommand.ExecuteAsync(null);

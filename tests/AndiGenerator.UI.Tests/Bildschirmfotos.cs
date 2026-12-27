@@ -126,7 +126,7 @@ public sealed class Bildschirmfotos : IDisposable
             await WartenAsync(o, TimeSpan.FromSeconds(1), () => false);
             Foto(ziel, "60b-normal-einrichtung", fenster, o);
             await modell.Einrichtung!.AbschliessenCommand.ExecuteAsync(null);
-            await WartenAsync(o, TimeSpan.FromSeconds(90), () => n.Kacheln.Count(k => k.HatPlan) > 1);
+            await WartenAsync(o, TimeSpan.FromSeconds(90), () => n.Kacheln.Any(k => k.HatPlan));
             await WartenAsync(o, TimeSpan.FromSeconds(6), () => false);
             Foto(ziel, "61-normal-wahl", fenster, o);
             await WartenAsync(o, TimeSpan.FromSeconds(120), () => !n.Laeuft || n.HatWahlFrage);

@@ -27,6 +27,7 @@ public sealed partial class NormalmodusViewModel
     private static readonly TimeSpan NochBesser = TimeSpan.FromMinutes(2);
 
     private readonly Dictionary<Schwerpunkt, (IReadOnlyList<Spiel> Plan, Planbewertung Bewertung)> wahlbewertungen = [];
+    private (IReadOnlyList<Spiel> Plan, int Punkte)? meinlpunkte;
     private Schwerpunktsuche? wahlsuche;
     private Schwerpunktstand? wahlstand;
     private int? ausweichgrenze;
@@ -247,7 +248,7 @@ public sealed partial class NormalmodusViewModel
             {
                 0 => "Kein Plan gefunden.",
                 1 when nichtDran > 0 => "Fertig – ein Plan.",
-                1 => "Fertig – es gibt einen eindeutig besten Plan.",
+                1 => "Fertig.",
                 _ => string.Create(CultureInfo.GetCultureInfo("de-DE"), $"Fertig – {mitPlan} Pläne mit verschiedenen Schwerpunkten. Wählen Sie einen aus."),
             };
             return nichtDran switch
@@ -302,7 +303,7 @@ public sealed partial class NormalmodusViewModel
         var offen = st.Laeufe.Where(l => l.Zustand == Schwerpunktzustand.Wartet).Select(l => $"„{Schwerpunkte.Name(l.Schwerpunkt)}“").ToList();
         string wird = besser.Count == 1 ? " wird" : " werden";
         string text = besser.Count == 0
-            ? "Die Rechenzeit ist um. Die Pläne, die gerechnet wurden, werden voraussichtlich kaum noch besser – keiner wurde in den letzten zwei Minuten besser."
+            ? "Die Rechenzeit ist um. Der Plan wird voraussichtlich kaum noch besser – in den letzten zwei Minuten kam kein besserer."
             : "Die Rechenzeit ist um. Weiterrechnen lohnt sich voraussichtlich: " + string.Join(", ", besser) + wird + " noch besser.";
         if (offen.Count > 0)
         {
@@ -315,13 +316,45 @@ public sealed partial class NormalmodusViewModel
         return text;
     }
 
+    /// <summary>Der Name eines Plans: nach der Wertung des Meinl-Generators steht sie statt des Schwerpunkts.</summary>
+    private string Planname(Schwerpunkt s) => basisEinteilung.WieMeinl ? "Wertung wie Meinl" : Schwerpunkte.Name(s);
+
+    /// <summary>
+    /// Die Zeile mit den Strafpunkten, die der Meinl-Generator beim Bewerten des Plans ungefähr nennt (Peter, 28.12.2026: „eine Möglichkeit,
+    /// Pläne zu erzeugen, die man mit Meinl vergleichen kann“), auch beim guten Plan.
+    /// </summary>
+    private IEnumerable<Planvergleichszeile> Meinlzeile(IReadOnlyList<Plankachel> liste, Schwerpunktstand st)
+    {
+        if (liste is not [var k] || wahlSitzung is not { } s || hauptfenster.ZumVergleichMitMeinl is not { } einteilung
+            || st.Laeufe.First(l => l.Schwerpunkt == k.Schwerpunkt) is not { Plan: { Count: > 0 } plan })
+        {
+            return [];
+        }
+
+        if (meinlpunkte is not { } alt || !ReferenceEquals(alt.Plan, plan))
+        {
+            alt = (plan, Meinlwertung.Strafpunkte(Referenzbewertung.Bewerten(s.Staffel with { BestehenderSpielplan = plan, Kriterienstufen = einteilung.Text() }, s.Optionen)).Punkte);
+            meinlpunkte = alt;
+        }
+
+        return
+        [
+            new Planvergleichszeile(
+                "Strafpunkte in Meinl (etwa)",
+                "So viele Strafpunkte nennt der Meinl-Generator ungefähr, wenn er diesen Plan bewertet (vorhandenen Spielplan bewerten).",
+                false,
+                [new Planvergleichswert(alt.Punkte.ToString("N0", CultureInfo.GetCultureInfo("de-DE")), false, k.Schwerpunkt, null)],
+                null),
+        ];
+    }
+
     private Plankachel Kachel(Schwerpunktstand st, Schwerpunktlauf l, Planwahl? wahl, bool laeuft, string beschreibung, Planurteil? urteil)
     {
         bool gleicht = l.Zustand == Schwerpunktzustand.Ueberholt || wahl is { Bleibt: false };
         string aehnlich = gleicht && (wahl?.WieBei ?? l.WieBei) is Schwerpunkt wie ? Schwerpunkte.Name(Bleibender(st, wie)) : string.Empty;
         return new Plankachel(
             l.Schwerpunkt,
-            Schwerpunkte.Name(l.Schwerpunkt),
+            Planname(l.Schwerpunkt),
             beschreibung,
             Planfazit.Bilden(l, laeuft, st.GrundplanFertig, aehnlich, urteil?.Spielbar, Wahlzeiten.Ruhe),
             urteil)
@@ -347,7 +380,7 @@ public sealed partial class NormalmodusViewModel
         DiagrammSchliessen();
         wahlbewertungen.Clear();
         ausweichgrenze = null;
-        WahlStatus = "Das Programm rechnet zuerst den Grundplan …";
+        WahlStatus = "Das Programm rechnet den Plan …";
         basisEinteilung = eigeneEinteilung ?? Normaleinteilung(s.Staffel);
         Staffel staffel = s.Staffel with { Kriterienstufen = basisEinteilung.Text(), Kriteriengrenzen = Kriteriengrenzen.Text(eigeneGrenzen) };
         wahlWechselVorKoppeln = hauptfenster.WechselVorKoppeln;
@@ -468,7 +501,7 @@ public sealed partial class NormalmodusViewModel
         }
 
         Kacheln = liste;
-        Vergleich = Vergleichszeilen([.. liste.Select(k => (k.Schwerpunkt, st.Laeufe.First(l => l.Schwerpunkt == k.Schwerpunkt).Merkmale))], hauptfenster.Einteilung);
+        Vergleich = [.. Vergleichszeilen([.. liste.Select(k => (k.Schwerpunkt, st.Laeufe.First(l => l.Schwerpunkt == k.Schwerpunkt).Merkmale))], hauptfenster.Einteilung), .. Meinlzeile(liste, st)];
         DiagrammBilden();
         Zusammengelegt = weg.Count == 0 ? string.Empty : "Zusammengelegt, weil der andere Plan dasselbe erreicht: " + string.Join(", ", weg) + ".";
         WahlStatus = Statuszeile(st, laeuft, liste.Count(k => k.HatPlan), Wahlzeiten.Ruhe, Wahlzeiten.Mindestens);

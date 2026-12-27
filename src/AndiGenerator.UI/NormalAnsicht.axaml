@@ -949,16 +949,16 @@
         </Panel>
       </Grid>
 
-      <!-- Seite „Pläne zur Wahl“ (Peter, 16.12.2026): die Schwerpunkte als Kacheln nebeneinander, mit Fortschritt je Kachel -->
+      <!-- Seite „Ihr Plan“ (Peter, 28.12.2026: ein Plan statt der „Pläne zur Wahl“): Fortschritt, Urteil und Zahlen -->
       <ScrollViewer IsVisible="{Binding Normal.ZeigtWahl}" VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="24,18,24,24" Spacing="14">
           <Grid ColumnDefinitions="*,Auto">
             <StackPanel Spacing="4">
-              <TextBlock Text="Pläne zur Wahl" FontSize="22" FontWeight="Bold" />
+              <TextBlock Text="Ihr Plan" FontSize="22" FontWeight="Bold" />
               <TextBlock Text="{Binding Normal.WahlStatus}" FontSize="13.5" Foreground="{StaticResource Tinte2}" TextWrapping="Wrap" />
             </StackPanel>
             <Button Grid.Column="1" Classes="gross" Height="40" VerticalAlignment="Top" Command="{Binding Normal.JetztWaehlenCommand}" IsVisible="{Binding Normal.Laeuft}"
-                    Content="Rechnung beenden" ToolTip.Tip="Die Suche endet; die Pläne bleiben, wie sie jetzt sind, zur Wahl." />
+                    Content="Rechnung beenden" ToolTip.Tip="Die Suche endet; der Plan bleibt, wie er jetzt ist." />
           </Grid>
 
           <!-- Nach der Rechenzeit: eine ehrliche Einschätzung, dann wählen oder weiterrechnen -->
@@ -967,7 +967,7 @@
               <TextBlock Text="{Binding Normal.WahlFrage}" FontSize="14" />
               <StackPanel Orientation="Horizontal" Spacing="10">
                 <Button Classes="gross primaer" Command="{Binding Normal.WeiterrechnenCommand}" Content="5 Minuten weiterrechnen" />
-                <Button Classes="gross" Command="{Binding Normal.JetztWaehlenCommand}" Content="Jetzt wählen" />
+                <Button Classes="gross" Command="{Binding Normal.JetztWaehlenCommand}" Content="Rechnung beenden" />
               </StackPanel>
             </StackPanel>
           </Border>
@@ -1066,7 +1066,7 @@
                 </ItemsControl>
 
                 <StackPanel Orientation="Horizontal">
-                  <Panel Width="290"><TextBlock Text="Blau hinterlegt: der beste Wert der Zeile. Klick auf eine Zahl: wen es trifft und wann. Maus auf Zeile oder Plan: Erklärung." FontSize="12" Foreground="{StaticResource Tinte2}" Margin="16,12,8,12" VerticalAlignment="Center" TextWrapping="Wrap" /></Panel>
+                  <Panel Width="290"><TextBlock Text="Klick auf eine Zahl: wen es trifft und wann. Maus auf Zeile oder Plan: Erklärung." FontSize="12" Foreground="{StaticResource Tinte2}" Margin="16,12,8,12" VerticalAlignment="Center" TextWrapping="Wrap" /></Panel>
                   <ItemsControl ItemsSource="{Binding Normal.Kacheln}">
                     <ItemsControl.ItemsPanel>
                       <ItemsPanelTemplate>
@@ -1078,7 +1078,7 @@
                         <Border Width="230" Padding="10" BorderBrush="{StaticResource Linie}" BorderThickness="1,0,0,0">
                           <Button Classes="primaer" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Diesen Plan nehmen"
                                   Command="{Binding $parent[ui:NormalAnsicht].((p:HauptfensterViewModel)DataContext).Normal.NehmenCommand}" CommandParameter="{Binding}"
-                                  ToolTip.Tip="Die Rechnung endet. Der Plan wird gespeichert und mit Terminplan und Diagrammen gezeigt; dort exportieren Sie ihn. „Andere Pläne“ führt zurück." />
+                                  ToolTip.Tip="Die Rechnung endet. Der Plan wird gespeichert und mit Terminplan und Diagrammen gezeigt; dort exportieren Sie ihn. „Zur Übersicht“ führt zurück." />
                         </Border>
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
@@ -1105,8 +1105,8 @@
               </StackPanel>
             </Border>
             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="10">
-              <Button Classes="gross" Height="40" Command="{Binding Normal.AuswahlCommand}" Content="Andere Pläne" IsVisible="{Binding Normal.HatAuswahl}"
-                      ToolTip.Tip="Zurück zu den Plänen zur Wahl, z. B. um einen anderen anzusehen oder zu exportieren." />
+              <Button Classes="gross" Height="40" Command="{Binding Normal.AuswahlCommand}" Content="Zur Übersicht" IsVisible="{Binding Normal.HatAuswahl}"
+                      ToolTip.Tip="Zurück zur Übersicht mit den Zahlen des Plans." />
               <Button Classes="gross" Height="40" Command="{Binding Normal.PlanErstellenCommand}" Content="Von vorn planen"
                       ToolTip.Tip="Beginnt eine neue Planung. Dieser Plan bleibt gespeichert, bis Sie einen neuen übernehmen." />
               <Button Classes="gross" Height="40" Command="{Binding Normal.VerbessernCommand}" Content="{Binding Normal.VerbessernText}"

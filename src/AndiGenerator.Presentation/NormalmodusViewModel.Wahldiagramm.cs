@@ -134,7 +134,7 @@ public sealed partial class NormalmodusViewModel
         DiagrammErklaerung = einzeln is { } n
             ? $"{Kriteriumserklaerung.Text(n)} {Lesehilfe(n)}"
             : "Je Mannschaft, woraus sich die Zahl zusammensetzt; darunter die Saison nur mit diesen Verstößen.";
-        Planbild = new Plandiagramm(Schwerpunkte.Name(diagrammPlan), teil is null ? null : s.Diagramme(lauf.Plan), teil is { } t ? [t] : [])
+        Planbild = new Plandiagramm(Planname(diagrammPlan), teil is null ? null : s.Diagramme(lauf.Plan), teil is { } t ? [t] : [])
         {
             Zeilen = teil is null || IstWechsel(kriterien[0]) ? Verstossaufstellung.Bilden(s, lauf.Plan, bewertet.Bewertung, kriterien) : [],
             Matrix = einzeln is null && anzahl > 0 ? Summenmatrix(s, lauf.Plan, bewertet.Bewertung, kriterien) : null,
