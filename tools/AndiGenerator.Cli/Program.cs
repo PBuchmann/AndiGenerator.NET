@@ -95,5 +95,5 @@ Console.WriteLine("        andigen varianten <Ordner oder Dateien> [Optionen]   
 Console.WriteLine("        andigen ablauf <Dateien> [Optionen]   (vergleicht 3-Tage-Abstand/2 Spiele pro Woche im normalen Modus; Hilfe: andigen ablauf)");
 Console.WriteLine("        andigen schwerpunkte <Dateien> [Optionen]   (Pläne zur Wahl wie im normalen Modus; Hilfe: andigen schwerpunkte)");
 Console.WriteLine("        andigen vergleich <Dateien> [Optionen]   (Mindestabstand gegen lange Serien; Hilfe: andigen vergleich)");
-Console.WriteLine("        andigen taeler <Datei> [Optionen]   (Versuch: viele Grundpläne, kreuzen und nachoptimieren; Hilfe: andigen taeler)");
+Console.WriteLine("        andigen taeler <Datei> [Optionen]   (Versuch: viele Täler, kreuzen und nachoptimieren; Hilfe: andigen taeler)");
 return 1;

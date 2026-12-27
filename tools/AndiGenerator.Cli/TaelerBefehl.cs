@@ -25,13 +25,14 @@ internal static class TaelerBefehl
           --verfahren LISTE    Mit Komma: programm (alle vier Pläne zugleich), allein (nur dieser Plan, alle Kerne), taeler
                                (Standard alle drei)
           --minuten N          Rechenzeit je Lauf (Standard 8)
-          --taeler N           So viele Grundpläne (Standard 8)
+          --taeler N           So viele Täler zugleich (Standard 8)
           --kerne N            So viele Kerne (Standard alle)
           --wiederholungen N   Läufe je Verfahren (Standard 1; für die Streuung 3 oder mehr)
           --ohne LISTE         Bei „taeler“ weglassen, mit Komma: kreuzen, loeser
           --ziel ORDNER        Ausgabe (Standard: Unterordner „taeler“ neben der Datei)
           --ausgabe DATEI      Bildschirmausgabe zusätzlich in diese Datei schreiben
-        Ergebnis: taeler.txt und je Lauf der Plan als click-TT-Datei (.xml), zum Beispiel für die Bewertung mit Meinl.
+        Ergebnis: eine Tabelle (.txt) und je Lauf der Plan als click-TT-Datei (.xml), zum Beispiel für die Bewertung mit Meinl. Die Namen
+        enthalten Verband, Tag und Uhrzeit, frühere Ergebnisse bleiben.
         """;
 
     private static readonly CultureInfo Deutsch = CultureInfo.GetCultureInfo("de-DE");
@@ -119,7 +120,8 @@ internal static class TaelerBefehl
         string name = Path.GetFileNameWithoutExtension(datei);
         int wiederholungen = lauf.Zahl("--wiederholungen", 1);
         Console.WriteLine(string.Create(Deutsch, $"{name} · {lauf.Verband.Kennung.ToUpperInvariant()} · „{Schwerpunkte.Name(lauf.Schwerpunkt)}“ · {lauf.Kerne} Kerne · {verfahren.Length * wiederholungen} Läufe zu {lauf.Dauer.TotalMinutes:0.#} min"));
-        var spalten = new List<(string Kopf, Planmerkmale M)>();
+        var spalten = new List<(string Kopf, Planmerkmale M, long Punkte)>();
+        string stamm = $"{name}_{lauf.Verband.Kennung}_{DateTime.Now:MMdd-HHmm}";
         for (int w = 1; w <= wiederholungen; w++)
         {
             foreach (string v in verfahren)
@@ -134,16 +136,16 @@ internal static class TaelerBefehl
                     continue;
                 }
 
-                spalten.Add((kopf, lauf.Merkmale(plan)));
-                lauf.Sitzung.XmlExportieren(Path.Combine(ziel, $"{name}_{v}_{w}.xml"), plan);
+                spalten.Add((kopf, lauf.Merkmale(plan), lauf.Punkte(plan)));
+                lauf.Sitzung.XmlExportieren(Path.Combine(ziel, $"{stamm}_{v}_{w}.xml"), plan);
             }
         }
 
         string tabelle = Tabelle(spalten);
         Console.WriteLine();
         Console.WriteLine(tabelle);
-        File.WriteAllText(Path.Combine(ziel, "taeler.txt"), tabelle, Encoding.UTF8);
-        Console.WriteLine($"Pläne und taeler.txt: {ziel}");
+        File.WriteAllText(Path.Combine(ziel, stamm + ".txt"), tabelle, Encoding.UTF8);
+        Console.WriteLine($"Pläne und Tabelle ({stamm}…): {ziel}");
     }
 
     /// <summary>Die jetzige Suche: allein mit allen Kernen oder wie im Programm mit den anderen Plänen zusammen.</summary>
@@ -184,7 +186,7 @@ internal static class TaelerBefehl
             sperrtermineZuerst ? [Kostenkriterium.Sperrtermine, Kostenkriterium.SperrtermineViele] : null,
             lauf.Kerne,
             Math.Max(1, lauf.Zahl("--taeler", 8)),
-            lauf.Dauer * 0.4,
+            lauf.Dauer * 0.5,
             kerne => Cpsatbruecke.Verfuegbar ? new Cpsatbruecke(kerne) : new Highsbruecke(),
             Stufenschranke.Laufzeit)
         {
@@ -194,16 +196,15 @@ internal static class TaelerBefehl
         Staffel staffel = lauf.Sitzung.Staffel with { Kriterienstufen = lauf.Einteilung.Text(), Kriteriengrenzen = string.Empty, BestehenderSpielplan = [] };
         using var suche = new Talsuche(staffel, lauf.Sitzung.Optionen, auftrag);
         int gemeldet = -1;
-        int grundplaene = 0;
+        bool grundFertig = false;
         while (suche.Zeit < lauf.Dauer && suche.Fehler is null)
         {
             Thread.Sleep(500);
             Talstand stand = suche.Stand();
-            if (stand.Grundplaene > grundplaene)
+            if (stand.GrundFertig && !grundFertig)
             {
-                grundplaene = stand.Grundplaene;
-                Talplan neu = stand.Taeler.MaxBy(t => t.Seit)!;
-                Console.WriteLine($"  {Zeit(stand.Zeit)}  Grundplan {grundplaene} ({neu.Herkunft}, {neu.Anders} Spiele anders als der beste): {Kurz(lauf, lauf.Merkmale(neu.Plan))}");
+                grundFertig = true;
+                Console.WriteLine($"  {Zeit(stand.Zeit)}  Pflicht, Wünsche und Vorgaben fertig gerechnet; ab jetzt werden weitere Täler gesucht");
             }
 
             int halbe = (int)(stand.Zeit.TotalSeconds / 30);
@@ -220,7 +221,7 @@ internal static class TaelerBefehl
         }
 
         Talstand ende = suche.Stand();
-        Console.WriteLine($"  {ende.Ketten} Pläne abgekühlt · Kreuzungen {ende.Kreuzungen.Anzahl}, davon {ende.Kreuzungen.Besser} aufgenommen · CP-SAT {ende.Loeserlaeufe.Anzahl}-mal, davon {ende.Loeserlaeufe.Besser} aufgenommen");
+        Console.WriteLine($"  {ende.Ketten} Pläne abgekühlt · Kreuzungen {ende.Kreuzungen.Anzahl}, davon {ende.Kreuzungen.Besser} aufgenommen · CP-SAT fand {ende.NeueTaeler} Täler und verbesserte {ende.Loeserlaeufe.Anzahl}-mal, davon {ende.Loeserlaeufe.Besser} aufgenommen");
         foreach (Talplan t in ende.Taeler)
         {
             Console.WriteLine($"  Tal {t.Nummer,3} · {t.Anders,3} Spiele anders · {Kurz(lauf, lauf.Merkmale(t.Plan))} · {t.Herkunft}, seit {Zeit(t.Seit)}");
@@ -238,7 +239,7 @@ internal static class TaelerBefehl
         return string.Create(Deutsch, $"Pflicht {m.Pflicht} · zuerst {vorn} · danach {vorgaben} · Wechsel {m.Anzahl.GetValueOrDefault(Kostenkriterium.WechselFenster)} · Pausen {m.Anzahl.GetValueOrDefault(Kostenkriterium.Spielverteilung)} · Hin/Rück {m.Anzahl.GetValueOrDefault(Kostenkriterium.AbstandHeimAuswaerts)}");
     }
 
-    private static string Tabelle(List<(string Kopf, Planmerkmale M)> spalten)
+    private static string Tabelle(List<(string Kopf, Planmerkmale M, long Punkte)> spalten)
     {
         var sb = new StringBuilder();
         void Zeile(string titel, IEnumerable<string> felder) => sb.Append(titel.PadRight(32)).AppendLine(string.Concat(felder.Select(f => f.PadLeft(12))));
@@ -250,6 +251,7 @@ internal static class TaelerBefehl
             Zeile(titel, spalten.Select(s => s.M.Anzahl.GetValueOrDefault(k).ToString(Deutsch)));
         }
 
+        Zeile("Punkte im Feinschliff", spalten.Select(s => s.Punkte.ToString("N0", Deutsch)));
         return sb.ToString();
     }
 
@@ -289,6 +291,9 @@ internal static class TaelerBefehl
         public int Kerne { get; }
 
         public int Zahl(string option, int sonst) => Werte.TryGetValue(option, out string? text) ? int.Parse(text, CultureInfo.InvariantCulture) : sonst;
+
+        public long Punkte(IReadOnlyList<Spiel> plan) =>
+            Talsuche.Feinpunkte(Sitzung.Staffel with { Kriterienstufen = Einteilung.Text() }, Sitzung.Optionen, Einteilung, [.. Vorgaben.Keys], plan);
 
         public Planmerkmale Merkmale(IReadOnlyList<Spiel> plan) =>
             Planmerkmale.Aus(Referenzbewertung.Bewerten(Sitzung.Staffel with { BestehenderSpielplan = plan, Kriterienstufen = Basis.Text() }, Sitzung.Optionen), Basis);
