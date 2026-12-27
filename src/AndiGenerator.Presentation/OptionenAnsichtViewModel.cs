@@ -24,6 +24,7 @@ public sealed class OptionenAnsichtViewModel : Document
     private int mindestabstand;
     private bool wochenendeDazwischen;
     private int mindestpause;
+    private bool paralleleBeachten;
     private bool spielfreiAmPflichtspieltag;
     private int rundenplanung;
     private bool doppelrunde;
@@ -126,6 +127,25 @@ public sealed class OptionenAnsichtViewModel : Document
             }
         }
     }
+
+    /// <summary>
+    /// Holt oder setzt einen Wert, der angibt, ob Spiele zur selben Zeit wie eine Nachbarmannschaft zählen (Peter, 27.12.2026; vorbelegt
+    /// nach dem Verband, dort wie im Meinl-Generator).
+    /// </summary>
+    public bool ParalleleBeachten
+    {
+        get => paralleleBeachten;
+        set
+        {
+            if (SetProperty(ref paralleleBeachten, value) && !laden && hauptfenster.ParalleleWaehlen(value))
+            {
+                Laden();
+            }
+        }
+    }
+
+    /// <summary>Holt einen Wert, der angibt, ob sich das wählen lässt (nicht bei „zusammen/im Wechsel mit“).</summary>
+    public bool ParalleleWaehlbar => hauptfenster.ParalleleWaehlbar;
 
     /// <summary>Holt einen Wert, der angibt, ob der Mindestabstand gilt (nicht, wenn ein Wochenende dazwischen liegen muss).</summary>
     public bool MindestabstandWaehlbar => !WochenendeDazwischen;
@@ -291,6 +311,8 @@ public sealed class OptionenAnsichtViewModel : Document
             Mindestabstand = o.Mindestabstand;
             WochenendeDazwischen = o.WochenendeDazwischen;
             MindestpauseHeimAuswaerts = o.MindestpauseHeimAuswaerts;
+            ParalleleBeachten = o.Fuer(MannschaftsKostenart.ParalleleSpiele) != Gewichtung.NichtBeruecksichtigen;
+            OnPropertyChanged(nameof(ParalleleWaehlbar));
             SpielfreiAmPflichtspieltag = o.SpielfreiAmPflichtspieltag;
             RundenplanungIndex = (int)o.Rundenplanung;
             OnPropertyChanged(nameof(RundenplanungWaehlbar));
@@ -343,7 +365,7 @@ public sealed class OptionenAnsichtViewModel : Document
             return;
         }
 
-        if (hauptfenster.OptionenAnwenden(Berechnungsoptionen.Standard))
+        if (hauptfenster.OptionenAnwenden(Berechnungsoptionen.Standard) && hauptfenster.ParalleleWaehlen(null))
         {
             Laden();
         }

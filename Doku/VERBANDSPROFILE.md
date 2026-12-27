@@ -141,7 +141,7 @@ Aus der Meinl-Einteilung abgeleitet (schwer → A, leicht → B oder C, nicht ma
 | Heimkoppel wenn möglich | C | B | aus | B | aus | B |
 | Auswärtskoppel | A | B | aus | B | aus | B |
 | Gleiche Heimtermine / im Wechsel mit | C | aus | A | aus | A | aus |
-| Parallele Spiele (bei Koppeln in den „Plänen zur Wahl“ erst nach ihnen, 25.12.2026) | B | B | B | aus | B | aus |
+| Parallele Spiele (bei Koppeln in den „Plänen zur Wahl“ erst nach ihnen, 25.12.2026; „aus“ lässt sich seit dem 27.12.2026 auf B stellen) | B | B | aus | aus | aus | aus |
 | Sperrtermine (wenige / viele) | A / B | A / A | A / A | A / A | A / A | A / A |
 | Ausweichtermine | B | aus | B | B | B | aus |
 | Ungleich H/A | C | B | B | B | B | B |
@@ -223,6 +223,6 @@ Peter, 19.12.2026: Wir brauchen keine weiteren Kriterien. Zu lange Spielpausen d
 
 ## Preise des Meinl-Generators im BaTTV (27.12.2026)
 
-Ermittelt aus elf bewerteten Plänen einer 4. Kreisklasse, auf rund 80 Punkte genau: dieselben Preise wie im HTTV (`Meinlwertung`), aber eine Pause zählt erst ab 21 statt 14 Tagen, und enge Spiele kosten 1.235 × (5 − Tage) statt 1.235 × (12 − Tage). Ein fehlendes Pflichtspiel kostet 69.566 Punkte. Parallele Spiele der Nachbarmannschaft zählt Meinl im BaTTV, sie kosten aber keine Punkte.
+Ermittelt aus elf bewerteten Plänen einer 4. Kreisklasse, auf rund 80 Punkte genau: dieselben Preise wie im HTTV (`Meinlwertung`), aber eine Pause zählt erst ab 21 statt 14 Tagen, und enge Spiele kosten 1.235 × (5 − Tage) statt 1.235 × (12 − Tage). Ein fehlendes Pflichtspiel kostet 69.566 Punkte. Parallele Spiele der Nachbarmannschaft zählt Meinl im BaTTV, sie kosten aber keine Punkte. Deshalb sind sie bei BaTTV und HTTV seit dem 27.12.2026 aus, wenn man „Parallele Spiele beachten“ nicht wählt.
 
 `andigen taeler --verband battv --wertung meinl` sucht nach der Pflicht nur mit diesen Preisen (Einteilung mit `M:21`). Ziel (Peter, 27.12.2026): alle Verbände außer RTTVR so bewerten. Für BTTV, DTTB und TTVWH fehlen dafür noch bewertete Pläne.

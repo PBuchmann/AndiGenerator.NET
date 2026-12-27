@@ -148,6 +148,17 @@ public sealed class UeberTests
         Assert.All(Verband.Alle, v => Assert.All(Verbandsprofil.Unberuecksichtigt(v), a => Assert.Equal(Stufe.C, Verbandsprofil.Einteilung(v).StufeVon((Kostenkriterium)(int)a))));
         Assert.Contains(MannschaftsKostenart.ParalleleSpiele, Verbandsprofil.Unberuecksichtigt(dttb));
 
+        // Parallele Spiele wie bei Meinl, auf Wunsch überall als Wunsch der Vereine (Peter, 27.12.2026).
+        Assert.Equal(["bttv", "rttvr"], Verband.Alle.Where(Verbandsprofil.ParalleleZaehlen).Select(v => v.Kennung).Order());
+        Assert.All(Verband.Alle, v =>
+        {
+            Assert.DoesNotContain(MannschaftsKostenart.ParalleleSpiele, Verbandsprofil.Unberuecksichtigt(v, true));
+            Assert.Contains(MannschaftsKostenart.ParalleleSpiele, Verbandsprofil.Unberuecksichtigt(v, false));
+            Stufeneinteilung mit = Verbandsprofil.MitParallelen(Verbandsprofil.Einteilung(v), true);
+            Assert.Contains(Kostenkriterium.ParalleleSpiele, mit.B);
+            Assert.True(Verbandsprofil.IstEinteilungEinesProfils(mit));
+        });
+
         // Abstände nach Meinl: 5 Tage, beim HTTV höchstens ein Spiel je Woche; der RTTVR wie bisher.
         Assert.Equal((5, true, 14), Verbandsprofil.Abstaende(httv));
         Assert.Equal((5, false, 14), Verbandsprofil.Abstaende(bttv));

@@ -213,6 +213,45 @@ public sealed class HauptfensterTests : IDisposable
     }
 
     [Fact]
+    public async Task Parallele_Spiele_lassen_sich_auswaehlen()
+    {
+        // Wie bei Meinl, wenn man nichts wählt; die Wahl gilt sofort und bleibt gespeichert (Peter, 27.12.2026).
+        string basis = Path.Combine(ordner, "basis");
+        bool Zaehlen() => hf.Optionen!.Fuer(MannschaftsKostenart.ParalleleSpiele) != Gewichtung.NichtBeruecksichtigen;
+        await hf.OeffnenCommand.ExecuteAsync(null);
+        EinrichtungViewModel einrichtung = hf.Einrichtung!;
+        Einrichtungsschritt profil = einrichtung.Schritte.Single(s => s.HatVerbaende);
+        einrichtung.Aktiv = profil;
+        Assert.True(profil.ParalleleWaehlbar && profil.ParalleleBeachten);
+        profil.GewaehlterVerband = Verband.Finden("battv");
+        Assert.False(profil.ParalleleBeachten || Zaehlen());
+        Assert.Equal(Stufe.C, hf.Einteilung.StufeVon(Kostenkriterium.ParalleleSpiele));
+
+        profil.ParalleleBeachten = true;
+        Assert.True(Zaehlen());
+        Assert.Equal(Stufe.B, hf.Einteilung.StufeVon(Kostenkriterium.ParalleleSpiele));
+        await einrichtung.UebernehmenCommand.ExecuteAsync(null);
+        await einrichtung.AbschliessenCommand.ExecuteAsync(null);
+        Assert.True(Zaehlen());
+        Assert.True(Plansitzung.Oeffnen(datei, basis).Optionen.ParalleleBeachten);
+
+        // In den Einstellungen ebenso; andere Änderungen lassen die Wahl stehen, ein anderer Verband beginnt mit seinem Standard.
+        hf.EinstellungenCommand.Execute(null);
+        OptionenAnsichtViewModel optionen = Assert.Single(Ansichten<OptionenAnsichtViewModel>());
+        Assert.True(optionen.ParalleleWaehlbar && optionen.ParalleleBeachten);
+        optionen.FreitagZaehltZumWochenende = !optionen.FreitagZaehltZumWochenende;
+        Assert.True(optionen.ParalleleBeachten && Zaehlen());
+        optionen.ParalleleBeachten = false;
+        Assert.False(Zaehlen());
+        Assert.Equal(Stufe.C, hf.Einteilung.StufeVon(Kostenkriterium.ParalleleSpiele));
+        Assert.Null(Plansitzung.Oeffnen(datei, basis).Optionen.ParalleleBeachten);
+        optionen.ParalleleBeachten = true;
+        optionen.GewaehlterVerband = Verband.Finden("dttb");
+        Assert.False(optionen.ParalleleBeachten || Zaehlen());
+        Assert.Null(Plansitzung.Oeffnen(datei, basis).Optionen.ParalleleBeachten);
+    }
+
+    [Fact]
     public async Task Einrichtung_hat_im_normalen_und_im_Expertenmodus_dieselben_Punkte()
     {
         await hf.OeffnenCommand.ExecuteAsync(null);

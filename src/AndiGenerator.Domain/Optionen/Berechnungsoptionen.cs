@@ -94,6 +94,12 @@ public sealed record Berechnungsoptionen(
     /// </summary>
     public int MindestpauseHeimAuswaerts { get; init; }
 
+    /// <summary>
+    /// Holt die Wahl, ob Spiele zur selben Zeit wie eine Nachbarmannschaft zählen (Peter, 27.12.2026); <c>null</c> = wie im Verbandsprofil
+    /// (dort wie im Meinl-Generator). Element <c>parallel-games</c>, Attribut <c>count</c>.
+    /// </summary>
+    public bool? ParalleleBeachten { get; init; }
+
     /// <summary>Gewichtung einer Kostenart für alle Mannschaften.</summary>
     /// <param name="art">Kostenart.</param>
     /// <returns>Die Gewichtung dieser Kostenart.</returns>

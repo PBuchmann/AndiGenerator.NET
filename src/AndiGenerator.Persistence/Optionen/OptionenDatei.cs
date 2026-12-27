@@ -188,6 +188,13 @@ public static class OptionenDatei
             text.Append("/>");
         }
 
+        if (optionen.ParalleleBeachten is bool parallele)
+        {
+            text.Append("<parallel-games");
+            Attribut(text, "count", parallele ? "true" : "false");
+            text.Append("/>");
+        }
+
         text.Append("</andigenerator-options>\r\n");
         return Iso885915.GetBytes(text.ToString());
     }
@@ -301,7 +308,9 @@ public static class OptionenDatei
             };
         }
 
-        return o;
+        return wurzel.Elements("parallel-games").FirstOrDefault() is XElement parallele
+            ? o with { ParalleleBeachten = AttributLesen(parallele, "count") switch { "true" => true, "false" => false, _ => null } }
+            : o;
     }
 
     private static string AttributLesen(XElement element, string name) => element.Attribute(name)?.Value ?? string.Empty;

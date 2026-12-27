@@ -30,6 +30,7 @@ internal static class TaelerBefehl
           --taeler N           So viele Täler zugleich (Standard 8)
           --kerne N            So viele Kerne (Standard alle)
           --wiederholungen N   Läufe je Verfahren (Standard 1; für die Streuung 3 oder mehr)
+          --mit parallel       Parallele Spiele zählen, auch wo der Verband sie nicht wertet
           --ohne LISTE         Weglassen, mit Komma: parallel (parallele Spiele zählen gar nicht), bei „taeler“ auch kreuzen, loeser
           --ziel ORDNER        Ausgabe (Standard: Unterordner „taeler“ neben der Datei)
           --ausgabe DATEI      Bildschirmausgabe zusätzlich in diese Datei schreiben
@@ -123,7 +124,8 @@ internal static class TaelerBefehl
         int wiederholungen = lauf.Zahl("--wiederholungen", 1);
         Console.WriteLine(string.Create(Deutsch, $"{name} · {lauf.Verband.Kennung.ToUpperInvariant()} · „{Schwerpunkte.Name(lauf.Schwerpunkt)}“ · {lauf.Kerne} Kerne · {verfahren.Length * wiederholungen} Läufe zu {lauf.Dauer.TotalMinutes:0.#} min"));
         var spalten = new List<(string Kopf, Planmerkmale M, long Punkte, int Meinl)>();
-        string stamm = $"{name}_{lauf.Verband.Kennung}{(lauf.Ohne("parallel") ? "-ohneparallel" : string.Empty)}_{DateTime.Now:MMdd-HHmm}";
+        string ohne = lauf.Ohne("parallel") ? "-ohneparallel" : string.Empty;
+        string stamm = $"{name}_{lauf.Verband.Kennung}{(lauf.MitParallelen ? "-mitparallel" : ohne)}_{DateTime.Now:MMdd-HHmm}";
         for (int w = 1; w <= wiederholungen; w++)
         {
             foreach (string v in verfahren)
@@ -143,7 +145,7 @@ internal static class TaelerBefehl
             }
         }
 
-        string tabelle = Tabelle(spalten, lauf.Ohne("parallel"), lauf.MeinlBekannt);
+        string tabelle = Tabelle(spalten, !Stufeneinteilung.Beruecksichtigt(Kostenkriterium.ParalleleSpiele, lauf.Sitzung.Optionen), lauf.MeinlBekannt);
         Console.WriteLine();
         Console.WriteLine(tabelle);
         File.WriteAllText(Path.Combine(ziel, stamm + ".txt"), tabelle, Encoding.UTF8);
@@ -280,9 +282,10 @@ internal static class TaelerBefehl
                 Basis = wieMeinl ?? throw new FormatException("Die Wertung des Meinl-Generators ist nur für battv und httv bekannt.");
             }
 
-            if (Ohne("parallel"))
+            if (Ohne("parallel") || MitParallelen)
             {
-                sitzung.KostenartenWeglassenFuerDieseSitzung([.. Verbandsprofil.Unberuecksichtigt(verband).Append(MannschaftsKostenart.ParalleleSpiele).Distinct()]);
+                sitzung.KostenartenWeglassenFuerDieseSitzung(Verbandsprofil.Unberuecksichtigt(verband, MitParallelen));
+                Basis = Verbandsprofil.MitParallelen(Basis, MitParallelen);
             }
 
             bool koppeln = Schwerpunkte.KoppelnZuerst(schwerpunkt, Schwerpunkte.MitKoppeln(sitzung.Staffel, sitzung.Optionen), Verbandsprofil.WechselVorKoppeln(verband));
@@ -312,6 +315,9 @@ internal static class TaelerBefehl
         public TimeSpan Dauer { get; }
 
         public int Kerne { get; }
+
+        /// <summary>Holt einen Wert, der angibt, ob parallele Spiele auf Wunsch zählen.</summary>
+        public bool MitParallelen => Werte.GetValueOrDefault("--mit") == "parallel";
 
         public bool Ohne(string was) => Werte.GetValueOrDefault("--ohne", string.Empty).Split(',', StringSplitOptions.TrimEntries).Contains(was, StringComparer.Ordinal);
 

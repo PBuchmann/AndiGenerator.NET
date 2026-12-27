@@ -12,7 +12,7 @@ namespace AndiGenerator.Application;
 /// <summary>
 /// Die Einteilung der Kriterien in A, B und C je Verband (Peter, 20.12.2026; Doku/VERBANDSPROFILE.md). Der RTTVR hat die
 /// Standardeinteilung. Für die Verbände des Meinl-Generators gilt dessen Einteilung: schwere Verletzungen in A, leichte in B
-/// oder C. Kriterien, die Meinl für einen Verband nicht prüft, zählen dort nicht (<see cref="Unberuecksichtigt"/>).
+/// oder C. Kriterien, die Meinl für einen Verband nicht prüft, zählen dort nicht (<see cref="Unberuecksichtigt(Verband)"/>).
 /// Dort stehen alle Sperrtermine in A (DTTB seit 22.12.2026, die übrigen seit 25.12.2026), auch die von Mannschaften mit vielen:
 /// Meinl wertet jedes Spiel auf einem Sperrtermin als schwere Verletzung. Der Mindestabstand ist überall ein Wunsch.
 /// </summary>
@@ -34,16 +34,16 @@ public static class Verbandsprofil
                 [K.Pflichtspieltage, K.GleicheHeimtermine, K.Ausweichtermine]),
             "battv" => Bilden(
                 [K.VereinsinterneSpieleAmAnfang, K.Hallenbelegung, K.Pflichtspieltage, K.GleicheHeimtermine, K.Sperrtermine, K.SperrtermineViele],
-                [K.ParalleleSpiele, K.UngleichHeimAuswaerts, K.DreiTageAbstand, K.Ausweichtermine],
-                [K.Heimkoppel, K.HeimkoppelWennMoeglich, K.Auswaertskoppel]),
+                [K.UngleichHeimAuswaerts, K.DreiTageAbstand, K.Ausweichtermine],
+                [K.ParalleleSpiele, K.Heimkoppel, K.HeimkoppelWennMoeglich, K.Auswaertskoppel]),
             "dttb" => Bilden(
                 [K.VereinsinterneSpieleAmAnfang, K.Hallenbelegung, K.Pflichtspieltage, K.Heimkoppel, K.Sperrtermine, K.SperrtermineViele],
                 [K.Auswaertskoppel, K.HeimkoppelWennMoeglich, K.UngleichHeimAuswaerts, K.DreiTageAbstand, K.Ausweichtermine],
                 [K.ParalleleSpiele, K.GleicheHeimtermine]),
             "httv" => Bilden(
                 [K.VereinsinterneSpieleAmAnfang, K.Hallenbelegung, K.Pflichtspieltage, K.GleicheHeimtermine, K.Sperrtermine, K.SperrtermineViele],
-                [K.ParalleleSpiele, K.UngleichHeimAuswaerts, K.DreiTageAbstand, K.Ausweichtermine],
-                [K.Heimkoppel, K.HeimkoppelWennMoeglich, K.Auswaertskoppel]),
+                [K.UngleichHeimAuswaerts, K.DreiTageAbstand, K.Ausweichtermine],
+                [K.ParalleleSpiele, K.Heimkoppel, K.HeimkoppelWennMoeglich, K.Auswaertskoppel]),
             "ttvwh" => Bilden(
                 [K.VereinsinterneSpieleAmAnfang, K.Hallenbelegung, K.Heimkoppel, K.Sperrtermine, K.SperrtermineViele],
                 [K.Auswaertskoppel, K.HeimkoppelWennMoeglich, K.UngleichHeimAuswaerts, K.DreiTageAbstand],
@@ -133,11 +133,41 @@ public static class Verbandsprofil
         return verband.Kennung switch
         {
             "bttv" => [MannschaftsKostenart.GleicheHeimtermine, MannschaftsKostenart.Ausweichtermine],
-            "battv" or "httv" => [MannschaftsKostenart.Heimkoppel, MannschaftsKostenart.Auswaertskoppel],
+            "battv" or "httv" => [MannschaftsKostenart.ParalleleSpiele, MannschaftsKostenart.Heimkoppel, MannschaftsKostenart.Auswaertskoppel],
             "dttb" => [MannschaftsKostenart.ParalleleSpiele, MannschaftsKostenart.GleicheHeimtermine],
             "ttvwh" => [MannschaftsKostenart.ParalleleSpiele, MannschaftsKostenart.GleicheHeimtermine, MannschaftsKostenart.Ausweichtermine],
             _ => [],
         };
+    }
+
+    /// <summary>Wie <see cref="Unberuecksichtigt(Verband)"/>, mit der Wahl des Staffelleiters für parallele Spiele.</summary>
+    /// <param name="verband">Der Verband.</param>
+    /// <param name="paralleleBeachten">Ob parallele Spiele zählen; <c>null</c> = wie beim Verband.</param>
+    /// <returns>Die Kostenarten.</returns>
+    public static IReadOnlyList<MannschaftsKostenart> Unberuecksichtigt(Verband verband, bool? paralleleBeachten)
+    {
+        IEnumerable<MannschaftsKostenart> uebrige = Unberuecksichtigt(verband).Where(a => a != MannschaftsKostenart.ParalleleSpiele);
+        return [.. (paralleleBeachten ?? ParalleleZaehlen(verband)) ? uebrige : uebrige.Prepend(MannschaftsKostenart.ParalleleSpiele)];
+    }
+
+    /// <summary>
+    /// Ob Spiele zur selben Zeit wie eine Nachbarmannschaft beim Verband zählen, wenn der Staffelleiter nichts wählt (Peter, 27.12.2026:
+    /// „Standard wie Meinl“). Im BaTTV und HTTV zeigt Meinl sie an, berechnet aber keine Punkte; DTTB und TTVWH prüfen sie nicht.
+    /// </summary>
+    /// <param name="verband">Der Verband.</param>
+    /// <returns><c>true</c>, wenn sie zählen.</returns>
+    public static bool ParalleleZaehlen(Verband verband) => !Unberuecksichtigt(verband).Contains(MannschaftsKostenart.ParalleleSpiele);
+
+    /// <summary>Stellt parallele Spiele zu den Wünschen der Vereine, wenn der Staffelleiter sie beachten will und der Verband sie nicht prüft.</summary>
+    /// <param name="einteilung">Die Einteilung des Verbands.</param>
+    /// <param name="paralleleBeachten">Ob parallele Spiele zählen; <c>null</c> = wie beim Verband.</param>
+    /// <returns>Die Einteilung.</returns>
+    public static Stufeneinteilung MitParallelen(Stufeneinteilung einteilung, bool? paralleleBeachten)
+    {
+        ArgumentNullException.ThrowIfNull(einteilung);
+        return paralleleBeachten == true && einteilung.StufeVon(K.ParalleleSpiele) == Stufe.C
+            ? einteilung with { B = [K.ParalleleSpiele, .. einteilung.B], C = [.. einteilung.C.Where(k => k != K.ParalleleSpiele)] }
+            : einteilung;
     }
 
     /// <summary>
@@ -177,6 +207,7 @@ public static class Verbandsprofil
         ArgumentNullException.ThrowIfNull(einteilung);
         string text = einteilung.Vervollstaendigt().Text();
         return Verband.Alle.Select(Einteilung)
+            .Concat(Verband.Alle.Select(v => MitParallelen(Einteilung(v), true)))
             .Append(EinteilungNachVereinswuenschen())
             .Any(p => (p with { Wechsel = einteilung.Wechsel }).Vervollstaendigt().Text() == text);
     }

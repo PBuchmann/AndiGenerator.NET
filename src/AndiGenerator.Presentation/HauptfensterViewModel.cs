@@ -1735,7 +1735,7 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
             // Befund #34: nur für diese Sitzung, die gespeicherten Einstellungen bleiben erhalten.
             s.StandardoptionenFuerDieseSitzung();
             ProfilabstaendeSetzen(s);
-            s.KostenartenWeglassenFuerDieseSitzung(OhneKostenarten(s.Staffel));
+            s.KostenartenWeglassenFuerDieseSitzung(OhneKostenarten(s));
         }
 
         NachAenderung(s);

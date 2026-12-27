@@ -198,6 +198,15 @@ public class OptionenDateiTests
     }
 
     [Fact]
+    public void Wahl_fuer_parallele_Spiele_wird_nur_gespeichert_wenn_es_eine_gibt()
+    {
+        Assert.DoesNotContain("parallel-games", Encoding.Latin1.GetString(OptionenDatei.ErzeugenBytes(Berechnungsoptionen.Standard)), StringComparison.Ordinal);
+        Assert.All(
+            new bool?[] { null, true, false },
+            b => Assert.Equal(b, LadenAus(OptionenDatei.ErzeugenBytes(Berechnungsoptionen.Standard with { ParalleleBeachten = b })).ParalleleBeachten));
+    }
+
+    [Fact]
     public void Abstandsregel_wie_das_Original_und_je_Woche()
     {
         // Standard 4: höchstens drei Tage dazwischen ist zu eng (Original mktEngeTermine).

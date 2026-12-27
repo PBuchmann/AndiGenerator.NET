@@ -52,6 +52,10 @@ public static class Meinlwertung
         Kostenkriterium.UngleichHeimAuswaerts or Kostenkriterium.GleicheHeimtermine or Kostenkriterium.Hallenbelegung
             or Kostenkriterium.Sperrtermine or Kostenkriterium.SperrtermineViele => 280,
 
+        // Meinl zeigt sie nur an; hier zählen sie, wenn der Staffelleiter sie beachten will (Peter, 27.12.2026): so viel wie eine Paarung
+        // mit zu nahem Hin- und Rückspiel.
+        Kostenkriterium.ParalleleSpiele => 8,
+
         // 69.566 Punkte je fehlendem Pflichtspiel (BaTTV, elf Pläne).
         Kostenkriterium.Pflichtspieltage => 563,
         Kostenkriterium.WechselSerie => 996,
@@ -87,6 +91,7 @@ public static class Meinlwertung
 
         // Je enger, desto teurer (Zusatzverstoesse.DichteTage).
         Kostenkriterium.DreiTageAbstand => 0,
+        Kostenkriterium.ParalleleSpiele => 0,
         _ => Preis(k) * 123.5,
     };
 }

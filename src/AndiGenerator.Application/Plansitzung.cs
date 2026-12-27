@@ -392,6 +392,29 @@ public sealed class Plansitzung
         }
     }
 
+    /// <summary>Rechnet in dieser Sitzung mit einer Wahl, ob parallele Spiele zählen, ohne sie zu speichern.</summary>
+    /// <param name="beachten">Die Wahl; <c>null</c> = wie im Verbandsprofil.</param>
+    public void ParalleleFuerDieseSitzung(bool? beachten) => Optionen = Optionen with { ParalleleBeachten = beachten };
+
+    /// <summary>Speichert die Wahl, ob parallele Spiele zählen; die übrigen gespeicherten Einstellungen bleiben.</summary>
+    /// <param name="beachten">Die Wahl; <c>null</c> = wie im Verbandsprofil.</param>
+    public void ParalleleSpeichern(bool? beachten)
+    {
+        ParalleleFuerDieseSitzung(beachten);
+        if (NurImSpeicher)
+        {
+            return;
+        }
+
+        string datei = Path.Combine(Staffelordner, OptionenDatei.Dateiname);
+        Berechnungsoptionen gespeichert = File.Exists(datei) ? OptionenDatei.Laden(datei) : Berechnungsoptionen.Standard;
+        if (gespeichert.ParalleleBeachten != beachten)
+        {
+            Directory.CreateDirectory(Staffelordner);
+            OptionenDatei.Speichern(datei, gespeichert with { ParalleleBeachten = beachten });
+        }
+    }
+
     /// <summary>
     /// Lässt in dieser Sitzung die Kostenarten weg, die der Verband nicht prüft (Peter, 22.12.2026), ohne die gespeicherten Optionen
     /// zu ändern. Eine Kostenart mit eigener Gewichtung (nicht „normal“) bleibt, wie der Staffelleiter sie eingestellt hat.
@@ -412,9 +435,11 @@ public sealed class Plansitzung
 
     /// <summary>
     /// Rechnet in dieser Sitzung mit den Standardoptionen, ohne die gespeicherten Optionen zu überschreiben.
-    /// Das Original setzt sie in diesem Fall zurück und speichert sofort (Befund #34); hier bleibt die Datei unverändert.
+    /// Das Original setzt sie in diesem Fall zurück und speichert sofort (Befund #34); hier bleibt die Datei unverändert. Ob parallele
+    /// Spiele zählen, bleibt: Das ist schon beim Verbandsprofil gewählt.
     /// </summary>
-    public void StandardoptionenFuerDieseSitzung() => Optionen = MitHalbrunde(Berechnungsoptionen.Standard);
+    public void StandardoptionenFuerDieseSitzung() =>
+        Optionen = MitHalbrunde(Berechnungsoptionen.Standard with { ParalleleBeachten = Optionen.ParalleleBeachten });
 
     /// <summary>
     /// Rechnet in dieser Sitzung mit den Abständen des Verbands (Peter, 20.12.2026), ohne die gespeicherten Optionen zu ändern;

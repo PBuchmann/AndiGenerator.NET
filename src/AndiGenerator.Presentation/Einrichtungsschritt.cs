@@ -21,6 +21,8 @@ public sealed class Einrichtungsschritt : ObservableObject
     private int auswahl;
     private DatenDialogViewModel? seite;
     private Verband? verband;
+    private bool paralleleBeachten;
+    private bool paralleleWaehlbar;
     private IReadOnlyList<Wunschbefund> wunschbefunde = [];
 
     /// <summary>Initialisiert eine Entscheidung.</summary>
@@ -70,6 +72,23 @@ public sealed class Einrichtungsschritt : ObservableObject
 
     /// <summary>Holt einen Wert, der angibt, ob der Schritt eine Auswahlliste der Verbände hat.</summary>
     public bool HatVerbaende => Verbaende.Count > 0;
+
+    /// <summary>
+    /// Holt oder setzt einen Wert, der angibt, ob Spiele zur selben Zeit wie eine Nachbarmannschaft zählen (nur beim Punkt
+    /// „Verbandsprofil“; Peter, 27.12.2026).
+    /// </summary>
+    public bool ParalleleBeachten
+    {
+        get => paralleleBeachten;
+        set => SetProperty(ref paralleleBeachten, value);
+    }
+
+    /// <summary>Holt einen Wert, der angibt, ob sich das wählen lässt.</summary>
+    public bool ParalleleWaehlbar
+    {
+        get => paralleleWaehlbar;
+        internal set => SetProperty(ref paralleleWaehlbar, value);
+    }
 
     /// <summary>Holt oder setzt den gewählten Verband (nur beim Punkt „Verbandsprofil“).</summary>
     public Verband? GewaehlterVerband

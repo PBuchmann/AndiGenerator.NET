@@ -40,6 +40,9 @@ public sealed partial class HauptfensterViewModel
     /// <summary>Holt einen Wert, der angibt, ob „Heim und Auswärts im Wechsel“ den Wechsel vor die Koppeln stellt (<see cref="Verbandsprofil.WechselVorKoppeln"/>).</summary>
     internal bool WechselVorKoppeln => Verbandsprofil.WechselVorKoppeln(AktiverVerband);
 
+    /// <summary>Holt einen Wert, der angibt, ob sich wählen lässt, dass parallele Spiele zählen (nicht bei „zusammen/im Wechsel mit“: Dort sind sie gewünscht).</summary>
+    internal bool ParalleleWaehlbar => sitzung is Plansitzung s && !NachVereinswuenschen(s.Staffel);
+
     /// <summary>Holt den Verband, nach dem die geöffnete Staffel geplant wird: der in der Einrichtung gewählte, sonst der gespeicherte.</summary>
     private Verband AktiverVerband => sitzungsverband ?? GewaehlterVerband;
 
@@ -51,11 +54,49 @@ public sealed partial class HauptfensterViewModel
         ArgumentNullException.ThrowIfNull(verband);
         if (sitzung is Plansitzung s)
         {
-            return ProfilAnwendenAsync(s, verband, eigeneEinteilung: false);
+            return ProfilAnwendenAsync(s, verband, eigeneEinteilung: false, parallele: null);
         }
 
         VerbandSpeichern(verband);
         return Task.CompletedTask;
+    }
+
+    /// <summary>Wählt, ob Spiele zur selben Zeit wie eine Nachbarmannschaft zählen (Einstellungen): gespeichert und sofort angewendet.</summary>
+    /// <param name="beachten">Ob sie zählen; <c>null</c> = wie im Verbandsprofil.</param>
+    /// <returns><c>true</c>, wenn die Wahl übernommen wurde.</returns>
+    internal bool ParalleleWaehlen(bool? beachten)
+    {
+        if (sitzung is not Plansitzung s)
+        {
+            return false;
+        }
+
+        string bisher = Sitzungstext(VerbandsEinteilung(s));
+        bool vomProfil = bisher == Sitzungstext(Stufeneinteilung.FuerStaffel(s.Staffel).Vervollstaendigt());
+        try
+        {
+            // Eine eigene Gewichtung „nicht berücksichtigen“ geht dabei verloren.
+            if (beachten == true && s.Optionen.Fuer(MannschaftsKostenart.ParalleleSpiele) == Gewichtung.NichtBeruecksichtigen)
+            {
+                s.OptionenSpeichern(new KostenartGewichtungsziel(MannschaftsKostenart.ParalleleSpiele).Setzen(s.Optionen, Gewichtung.Normal));
+            }
+
+            s.ParalleleSpeichern(beachten == Verbandsprofil.ParalleleZaehlen(AktiverVerband) ? null : beachten);
+        }
+        catch (Exception fehler) when (fehler is IOException or UnauthorizedAccessException)
+        {
+            _ = oberflaeche.MeldenAsync("Einstellungen", "Die Optionen konnten nicht gespeichert werden:" + Environment.NewLine + fehler.Message);
+            return false;
+        }
+
+        s.KostenartenWeglassenFuerDieseSitzung(OhneKostenarten(s));
+        if (vomProfil)
+        {
+            s.KriterienstufenFuerDieseSitzung(Sitzungstext(VerbandsEinteilung(s)));
+        }
+
+        NachAenderung(s);
+        return true;
     }
 
     /// <summary>Die Pflicht- und Mindestspiele als Zeilen der Einrichtung.</summary>
@@ -114,12 +155,23 @@ public sealed partial class HauptfensterViewModel
             Verbaende = Verband.Alle,
             GewaehlterVerband = bisher,
         };
+        ParalleleZeigen(neu, schritt);
         schritt.Vorwaehlen(0);
-        schritt.VerbandGeaendert += (_, _) => ProfilwahlZeigen(neu, schritt);
+        schritt.VerbandGeaendert += (_, _) =>
+        {
+            // Ein anderer Verband beginnt mit seinem Standard.
+            neu.ParalleleFuerDieseSitzung(null);
+            ProfilwahlZeigen(neu, schritt);
+        };
         schritt.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(Einrichtungsschritt.Auswahl))
             {
+                ProfilwahlZeigen(neu, schritt);
+            }
+            else if (e.PropertyName == nameof(Einrichtungsschritt.ParalleleBeachten) && schritt.ParalleleBeachten != ParalleleZaehlen(neu))
+            {
+                neu.ParalleleFuerDieseSitzung(schritt.ParalleleBeachten == Verbandsprofil.ParalleleZaehlen(AktiverVerband) ? null : schritt.ParalleleBeachten);
                 ProfilwahlZeigen(neu, schritt);
             }
         };
@@ -143,7 +195,17 @@ public sealed partial class HauptfensterViewModel
         // Auch nach dem Übernehmen lässt sich neu wählen; der Punkt ist dann wieder offen und gilt beim Abschließen.
         schritt.Zustand = Schrittzustand.Offen;
         schritt.Neufassen(Profiltext(s, geaendert), Profildetails(s, geaendert), Profiloptionen(s, geaendert));
+        ParalleleZeigen(s, schritt);
     }
+
+    private void ParalleleZeigen(Plansitzung s, Einrichtungsschritt schritt)
+    {
+        schritt.ParalleleWaehlbar = !NachVereinswuenschen(s.Staffel);
+        schritt.ParalleleBeachten = ParalleleZaehlen(s);
+    }
+
+    /// <summary>Ob parallele Spiele nach der Wahl des Staffelleiters und dem Profil zählen.</summary>
+    private bool ParalleleZaehlen(Plansitzung s) => !OhneKostenarten(s).Contains(MannschaftsKostenart.ParalleleSpiele);
 
     /// <summary>Einrichtung: das gewählte Verbandsprofil übernehmen.</summary>
     private async Task<bool> ProfilschrittUebernehmenAsync(Plansitzung s, Einrichtungsschritt schritt)
@@ -155,7 +217,7 @@ public sealed partial class HauptfensterViewModel
 
         bool eigene = HatEigeneEinteilung(s) && verband == GewaehlterVerband;
         normalTrotzVereinswuenschen = !eigene && schritt.Auswahl == 1 && Verbandsprofil.NachVereinswuenschen(s.Staffel);
-        return await ProfilAnwendenAsync(s, verband, eigene && schritt.Auswahl == 0).ConfigureAwait(true);
+        return await ProfilAnwendenAsync(s, verband, eigene && schritt.Auswahl == 0, s.Optionen.ParalleleBeachten).ConfigureAwait(true);
     }
 
     /// <summary>
@@ -163,7 +225,7 @@ public sealed partial class HauptfensterViewModel
     /// Einteilung der Kriterien, bei einem Wechsel auch eine eigene Einteilung und eigene Abstände –, dann gelten die des neuen.
     /// Zeiträume aus click-TT und selbst eingetragene bleiben.
     /// </summary>
-    private async Task<bool> ProfilAnwendenAsync(Plansitzung s, Verband verband, bool eigeneEinteilung)
+    private async Task<bool> ProfilAnwendenAsync(Plansitzung s, Verband verband, bool eigeneEinteilung, bool? parallele)
     {
         bool geaendert = verband != GewaehlterVerband;
         VerbandSpeichern(verband);
@@ -176,6 +238,8 @@ public sealed partial class HauptfensterViewModel
                 abstaendeVomProfil = true;
                 s.GespeicherteAbstaendeEntfernen();
             }
+
+            s.ParalleleSpeichern(parallele);
         }
         catch (Exception fehler) when (fehler is IOException or UnauthorizedAccessException)
         {
@@ -212,8 +276,8 @@ public sealed partial class HauptfensterViewModel
             ProfilabstaendeSetzen(s);
         }
 
-        s.KostenartenWeglassenFuerDieseSitzung(OhneKostenarten(s.Staffel));
-        s.KriterienstufenFuerDieseSitzung(eigeneEinteilung ? s.GespeicherteKriterienstufen : Sitzungstext(VerbandsEinteilung(s.Staffel)));
+        s.KostenartenWeglassenFuerDieseSitzung(OhneKostenarten(s));
+        s.KriterienstufenFuerDieseSitzung(eigeneEinteilung ? s.GespeicherteKriterienstufen : Sitzungstext(VerbandsEinteilung(s)));
     }
 
     private void ProfilabstaendeSetzen(Plansitzung s)
@@ -306,12 +370,12 @@ public sealed partial class HauptfensterViewModel
     /// <summary>Der Verband, dessen Abstände und Mindestspiele gelten (<see cref="Verbandsprofil.Wirksam"/>).</summary>
     private Verband WirksamerVerband(Staffel staffel) => Verbandsprofil.Wirksam(AktiverVerband, NachVereinswuenschen(staffel));
 
-    private IReadOnlyList<MannschaftsKostenart> OhneKostenarten(Staffel staffel) =>
-        NachVereinswuenschen(staffel) ? Verbandsprofil.OhneBeiVereinswuenschen() : Verbandsprofil.Unberuecksichtigt(AktiverVerband);
+    private IReadOnlyList<MannschaftsKostenart> OhneKostenarten(Plansitzung s) =>
+        NachVereinswuenschen(s.Staffel) ? Verbandsprofil.OhneBeiVereinswuenschen() : Verbandsprofil.Unberuecksichtigt(AktiverVerband, s.Optionen.ParalleleBeachten);
 
     /// <summary>Die Einteilung des Verfahrens „zusammen/im Wechsel mit“ oder des gewählten Verbands, mit der Wechselregel der Staffel.</summary>
-    private Stufeneinteilung VerbandsEinteilung(Staffel staffel) =>
-        ((NachVereinswuenschen(staffel) ? Verbandsprofil.EinteilungNachVereinswuenschen() : Verbandsprofil.Einteilung(AktiverVerband)) with { Wechsel = Stufeneinteilung.FuerStaffel(staffel).Wechsel }).Vervollstaendigt();
+    private Stufeneinteilung VerbandsEinteilung(Plansitzung s) =>
+        ((NachVereinswuenschen(s.Staffel) ? Verbandsprofil.EinteilungNachVereinswuenschen() : Verbandsprofil.MitParallelen(Verbandsprofil.Einteilung(AktiverVerband), s.Optionen.ParalleleBeachten)) with { Wechsel = Stufeneinteilung.FuerStaffel(s.Staffel).Wechsel }).Vervollstaendigt();
 
     private void VerbandSpeichern(Verband verband)
     {
