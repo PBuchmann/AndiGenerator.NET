@@ -70,6 +70,36 @@ public sealed class LigaschrankeTests
     }
 
     /// <summary>
+    /// Der Feinschliff nach den Vorgaben wartet, bis die Abkühlsuche stehen geblieben ist (Peter, 27.12.2026); wird die Rechnung vorher
+    /// beendet, liefert sie trotzdem den Plan mit Pflicht und Wünschen.
+    /// </summary>
+    [HighsFact]
+    public void CP_SAT_wartet_mit_dem_Feinschliff_auf_die_Abkuehlsuche()
+    {
+        Staffel staffel = Laden("R3_Damen_Bezirksoberliga_Rheinhessen (1).xml");
+        int gefragt = 0;
+        bool feinschliff = false;
+        Schrankenbericht bericht = Ligaschranke.Berechnen(
+            staffel,
+            Berechnungsoptionen.Standard,
+            new Cpsatbruecke(4),
+            TimeSpan.FromSeconds(20),
+            Stufeneinteilung.Standard.Vervollstaendigt(),
+            f => feinschliff |= f.Text.Contains("Spielverteilung", StringComparison.Ordinal),
+            aufhoeren: () => gefragt >= 3,
+            danach: [[Kostenkriterium.WechselSerie], [Kostenkriterium.Spielverteilung]],
+            feinschliffBeginnt: () =>
+            {
+                gefragt++;
+                return false;
+            });
+
+        Assert.True(gefragt >= 3);
+        Assert.False(feinschliff);
+        Assert.NotEmpty(bericht.Plan);
+    }
+
+    /// <summary>
     /// Die Setzliste hat im Original keine Meldungen; hier je verletztem Spiel eine (für die Einzelheiten in der Qualitätsansicht
     /// und die Unterschiede der B-Varianten) – so viele, wie die Bewertung zählt.
     /// </summary>

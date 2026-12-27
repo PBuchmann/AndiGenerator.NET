@@ -109,6 +109,9 @@ public sealed partial class Ligaschranke
     private IReadOnlyList<IReadOnlyList<Kostenkriterium>>? gruppenDanach;
     private IReadOnlyCollection<Kostenkriterium>? zuerst;
 
+    /// <summary>Ab wann die Gruppen nach der ersten beginnen, oder <c>null</c> für sofort.</summary>
+    private Func<bool>? feinschliffBeginnt;
+
     /// <summary>Für CP-SAT: der strenge Wechsel in der straffen Form (<see cref="StrafferWechsel"/>).</summary>
     private bool straff;
 
@@ -169,8 +172,11 @@ public sealed partial class Ligaschranke
     /// früheren festgehalten), z. B. den Wechsel bei festen Wünschen; <c>null</c> = Ende nach der Summe B.
     /// </param>
     /// <param name="zuerst">Kriterien der Pflicht, die vor den übrigen so niedrig wie möglich sein sollen, oder <c>null</c>.</param>
+    /// <param name="feinschliffBeginnt">
+    /// Erst wenn das <c>true</c> liefert, beginnen die Gruppen nach der ersten (<paramref name="danach"/>); <c>null</c> = sofort.
+    /// </param>
     /// <returns>Der Bericht.</returns>
-    public static Schrankenbericht Berechnen(Staffel staffel, Berechnungsoptionen optionen, ISchrankenloeser loeser, TimeSpan zeitJeStufe, Stufeneinteilung? einteilung = null, Action<Schrankenfortschritt>? fortschritt = null, TimeSpan? zeitStufeC = null, Func<bool>? aufhoeren = null, Func<IReadOnlyList<Spiel>?>? startplan = null, Laufzeitregel? laufzeit = null, bool mitVarianten = true, Schrankenvorrat? vorrat = null, bool mitStufeC = true, IReadOnlyList<IReadOnlyList<Kostenkriterium>>? danach = null, IReadOnlyCollection<Kostenkriterium>? zuerst = null)
+    public static Schrankenbericht Berechnen(Staffel staffel, Berechnungsoptionen optionen, ISchrankenloeser loeser, TimeSpan zeitJeStufe, Stufeneinteilung? einteilung = null, Action<Schrankenfortschritt>? fortschritt = null, TimeSpan? zeitStufeC = null, Func<bool>? aufhoeren = null, Func<IReadOnlyList<Spiel>?>? startplan = null, Laufzeitregel? laufzeit = null, bool mitVarianten = true, Schrankenvorrat? vorrat = null, bool mitStufeC = true, IReadOnlyList<IReadOnlyList<Kostenkriterium>>? danach = null, IReadOnlyCollection<Kostenkriterium>? zuerst = null, Func<bool>? feinschliffBeginnt = null)
     {
         ArgumentNullException.ThrowIfNull(staffel);
         ArgumentNullException.ThrowIfNull(optionen);
@@ -184,7 +190,7 @@ public sealed partial class Ligaschranke
             return new Schrankenbericht(0, 0, [], [grund], []);
         }
 
-        return new Ligaschranke(d) { aufhoeren = aufhoeren, startplan = startplan, laufzeit = laufzeit, mitVarianten = mitVarianten, vorrat = vorrat, mitStufeC = mitStufeC, gruppenDanach = danach, zuerst = zuerst, straff = loeser.Faeden > 1 }.Rechnen(loeser, zeitJeStufe, zeitStufeC ?? zeitJeStufe, (einteilung ?? Stufeneinteilung.Standard).Vervollstaendigt(), fortschritt ?? (_ => { }));
+        return new Ligaschranke(d) { aufhoeren = aufhoeren, startplan = startplan, laufzeit = laufzeit, mitVarianten = mitVarianten, vorrat = vorrat, mitStufeC = mitStufeC, gruppenDanach = danach, zuerst = zuerst, feinschliffBeginnt = feinschliffBeginnt, straff = loeser.Faeden > 1 }.Rechnen(loeser, zeitJeStufe, zeitStufeC ?? zeitJeStufe, (einteilung ?? Stufeneinteilung.Standard).Vervollstaendigt(), fortschritt ?? (_ => { }));
     }
 
     /// <summary>
@@ -1043,6 +1049,10 @@ public sealed partial class Ligaschranke
         var feinzeilen = new List<(int Gruppe, int Zeile)>();
         var feinziele = new Dictionary<int, List<(int Spalte, double Faktor)>>();
 
+        // Mit einer Bedingung für den Feinschliff kommen vorher noch einmal die Wünsche dran, solange ihr Bestwert nicht bewiesen ist.
+        bool wuenscheVersucht = feinschliffBeginnt is null;
+        bool feinschliffOffen = false;
+
         // Gibt die Gruppen ab der angegebenen wieder frei.
         void Freigeben(int abGruppe)
         {
@@ -1067,6 +1077,12 @@ public sealed partial class Ligaschranke
                     .Where(k => einteilung.StufeVon(k) == Stufe.C && (Stufeneinteilung.HatAnzahl(k) || d.WieMeinl))
                     .SelectMany(k => (Ziel(k, naeherung: true) ?? []).Select(e => (e.Spalte, e.Faktor * (mehrere ? Stufeneinteilung.Feingewicht(k, d.WieMeinl) : einteilung.Vorgabengewicht(k))))));
                 feinziele[nummer] = ziel;
+            }
+
+            if (nummer > 0 && ziel.Count > 0 && (!wuenscheVersucht || feinschliffBeginnt?.Invoke() == false))
+            {
+                feinschliffOffen = true;
+                return plan;
             }
 
             if (ziel.Count == 0 || aufhoeren?.Invoke() == true)
@@ -1133,9 +1149,11 @@ public sealed partial class Ligaschranke
             }
 
             double[]? naechster = beste;
+            wuenscheVersucht |= kette[2].Bewiesen;
             while (naechster is not null)
             {
                 beste = naechster;
+                feinschliffOffen = false;
 
                 // Nach den Pausen zurück zum Wechsel, solange eine Runde noch etwas bringt (Peter, 23.12.2026: Der Wechsel blieb bei
                 // 46 stehen, möglich sind 22). Eine frühere Gruppe geht vor: Für sie darf eine spätere wieder schlechter werden.
@@ -1151,6 +1169,16 @@ public sealed partial class Ligaschranke
                 while (aufhoeren?.Invoke() != true && Besser(vorher, beste));
 
                 naechster = kette[2].Bewiesen || aufhoeren?.Invoke() == true ? null : WuenscheWeiter(beste);
+                if (naechster is null && feinschliffOffen)
+                {
+                    wuenscheVersucht = true;
+                    while (feinschliffBeginnt?.Invoke() == false && aufhoeren?.Invoke() != true)
+                    {
+                        Thread.Sleep(500);
+                    }
+
+                    naechster = aufhoeren?.Invoke() == true ? null : beste;
+                }
             }
         }
 

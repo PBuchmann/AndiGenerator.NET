@@ -418,18 +418,15 @@ public sealed class Variantensuche : IDisposable
                 {
                     Volatile.Write(ref loeserRechnet, true);
 
-                    // Neben der Abkühlsuche senkt der Löser nur noch die Vorgaben, und nur bei Koppeln (Peter, 24.12.2026): Dort kommt sie bei
-                    // festgehaltenen Koppeln kaum heran. Ohne Koppeln schafft sie das selbst, und der Löser nähme ihr nur Rechenzeit.
+                    // Neben der Abkühlsuche senkt der Löser die Vorgaben sofort (Peter, 27.12.2026, auch ohne Koppeln: In der 4. Kreisklasse
+                    // blieb sie je nach Lauf bei 3 bis 9 zu engen Abständen und Serien stehen, mit ihm ist es einer). Den Feinschliff beginnt
+                    // er erst, wenn sie stehen bleibt: Solange sie selbst vorankommt, nähme er ihr nur Rechenzeit.
                     // Bei „zusammen/im Wechsel mit“ senkt der Löser alles nach der Pflicht zusammen (Meinlwertung): Allein kam sie dort kaum voran.
                     Kostenkriterium[] vorgaben = [.. weiche?.Keys ?? []];
                     IReadOnlyList<IReadOnlyList<Kostenkriterium>> danach = [vorgaben, [Kostenkriterium.WechselFenster, Kostenkriterium.WechselSerie, Kostenkriterium.Spielverteilung, Kostenkriterium.AbstandHeimAuswaerts]];
                     if (szenarien[0].E.WieMeinl)
                     {
                         danach = [[.. Enum.GetValues<Kostenkriterium>().Where(k => Meinlwertung.Preis(k) > 0)]];
-                    }
-                    else if (abkuehlen)
-                    {
-                        danach = Schwerpunkte.MitKoppeln(staffel, optionen) ? [vorgaben] : [];
                     }
 
                     Schrankenbericht b0 = Ligaschranke.Berechnen(
@@ -449,7 +446,8 @@ public sealed class Variantensuche : IDisposable
                         laufzeit: Stufenschranke.Laufzeit,
                         mitStufeC: !abkuehlen,
                         danach: danach,
-                        zuerst: Zuerst(grenzen));
+                        zuerst: Zuerst(grenzen),
+                        feinschliffBeginnt: abkuehlen ? haupt.AbkuehlenStehtGeblieben : null);
                     Volatile.Write(ref loeserRechnet, false);
                     berichte[0] = b0;
                     rechnungen[0].Fertig(b0);
@@ -573,6 +571,9 @@ public sealed class Variantensuche : IDisposable
     /// <summary>Ein Lauf des Automodus mit Teilneuplanung, auf einem eigenen Faden.</summary>
     private sealed class Suchlauf : IDisposable
     {
+        /// <summary>Findet die Abkühlsuche so lange nichts Besseres, hilft der Löser auch beim Feinschliff.</summary>
+        private static readonly TimeSpan Stehzeit = TimeSpan.FromSeconds(60);
+
         private readonly Suchauftrag auftrag;
         private readonly Staffel laufStaffel;
         private readonly Berechnungsoptionen laufOptionen;
@@ -598,6 +599,8 @@ public sealed class Variantensuche : IDisposable
         private bool gestartet;
         private volatile bool fertig;
         private volatile bool vorrang;
+        private long abgekuehlt;
+        private bool stehtGeblieben;
 
         public Suchlauf(Staffel staffel, Berechnungsoptionen optionen, Suchauftrag auftrag, int kerne, int linien, Variantenzeiten zeiten, bool ende, bool abkuehlen = false)
         {
@@ -721,6 +724,10 @@ public sealed class Variantensuche : IDisposable
         /// <summary>Legt fest, ob die Teilneuplanung auf HiGHS wartet (bis Stufe A fertig ist).</summary>
         /// <param name="warten">Ob sie wartet.</param>
         public void HighsVorrangSetzen(bool warten) => vorrang = warten;
+
+        /// <summary>Ob die Abkühlsuche schon einmal so lange (<see cref="Stehzeit"/>) keinen besseren Plan mehr fand.</summary>
+        /// <returns><c>true</c> ab dem ersten Mal.</returns>
+        public bool AbkuehlenStehtGeblieben() => stehtGeblieben |= uhr.Elapsed.Ticks - Interlocked.Read(ref abgekuehlt) >= Stehzeit.Ticks;
 
         /// <summary>Wie im Automodus des Expertenmodus: Grenzen, Zwischenbericht und Zwischenpläne von HiGHS sofort einspielen.</summary>
         /// <param name="f">Der Fortschritt von HiGHS.</param>
@@ -899,7 +906,11 @@ public sealed class Variantensuche : IDisposable
                 abkuehleinteilung,
                 auftrag.WeicheGrenzen?.Keys ?? [],
                 laufKerne,
-                plan => optimierer.PlanEinspielen(plan, "Abkühlen"),
+                plan =>
+                {
+                    Interlocked.Exchange(ref abgekuehlt, uhr.Elapsed.Ticks);
+                    optimierer.PlanEinspielen(plan, "Abkühlen");
+                },
                 Zuerst(auftrag.Grenzen))
             {
                 Pausiert = optimierer.Pausiert,
