@@ -194,7 +194,7 @@ internal sealed class KernDefinition
         HatKoppeltermine = plan.HatKoppeltermine();
         HatAuswaertsKoppeltermine = plan.HatAuswaertsKoppeltermine();
         Wechselregel = plan.Wechselregel;
-        WieMeinl = plan.WieMeinl;
+        Meinl = plan.Meinl;
         VieleSperrtermine = [.. Enumerable.Range(0, N).Select(t => t < plan.VieleSperrtermine.Count && plan.VieleSperrtermine[t])];
         HatSechzigKilometer = plan.HatSechzigKilometerWerte();
         HatAusweichtermine = plan.HatAusweichtermine();
@@ -429,7 +429,10 @@ internal sealed class KernDefinition
     public Inseln.Wechselregel Wechselregel { get; }
 
     /// <summary>Gets a value indicating whether wie im Meinl-Generator gezählt wird (<see cref="Inseln.Meinlwertung"/>).</summary>
-    public bool WieMeinl { get; }
+    public bool WieMeinl => Meinl != Inseln.Meinlwerte.Nein;
+
+    /// <summary>Holt, ob und mit welchen Preisen für enge Spiele nach dem Meinl-Generator gewertet wird.</summary>
+    public Inseln.Meinlwerte Meinl { get; }
 
     /// <summary>Gets die Tage, die Hin- und Rückspiel in der Wertung des Meinl-Generators mindestens auseinander liegen (<see cref="Inseln.Meinlwertung.TageHinRueck"/>), sonst 0.</summary>
     public int TageHinRueck { get; }

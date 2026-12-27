@@ -52,11 +52,11 @@ internal sealed class Abkuehlgewichte
         Gewichte = [.. Kriterien.Select((k, i) => Raenge[i] switch
         {
             VorDerPflicht => 3 * pflicht,
-            3 => Stufeneinteilung.Feingewicht(k, einteilung.WieMeinl),
+            3 => Stufeneinteilung.Feingewicht(k, einteilung.Meinl),
             2 when hoechstes > 1 => 2 * Vorrang * Vorgabengewichte[i] / hoechstes,
             _ => pflicht,
         })];
-        Lasten = [.. Kriterien.Select(k => einteilung.Gerecht ? Gerechtigkeit.Last(k, einteilung.WieMeinl) : 0)];
+        Lasten = [.. Kriterien.Select(k => einteilung.Gerecht ? Gerechtigkeit.Last(k, einteilung.Meinl) : 0)];
         Gerecht = einteilung.Gerecht;
         WieMeinl = einteilung.WieMeinl;
         if (Stufeneinteilung.Beruecksichtigt(Kostenkriterium.VereinsinterneSpieleAmAnfang, optionen) && optionen.VereinsinterneSpieleAmAnfang != Gewichtung.NichtBeruecksichtigen)

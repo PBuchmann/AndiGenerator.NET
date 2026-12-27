@@ -111,7 +111,7 @@ internal sealed class Zaehlziel
                     weich += plan.KoppelWeich[t];
                 }
 
-                Zuordnen(Kostenkriterium.HeimkoppelWennMoeglich, weich, ref a, ref b, ref c, plan.D.WieMeinl);
+                Zuordnen(Kostenkriterium.HeimkoppelWennMoeglich, weich, ref a, ref b, ref c, plan.D.Meinl);
             }
             else if (art == (int)MannschaftsKostenart.AbstandHeimAuswaerts)
             {
@@ -138,7 +138,7 @@ internal sealed class Zaehlziel
                     }
                 }
 
-                Zuordnen(Kostenkriterium.SperrtermineViele, viele, ref a, ref b, ref c, plan.D.WieMeinl);
+                Zuordnen(Kostenkriterium.SperrtermineViele, viele, ref a, ref b, ref c, plan.D.Meinl);
             }
             else
             {
@@ -157,7 +157,7 @@ internal sealed class Zaehlziel
                     b += summe;
                     break;
                 default:
-                    c += (int)Stufeneinteilung.ImVergleich(Stufe.C, (Kostenkriterium)art, summe, plan.D.WieMeinl);
+                    c += (int)Stufeneinteilung.ImVergleich(Stufe.C, (Kostenkriterium)art, summe, plan.D.Meinl);
                     break;
             }
         }
@@ -169,21 +169,21 @@ internal sealed class Zaehlziel
 
         // Wie der Automodus (KernPlan.StufenBewerten): Pausen der Spielverteilung und die Spieltage zählen mit.
         (int pausen, int laenge, int ueberlappung, bool letzteLaenge, bool letzteUeberlappung, _) = plan.ZusatzAnzahlen();
-        Zuordnen(Kostenkriterium.Spielverteilung, optionen.Fuer(MannschaftsKostenart.Spielverteilung) != Gewichtung.NichtBeruecksichtigen ? pausen : 0, ref a, ref b, ref c, plan.D.WieMeinl);
-        Zuordnen(Kostenkriterium.Spieltaglaenge, optionen.Spieltag != Gewichtung.NichtBeruecksichtigen ? laenge : 0, ref a, ref b, ref c, plan.D.WieMeinl);
-        Zuordnen(Kostenkriterium.Spieltagueberlappung, optionen.SpieltagUeberlappung != Gewichtung.NichtBeruecksichtigen ? ueberlappung : 0, ref a, ref b, ref c, plan.D.WieMeinl);
-        Zuordnen(Kostenkriterium.LetzterSpieltagLaenge, plan.D.WieMeinl || optionen.LetzterSpieltag != Gewichtung.NichtBeruecksichtigen ? plan.Schlussverstoesse(letzteLaenge) : 0, ref a, ref b, ref c, plan.D.WieMeinl);
-        Zuordnen(Kostenkriterium.LetzterSpieltagUeberlappung, optionen.LetzterSpieltagUeberlappung != Gewichtung.NichtBeruecksichtigen && letzteUeberlappung ? 1 : 0, ref a, ref b, ref c, plan.D.WieMeinl);
+        Zuordnen(Kostenkriterium.Spielverteilung, optionen.Fuer(MannschaftsKostenart.Spielverteilung) != Gewichtung.NichtBeruecksichtigen ? pausen : 0, ref a, ref b, ref c, plan.D.Meinl);
+        Zuordnen(Kostenkriterium.Spieltaglaenge, optionen.Spieltag != Gewichtung.NichtBeruecksichtigen ? laenge : 0, ref a, ref b, ref c, plan.D.Meinl);
+        Zuordnen(Kostenkriterium.Spieltagueberlappung, optionen.SpieltagUeberlappung != Gewichtung.NichtBeruecksichtigen ? ueberlappung : 0, ref a, ref b, ref c, plan.D.Meinl);
+        Zuordnen(Kostenkriterium.LetzterSpieltagLaenge, plan.D.WieMeinl || optionen.LetzterSpieltag != Gewichtung.NichtBeruecksichtigen ? plan.Schlussverstoesse(letzteLaenge) : 0, ref a, ref b, ref c, plan.D.Meinl);
+        Zuordnen(Kostenkriterium.LetzterSpieltagUeberlappung, optionen.LetzterSpieltagUeberlappung != Gewichtung.NichtBeruecksichtigen && letzteUeberlappung ? 1 : 0, ref a, ref b, ref c, plan.D.Meinl);
         bool wechsel = optionen.Fuer(MannschaftsKostenart.WechselHeimAuswaerts) != Gewichtung.NichtBeruecksichtigen;
-        Zuordnen(Kostenkriterium.WechselFenster, wechsel ? plan.WechselFenster() : 0, ref a, ref b, ref c, plan.D.WieMeinl);
-        Zuordnen(Kostenkriterium.WechselSerie, wechsel ? plan.WechselSerie() : 0, ref a, ref b, ref c, plan.D.WieMeinl);
+        Zuordnen(Kostenkriterium.WechselFenster, wechsel ? plan.WechselFenster() : 0, ref a, ref b, ref c, plan.D.Meinl);
+        Zuordnen(Kostenkriterium.WechselSerie, wechsel ? plan.WechselSerie() : 0, ref a, ref b, ref c, plan.D.Meinl);
 
         double wert = (Hart * harte) + (JeA * a) + (JeB * b) + c + Math.Min(0.49, kosten * Gleichstand);
         return Grenze is { } g && (harte, a, b).CompareTo(g) > 0 ? Strafe + wert : wert;
     }
 
     /// <summary>Zählt Verstöße eines Kriteriums zu seiner Stufe.</summary>
-    private void Zuordnen(Kostenkriterium k, int anzahl, ref int a, ref int b, ref int c, bool wieMeinl)
+    private void Zuordnen(Kostenkriterium k, int anzahl, ref int a, ref int b, ref int c, Meinlwerte meinl)
     {
         if ((int)k >= stufen.Count)
         {
@@ -199,7 +199,7 @@ internal sealed class Zaehlziel
                 b += anzahl;
                 break;
             default:
-                c += (int)Stufeneinteilung.ImVergleich(Stufe.C, k, anzahl, wieMeinl);
+                c += (int)Stufeneinteilung.ImVergleich(Stufe.C, k, anzahl, meinl);
                 break;
         }
     }

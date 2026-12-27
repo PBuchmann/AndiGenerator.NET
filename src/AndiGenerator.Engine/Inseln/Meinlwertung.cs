@@ -39,8 +39,9 @@ public static class Meinlwertung
 
     /// <summary>Der Preis eines Verstoßes, gemessen an einem Tag zu langer Pause.</summary>
     /// <param name="k">Das Kriterium.</param>
+    /// <param name="meinl">Welche Regel für enge Spiele gilt; ohne Angabe die des HTTV.</param>
     /// <returns>Der Preis; 0, wenn Meinl es im HTTV nicht zählt.</returns>
-    public static int Preis(Kostenkriterium k) => k switch
+    public static int Preis(Kostenkriterium k, Meinlwerte meinl = Meinlwerte.JeWoche) => k switch
     {
         Kostenkriterium.Spielverteilung => 1,
 
@@ -48,7 +49,10 @@ public static class Meinlwertung
         Kostenkriterium.AbstandHeimAuswaerts or Kostenkriterium.WechselFenster => 4,
         Kostenkriterium.LetzterSpieltagLaenge => 10,
         Kostenkriterium.Ausweichtermine => 30,
-        Kostenkriterium.DreiTageAbstand => 100,
+
+        // Bei einem Mindestabstand kosten sie meist 10 bis 20. Mit 100 blieb die Suche in schlechteren Plänen stehen (27.12.2026,
+        // 4. Kreisklasse, je drei Läufe: 179.200 bis 185.600 Punkte statt 174.300 bis 176.700) und hatte nicht weniger enge Spiele.
+        Kostenkriterium.DreiTageAbstand => meinl == Meinlwerte.Mindestabstand ? 15 : 100,
         Kostenkriterium.UngleichHeimAuswaerts or Kostenkriterium.GleicheHeimtermine or Kostenkriterium.Hallenbelegung
             or Kostenkriterium.Sperrtermine or Kostenkriterium.SperrtermineViele => 280,
 

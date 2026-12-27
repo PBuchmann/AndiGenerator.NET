@@ -87,7 +87,7 @@ public static class Verbandsprofil
     public static Stufeneinteilung EinteilungNachVereinswuenschen() => Bilden(
         [K.VereinsinterneSpieleAmAnfang, K.Hallenbelegung, K.Pflichtspieltage, K.GleicheHeimtermine, K.Sperrtermine, K.SperrtermineViele],
         [K.Ausweichtermine, K.UngleichHeimAuswaerts, K.DreiTageAbstand],
-        [K.ParalleleSpiele, K.Heimkoppel, K.HeimkoppelWennMoeglich, K.Auswaertskoppel]) with { WieMeinl = true };
+        [K.ParalleleSpiele, K.Heimkoppel, K.HeimkoppelWennMoeglich, K.Auswaertskoppel]) with { Meinl = Meinlwerte.JeWoche };
 
     /// <summary>
     /// Die Einteilung, mit der nach der Pflicht nur die Preise des Meinl-Generators zählen (Peter, 27.12.2026: „alle Verbände außer RTTVR
@@ -100,8 +100,8 @@ public static class Verbandsprofil
         ArgumentNullException.ThrowIfNull(verband);
         return verband.Kennung switch
         {
-            "battv" => Einteilung(verband) with { WieMeinl = true, MeinlHoechstpause = 21 },
-            "httv" => Einteilung(verband) with { WieMeinl = true },
+            "battv" => Einteilung(verband) with { Meinl = Meinlwerte.Mindestabstand, MeinlHoechstpause = 21 },
+            "httv" => Einteilung(verband) with { Meinl = Meinlwerte.JeWoche },
             _ => null,
         };
     }

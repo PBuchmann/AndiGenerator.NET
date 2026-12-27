@@ -96,7 +96,7 @@ internal sealed partial class KernPlan
             serien,
             D.VieleSperrtermine,
             lang,
-            D.WieMeinl,
+            D.Meinl,
             D.WieMeinl ? [.. Enumerable.Range(0, D.N).Select(DichteTage)] : null);
     }
 

@@ -29,9 +29,9 @@ public static class Mannschaftslast
         }
 
         int t = Array.IndexOf(lasten, hoechste);
-        bool wieMeinl = bewertung.Zusatz?.WieMeinl == true;
+        Meinlwerte meinl = bewertung.Zusatz?.Meinl ?? Meinlwerte.Nein;
         IEnumerable<string> teile = Gerechtigkeit.Verstoesse(bewertung, t)
-            .GroupBy(v => Name(v.Key), v => (Anzahl: v.Value, Last: v.Value * Gerechtigkeit.Last(v.Key, wieMeinl)))
+            .GroupBy(v => Name(v.Key), v => (Anzahl: v.Value, Last: v.Value * Gerechtigkeit.Last(v.Key, meinl)))
             .OrderByDescending(g => g.Sum(v => v.Last))
             .Take(Hoechstens)
             .Select(g => string.Create(CultureInfo.GetCultureInfo("de-DE"), $"{g.Key} {g.Sum(v => v.Anzahl)}"));

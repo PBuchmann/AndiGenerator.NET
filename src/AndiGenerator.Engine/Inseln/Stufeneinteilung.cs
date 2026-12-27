@@ -82,11 +82,17 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
     /// Gets a value indicating whether nach den Preisen des Meinl-Generators gewertet wird (<see cref="Meinlwertung"/>, Peter, 25.12.2026;
     /// nur beim Verfahren „zusammen/im Wechsel mit“); gespeichert als <c>M:Ja</c> am Ende des Texts.
     /// </summary>
-    public bool WieMeinl { get; init; }
+    public bool WieMeinl => Meinl != Meinlwerte.Nein;
 
     /// <summary>
-    /// Gets die Tage, über denen eine Pause in der Wertung des Meinl-Generators zählt: 14, beim BaTTV 21 (Peter, 27.12.2026); andere als 14
-    /// gespeichert als <c>M:21</c>.
+    /// Gets ob und mit welchen Preisen für enge Spiele wie im Meinl-Generator gewertet wird; gespeichert als <c>M:Ja</c> (je Woche) oder
+    /// mit der Höchstpause (Mindestabstand).
+    /// </summary>
+    public Meinlwerte Meinl { get; init; }
+
+    /// <summary>
+    /// Gets die Tage, über denen eine Pause in der Wertung des Meinl-Generators zählt: 14, beim BaTTV 21 (Peter, 27.12.2026), mit
+    /// Mindestabstand gespeichert als <c>M:21</c>.
     /// </summary>
     public int MeinlHoechstpause { get; init; } = Meinlwertung.StandardHoechstpause;
 
@@ -113,7 +119,7 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
         Wechselregel wechsel = Wechselregel.Automatisch;
         Vorgabenvorrang vorrang = Vorgabenvorrang.Gleich;
         bool gerecht = false;
-        bool wieMeinl = false;
+        Meinlwerte meinl = Meinlwerte.Nein;
         int hoechstpause = Meinlwertung.StandardHoechstpause;
         foreach (string teil in text.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
@@ -125,7 +131,7 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
 
             if (teil.Equals("M:Ja", StringComparison.OrdinalIgnoreCase))
             {
-                wieMeinl = true;
+                meinl = Meinlwerte.JeWoche;
                 continue;
             }
 
@@ -137,7 +143,7 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
                     return null;
                 }
 
-                wieMeinl = true;
+                meinl = Meinlwerte.Mindestabstand;
                 continue;
             }
 
@@ -208,7 +214,7 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
             listen[w].Insert(listen[w].IndexOf(Kostenkriterium.WechselFenster) + 1, Kostenkriterium.WechselSerie);
         }
 
-        return new Stufeneinteilung(listen[0], listen[1], listen[2]) { Wechsel = wechsel, Vorrang = vorrang, Gerecht = gerecht, WieMeinl = wieMeinl, MeinlHoechstpause = hoechstpause }.Vervollstaendigt();
+        return new Stufeneinteilung(listen[0], listen[1], listen[2]) { Wechsel = wechsel, Vorrang = vorrang, Gerecht = gerecht, Meinl = meinl, MeinlHoechstpause = hoechstpause }.Vervollstaendigt();
     }
 
     /// <summary>Liest den Namen eines Kriteriums, auch einen umbenannten (die „Serie über 3“ als <c>LangeSerie</c>).</summary>
@@ -496,7 +502,7 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
         double c = 0;
         for (int k = 0; k < AnzahlKriterien; k++)
         {
-            jeStufe[(int)stufen[k]] += ImVergleich(stufen[k], (Kostenkriterium)k, anzahl[k], WieMeinl);
+            jeStufe[(int)stufen[k]] += ImVergleich(stufen[k], (Kostenkriterium)k, anzahl[k], Meinl);
             c += stufen[k] == Stufe.C ? kosten[k] : 0;
         }
 
@@ -523,13 +529,13 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
     /// <param name="stufe">Die Stufe des Kriteriums.</param>
     /// <param name="k">Das Kriterium.</param>
     /// <param name="anzahl">Seine Verstöße.</param>
-    /// <param name="wieMeinl">Nach den Preisen des Meinl-Generators, in Tagen zu langer Pause (<see cref="WieMeinl"/>).</param>
+    /// <param name="meinl">Nach den Preisen des Meinl-Generators, in Tagen zu langer Pause (<see cref="WieMeinl"/>).</param>
     /// <returns>Der Beitrag zur Summe.</returns>
-    internal static double ImVergleich(Stufe stufe, Kostenkriterium k, double anzahl, bool wieMeinl = false) => (stufe, wieMeinl) switch
+    internal static double ImVergleich(Stufe stufe, Kostenkriterium k, double anzahl, Meinlwerte meinl = Meinlwerte.Nein) => (stufe, meinl) switch
     {
         (not Stufe.C, _) => anzahl,
-        (_, true) => anzahl * Meinlwertung.Preis(k),
-        _ => Math.Ceiling(anzahl * Feingewicht(k) / Verstossgewicht),
+        (_, Meinlwerte.Nein) => Math.Ceiling(anzahl * Feingewicht(k) / Verstossgewicht),
+        _ => anzahl * Meinlwertung.Preis(k, meinl),
     };
 
     /// <summary>
@@ -537,11 +543,11 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
     /// auswärts oder drei Wochen Pause fallen den Vereinen auf, ein etwas engerer Abstand von Hin- und Rückspiel kaum.
     /// </summary>
     /// <param name="k">Das Kriterium.</param>
-    /// <param name="wieMeinl">Nach den Preisen des Meinl-Generators (<see cref="WieMeinl"/>).</param>
+    /// <param name="meinl">Nach den Preisen des Meinl-Generators (<see cref="WieMeinl"/>).</param>
     /// <returns>Das Gewicht.</returns>
-    internal static int Feingewicht(Kostenkriterium k, bool wieMeinl = false) => k switch
+    internal static int Feingewicht(Kostenkriterium k, Meinlwerte meinl = Meinlwerte.Nein) => k switch
     {
-        _ when wieMeinl => Meinlwertung.Preis(k),
+        _ when meinl != Meinlwerte.Nein => Meinlwertung.Preis(k, meinl),
         Kostenkriterium.Spielverteilung or Kostenkriterium.AbstandHeimAuswaerts => 1,
         Kostenkriterium.WechselFenster or Kostenkriterium.WechselSerie => 6,
         _ => Verstossgewicht,
@@ -573,6 +579,6 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
             return string.Empty;
         }
 
-        return MeinlHoechstpause == Meinlwertung.StandardHoechstpause ? ";M:Ja" : string.Create(CultureInfo.InvariantCulture, $";M:{MeinlHoechstpause}");
+        return Meinl == Meinlwerte.JeWoche ? ";M:Ja" : string.Create(CultureInfo.InvariantCulture, $";M:{MeinlHoechstpause}");
     }
 }

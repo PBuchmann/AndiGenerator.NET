@@ -11,7 +11,7 @@ namespace AndiGenerator.Engine.Referenz;
 /// <param name="Spielverteilung">Je Mannschaft (in der Reihenfolge der Bewertung) die zu langen Pausen.</param>
 /// <param name="SpieltageLaenge">Spieltage, die länger als eine Woche dauern (auf 10 Mannschaften bezogen).</param>
 /// <param name="SpieltageUeberlappung">Spieltage, die beginnen, bevor ein früherer zu Ende ist.</param>
-/// <param name="LetzterLaenge">1, wenn der letzte Spieltag zu lang ist; mit <paramref name="WieMeinl"/> je Runde die Mannschaften ohne Spiel in ihrer letzten Woche.</param>
+/// <param name="LetzterLaenge">1, wenn der letzte Spieltag zu lang ist; mit <paramref name="Meinl"/> je Runde die Mannschaften ohne Spiel in ihrer letzten Woche.</param>
 /// <param name="LetzterUeberlappung">1, wenn der letzte Spieltag überlappt.</param>
 /// <param name="Spieltagmeldungen">Meldungen zu den Spieltagen (leer, wenn nicht angefordert).</param>
 /// <param name="Verteilungsmeldungen">Je Mannschaft die Meldungen zu ihren Pausen (leer, wenn nicht angefordert).</param>
@@ -47,7 +47,7 @@ namespace AndiGenerator.Engine.Referenz;
 /// Je Mannschaft, ob ihre Sperrtermine als Wunsch zählen (<see cref="Inseln.Sperrterminregel"/>, Peter, 15.12.2026);
 /// <c>null</c> = nicht ermittelt (dann zählen alle als <see cref="Inseln.Kostenkriterium.Sperrtermine"/>).
 /// </param>
-/// <param name="WieMeinl">Gezählt wie im Meinl-Generator (<see cref="Inseln.Meinlwertung"/>).</param>
+/// <param name="Meinl">Gezählt wie im Meinl-Generator (<see cref="Inseln.Meinlwertung"/>).</param>
 /// <param name="DichteTage">Je Mannschaft der Preis zu enger Spiele (<see cref="Inseln.Meinlwertung.DichterAbstand"/>); <c>null</c> = nicht ermittelt.</param>
 public sealed record Zusatzverstoesse(
     IReadOnlyList<int> Spielverteilung,
@@ -67,5 +67,9 @@ public sealed record Zusatzverstoesse(
     IReadOnlyList<int>? WechselFenster = null,
     IReadOnlyList<bool>? VieleSperrtermine = null,
     IReadOnlyList<int>? WechselSerie = null,
-    bool WieMeinl = false,
-    IReadOnlyList<int>? DichteTage = null);
+    Inseln.Meinlwerte Meinl = Inseln.Meinlwerte.Nein,
+    IReadOnlyList<int>? DichteTage = null)
+{
+    /// <summary>Holt einen Wert, der angibt, ob nach den Preisen des Meinl-Generators gewertet wird.</summary>
+    public bool WieMeinl => Meinl != Inseln.Meinlwerte.Nein;
+}

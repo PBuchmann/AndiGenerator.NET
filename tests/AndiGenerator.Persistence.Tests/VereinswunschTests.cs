@@ -143,6 +143,8 @@ public sealed class VereinswunschTests
         Assert.EndsWith(";M:Ja", Verbandsprofil.EinteilungNachVereinswuenschen().Text(), StringComparison.Ordinal);
         Assert.Equal((1, 3, 0), (Meinlwertung.DichterAbstand(4, 5, false), Meinlwertung.DichterAbstand(2, 5, false), Meinlwertung.DichterAbstand(5, 5, false)));
         Assert.Equal((10, 7), (Meinlwertung.DichterAbstand(2, 5, true), Meinlwertung.DichterAbstand(5, 5, true)));
+        Assert.Equal((15, 100), (Meinlwertung.Preis(Kostenkriterium.DreiTageAbstand, battv.Meinl), Meinlwertung.Preis(Kostenkriterium.DreiTageAbstand)));
+        Assert.Equal(Meinlwerte.Mindestabstand, Stufeneinteilung.AusText((battv with { MeinlHoechstpause = 14 }).Text()).Meinl);
         Assert.Null(Verbandsprofil.EinteilungWieMeinl(Verband.Rttvr));
     }
 

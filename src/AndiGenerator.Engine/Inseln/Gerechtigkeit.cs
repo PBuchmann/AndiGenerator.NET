@@ -20,13 +20,13 @@ public static class Gerechtigkeit
 
     /// <summary>Was ein Verstoß zur Last einer Mannschaft beiträgt, gemessen an einem Tag zu langer Pause.</summary>
     /// <param name="k">Das Kriterium.</param>
-    /// <param name="wieMeinl">Nach den Preisen des Meinl-Generators (<see cref="Meinlwertung"/>).</param>
+    /// <param name="meinl">Nach den Preisen des Meinl-Generators (<see cref="Meinlwertung"/>).</param>
     /// <returns>Der Beitrag; 0, wenn es nicht je Mannschaft zählt.</returns>
-    public static int Last(Kostenkriterium k, bool wieMeinl = false) => k switch
+    public static int Last(Kostenkriterium k, Meinlwerte meinl = Meinlwerte.Nein) => k switch
     {
         Kostenkriterium.VereinsinterneSpieleAmAnfang => 0,
         _ when !Stufeneinteilung.HatAnzahl(k) => 0,
-        _ when wieMeinl => Meinlwertung.Preis(k),
+        _ when meinl != Meinlwerte.Nein => Meinlwertung.Preis(k, meinl),
         Kostenkriterium.WechselFenster or Kostenkriterium.Spielverteilung or Kostenkriterium.AbstandHeimAuswaerts => Stufeneinteilung.Feingewicht(k),
         _ => 20,
     };
@@ -62,8 +62,8 @@ public static class Gerechtigkeit
     {
         ArgumentNullException.ThrowIfNull(bewertung);
         var je = new Dictionary<Kostenkriterium, int>();
-        bool wieMeinl = bewertung.Zusatz?.WieMeinl == true;
-        foreach (Kostenkriterium k in Enum.GetValues<Kostenkriterium>().Where(k => Last(k, wieMeinl) > 0))
+        Meinlwerte meinl = bewertung.Zusatz?.Meinl ?? Meinlwerte.Nein;
+        foreach (Kostenkriterium k in Enum.GetValues<Kostenkriterium>().Where(k => Last(k, meinl) > 0))
         {
             int anzahl = Anzahl(bewertung, t, k);
             if (anzahl > 0)
@@ -81,7 +81,7 @@ public static class Gerechtigkeit
     public static int[] Lasten(Planbewertung bewertung)
     {
         ArgumentNullException.ThrowIfNull(bewertung);
-        return [.. Enumerable.Range(0, bewertung.Mannschaften.Count).Select(t => Verstoesse(bewertung, t).Sum(v => v.Value * Last(v.Key, bewertung.Zusatz?.WieMeinl == true)))];
+        return [.. Enumerable.Range(0, bewertung.Mannschaften.Count).Select(t => Verstoesse(bewertung, t).Sum(v => v.Value * Last(v.Key, bewertung.Zusatz?.Meinl ?? Meinlwerte.Nein)))];
     }
 
     private static int Anzahl(Planbewertung bewertung, int t, Kostenkriterium k)

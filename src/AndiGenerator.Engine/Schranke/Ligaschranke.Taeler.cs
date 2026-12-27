@@ -78,7 +78,7 @@ public sealed partial class Ligaschranke
                 Summe(voll.B, false, _ => 1),
                 Summe(gruppen.Vorgaben.Where(InC), true, k => voll.Vorgabengewicht(k)),
             ];
-            List<(int Spalte, double Faktor)> fein = Summe(gruppen.Feinschliff.Where(InC), true, k => Stufeneinteilung.Feingewicht(k, d.WieMeinl));
+            List<(int Spalte, double Faktor)> fein = Summe(gruppen.Feinschliff.Where(InC), true, k => Stufeneinteilung.Feingewicht(k, d.Meinl));
             List<(int Spalte, double Faktor)> alles = Zusammenfassen(gehalten.SelectMany(z => z).Concat(fein));
             if (alles.Count == 0 || s.MitHilfsspalten(x, alles, loeser, StandardZeitJeStufe, ohneWarten: true) is not { } werte)
             {

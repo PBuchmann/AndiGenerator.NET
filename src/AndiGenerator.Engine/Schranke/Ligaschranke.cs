@@ -1075,7 +1075,7 @@ public sealed partial class Ligaschranke
                 bool mehrere = gruppe.Contains(Kostenkriterium.Spielverteilung);
                 ziel = Zusammenfassen(gruppe
                     .Where(k => einteilung.StufeVon(k) == Stufe.C && (Stufeneinteilung.HatAnzahl(k) || d.WieMeinl))
-                    .SelectMany(k => (Ziel(k, naeherung: true) ?? []).Select(e => (e.Spalte, e.Faktor * (mehrere ? Stufeneinteilung.Feingewicht(k, d.WieMeinl) : einteilung.Vorgabengewicht(k))))));
+                    .SelectMany(k => (Ziel(k, naeherung: true) ?? []).Select(e => (e.Spalte, e.Faktor * (mehrere ? Stufeneinteilung.Feingewicht(k, d.Meinl) : einteilung.Vorgabengewicht(k))))));
                 feinziele[nummer] = ziel;
             }
 
