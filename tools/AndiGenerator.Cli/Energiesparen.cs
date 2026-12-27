@@ -20,23 +20,30 @@ internal sealed class Energiesparen : IDisposable
     /// <summary>Das System soll nicht in den Energiesparmodus gehen.</summary>
     private const uint SystemFlag = 0x00000001;
 
-    private Energiesparen()
+    /// <summary>Auch der Bildschirm soll an bleiben.</summary>
+    private const uint BildschirmFlag = 0x00000002;
+
+    private Energiesparen(bool bildschirm)
     {
-        Setzen(wach: true);
+        Setzen(bildschirm ? SystemFlag | BildschirmFlag : SystemFlag);
     }
 
     /// <summary>Hält den Rechner wach, bis das Ergebnis entsorgt wird (auf dem Hauptfaden aufrufen).</summary>
+    /// <param name="bildschirm">
+    /// Ob auch der Bildschirm an bleibt (Peter, 27.12.2026: Test ohne Netzteil). Im Akkubetrieb beendet Windows auf neueren Laptops die
+    /// Bitte sonst einige Minuten nach der eingestellten Schlafenszeit.
+    /// </param>
     /// <returns>Gibt beim Entsorgen den Energiesparmodus wieder frei.</returns>
-    public static Energiesparen Verhindern() => new();
+    public static Energiesparen Verhindern(bool bildschirm = false) => new(bildschirm);
 
     /// <inheritdoc/>
-    public void Dispose() => Setzen(wach: false);
+    public void Dispose() => Setzen(0);
 
-    private static void Setzen(bool wach)
+    private static void Setzen(uint bitte)
     {
         if (OperatingSystem.IsWindows())
         {
-            _ = SetThreadExecutionState(wach ? FortlaufendFlag | SystemFlag : FortlaufendFlag);
+            _ = SetThreadExecutionState(FortlaufendFlag | bitte);
         }
     }
 

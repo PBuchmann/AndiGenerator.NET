@@ -101,7 +101,7 @@ internal static class TaelerBefehl
         string basis = Directory.CreateTempSubdirectory("andigen-taeler").FullName;
         try
         {
-            using var wach = Energiesparen.Verhindern();
+            using var wach = Energiesparen.Verhindern(bildschirm: true);
             Rechnen(new Lauf(VergleichBefehl.Oeffnen(datei, verband, basis), verband, schwerpunkt, werte), verfahren, datei);
             return 0;
         }
