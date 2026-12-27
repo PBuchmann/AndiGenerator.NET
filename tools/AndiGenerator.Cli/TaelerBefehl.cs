@@ -5,6 +5,7 @@
 using System.Globalization;
 using System.Text;
 using AndiGenerator.Application;
+using AndiGenerator.Domain.Optionen;
 using AndiGenerator.Domain.Stammdaten;
 using AndiGenerator.Engine.Inseln;
 using AndiGenerator.Engine.Kern;
@@ -28,7 +29,7 @@ internal static class TaelerBefehl
           --taeler N           So viele Täler zugleich (Standard 8)
           --kerne N            So viele Kerne (Standard alle)
           --wiederholungen N   Läufe je Verfahren (Standard 1; für die Streuung 3 oder mehr)
-          --ohne LISTE         Bei „taeler“ weglassen, mit Komma: kreuzen, loeser
+          --ohne LISTE         Weglassen, mit Komma: parallel (parallele Spiele zählen gar nicht), bei „taeler“ auch kreuzen, loeser
           --ziel ORDNER        Ausgabe (Standard: Unterordner „taeler“ neben der Datei)
           --ausgabe DATEI      Bildschirmausgabe zusätzlich in diese Datei schreiben
         Ergebnis: eine Tabelle (.txt) und je Lauf der Plan als click-TT-Datei (.xml), zum Beispiel für die Bewertung mit Meinl. Die Namen
@@ -121,7 +122,7 @@ internal static class TaelerBefehl
         int wiederholungen = lauf.Zahl("--wiederholungen", 1);
         Console.WriteLine(string.Create(Deutsch, $"{name} · {lauf.Verband.Kennung.ToUpperInvariant()} · „{Schwerpunkte.Name(lauf.Schwerpunkt)}“ · {lauf.Kerne} Kerne · {verfahren.Length * wiederholungen} Läufe zu {lauf.Dauer.TotalMinutes:0.#} min"));
         var spalten = new List<(string Kopf, Planmerkmale M, long Punkte)>();
-        string stamm = $"{name}_{lauf.Verband.Kennung}_{DateTime.Now:MMdd-HHmm}";
+        string stamm = $"{name}_{lauf.Verband.Kennung}{(lauf.Ohne("parallel") ? "-ohneparallel" : string.Empty)}_{DateTime.Now:MMdd-HHmm}";
         for (int w = 1; w <= wiederholungen; w++)
         {
             foreach (string v in verfahren)
@@ -141,7 +142,7 @@ internal static class TaelerBefehl
             }
         }
 
-        string tabelle = Tabelle(spalten);
+        string tabelle = Tabelle(spalten, lauf.Ohne("parallel"));
         Console.WriteLine();
         Console.WriteLine(tabelle);
         File.WriteAllText(Path.Combine(ziel, stamm + ".txt"), tabelle, Encoding.UTF8);
@@ -178,7 +179,6 @@ internal static class TaelerBefehl
 
     private static IReadOnlyList<Spiel> MitTaelern(Lauf lauf)
     {
-        string[] ohne = lauf.Werte.GetValueOrDefault("--ohne", string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         bool sperrtermineZuerst = new[] { Kostenkriterium.Sperrtermine, Kostenkriterium.SperrtermineViele }.All(k => lauf.Basis.StufeVon(k) == Stufe.A);
         var auftrag = new Talauftrag(
             lauf.Einteilung,
@@ -190,8 +190,8 @@ internal static class TaelerBefehl
             kerne => Cpsatbruecke.Verfuegbar ? new Cpsatbruecke(kerne) : new Highsbruecke(),
             Stufenschranke.Laufzeit)
         {
-            Kreuzen = !ohne.Contains("kreuzen", StringComparer.Ordinal),
-            LoeserHilft = !ohne.Contains("loeser", StringComparer.Ordinal),
+            Kreuzen = !lauf.Ohne("kreuzen"),
+            LoeserHilft = !lauf.Ohne("loeser"),
         };
         Staffel staffel = lauf.Sitzung.Staffel with { Kriterienstufen = lauf.Einteilung.Text(), Kriteriengrenzen = string.Empty, BestehenderSpielplan = [] };
         using var suche = new Talsuche(staffel, lauf.Sitzung.Optionen, auftrag);
@@ -239,7 +239,7 @@ internal static class TaelerBefehl
         return string.Create(Deutsch, $"Pflicht {m.Pflicht} · zuerst {vorn} · danach {vorgaben} · Wechsel {m.Anzahl.GetValueOrDefault(Kostenkriterium.WechselFenster)} · Pausen {m.Anzahl.GetValueOrDefault(Kostenkriterium.Spielverteilung)} · Hin/Rück {m.Anzahl.GetValueOrDefault(Kostenkriterium.AbstandHeimAuswaerts)}");
     }
 
-    private static string Tabelle(List<(string Kopf, Planmerkmale M, long Punkte)> spalten)
+    private static string Tabelle(List<(string Kopf, Planmerkmale M, long Punkte)> spalten, bool ohneParallele)
     {
         var sb = new StringBuilder();
         void Zeile(string titel, IEnumerable<string> felder) => sb.Append(titel.PadRight(32)).AppendLine(string.Concat(felder.Select(f => f.PadLeft(12))));
@@ -248,7 +248,8 @@ internal static class TaelerBefehl
         Zeile("Wünsche offen", spalten.Select(s => s.M.Wuensche.ToString(Deutsch)));
         foreach ((string titel, Kostenkriterium k) in Zeilen)
         {
-            Zeile(titel, spalten.Select(s => s.M.Anzahl.GetValueOrDefault(k).ToString(Deutsch)));
+            bool zaehlt = !ohneParallele || k != Kostenkriterium.ParalleleSpiele;
+            Zeile(titel, spalten.Select(s => zaehlt ? s.M.Anzahl.GetValueOrDefault(k).ToString(Deutsch) : "zählt nicht"));
         }
 
         Zeile("Punkte im Feinschliff", spalten.Select(s => s.Punkte.ToString("N0", Deutsch)));
@@ -265,6 +266,11 @@ internal static class TaelerBefehl
             Schwerpunkt = schwerpunkt;
             Werte = werte;
             Basis = VergleichBefehl.Einteilung(sitzung, verband);
+            if (Ohne("parallel"))
+            {
+                sitzung.KostenartenWeglassenFuerDieseSitzung([.. Verbandsprofil.Unberuecksichtigt(verband).Append(MannschaftsKostenart.ParalleleSpiele).Distinct()]);
+            }
+
             bool koppeln = Schwerpunkte.KoppelnZuerst(schwerpunkt, Schwerpunkte.MitKoppeln(sitzung.Staffel, sitzung.Optionen), Verbandsprofil.WechselVorKoppeln(verband));
             Einteilung = Schwerpunkte.Einteilung(schwerpunkt, Basis, koppeln);
             Vorgaben = Schwerpunkte.Vorgaben(schwerpunkt, Basis, koppeln);
@@ -289,6 +295,8 @@ internal static class TaelerBefehl
         public TimeSpan Dauer { get; }
 
         public int Kerne { get; }
+
+        public bool Ohne(string was) => Werte.GetValueOrDefault("--ohne", string.Empty).Split(',', StringSplitOptions.TrimEntries).Contains(was, StringComparer.Ordinal);
 
         public int Zahl(string option, int sonst) => Werte.TryGetValue(option, out string? text) ? int.Parse(text, CultureInfo.InvariantCulture) : sonst;
 
