@@ -102,6 +102,37 @@ internal static class VergleichBefehl
         }
     }
 
+    /// <summary>Öffnet die Datei wie der normale Modus mit dem Profil des Verbands (Mindestspiele, Abstände, Kriterien).</summary>
+    /// <param name="datei">Die click-TT-Datei.</param>
+    /// <param name="verband">Der Verband.</param>
+    /// <param name="basis">Ordner für die Arbeitsdateien.</param>
+    /// <returns>Die Sitzung.</returns>
+    internal static Plansitzung Oeffnen(string datei, Verband verband, string basis)
+    {
+        Plansitzung sitzung = Plansitzung.OeffnenNurImport(datei, basis);
+        verband = Verbandsprofil.Wirksam(verband, Verbandsprofil.NachVereinswuenschen(sitzung.Staffel));
+        if (sitzung.Staffel is { Beginn: DateOnly beginn, Ende: DateOnly ende })
+        {
+            Datenbearbeitung daten = sitzung.DatenBearbeiten();
+            if (daten.MindestspieleAnwenden(verband, beginn, ende))
+            {
+                sitzung.DatenUebernehmen(daten);
+            }
+        }
+
+        (int tage, bool wochenende, int pause) = Verbandsprofil.Abstaende(verband);
+        sitzung.AbstaendeFuerDieseSitzung(tage, wochenende, pause);
+        sitzung.KostenartenWeglassenFuerDieseSitzung(Verbandsprofil.NachVereinswuenschen(sitzung.Staffel) ? Verbandsprofil.OhneBeiVereinswuenschen() : Verbandsprofil.Unberuecksichtigt(verband));
+        return sitzung;
+    }
+
+    /// <summary>Die Einteilung des Verbandsprofils.</summary>
+    /// <param name="sitzung">Die geöffnete Datei.</param>
+    /// <param name="verband">Der Verband.</param>
+    /// <returns>Die Einteilung.</returns>
+    internal static Stufeneinteilung Einteilung(Plansitzung sitzung, Verband verband) =>
+        Verbandsprofil.NachVereinswuenschen(sitzung.Staffel) ? Verbandsprofil.EinteilungNachVereinswuenschen() : Verbandsprofil.Einteilung(verband);
+
     private static List<Vorgabenvorrang>? Varianten(string text)
     {
         var liste = new List<Vorgabenvorrang>();
@@ -155,29 +186,6 @@ internal static class VergleichBefehl
             Directory.Delete(basis, recursive: true);
         }
     }
-
-    /// <summary>Öffnet die Datei wie der normale Modus mit dem Profil des Verbands (Mindestspiele, Abstände, Kriterien).</summary>
-    private static Plansitzung Oeffnen(string datei, Verband verband, string basis)
-    {
-        Plansitzung sitzung = Plansitzung.OeffnenNurImport(datei, basis);
-        verband = Verbandsprofil.Wirksam(verband, Verbandsprofil.NachVereinswuenschen(sitzung.Staffel));
-        if (sitzung.Staffel is { Beginn: DateOnly beginn, Ende: DateOnly ende })
-        {
-            Datenbearbeitung daten = sitzung.DatenBearbeiten();
-            if (daten.MindestspieleAnwenden(verband, beginn, ende))
-            {
-                sitzung.DatenUebernehmen(daten);
-            }
-        }
-
-        (int tage, bool wochenende, int pause) = Verbandsprofil.Abstaende(verband);
-        sitzung.AbstaendeFuerDieseSitzung(tage, wochenende, pause);
-        sitzung.KostenartenWeglassenFuerDieseSitzung(Verbandsprofil.NachVereinswuenschen(sitzung.Staffel) ? Verbandsprofil.OhneBeiVereinswuenschen() : Verbandsprofil.Unberuecksichtigt(verband));
-        return sitzung;
-    }
-
-    private static Stufeneinteilung Einteilung(Plansitzung sitzung, Verband verband) =>
-        Verbandsprofil.NachVereinswuenschen(sitzung.Staffel) ? Verbandsprofil.EinteilungNachVereinswuenschen() : Verbandsprofil.Einteilung(verband);
 
     private static Schwerpunktlauf? Rechnen(Plansitzung sitzung, Verband verband, Vorgabenvorrang vorrang, TimeSpan dauer, string kopf)
     {
