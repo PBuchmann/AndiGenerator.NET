@@ -23,6 +23,7 @@ internal static class TaelerBefehl
         Aufruf: andigen taeler <click-TT-Datei> [Optionen]
           --verband KENNUNG    Profil: rttvr, bttv, battv, dttb, httv oder ttvwh (Standard battv)
           --plan NAME          wuensche, abstand, ausgewogen oder wechsel (Standard wuensche)
+          --wertung meinl      Nach der Pflicht zählen nur Meinls Preise (bisher battv und httv)
           --verfahren LISTE    Mit Komma: programm (alle vier Pläne zugleich), allein (nur dieser Plan, alle Kerne), taeler
                                (Standard alle drei)
           --minuten N          Rechenzeit je Lauf (Standard 8)
@@ -121,7 +122,7 @@ internal static class TaelerBefehl
         string name = Path.GetFileNameWithoutExtension(datei);
         int wiederholungen = lauf.Zahl("--wiederholungen", 1);
         Console.WriteLine(string.Create(Deutsch, $"{name} · {lauf.Verband.Kennung.ToUpperInvariant()} · „{Schwerpunkte.Name(lauf.Schwerpunkt)}“ · {lauf.Kerne} Kerne · {verfahren.Length * wiederholungen} Läufe zu {lauf.Dauer.TotalMinutes:0.#} min"));
-        var spalten = new List<(string Kopf, Planmerkmale M, long Punkte)>();
+        var spalten = new List<(string Kopf, Planmerkmale M, long Punkte, int Meinl)>();
         string stamm = $"{name}_{lauf.Verband.Kennung}{(lauf.Ohne("parallel") ? "-ohneparallel" : string.Empty)}_{DateTime.Now:MMdd-HHmm}";
         for (int w = 1; w <= wiederholungen; w++)
         {
@@ -137,12 +138,12 @@ internal static class TaelerBefehl
                     continue;
                 }
 
-                spalten.Add((kopf, lauf.Merkmale(plan), lauf.Punkte(plan)));
+                spalten.Add((kopf, lauf.Merkmale(plan), lauf.Punkte(plan), lauf.MeinlPunkte(plan)));
                 lauf.Sitzung.XmlExportieren(Path.Combine(ziel, $"{stamm}_{v}_{w}.xml"), plan);
             }
         }
 
-        string tabelle = Tabelle(spalten, lauf.Ohne("parallel"));
+        string tabelle = Tabelle(spalten, lauf.Ohne("parallel"), lauf.MeinlBekannt);
         Console.WriteLine();
         Console.WriteLine(tabelle);
         File.WriteAllText(Path.Combine(ziel, stamm + ".txt"), tabelle, Encoding.UTF8);
@@ -211,7 +212,7 @@ internal static class TaelerBefehl
             if (halbe != gemeldet && stand.Taeler.Count > 0)
             {
                 gemeldet = halbe;
-                Console.WriteLine($"  {Zeit(stand.Zeit)}  {Kurz(lauf, lauf.Merkmale(stand.Taeler[0].Plan))} · {stand.Taeler.Count} Täler");
+                Console.WriteLine($"  {Zeit(stand.Zeit)}  {Kurz(lauf, lauf.Merkmale(stand.Taeler[0].Plan))}{lauf.MeinlText(stand.Taeler[0].Plan)} · {stand.Taeler.Count} Täler");
             }
         }
 
@@ -239,7 +240,7 @@ internal static class TaelerBefehl
         return string.Create(Deutsch, $"Pflicht {m.Pflicht} · zuerst {vorn} · danach {vorgaben} · Wechsel {m.Anzahl.GetValueOrDefault(Kostenkriterium.WechselFenster)} · Pausen {m.Anzahl.GetValueOrDefault(Kostenkriterium.Spielverteilung)} · Hin/Rück {m.Anzahl.GetValueOrDefault(Kostenkriterium.AbstandHeimAuswaerts)}");
     }
 
-    private static string Tabelle(List<(string Kopf, Planmerkmale M, long Punkte)> spalten, bool ohneParallele)
+    private static string Tabelle(List<(string Kopf, Planmerkmale M, long Punkte, int Meinl)> spalten, bool ohneParallele, bool meinlBekannt)
     {
         var sb = new StringBuilder();
         void Zeile(string titel, IEnumerable<string> felder) => sb.Append(titel.PadRight(32)).AppendLine(string.Concat(felder.Select(f => f.PadLeft(12))));
@@ -253,12 +254,19 @@ internal static class TaelerBefehl
         }
 
         Zeile("Punkte im Feinschliff", spalten.Select(s => s.Punkte.ToString("N0", Deutsch)));
+        if (meinlBekannt)
+        {
+            Zeile("Strafpunkte wie Meinl (etwa)", spalten.Select(s => s.Meinl.ToString("N0", Deutsch)));
+        }
+
         return sb.ToString();
     }
 
     /// <summary>Was alle Läufe gemeinsam haben.</summary>
     private sealed class Lauf
     {
+        private readonly Stufeneinteilung? wieMeinl;
+
         public Lauf(Plansitzung sitzung, Verband verband, Schwerpunkt schwerpunkt, Dictionary<string, string> werte)
         {
             Sitzung = sitzung;
@@ -266,6 +274,12 @@ internal static class TaelerBefehl
             Schwerpunkt = schwerpunkt;
             Werte = werte;
             Basis = VergleichBefehl.Einteilung(sitzung, verband);
+            wieMeinl = Verbandsprofil.EinteilungWieMeinl(verband);
+            if (werte.GetValueOrDefault("--wertung") == "meinl")
+            {
+                Basis = wieMeinl ?? throw new FormatException("Die Wertung des Meinl-Generators ist nur für battv und httv bekannt.");
+            }
+
             if (Ohne("parallel"))
             {
                 sitzung.KostenartenWeglassenFuerDieseSitzung([.. Verbandsprofil.Unberuecksichtigt(verband).Append(MannschaftsKostenart.ParalleleSpiele).Distinct()]);
@@ -277,6 +291,9 @@ internal static class TaelerBefehl
             Dauer = TimeSpan.FromMinutes(double.Parse(werte.GetValueOrDefault("--minuten", "8"), CultureInfo.InvariantCulture));
             Kerne = Math.Max(1, Zahl("--kerne", Environment.ProcessorCount));
         }
+
+        /// <summary>Holt einen Wert, der angibt, ob die Punkte des Meinl-Generators bekannt sind.</summary>
+        public bool MeinlBekannt => wieMeinl is not null;
 
         public Plansitzung Sitzung { get; }
 
@@ -300,8 +317,15 @@ internal static class TaelerBefehl
 
         public int Zahl(string option, int sonst) => Werte.TryGetValue(option, out string? text) ? int.Parse(text, CultureInfo.InvariantCulture) : sonst;
 
+        /// <summary>Die Strafpunkte, die der Meinl-Generator beim Bewerten dieses Plans ungefähr nennt.</summary>
+        public int MeinlPunkte(IReadOnlyList<Spiel> plan) => wieMeinl is null
+            ? 0
+            : Meinlwertung.Strafpunkte(Referenzbewertung.Bewerten(Sitzung.Staffel with { BestehenderSpielplan = plan, Kriterienstufen = wieMeinl.Text() }, Sitzung.Optionen)).Punkte;
+
         public long Punkte(IReadOnlyList<Spiel> plan) =>
             Talsuche.Feinpunkte(Sitzung.Staffel with { Kriterienstufen = Einteilung.Text() }, Sitzung.Optionen, Einteilung, [.. Vorgaben.Keys], plan);
+
+        public string MeinlText(IReadOnlyList<Spiel> plan) => MeinlBekannt ? string.Create(Deutsch, $" · Meinl {MeinlPunkte(plan):N0}") : string.Empty;
 
         public Planmerkmale Merkmale(IReadOnlyList<Spiel> plan) =>
             Planmerkmale.Aus(Referenzbewertung.Bewerten(Sitzung.Staffel with { BestehenderSpielplan = plan, Kriterienstufen = Basis.Text() }, Sitzung.Optionen), Basis);

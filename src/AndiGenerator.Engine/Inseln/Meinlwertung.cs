@@ -10,9 +10,14 @@ namespace AndiGenerator.Engine.Inseln;
 /// <summary>
 /// Die Wertung des Meinl-Generators im HTTV (Peter, 25.12.2026: „die selbe Bewertung wie Meinl“) für das Verfahren „zusammen/im Wechsel
 /// mit“, ermittelt aus zwölf bewerteten Plänen. Gesucht wird mit ganzen Zahlen, gemessen an einem Tag zu langer Pause (124 Punkte).
+/// Im BaTTV gelten dieselben Preise (elf Pläne der 4. Kreisklasse vom 27.12.2026, auf höchstens 30 Punkte genau), nur mit 21 statt 14 Tagen
+/// Höchstpause und 5 Tagen Mindestabstand statt eines Wochenendes dazwischen.
 /// </summary>
 public static class Meinlwertung
 {
+    /// <summary>So viele Tage darf eine Pause bei den meisten Verbänden dauern.</summary>
+    public const int StandardHoechstpause = 14;
+
     /// <summary>
     /// So viele Tage liegen Hin- und Rückspiel mindestens auseinander: eine Woche weniger als vom ersten Heimtermin bis zum Beginn der
     /// Rückrunde. Belegt an zwölf Plänen aus drei Klassen: Von 90 Tagen zählen 78 noch und 83 nicht mehr, von 96 Tagen 85 und 90, von
@@ -22,10 +27,15 @@ public static class Meinlwertung
     /// <returns>Die Tage; ein kleinerer Abstand ist ein Verstoß.</returns>
     public static int TageHinRueck(int tageVorrunde) => Math.Max(0, tageVorrunde - 7);
 
-    /// <summary>Was zwei zu enge Spiele kosten, in letzten Spieltagen (1.235 Punkte): bei 2 Tagen 10, bei 5 Tagen 7.</summary>
+    /// <summary>
+    /// Was zwei zu enge Spiele kosten, in letzten Spieltagen (1.235 Punkte): mit einem Wochenende dazwischen (HTTV) bei 2 Tagen 10, bei
+    /// 5 Tagen 7; mit einem Mindestabstand von 5 Tagen (BaTTV) bei 2 Tagen 3, bei 4 Tagen 1.
+    /// </summary>
     /// <param name="tage">Die Tage zwischen den Spielen.</param>
+    /// <param name="mindestabstand">Der Mindestabstand in Tagen.</param>
+    /// <param name="wochenendeDazwischen">Ob statt dessen ein Wochenende dazwischen liegen muss.</param>
     /// <returns>Der Preis.</returns>
-    public static int DichterAbstand(int tage) => Math.Max(0, 12 - tage);
+    public static int DichterAbstand(int tage, int mindestabstand, bool wochenendeDazwischen) => Math.Max(0, (wochenendeDazwischen ? 12 : mindestabstand) - tage);
 
     /// <summary>Der Preis eines Verstoßes, gemessen an einem Tag zu langer Pause.</summary>
     /// <param name="k">Das Kriterium.</param>
@@ -39,9 +49,12 @@ public static class Meinlwertung
         Kostenkriterium.LetzterSpieltagLaenge => 10,
         Kostenkriterium.Ausweichtermine => 30,
         Kostenkriterium.DreiTageAbstand => 100,
-        Kostenkriterium.UngleichHeimAuswaerts or Kostenkriterium.GleicheHeimtermine or Kostenkriterium.Hallenbelegung or Kostenkriterium.Pflichtspieltage
+        Kostenkriterium.UngleichHeimAuswaerts or Kostenkriterium.GleicheHeimtermine or Kostenkriterium.Hallenbelegung
             or Kostenkriterium.Sperrtermine or Kostenkriterium.SperrtermineViele => 280,
-        Kostenkriterium.WechselSerie => 980,
+
+        // 69.566 Punkte je fehlendem Pflichtspiel (BaTTV, elf Pläne).
+        Kostenkriterium.Pflichtspieltage => 563,
+        Kostenkriterium.WechselSerie => 996,
         _ => 0,
     };
 

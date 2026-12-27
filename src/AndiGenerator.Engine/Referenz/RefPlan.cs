@@ -33,6 +33,9 @@ internal sealed partial class RefPlan
     /// <summary>Gets a value indicating whether wie im Meinl-Generator gezählt wird (<see cref="Inseln.Meinlwertung"/>).</summary>
     public bool WieMeinl { get; private set; }
 
+    /// <summary>Holt die Tage, über denen eine Pause zählt.</summary>
+    public int Hoechstpause { get; private set; } = Kern.KernDefinition.PauseAb;
+
     /// <summary>Gets je Mannschaft, ob ihre Sperrtermine als Wunsch zählen (<see cref="Inseln.Sperrterminregel"/>; Peter, 15.12.2026).</summary>
     public IReadOnlyList<bool> VieleSperrtermine { get; private set; } = [];
 
@@ -235,7 +238,9 @@ internal sealed partial class RefPlan
         Ende = staffel.Ende is DateOnly bis ? DelphiDatum.Wert(bis) : 0;
         Name = staffel.Name;
         Wechselregel = Inseln.Wechselregeln.Wirksam(staffel);
-        WieMeinl = Inseln.Stufeneinteilung.AusText(staffel.Kriterienstufen).WieMeinl;
+        Inseln.Stufeneinteilung einteilung = Inseln.Stufeneinteilung.AusText(staffel.Kriterienstufen);
+        WieMeinl = einteilung.WieMeinl;
+        Hoechstpause = einteilung.WieMeinl ? einteilung.MeinlHoechstpause : Kern.KernDefinition.PauseAb;
         VieleSperrtermine = Inseln.Sperrterminregel.Viele(staffel);
 
         foreach (Mannschaft quelle in staffel.Mannschaften)

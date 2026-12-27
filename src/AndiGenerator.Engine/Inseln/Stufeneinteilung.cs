@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Peter Buchmann
 // SPDX-License-Identifier: GPL-3.0-only
 
+using System.Globalization;
 using AndiGenerator.Domain.Optionen;
 using AndiGenerator.Domain.Stammdaten;
 using AndiGenerator.Engine.Referenz;
@@ -84,6 +85,12 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
     public bool WieMeinl { get; init; }
 
     /// <summary>
+    /// Gets die Tage, über denen eine Pause in der Wertung des Meinl-Generators zählt: 14, beim BaTTV 21 (Peter, 27.12.2026); andere als 14
+    /// gespeichert als <c>M:21</c>.
+    /// </summary>
+    public int MeinlHoechstpause { get; init; } = Meinlwertung.StandardHoechstpause;
+
+    /// <summary>
     /// Die Einteilung einer Staffel: die gespeicherte, sonst der <see cref="Standard"/>. Der Heim/Auswärts-Wechsel steht nach beiden
     /// Wechselregeln vorn in C (Peter, 14.12.2026: als Wunsch in B tauschte die Suche Sperrtermine gegen Wechsel).
     /// </summary>
@@ -107,6 +114,7 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
         Vorgabenvorrang vorrang = Vorgabenvorrang.Gleich;
         bool gerecht = false;
         bool wieMeinl = false;
+        int hoechstpause = Meinlwertung.StandardHoechstpause;
         foreach (string teil in text.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             if (teil.Equals("G:Ja", StringComparison.OrdinalIgnoreCase))
@@ -122,6 +130,17 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
             }
 
             string[] paar = teil.Split(':', 2);
+            if (paar.Length == 2 && paar[0].Trim().Equals("M", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!int.TryParse(paar[1].Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out hoechstpause) || hoechstpause == 0)
+                {
+                    return null;
+                }
+
+                wieMeinl = true;
+                continue;
+            }
+
             if (paar.Length == 2 && paar[0].Trim().Equals("W", StringComparison.OrdinalIgnoreCase))
             {
                 if (!Enum.TryParse(paar[1].Trim(), true, out wechsel) || !Enum.IsDefined(wechsel))
@@ -189,7 +208,7 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
             listen[w].Insert(listen[w].IndexOf(Kostenkriterium.WechselFenster) + 1, Kostenkriterium.WechselSerie);
         }
 
-        return new Stufeneinteilung(listen[0], listen[1], listen[2]) { Wechsel = wechsel, Vorrang = vorrang, Gerecht = gerecht, WieMeinl = wieMeinl }.Vervollstaendigt();
+        return new Stufeneinteilung(listen[0], listen[1], listen[2]) { Wechsel = wechsel, Vorrang = vorrang, Gerecht = gerecht, WieMeinl = wieMeinl, MeinlHoechstpause = hoechstpause }.Vervollstaendigt();
     }
 
     /// <summary>Liest den Namen eines Kriteriums, auch einen umbenannten (die „Serie über 3“ als <c>LangeSerie</c>).</summary>
@@ -337,7 +356,7 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
         $"A:{string.Join(',', A)};B:{string.Join(',', B)};C:{string.Join(',', Vervollstaendigt().C)}" + (Wechsel == Wechselregel.Automatisch ? string.Empty : $";W:{Wechsel}")
         + (Vorrang == Vorgabenvorrang.Gleich ? string.Empty : $";V:{Vorrang}")
         + (Gerecht ? ";G:Ja" : string.Empty)
-        + (WieMeinl ? ";M:Ja" : string.Empty);
+        + MeinlText();
 
     /// <summary>Stufe eines Kriteriums.</summary>
     /// <param name="k">Das Kriterium.</param>
@@ -546,4 +565,14 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
 
     /// <summary>Eine neue Einteilung mit denselben Einstellungen (Wechselregel).</summary>
     private Stufeneinteilung Neu(IReadOnlyList<Kostenkriterium> a, IReadOnlyList<Kostenkriterium> b, IReadOnlyList<Kostenkriterium> c) => this with { A = a, B = b, C = c };
+
+    private string MeinlText()
+    {
+        if (!WieMeinl)
+        {
+            return string.Empty;
+        }
+
+        return MeinlHoechstpause == Meinlwertung.StandardHoechstpause ? ";M:Ja" : string.Create(CultureInfo.InvariantCulture, $";M:{MeinlHoechstpause}");
+    }
 }

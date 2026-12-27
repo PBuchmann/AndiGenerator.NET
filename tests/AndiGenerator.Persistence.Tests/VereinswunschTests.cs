@@ -127,10 +127,23 @@ public sealed class VereinswunschTests
         // Je Paarung 988 und je fehlender Mannschaft 1.235, dazu die übrigen Verstöße.
         (int punkte, int zuschlag) = Meinlwertung.Strafpunkte(b);
         double uebrige = (anzahl[(int)Kostenkriterium.GleicheHeimtermine] * 34783) + (anzahl[(int)Kostenkriterium.Spielverteilung] * 124)
-            + ((anzahl[(int)Kostenkriterium.UngleichHeimAuswaerts] + anzahl[(int)Kostenkriterium.Pflichtspieltage]) * 280 * 123.5);
+            + (((anzahl[(int)Kostenkriterium.UngleichHeimAuswaerts] * 280) + (anzahl[(int)Kostenkriterium.Pflichtspieltage] * 563)) * 123.5);
         Assert.Equal((2 * 988) + (4 * 1235) + (anzahl[(int)Kostenkriterium.WechselFenster] * 494) + uebrige, punkte - zuschlag, 1.0);
         Assert.Equal(2, Gerechtigkeit.Zuschlag([0, 8], wieMeinl: true));
         Assert.Equal((83, 89), (Meinlwertung.TageHinRueck(90), Meinlwertung.TageHinRueck(96)));
+    }
+
+    /// <summary>Im BaTTV zählt Meinl mit denselben Preisen, aber Pausen erst ab 21 Tagen und enge Spiele nach dem Mindestabstand (Peter, 27.12.2026).</summary>
+    [Fact]
+    public void Im_BaTTV_gelten_andere_Tage_aber_dieselben_Preise()
+    {
+        Stufeneinteilung battv = Verbandsprofil.EinteilungWieMeinl(Verband.Finden("battv"))!;
+        Assert.EndsWith(";M:21", battv.Text(), StringComparison.Ordinal);
+        Assert.Equal(21, Stufeneinteilung.AusText(battv.Text()).MeinlHoechstpause);
+        Assert.EndsWith(";M:Ja", Verbandsprofil.EinteilungNachVereinswuenschen().Text(), StringComparison.Ordinal);
+        Assert.Equal((1, 3, 0), (Meinlwertung.DichterAbstand(4, 5, false), Meinlwertung.DichterAbstand(2, 5, false), Meinlwertung.DichterAbstand(5, 5, false)));
+        Assert.Equal((10, 7), (Meinlwertung.DichterAbstand(2, 5, true), Meinlwertung.DichterAbstand(5, 5, true)));
+        Assert.Null(Verbandsprofil.EinteilungWieMeinl(Verband.Rttvr));
     }
 
     /// <summary>Die Untergrenze der Ausweichtermine: Paarungen ohne gemeinsamen Haupttermin und die zweiten Spiele wegen „im Wechsel mit“.</summary>

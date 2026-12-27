@@ -220,3 +220,9 @@ Peter, 19.12.2026: Wir brauchen keine weiteren Kriterien. Zu lange Spielpausen d
 ## ToDo
 
 - Verstoßlisten der Verbände BTTV, BaTTV und TTVWH (Punkte je Verstoß); ein Plan mit „zusammen/im Wechsel mit“ aus dem BaTTV.
+
+## Preise des Meinl-Generators im BaTTV (27.12.2026)
+
+Ermittelt aus elf bewerteten Plänen einer 4. Kreisklasse, auf rund 80 Punkte genau: dieselben Preise wie im HTTV (`Meinlwertung`), aber eine Pause zählt erst ab 21 statt 14 Tagen, und enge Spiele kosten 1.235 × (5 − Tage) statt 1.235 × (12 − Tage). Ein fehlendes Pflichtspiel kostet 69.566 Punkte. Parallele Spiele der Nachbarmannschaft zählt Meinl im BaTTV, sie kosten aber keine Punkte.
+
+`andigen taeler --verband battv --wertung meinl` sucht nach der Pflicht nur mit diesen Preisen (Einteilung mit `M:21`). Ziel (Peter, 27.12.2026): alle Verbände außer RTTVR so bewerten. Für BTTV, DTTB und TTVWH fehlen dafür noch bewertete Pläne.

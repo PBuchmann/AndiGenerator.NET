@@ -201,7 +201,7 @@ internal sealed class KernDefinition
         AnzahlWunschtage = plan.AnzahlWunschtage();
         ErstesEchtesDatum = Enumerable.Range(0, Runden.Length).Select(plan.ErstesEchtesDatumInRunde).ToArray();
         LetztesEchtesDatum = Enumerable.Range(0, Runden.Length).Select(plan.LetztesEchtesDatumInRunde).ToArray();
-        Pausengrenze = [.. ErstesEchtesDatum.Zip(LetztesEchtesDatum, (von, bis) => Math.Max(PauseAb, (int)Math.Ceiling((bis - von) / Math.Max(1, N - 1))))];
+        Pausengrenze = [.. ErstesEchtesDatum.Zip(LetztesEchtesDatum, (von, bis) => Math.Max(plan.Hoechstpause, (int)Math.Ceiling((bis - von) / Math.Max(1, N - 1))))];
 
         Faktor = new double[N * AnzahlArten];
         for (int t = 0; t < N; t++)

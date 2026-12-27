@@ -611,7 +611,7 @@ internal sealed partial class KernPlan
             int b = liste[i + 1];
             if (Datum[a] != 0.0 && Datum[b] != 0.0 && D.IstInZuPlanenderRunde(Datum[a]) && Abstandsregel.ZuEng(Tag[a], Tag[b], D.Mindestabstand, D.WochenendeDazwischen))
             {
-                summe += Inseln.Meinlwertung.DichterAbstand(Tag[b] - Tag[a]);
+                summe += Inseln.Meinlwertung.DichterAbstand(Tag[b] - Tag[a], D.Mindestabstand, D.WochenendeDazwischen);
             }
         }
 

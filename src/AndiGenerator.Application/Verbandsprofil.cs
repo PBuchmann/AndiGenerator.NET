@@ -90,6 +90,23 @@ public static class Verbandsprofil
         [K.ParalleleSpiele, K.Heimkoppel, K.HeimkoppelWennMoeglich, K.Auswaertskoppel]) with { WieMeinl = true };
 
     /// <summary>
+    /// Die Einteilung, mit der nach der Pflicht nur die Preise des Meinl-Generators zählen (Peter, 27.12.2026: „alle Verbände außer RTTVR
+    /// dürfen gerne wie Meinl bewertet werden“). Bisher nur für <c>andigen taeler</c> und nur, wo die Preise ermittelt sind.
+    /// </summary>
+    /// <param name="verband">Der Verband.</param>
+    /// <returns>Die Einteilung, oder <c>null</c>, solange die Wertung des Verbands nicht bekannt ist.</returns>
+    public static Stufeneinteilung? EinteilungWieMeinl(Verband verband)
+    {
+        ArgumentNullException.ThrowIfNull(verband);
+        return verband.Kennung switch
+        {
+            "battv" => Einteilung(verband) with { WieMeinl = true, MeinlHoechstpause = 21 },
+            "httv" => Einteilung(verband) with { WieMeinl = true },
+            _ => null,
+        };
+    }
+
+    /// <summary>
     /// Der Verband, dessen Abstände und Mindestspiele gelten: beim Verfahren „zusammen/im Wechsel mit“ immer der HTTV, auch wenn ein
     /// anderer gewählt ist (Peter, 25.12.2026) – dafür ist die Wertung ermittelt.
     /// </summary>

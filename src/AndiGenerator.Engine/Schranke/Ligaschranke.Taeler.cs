@@ -71,7 +71,7 @@ public sealed partial class Ligaschranke
             List<(int Spalte, double Faktor)> Summe(IEnumerable<Kostenkriterium> kriterien, bool naeherung, Func<Kostenkriterium, double> gewicht) =>
                 Zusammenfassen(kriterien.SelectMany(k => (s.Ziel(k, naeherung) ?? []).Select(z => (z.Spalte, z.Faktor * gewicht(k)))));
 
-            bool InC(Kostenkriterium k) => voll.StufeVon(k) == Stufe.C && Stufeneinteilung.HatAnzahl(k);
+            bool InC(Kostenkriterium k) => voll.StufeVon(k) == Stufe.C && (Stufeneinteilung.HatAnzahl(k) || d.WieMeinl);
             List<(int Spalte, double Faktor)>[] gehalten =
             [
                 Summe(voll.A, false, _ => 1),

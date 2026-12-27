@@ -56,6 +56,7 @@ public sealed class Talsuche : IDisposable
     private readonly Berechnungsoptionen optionen;
     private readonly Talauftrag auftrag;
     private readonly Abkuehlgewichte gewichte;
+    private readonly IReadOnlyCollection<Kostenkriterium> feinschliff;
     private readonly RefPlan vorlage;
     private readonly KernDefinition definition;
     private readonly Loesung leer;
@@ -88,6 +89,7 @@ public sealed class Talsuche : IDisposable
         this.optionen = optionen;
         this.auftrag = auftrag;
         gewichte = new Abkuehlgewichte(auftrag.Einteilung.Vervollstaendigt(), [.. auftrag.Vorgaben], optionen, auftrag.Zuerst);
+        feinschliff = auftrag.Einteilung.WieMeinl ? [.. Enum.GetValues<Kostenkriterium>().Where(k => Meinlwertung.Preis(k) > 0)] : Feinschliff;
         vorlage = RefPlan.Laden(this.staffel, optionen);
         definition = new KernDefinition(vorlage);
         leer = NeueKette().Bester.Kopie();
@@ -399,7 +401,7 @@ public sealed class Talsuche : IDisposable
             if (stand.Length > 0 && (modell is null || Abkuehlkette.Vorrang(stand[0].Wert) < gehalten))
             {
                 gehalten = Abkuehlkette.Vorrang(stand[0].Wert);
-                modell = Ligaschranke.Talmodell.Bauen(staffel, optionen, loeser, auftrag.Einteilung, (auftrag.Vorgaben, Feinschliff), Spiele(stand[0].Plan), () => beendet);
+                modell = Ligaschranke.Talmodell.Bauen(staffel, optionen, loeser, auftrag.Einteilung, (auftrag.Vorgaben, feinschliff), Spiele(stand[0].Plan), () => beendet);
             }
 
             if (stand.Length == 0 || modell is null)
