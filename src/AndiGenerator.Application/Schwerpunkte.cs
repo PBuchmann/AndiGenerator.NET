@@ -59,7 +59,9 @@ public static class Schwerpunkte
         // stärker (Peter, 18.12.2026: bisher nur gemeinsam und nur ganz auf 0):
         //   Wünsche zuerst: 3T mit gleich vielen Heim- und Auswärtsspielen und Serien nach den Wünschen, 2W Feinschliff ·
         //   Ausgewogen: 3T wie ein Wunsch, 2W nur wenn gratis · Wechsel: 3T mit dem Wechsel vor den Wünschen, 2W Feinschliff ·
-        //   Keine Spiele kurz hintereinander: 3T vor den Wünschen, 2W wie ein Wunsch.
+        //   Keine Spiele kurz hintereinander: 3T vor den Wünschen, 2W wie ein Wunsch, ebenso lange Serien (Peter, 27.12.2026: sonst
+        //   opferte nur dieser Plan sie; in der 4. Kreisklasse waren es 20, in der Verbandsliga Süd-West 15 bis 17).
+        //   Dort gleichauf mit den Koppeln: Halbes Gewicht für die Serien oder doppeltes für die Koppeln gab in Proben keine besseren Pläne.
         // Gibt es Koppeln, stehen sie bei „Ausgewogen“ und „Wechsel“ in B, der Wechsel folgt als Vorgabe.
         Kostenkriterium[] offeneKoppeln = [.. Koppelkriterien.Where(k => koppeln && !basis.A.Contains(k))];
 
@@ -108,8 +110,8 @@ public static class Schwerpunkte
             Schwerpunkt.Ausgewogen => [Kostenkriterium.ZweiSpieleProWoche],
             Schwerpunkt.Wechsel when koppeln => [.. Wechselkriterien, Kostenkriterium.DreiTageAbstand],
             Schwerpunkt.Wechsel => wuensche,
-            Schwerpunkt.WenigeDoppelbelastungen when koppeln => [.. wuensche.Where(k => k != Kostenkriterium.ParalleleSpiele), .. Koppelkriterien, Kostenkriterium.ZweiSpieleProWoche],
-            Schwerpunkt.WenigeDoppelbelastungen => [.. wuensche, Kostenkriterium.ZweiSpieleProWoche],
+            Schwerpunkt.WenigeDoppelbelastungen when koppeln => [.. wuensche.Where(k => k != Kostenkriterium.ParalleleSpiele), .. Koppelkriterien, Kostenkriterium.WechselSerie, Kostenkriterium.ZweiSpieleProWoche],
+            Schwerpunkt.WenigeDoppelbelastungen => [.. wuensche, Kostenkriterium.WechselSerie, Kostenkriterium.ZweiSpieleProWoche],
             _ => [],
         };
         Stufeneinteilung e = Einteilung(s, basis, koppeln);
@@ -182,7 +184,7 @@ public static class Schwerpunkte
             Schwerpunkt.Wuensche => $"Erst {wuensche}, dann {abstand}{gleichViele}{parallele} und keine langen Serien, dann der Rest.",
             Schwerpunkt.Ausgewogen when koppeln => $"{vorn}, dann zählen die übrigen Wünsche der Vereine, Heim-/Auswärtswechsel und {abstand} gleich viel.",
             Schwerpunkt.Wechsel when koppeln => $"{vorn}, dann Heim-/Auswärtswechsel und {abstand}, dann die übrigen Wünsche der Vereine.",
-            Schwerpunkt.WenigeDoppelbelastungen => $"Erst {abstand}, dann {uebrige}{(woche ? " und 2 Spiele pro Woche gleich viel" : string.Empty)}.",
+            Schwerpunkt.WenigeDoppelbelastungen => $"Erst {abstand}, dann zählen {uebrige}{(woche ? ", lange Serien und 2 Spiele pro Woche" : " und lange Serien")} gleich viel.",
             Schwerpunkt.Ausgewogen => $"Wünsche der Vereine{(abstandIstWunsch ? " und Heim-/Auswärtswechsel" : $", Heim-/Auswärtswechsel und {abstand}")} zählen gleich viel{(woche ? "; 2 Spiele pro Woche, wo es nichts kostet" : string.Empty)}.",
             Schwerpunkt.KeineLangenSerien => "Wie „Wünsche der Vereine zuerst“, aber keine langen Heim- oder Auswärtsserien.",
             Schwerpunkt.Wechsel => $"Erst Heim-/Auswärtswechsel und {abstand}, dann {uebrige}.",

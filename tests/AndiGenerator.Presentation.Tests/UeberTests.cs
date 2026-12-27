@@ -190,7 +190,7 @@ public sealed class UeberTests
             "Erst die Wünsche der Vereine (Koppeln, gleich viele Heim- und Auswärtsspiele, Ausweichtermine), dann Mindestabstand (5 Tage) und keine langen Serien, dann der Rest.",
             Text("dttb", Schwerpunkt.Wuensche));
         Assert.Equal("Erst Heim-/Auswärtswechsel und Mindestabstand (4 Tage), dann die Wünsche der Vereine.", Text("rttvr", Schwerpunkt.Wechsel));
-        Assert.Equal("Erst höchstens ein Spiel je Woche, dann die übrigen Wünsche der Vereine und 2 Spiele pro Woche gleich viel.", Text("httv", Schwerpunkt.WenigeDoppelbelastungen));
+        Assert.Equal("Erst höchstens ein Spiel je Woche, dann zählen die übrigen Wünsche der Vereine, lange Serien und 2 Spiele pro Woche gleich viel.", Text("httv", Schwerpunkt.WenigeDoppelbelastungen));
 
         // Mit Koppeln stehen sie vor dem Wechsel (Peter, 24.12.2026); den Plan „Wechsel“ des RTTVR nimmt KoppelnZuerst aus.
         Assert.Equal(
@@ -227,11 +227,26 @@ public sealed class UeberTests
         Assert.Contains(Kostenkriterium.Heimkoppel, Schwerpunkte.Vorgaben(Schwerpunkt.Wechsel, basis, koppeln).Keys);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Kein_Plan_zur_Wahl_laesst_lange_Serien_liegen(bool koppeln)
+    {
+        // Peter, 27.12.2026: Jeder Plan drückt sie vorn (B) oder als Vorgabe, keiner erst im übrigen Feinschliff.
+        foreach (Stufeneinteilung basis in Verband.Alle.Select(Verbandsprofil.Einteilung))
+        {
+            foreach (Schwerpunkt s in new[] { Schwerpunkt.Wuensche, Schwerpunkt.WenigeDoppelbelastungen, Schwerpunkt.Ausgewogen, Schwerpunkt.Wechsel })
+            {
+                Assert.True(Schwerpunkte.Einteilung(s, basis, koppeln).B.Contains(Kostenkriterium.WechselSerie)
+                    || Schwerpunkte.Vorgaben(s, basis, koppeln).ContainsKey(Kostenkriterium.WechselSerie));
+            }
+        }
+    }
+
     [Fact]
     public void Koppeln_stehen_in_jedem_Plan_zur_Wahl_vor_dem_Wechsel()
     {
         Kostenkriterium[] koppeln = [Kostenkriterium.Heimkoppel, Kostenkriterium.HeimkoppelWennMoeglich, Kostenkriterium.Auswaertskoppel];
-        Kostenkriterium[] wechsel = [Kostenkriterium.WechselFenster, Kostenkriterium.WechselSerie];
         foreach (Verband v in Verband.Alle)
         {
             Stufeneinteilung basis = Verbandsprofil.Einteilung(v);
@@ -242,7 +257,11 @@ public sealed class UeberTests
                 int Rang(Kostenkriterium k) => (int)e.StufeVon(k) + (e.StufeVon(k) == Stufe.C && !vorgaben.ContainsKey(k) ? 1 : 0);
 
                 Assert.Equal(basis.A, e.A);
-                Assert.True(koppeln.Max(Rang) < wechsel.Min(Rang), $"{v.Kennung} {s}");
+                Assert.True(koppeln.Max(Rang) < Rang(Kostenkriterium.WechselFenster), $"{v.Kennung} {s}");
+
+                // Lange Serien stehen nur bei „Keine Spiele kurz hintereinander“ gleichauf mit den Koppeln (Peter, 27.12.2026).
+                int abstand = Rang(Kostenkriterium.WechselSerie) - koppeln.Max(Rang);
+                Assert.True(s == Schwerpunkt.WenigeDoppelbelastungen ? abstand == 0 : abstand > 0, $"{v.Kennung} {s}");
             }
 
             // Gleich viele Heim- und Auswärtsspiele bleiben ein Wunsch, wo sie einer sind; Abstand und Serien folgen gleich gewichtet.
