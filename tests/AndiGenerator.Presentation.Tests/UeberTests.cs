@@ -165,6 +165,7 @@ public sealed class UeberTests
             Assert.True(Verbandsprofil.IstEinteilungEinesProfils(gut));
             Assert.Equal(v == Verband.Rttvr ? Vorgabenvorrang.Gleich : Vorgabenvorrang.VorParallelen, gut.Vorrang);
             Assert.Equal(v == Verband.Rttvr, Schwerpunkte.Einteilung(Schwerpunkt.Wuensche, gut).B.Contains(Kostenkriterium.ParalleleSpiele));
+            Assert.Equal(v == Verband.Rttvr, Schwerpunkte.Einteilung(Schwerpunkt.Wuensche, gut).B.Contains(Kostenkriterium.Ausweichtermine));
             foreach (bool koppeln in new[] { true, false })
             {
                 Stufeneinteilung suche = Schwerpunkte.Einteilung(Schwerpunkt.Wuensche, gut, koppeln);

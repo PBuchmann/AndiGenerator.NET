@@ -1083,6 +1083,11 @@ public sealed partial class Ligaschranke
                 ziel = Zusammenfassen(gruppe
                     .Where(k => einteilung.StufeVon(k) == Stufe.C && (Stufeneinteilung.HatAnzahl(k) || d.WieMeinl))
                     .SelectMany(k => (Ziel(k, naeherung: true) ?? []).Select(e => (e.Spalte, e.Faktor * (mehrere ? Stufeneinteilung.Feingewicht(k, d.Meinl) : einteilung.Vorgabengewicht(k))))));
+                if (gruppe.Contains(Kostenkriterium.Ausweichtermine) && einteilung.Wiederholungsgewicht(Kostenkriterium.Ausweichtermine) is > 0 and int weitere)
+                {
+                    ziel = Zusammenfassen(ziel.Concat(WeitereAusweichtermine().Select(e => (e.Spalte, e.Faktor * weitere))));
+                }
+
                 feinziele[nummer] = ziel;
             }
 
@@ -2353,6 +2358,27 @@ public sealed partial class Ligaschranke
                 .Select(e => (e.Spalte, 1.0))
                 .ToList()
             : [];
+
+    /// <summary>Heimspiele einer Mannschaft an Ausweichtagen über das erste hinaus (<see cref="Stufeneinteilung.Wiederholungsgewicht"/>).</summary>
+    private List<(int Spalte, double Faktor)> WeitereAusweichtermine()
+    {
+        var ziel = new List<(int Spalte, double Faktor)>();
+        if (!d.HatAusweichtermine)
+        {
+            return ziel;
+        }
+
+        foreach (IGrouping<int, (int Spalte, int Spiel, int Wunsch)> team in termine
+            .Where(e => Array.BinarySearch(d.Ausweichtage[d.SpielHeim[e.Spiel]], (double)d.WunschTag[e.Wunsch]) >= 0)
+            .GroupBy(e => d.SpielHeim[e.Spiel]))
+        {
+            int mehr = modell.Zahl(0, d.N);
+            modell.Zeile([(mehr, 1.0), .. team.Select(e => (e.Spalte, -1.0))], -1, double.PositiveInfinity);
+            ziel.Add((mehr, 1));
+        }
+
+        return ziel;
+    }
 
     /// <summary>
     /// Wie <c>KernPlan.Koppeltermine</c>: je Mannschaft Soll (gemeldete Koppeltermine je Runde, halbiert und gedeckelt) minus

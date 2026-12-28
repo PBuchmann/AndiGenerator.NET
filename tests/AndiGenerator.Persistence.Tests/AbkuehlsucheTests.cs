@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Peter Buchmann
 // SPDX-License-Identifier: GPL-3.0-only
 
+using AndiGenerator.Application;
 using AndiGenerator.Domain.Optionen;
 using AndiGenerator.Domain.Stammdaten;
 using AndiGenerator.Engine.Inseln;
@@ -105,6 +106,43 @@ public class AbkuehlsucheTests
         Assert.False(Stufeneinteilung.AusText(Stufeneinteilung.Standard.Text()).Gerecht);
         Assert.All(new Abkuehlgewichte(Stufeneinteilung.Standard, [], Berechnungsoptionen.Standard).Lasten, l => Assert.Equal(0, l));
         Assert.Contains(new Abkuehlgewichte(gerecht, [], Berechnungsoptionen.Standard).Lasten, l => l > 0);
+    }
+
+    /// <summary>
+    /// Ausweichtermine beim „Guten Plan“ (Peter, 28.12.2026): Der erste einer Mannschaft kostet wenig, jeder weitere mehr als eine lange
+    /// Serie. Die Kette zählt so wie die Bewertung des Plans.
+    /// </summary>
+    [Fact]
+    public void Jeder_weitere_Ausweichtermin_einer_Mannschaft_ist_teuer()
+    {
+        Staffel staffel = LeereStaffel("R24_Liga mit 11 Mannschaften und 40km Regel.xml");
+        Stufeneinteilung einteilung = Schwerpunkte.Einteilung(Schwerpunkt.Wuensche, Verbandsprofil.Gewaehlt(Verband.Finden("dttb"), null));
+        Assert.Equal(3, einteilung.Vorgabengewicht(Kostenkriterium.Ausweichtermine));
+        Assert.True(einteilung.Wiederholungsgewicht(Kostenkriterium.Ausweichtermine) > einteilung.Vorgabengewicht(Kostenkriterium.WechselSerie));
+        Assert.Equal(0, Stufeneinteilung.Standard.Wiederholungsgewicht(Kostenkriterium.Ausweichtermine));
+
+        // Jeder zweite Heimtermin ist nur ein Ausweichtermin: So muss es mehr als einen je Mannschaft geben.
+        staffel = staffel with
+        {
+            Kriterienstufen = einteilung.Text(),
+            Mannschaften = [.. staffel.Mannschaften.Select(m => m with { Heimspieltermine = [.. m.Heimspieltermine.Select((h, i) => h with { Ausweichtermin = i % 2 == 0 })] })],
+        };
+        Berechnungsoptionen optionen = Berechnungsoptionen.Standard;
+        var gewichte = new Abkuehlgewichte(einteilung, [Kostenkriterium.Ausweichtermine, Kostenkriterium.WechselSerie], optionen);
+        var kette = new Abkuehlkette(new KernPlan(RefPlan.Laden(staffel, optionen)), gewichte, 5);
+        kette.Rechnen(8, 20_000);
+        int mitgezaehlt = kette.Wert;
+        kette.Strenge(1);
+        Assert.Equal(kette.Wert, mitgezaehlt);
+
+        var plan = new KernPlan(RefPlan.Laden(staffel, optionen));
+        plan.LoesungUebernehmen(kette.Bester);
+        plan.Zuruecksetzen();
+        plan.Sortieren();
+        int[] ausweich = [.. Enumerable.Range(0, staffel.Mannschaften.Count).Select(t => plan.Verstoesse(t, Kostenkriterium.Ausweichtermine))];
+        Assert.Contains(ausweich, n => n > 1);
+        int erwartet = (3 * ausweich.Sum()) + (97 * ausweich.Sum(n => Math.Max(0, n - 1))) + (50 * plan.WechselSerie());
+        Assert.Equal(erwartet, (kette.BesterWert / 1_000_000L) % 10_000);
     }
 
     private static Staffel LeereStaffel(string datei)

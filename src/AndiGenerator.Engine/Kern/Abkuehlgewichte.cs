@@ -55,9 +55,18 @@ internal sealed class Abkuehlgewichte
                 && !(einteilung.WieMeinl && einteilung.StufeVon(k) == Stufe.C && Meinlwertung.Preis(k, einteilung.Meinl) == 0))];
         Raenge = [.. Kriterien.Select(k => zuerst?.Contains(k) == true ? VorDerPflicht : Rang(k, einteilung, vorgaben))];
         Vorgabengewichte = [.. Kriterien.Select((k, i) => Raenge[i] == 2 ? einteilung.Vorgabengewicht(k) : 1)];
+        int hoechstes = Vorgabengewichte.Max();
+        int wiederholt = Array.FindIndex(Kriterien, k => einteilung.Wiederholungsgewicht(k) > 0);
+        if (wiederholt >= 0 && Raenge[wiederholt] == 2)
+        {
+            // Eine zweite Zeile zählt nur, was über den ersten Verstoß einer Mannschaft hinausgeht.
+            ZeileWiederholt = Kriterien.Length;
+            Kriterien = [.. Kriterien, Kriterien[wiederholt]];
+            Raenge = [.. Raenge, 2];
+            Vorgabengewichte = [.. Vorgabengewichte, einteilung.Wiederholungsgewicht(Kriterien[wiederholt])];
+        }
 
         // Steht eine Vorgabe vor den übrigen, wiegt sie unterwegs doppelt so viel wie sonst und die übrigen entsprechend weniger.
-        int hoechstes = Vorgabengewichte.Max();
         int ohneMeinl = hoechstes > 1 ? VorrangMitVorgaben : Vorrang;
         int pflicht = einteilung.WieMeinl ? VorrangWieMeinl : ohneMeinl;
         Gewichte = [.. Kriterien.Select((k, i) => Raenge[i] switch
@@ -65,10 +74,10 @@ internal sealed class Abkuehlgewichte
             VorDerPflicht => 3 * pflicht,
             1 when hoechstes > 1 => WunschMitVorgaben,
             3 => Stufeneinteilung.Feingewicht(k, einteilung.Meinl),
-            2 when hoechstes > 1 => Math.Max(2 * Vorrang / 5, 2 * Vorrang * Vorgabengewichte[i] / hoechstes),
+            2 when hoechstes > 1 => Math.Clamp(2 * Vorrang * Vorgabengewichte[i] / hoechstes, 2 * Vorrang / 5, 2 * Vorrang),
             _ => pflicht,
         })];
-        Lasten = [.. Kriterien.Select(k => einteilung.Gerecht ? Gerechtigkeit.Last(k, einteilung.Meinl) : 0)];
+        Lasten = [.. Kriterien.Select((k, i) => einteilung.Gerecht && i != ZeileWiederholt ? Gerechtigkeit.Last(k, einteilung.Meinl) : 0)];
         if (einteilung.Meinl == Meinlwerte.Mindestabstand && Array.IndexOf(Kriterien, Kostenkriterium.DreiTageAbstand) is >= 0 and int enge && Raenge[enge] == 3)
         {
             // Je enger, desto teurer, genau wie bei Meinl (Peter, 27.12.2026: Seine Punkte wurden im Lauf manchmal wieder schlechter).
@@ -92,6 +101,9 @@ internal sealed class Abkuehlgewichte
 
     /// <summary>Holt die Kriterien, die je Mannschaft zählen, in der Reihenfolge der Rechnung.</summary>
     public Kostenkriterium[] Kriterien { get; }
+
+    /// <summary>Holt die Stelle in <see cref="Kriterien"/>, die nur Verstöße nach dem ersten einer Mannschaft zählt (<see cref="Stufeneinteilung.Wiederholungsgewicht"/>), sonst −1.</summary>
+    public int ZeileWiederholt { get; } = -1;
 
     /// <summary>Holt je Kriterium sein Gewicht.</summary>
     public int[] Gewichte { get; }

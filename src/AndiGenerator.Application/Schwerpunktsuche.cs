@@ -220,6 +220,10 @@ public sealed class Schwerpunktsuche : IDisposable
         return staffel with { Kriteriengrenzen = Kriteriengrenzen.Text(grenzen) };
     }
 
+    /// <summary>Was Verstöße nach dem ersten einer Mannschaft zusätzlich wiegen (<see cref="Stufeneinteilung.Wiederholungsgewicht"/>).</summary>
+    private static int Wiederholt(Stufeneinteilung einteilung, Planbewertung b, Kostenkriterium k) =>
+        einteilung.Wiederholungsgewicht(k) is > 0 and int gewicht ? gewicht * b.Mannschaften.Sum(m => Math.Max(0, m.JeKostenart[(int)k].Anzahl - 1)) : 0;
+
     /// <summary>In welcher Reihenfolge wartende Schwerpunkte starten (sie starten alle gleich nach dem Grundplan).</summary>
     private static int Reihenfolge(Schwerpunkt s) => s switch
     {
@@ -342,7 +346,7 @@ public sealed class Schwerpunktsuche : IDisposable
         {
             // Die Kriterien mit weicher Grenze 0 zählen nach B und vor dem übrigen C (wie im Automodus).
             double[] anzahl = Stufeneinteilung.Anzahlen(b).Anzahl;
-            Stufenwert wert = e.Einteilung.Zaehlen(b) with { Weich = (int)Math.Round(e.Vorgaben.Keys.Sum(k => anzahl[(int)k] * e.Einteilung.Vorgabengewicht(k))) };
+            Stufenwert wert = e.Einteilung.Zaehlen(b) with { Weich = (int)Math.Round(e.Vorgaben.Keys.Sum(k => anzahl[(int)k] * e.Einteilung.Vorgabengewicht(k))) + e.Vorgaben.Keys.Sum(k => Wiederholt(e.Einteilung, b, k)) };
             if (e.Einteilung.Gerecht)
             {
                 wert = wert with { CAnzahl = wert.CAnzahl + (Gerechtigkeit.Zuschlag(Gerechtigkeit.Lasten(b), e.Einteilung.WieMeinl) / (e.Einteilung.WieMeinl ? 1 : Stufeneinteilung.Verstossgewicht)) };

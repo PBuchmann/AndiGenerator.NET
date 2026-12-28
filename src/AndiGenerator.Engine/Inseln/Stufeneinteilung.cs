@@ -438,8 +438,17 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
         (Vorgabenvorrang.Gleich, Kostenkriterium.DreiTageAbstand) when StufeVon(Kostenkriterium.ParalleleSpiele) == Stufe.C => 3,
         (Vorgabenvorrang.VorParallelen, Kostenkriterium.WechselSerie or Kostenkriterium.UngleichHeimAuswaerts) => 50,
         (Vorgabenvorrang.VorParallelen, Kostenkriterium.DreiTageAbstand) => 30,
+        (Vorgabenvorrang.VorParallelen, Kostenkriterium.Ausweichtermine) => 3,
         _ => 1,
     };
+
+    /// <summary>
+    /// Was bei einer Vorgabe jeder Verstoß nach dem ersten einer Mannschaft zusätzlich zu <see cref="Vorgabengewicht"/> wiegt (Peter,
+    /// 28.12.2026): Ausweichtermine sind für den Notfall. Einer je Mannschaft kostet wenig, jeder weitere doppelt so viel wie eine lange Serie.
+    /// </summary>
+    /// <param name="k">Das Kriterium.</param>
+    /// <returns>Das Gewicht; 0, wenn alle gleich zählen.</returns>
+    public int Wiederholungsgewicht(Kostenkriterium k) => Vorrang == Vorgabenvorrang.VorParallelen && k == Kostenkriterium.Ausweichtermine && StufeVon(k) == Stufe.C ? 97 : 0;
 
     /// <summary>Position eines Kriteriums innerhalb seiner Stufe (0 = wichtigstes).</summary>
     /// <param name="k">Das Kriterium.</param>

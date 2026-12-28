@@ -1412,8 +1412,13 @@ internal sealed class Automodus
 
         int ausreisser = reihenfolgeC.Sum(k => AusreisserSchluessel(k, plan).Count());
         int ueber = Ueberschreitung(anzahl);
-        return plan with { Wert = wert with { Ausreisser = ausreisser, Harte = wert.Harte + ueber, Ueber = ueber, Weich = Ueberschreitung(anzahl, weicheGrenzen, weicheVorgaben) } };
+        return plan with { Wert = wert with { Ausreisser = ausreisser, Harte = wert.Harte + ueber, Ueber = ueber, Weich = Ueberschreitung(anzahl, weicheGrenzen, weicheVorgaben) + Wiederholt(plan) } };
     }
+
+    /// <summary>Was Verstöße nach dem ersten einer Mannschaft bei den Vorgaben zusätzlich wiegen (<see cref="Stufeneinteilung.Wiederholungsgewicht"/>).</summary>
+    private int Wiederholt(Auswertung plan) => (weicheVorgaben ?? []).Sum(k => einteilung.Wiederholungsgewicht((Kostenkriterium)k) is > 0 and int gewicht
+        ? Vorranggewicht * gewicht * Enumerable.Range(0, ids.Length).Sum(t => Math.Max(0, plan.Mannschaft[Stelle(k, t)] - 1))
+        : 0);
 
     /// <summary>Die Lasten der Mannschaften (<see cref="Gerechtigkeit"/>).</summary>
     private int[] Lasten(Auswertung plan)

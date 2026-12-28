@@ -509,6 +509,11 @@ internal sealed class Abkuehlkette
         }
 
         Kostenkriterium k = gewichte.Kriterien[zeile - 1];
+        if (zeile - 1 == gewichte.ZeileWiederholt)
+        {
+            return Math.Max(0, plan.Verstoesse(t, k) - 1);
+        }
+
         return k == Kostenkriterium.DreiTageAbstand && gewichte.EngeNachTagen ? plan.DichteTage(t) : plan.Verstoesse(t, k);
     }
 

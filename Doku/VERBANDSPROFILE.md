@@ -143,7 +143,7 @@ Aus der Meinl-Einteilung abgeleitet (schwer → A, leicht → B oder C, nicht ma
 | Gleiche Heimtermine / im Wechsel mit | C | aus | A | aus | A | aus |
 | Parallele Spiele (bei Koppeln erst nach ihnen, 25.12.2026; beim „Guten Plan“ außer beim RTTVR immer nach langen Serien und engen Spielen, 28.12.2026; „aus“ lässt sich seit dem 27.12.2026 auf B stellen) | B | B | aus | aus | aus | aus |
 | Sperrtermine (wenige / viele) | A / B | A / A | A / A | A / A | A / A | A / A |
-| Ausweichtermine | B | aus | B | B | B | aus |
+| Ausweichtermine (beim „Guten Plan“ von BaTTV, DTTB und HTTV nach langen Serien und engen Spielen: einer je Mannschaft kostet wenig, jeder weitere viel, 28.12.2026) | B | aus | B | B | B | aus |
 | Ungleich H/A | C | B | B | B | B | B |
 | Heim-/Auswärtswechsel | C | C | C | C | C | C |
 | Dicht gedrängt (Mindestabstand) | C | B | B | B | B | B |
