@@ -94,7 +94,7 @@ public sealed class Bildschirmfotos : IDisposable
     });
 
     /// <summary>
-    /// Der normale Modus: leere Startseite; nach dem Öffnen rechnen die Pläne zur Wahl (Peter, 16.12.2026). Bilder der Kacheln
+    /// Der normale Modus: leere Startseite; nach dem Öffnen rechnet der Plan. Bilder der Kacheln
     /// beim Rechnen und fertig mit einer gewählten Kachel, dann die Bewertung des gewählten Plans mit dem Stern zum Abwägen.
     /// </summary>
     private static async Task NormalAsync(string ziel, string datei)
@@ -112,15 +112,7 @@ public sealed class Bildschirmfotos : IDisposable
             n.Wahlzeiten = new Schwerpunktzeiten(
                 TimeSpan.FromSeconds(90),
                 TimeSpan.FromSeconds(15),
-                TimeSpan.FromSeconds(15),
-                TimeSpan.FromSeconds(5),
-                TimeSpan.FromSeconds(30),
-                TimeSpan.FromSeconds(8),
-                TimeSpan.FromSeconds(25))
-            {
-                // Alle Pläne gleichzeitig wie auf einem schnellen Rechner (die Bilder zeigen sonst nur den ersten).
-                Kerne = 16,
-            };
+                TimeSpan.FromSeconds(15));
             Foto(ziel, "60-normal-start", fenster, o);
             await n.OeffnenCommand.ExecuteAsync(null);
             await WartenAsync(o, TimeSpan.FromSeconds(1), () => false);

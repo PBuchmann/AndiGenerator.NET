@@ -42,10 +42,10 @@ public sealed class Abkuehlsuche : IDisposable
     private readonly ManualResetEventSlim weiter = new(true);
     private readonly Lock sperre = new();
     private readonly Abkuehlvorrat vorrat;
+    private readonly int kerne;
     private IReadOnlyList<Spiel>? eingespielt;
     private long gemeldet = long.MaxValue;
     private long plaene;
-    private volatile int kerne;
     private volatile bool beendet;
 
     /// <summary>Beginnt die Suche.</summary>
@@ -71,7 +71,7 @@ public sealed class Abkuehlsuche : IDisposable
         var zufall = new Random();
         Abkuehlkette[] ketten = [.. Enumerable.Range(0, this.kerne).Select(_ => new Abkuehlkette(new KernPlan(vorlage, definition), gewichte, zufall.Next()))];
         vorrat = new Abkuehlvorrat(ketten[0].Bester.Kopie(), zufall);
-        faeden = [.. ketten.Select((k, i) => new Thread(() => Rechnen(k, i)) { IsBackground = true, Name = "Abkühlen", Priority = ThreadPriority.BelowNormal })];
+        faeden = [.. ketten.Select(k => new Thread(() => Rechnen(k)) { IsBackground = true, Name = "Abkühlen", Priority = ThreadPriority.BelowNormal })];
         foreach (Thread f in faeden)
         {
             f.Start();
@@ -80,13 +80,6 @@ public sealed class Abkuehlsuche : IDisposable
 
     /// <summary>Holt, wie viele Pläne die Suche ungefähr bewertet hat.</summary>
     public long Plaene => Interlocked.Read(ref plaene);
-
-    /// <summary>Holt oder setzt, wie viele Fäden höchstens rechnen.</summary>
-    public int Kerngrenze
-    {
-        get => kerne;
-        set => kerne = Math.Clamp(value, 1, faeden.Length);
-    }
 
     /// <summary>Holt oder setzt einen Wert, der angibt, ob die Suche ruht.</summary>
     public bool Pausiert
@@ -114,6 +107,20 @@ public sealed class Abkuehlsuche : IDisposable
         return optionen.Rundenplanung == Rundenplanung.Beide;
     }
 
+    /// <summary>Was der Feinschliff eines Plans in dieser Suche kostet, mit gleichmäßiger Verteilung; kleiner ist besser.</summary>
+    /// <param name="staffel">Die Staffel.</param>
+    /// <param name="optionen">Die Optionen.</param>
+    /// <param name="einteilung">Die Einteilung der Kriterien.</param>
+    /// <param name="vorgaben">Die Vorgaben (sie zählen hier nicht).</param>
+    /// <param name="plan">Der Plan.</param>
+    /// <returns>Die Punkte.</returns>
+    public static long Feinpunkte(Staffel staffel, Berechnungsoptionen optionen, Stufeneinteilung einteilung, IReadOnlyCollection<Kostenkriterium> vorgaben, IReadOnlyList<Spiel> plan)
+    {
+        ArgumentNullException.ThrowIfNull(einteilung);
+        var gewichte = new Abkuehlgewichte(einteilung.Vervollstaendigt(), vorgaben, optionen);
+        return new Abkuehlkette(new KernPlan(RefPlan.Laden(staffel with { BestehenderSpielplan = plan }, optionen)), gewichte, 0).BesterWert % 1_000_000;
+    }
+
     /// <summary>Gibt der Suche einen Plan von anderswo; ist er gut, beginnen die nächsten Ketten auch von ihm aus.</summary>
     /// <param name="plan">Der Plan.</param>
     public void Einspielen(IReadOnlyList<Spiel> plan)
@@ -137,16 +144,10 @@ public sealed class Abkuehlsuche : IDisposable
         weiter.Dispose();
     }
 
-    private void Rechnen(Abkuehlkette kette, int nummer)
+    private void Rechnen(Abkuehlkette kette)
     {
         while (!beendet)
         {
-            if (nummer >= kerne)
-            {
-                Thread.Sleep(200);
-                continue;
-            }
-
             EinspielenPruefen();
             (Loesung Start, double Temperatur, double Strenge, Abkuehlvorrat.Eintrag? Von) anfang;
             lock (sperre)
@@ -157,7 +158,7 @@ public sealed class Abkuehlsuche : IDisposable
             kette.Strenge(anfang.Strenge);
             kette.Uebernehmen(anfang.Start);
             kette.BestenVergessen();
-            if (Abkuehlen(kette, anfang.Temperatur, nummer))
+            if (Abkuehlen(kette, anfang.Temperatur))
             {
                 lock (sperre)
                 {
@@ -168,8 +169,8 @@ public sealed class Abkuehlsuche : IDisposable
     }
 
     /// <summary>Kühlt eine Kette von ihrer Temperatur bis <see cref="Kalt"/> ab und meldet unterwegs jeden besseren Plan.</summary>
-    /// <returns><c>false</c>, wenn sie vorher abbrach (beendet oder weniger Kerne).</returns>
-    private bool Abkuehlen(Abkuehlkette kette, double heiss, int nummer)
+    /// <returns><c>false</c>, wenn sie vorher abbrach (beendet).</returns>
+    private bool Abkuehlen(Abkuehlkette kette, double heiss)
     {
         var uhr = Stopwatch.StartNew();
         long vorher = kette.Plaene;
@@ -192,7 +193,7 @@ public sealed class Abkuehlsuche : IDisposable
                 uhr.Start();
             }
 
-            if (beendet || nummer >= kerne)
+            if (beendet)
             {
                 return false;
             }

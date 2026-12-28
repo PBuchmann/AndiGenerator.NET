@@ -13,7 +13,7 @@ using CommunityToolkit.Mvvm.Input;
 namespace AndiGenerator.Presentation;
 
 /// <summary>
-/// Der Klick auf eine Zahl der Vergleichstabelle „Pläne zur Wahl“ (Peter, 17.12. und 26.12.2026): In einem eigenen Fenster steht, wen
+/// Der Klick auf eine Zahl der Tabelle auf der Seite „Ihr Plan“ (Peter, 17.12. und 26.12.2026): In einem eigenen Fenster steht, wen
 /// das Kriterium in diesem einen Plan trifft und wann – als Diagramm, wo es eins gibt, sonst als Aufstellung
 /// (<see cref="Verstossaufstellung"/>), bei Pflicht und Wünschen insgesamt dazu die Saison mit genau diesen Verstößen.
 /// </summary>
@@ -21,7 +21,6 @@ public sealed partial class NormalmodusViewModel
 {
     private IReadOnlyList<Kostenkriterium> diagrammKriterien = [];
     private string diagrammZeile = string.Empty;
-    private Schwerpunkt diagrammPlan;
     private IReadOnlyList<Spiel>? diagrammStand;
     private Plandiagramm? planbild;
     private string diagrammTitel = string.Empty;
@@ -94,7 +93,6 @@ public sealed partial class NormalmodusViewModel
 
         diagrammKriterien = wert.Kriterien;
         diagrammZeile = wert.Zeile;
-        diagrammPlan = wert.Schwerpunkt;
         diagrammStand = null;
         DiagrammBilden();
     }
@@ -115,9 +113,9 @@ public sealed partial class NormalmodusViewModel
         if (diagrammKriterien.Count == 0
             || wahlstand is not { } st
             || wahlSitzung is not { } s
-            || st.Laeufe.FirstOrDefault(x => x.Schwerpunkt == diagrammPlan) is not { Merkmale: { } merkmale } lauf
+            || st.Lauf is not { Merkmale: { } merkmale } lauf
             || ReferenceEquals(diagrammStand, lauf.Plan)
-            || !wahlbewertungen.TryGetValue(diagrammPlan, out var bewertet)
+            || wahlbewertung is not { } bewertet
             || !ReferenceEquals(bewertet.Plan, lauf.Plan))
         {
             return;
@@ -134,7 +132,7 @@ public sealed partial class NormalmodusViewModel
         DiagrammErklaerung = einzeln is { } n
             ? $"{Kriteriumserklaerung.Text(n)} {Lesehilfe(n)}"
             : "Je Mannschaft, woraus sich die Zahl zusammensetzt; darunter die Saison nur mit diesen Verstößen.";
-        Planbild = new Plandiagramm(Planname(diagrammPlan), teil is null ? null : s.Diagramme(lauf.Plan), teil is { } t ? [t] : [])
+        Planbild = new Plandiagramm(Planname(lauf.Schwerpunkt), teil is null ? null : s.Diagramme(lauf.Plan), teil is { } t ? [t] : [])
         {
             Zeilen = teil is null || IstWechsel(kriterien[0]) ? Verstossaufstellung.Bilden(s, lauf.Plan, bewertet.Bewertung, kriterien) : [],
             Matrix = einzeln is null && anzahl > 0 ? Summenmatrix(s, lauf.Plan, bewertet.Bewertung, kriterien) : null,

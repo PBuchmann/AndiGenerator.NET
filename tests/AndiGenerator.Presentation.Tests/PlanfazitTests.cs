@@ -6,7 +6,7 @@ using AndiGenerator.Application;
 
 namespace AndiGenerator.Presentation.Tests;
 
-/// <summary>Der Kopf der Pläne zur Wahl (Peter, 26.12.2026): wie weit, wie gut, warten oder nehmen.</summary>
+/// <summary>Der Kopf eines Plans (Peter, 26.12.2026): wie weit, wie gut, warten oder nehmen.</summary>
 public sealed class PlanfazitTests
 {
     private static readonly TimeSpan Ruhe = TimeSpan.FromMinutes(2);
@@ -23,14 +23,12 @@ public sealed class PlanfazitTests
     }
 
     [Fact]
-    public void Ausgereizt_heisst_fertig_und_wartend_hat_keine_Empfehlung()
+    public void Ausgereizt_heisst_fertig_und_ohne_Plan_gibt_es_keine_Empfehlung()
     {
         Planfazit fertig = Bilden(Schwerpunktzustand.Ausgereizt, 200);
         Assert.Equal((Planfazit.Fertig, Planrat.Nehmen), (fertig.Stufe, fertig.Rat));
 
-        Planfazit wartet = Bilden(Schwerpunktzustand.Wartet, 0, spielbar: null);
-        Assert.Equal(0, wartet.Stufe);
-        Assert.False(wartet.HatEmpfehlung);
+        Assert.False(Bilden(Schwerpunktzustand.Rechnet, 0, spielbar: null).HatEmpfehlung);
     }
 
     [Fact]
@@ -41,24 +39,16 @@ public sealed class PlanfazitTests
     }
 
     [Fact]
-    public void Ein_ueberholter_Plan_verweist_auf_den_anderen()
-    {
-        Planfazit f = Planfazit.Bilden(Lauf(Schwerpunktzustand.Ueberholt, 60), true, true, "Ausgewogen", true, Ruhe);
-        Assert.Contains("„Ausgewogen“", f.Optimierung, StringComparison.Ordinal);
-        Assert.Contains("„Ausgewogen“", f.Empfehlung, StringComparison.Ordinal);
-    }
-
-    [Fact]
     public void Frueh_beendet_sagt_dass_mehr_Zeit_geholfen_haette()
     {
-        Planfazit frueh = Planfazit.Bilden(Lauf(Schwerpunktzustand.Rechnet, 5), false, true, string.Empty, true, Ruhe);
+        Planfazit frueh = Planfazit.Bilden(Lauf(Schwerpunktzustand.Rechnet, 5), false, true, Ruhe);
         Assert.Contains("mehr Zeit", frueh.Empfehlung, StringComparison.Ordinal);
-        Assert.DoesNotContain("mehr Zeit", Planfazit.Bilden(Lauf(Schwerpunktzustand.Rechnet, 110), false, true, string.Empty, true, Ruhe).Empfehlung, StringComparison.Ordinal);
+        Assert.DoesNotContain("mehr Zeit", Planfazit.Bilden(Lauf(Schwerpunktzustand.Rechnet, 110), false, true, Ruhe).Empfehlung, StringComparison.Ordinal);
     }
 
     private static Planfazit Bilden(Schwerpunktzustand zustand, int sekunden, bool? spielbar = true) =>
-        Planfazit.Bilden(Lauf(zustand, sekunden), true, true, string.Empty, spielbar, Ruhe);
+        Planfazit.Bilden(Lauf(zustand, sekunden), true, spielbar, Ruhe);
 
     private static Schwerpunktlauf Lauf(Schwerpunktzustand zustand, int sekunden) =>
-        new(Schwerpunkt.Ausgewogen, [], null, zustand, TimeSpan.FromSeconds(sekunden), null, null, null);
+        new(Schwerpunkt.Ausgewogen, [], null, zustand, TimeSpan.FromSeconds(sekunden), null, null);
 }

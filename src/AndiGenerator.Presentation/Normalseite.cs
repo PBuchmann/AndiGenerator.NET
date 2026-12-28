@@ -16,6 +16,6 @@ public enum Normalseite
     /// <summary>Das Ergebnis.</summary>
     Ergebnis,
 
-    /// <summary>Pläne zur Wahl (Peter, 16.12.2026): die Schwerpunkte als Kacheln, rechnend oder fertig.</summary>
+    /// <summary>„Ihr Plan“ (Peter, 28.12.2026): der Plan mit Fortschritt, Urteil und Kennzahlen, rechnend oder fertig.</summary>
     Wahl,
 }

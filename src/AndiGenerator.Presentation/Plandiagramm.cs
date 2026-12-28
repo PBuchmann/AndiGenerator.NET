@@ -7,7 +7,7 @@ using AndiGenerator.Rendering;
 
 namespace AndiGenerator.Presentation;
 
-/// <summary>Das Bild zu einer angeklickten Zahl der Seite „Pläne zur Wahl“, für einen Plan.</summary>
+/// <summary>Das Bild zu einer angeklickten Zahl der Seite „Ihr Plan“, für einen Plan.</summary>
 /// <param name="Name">Der Plan, z. B. „Ausgewogen“.</param>
 /// <param name="Daten">Die Diagrammdaten des Plans, oder <c>null</c>, wenn das Kriterium kein eigenes Diagramm hat.</param>
 /// <param name="Teile">Der Teil der Diagramme, der zum Kriterium gehört.</param>

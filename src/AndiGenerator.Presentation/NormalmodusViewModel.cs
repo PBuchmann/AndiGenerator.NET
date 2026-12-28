@@ -596,7 +596,7 @@ public sealed partial class NormalmodusViewModel : ObservableObject, IDisposable
                 return;
             }
 
-            // Pläne zur Wahl statt eines Plans (Peter, 16.12.2026).
+            // Ein Plan mit der Schwerpunktsuche (Peter, 28.12.2026).
             if (MitPlanwahl)
             {
                 WahlStarten(s);

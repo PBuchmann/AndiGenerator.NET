@@ -7,7 +7,7 @@ using System.Runtime.InteropServices;
 namespace AndiGenerator.Cli;
 
 /// <summary>
-/// Bittet Windows, während der langen Vergleiche (<c>andigen ablauf</c>, <c>andigen schwerpunkte</c>) nicht in den
+/// Bittet Windows, während der langen Vergleiche (<c>andigen ablauf</c>, <c>andigen probelauf</c>) nicht in den
 /// Energiesparmodus zu gehen (Peter, 17.12.2026: der Laptop schlief mitten im Test ein). Wie in der Oberfläche
 /// (<c>AndiGenerator.UI.Energiesparen</c>): ändert keine Einstellung, der Bildschirm darf ausgehen, und die Bitte endet mit dem
 /// Befehl (spätestens mit dem Programm).

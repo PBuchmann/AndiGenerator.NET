@@ -7,7 +7,7 @@ using AndiGenerator.Application;
 namespace AndiGenerator.Presentation;
 
 /// <summary>
-/// Ein Plan der Seite „Pläne zur Wahl“ im normalen Modus: der Kopf einer Spalte der Vergleichstabelle (Peter, 16. und 17.12.2026:
+/// Ein Plan der Seite „Ihr Plan“ im normalen Modus: der Kopf einer Spalte der Vergleichstabelle (Peter, 16. und 17.12.2026:
 /// nebeneinander vergleichbar, mit Fortschritt je Plan – „mehr als eine hochlaufende Prozentanzeige“).
 /// </summary>
 /// <param name="Schwerpunkt">Der Schwerpunkt.</param>

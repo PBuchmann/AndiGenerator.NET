@@ -128,16 +128,16 @@ public sealed class WechselSteigendTests
     public void Der_Vorrang_der_Vorgaben_wird_gespeichert_und_wiegt_mehr()
     {
         Assert.DoesNotContain("V:", Stufeneinteilung.Standard.Text(), StringComparison.Ordinal);
-        Stufeneinteilung gelesen = Stufeneinteilung.AusText((Stufeneinteilung.Standard with { Vorrang = Vorgabenvorrang.Serien }).Text());
+        Stufeneinteilung gelesen = Stufeneinteilung.AusText((Stufeneinteilung.Standard with { Vorrang = Vorgabenvorrang.VorParallelen }).Text());
 
-        Assert.Equal(Vorgabenvorrang.Serien, gelesen.Vorrang);
-        Assert.Equal(5, gelesen.Vorgabengewicht(Kostenkriterium.WechselSerie));
-        Assert.Equal(1, gelesen.Vorgabengewicht(Kostenkriterium.DreiTageAbstand));
+        Assert.Equal(Vorgabenvorrang.VorParallelen, gelesen.Vorrang);
+        Assert.Equal(50, gelesen.Vorgabengewicht(Kostenkriterium.WechselSerie));
+        Assert.Equal(1, gelesen.Vorgabengewicht(Kostenkriterium.ParalleleSpiele));
         Assert.Null(Stufeneinteilung.Lesen("A:Hallenbelegung;V:Unsinn"));
 
         // In der Abkühlsuche zählt nur eine Vorgabe so, kein gewöhnliches Kriterium des Feinschliffs.
         var gewichte = new Abkuehlgewichte(gelesen, [Kostenkriterium.WechselSerie, Kostenkriterium.DreiTageAbstand], Berechnungsoptionen.Standard);
-        Assert.Equal(5, gewichte.Vorgabengewichte[Array.IndexOf(gewichte.Kriterien, Kostenkriterium.WechselSerie)]);
+        Assert.Equal(50, gewichte.Vorgabengewichte[Array.IndexOf(gewichte.Kriterien, Kostenkriterium.WechselSerie)]);
         Assert.Equal(1, gewichte.Vorgabengewichte[Array.IndexOf(gewichte.Kriterien, Kostenkriterium.WechselFenster)]);
         Assert.All(new Abkuehlgewichte(gelesen, [], Berechnungsoptionen.Standard).Vorgabengewichte, g => Assert.Equal(1, g));
     }

@@ -10,7 +10,7 @@ using AndiGenerator.Engine.Referenz;
 namespace AndiGenerator.Application;
 
 /// <summary>
-/// Die Kennzahlen eines Plans zur Wahl (<see cref="Planauswahl"/>), immer nach der Einteilung der Staffel gezählt, damit die
+/// Die Kennzahlen eines Plans, immer nach der Einteilung der Staffel gezählt, damit die
 /// Schwerpunkte vergleichbar sind: Pflicht (mit harten Fehlern) und Wünsche ohne den Heim-/Auswärtswechsel.
 /// </summary>
 /// <param name="Pflicht">Verstöße der Pflicht und harte Fehler.</param>

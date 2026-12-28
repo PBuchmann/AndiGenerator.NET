@@ -102,21 +102,6 @@ internal sealed class Abkuehlkette
     /// <returns>Der Teil; kleiner ist besser.</returns>
     public static long Vorrang(long rangwert) => rangwert / 1_000_000L;
 
-    /// <summary>Der Teil eines Rangwerts vor den Vorgaben: fehlende Spiele, Pflicht und Wünsche.</summary>
-    /// <param name="rangwert">Der Rangwert.</param>
-    /// <returns>Der Teil; kleiner ist besser.</returns>
-    public static long Wuensche(long rangwert) => rangwert / 10_000_000_000L;
-
-    /// <summary>Macht mit dem Plan einer anderen Kette weiter; der eigene beste Plan bleibt.</summary>
-    /// <param name="andere">Die andere Kette (rechnet gerade nicht).</param>
-    public void Uebernehmen(Abkuehlkette andere)
-    {
-        var stand = new Loesung(plan.AnzahlErlaubt);
-        andere.plan.Merken();
-        andere.plan.LoesungSchreiben(stand);
-        Uebernehmen(stand);
-    }
-
     /// <summary>Macht mit einem Plan weiter; der eigene beste Plan bleibt.</summary>
     /// <param name="stand">Der Plan.</param>
     public void Uebernehmen(Loesung stand)

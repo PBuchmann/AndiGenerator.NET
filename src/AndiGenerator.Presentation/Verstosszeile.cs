@@ -4,7 +4,7 @@
 
 namespace AndiGenerator.Presentation;
 
-/// <summary>Eine Mannschaft in der Aufstellung eines Kriteriums (Klick auf eine Zahl der Seite „Pläne zur Wahl“).</summary>
+/// <summary>Eine Mannschaft in der Aufstellung eines Kriteriums (Klick auf eine Zahl der Seite „Ihr Plan“).</summary>
 /// <param name="Mannschaft">Die Mannschaft.</param>
 /// <param name="Anzahl">Ihre Verstöße.</param>
 /// <param name="Balken">Die Länge des Balkens in Einheiten der Ansicht, in allen Plänen im selben Maßstab.</param>

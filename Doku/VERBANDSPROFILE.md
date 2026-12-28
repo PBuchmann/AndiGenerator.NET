@@ -225,7 +225,7 @@ Peter, 19.12.2026: Wir brauchen keine weiteren Kriterien. Zu lange Spielpausen d
 
 Ermittelt aus elf bewerteten Plänen einer 4. Kreisklasse, auf rund 80 Punkte genau: dieselben Preise wie im HTTV (`Meinlwertung`), aber eine Pause zählt erst ab 21 statt 14 Tagen, und enge Spiele kosten 1.235 × (5 − Tage) statt 1.235 × (12 − Tage). Ein fehlendes Pflichtspiel kostet 69.566 Punkte. Parallele Spiele der Nachbarmannschaft zählt Meinl im BaTTV, sie kosten aber keine Punkte. Deshalb sind sie bei BaTTV und HTTV mit Meinls Wertung aus.
 
-`andigen taeler --verband battv --wertung meinl` sucht nach der Pflicht nur mit diesen Preisen (Einteilung mit `M:21`). Ziel (Peter, 27.12.2026): alle Verbände außer RTTVR so bewerten. Der DTTB kam am 28.12.2026 dazu, BTTV und TTVWH ebenfalls.
+`andigen probelauf --verband battv --wertung meinl` sucht nach der Pflicht nur mit diesen Preisen (Einteilung mit `M:21`). Ziel (Peter, 27.12.2026): alle Verbände außer RTTVR so bewerten. Der DTTB kam am 28.12.2026 dazu, BTTV und TTVWH ebenfalls.
 
 Ergebnis (8 Minuten je Lauf, 27.12.2026, von Meinl bewertet): 168.900, 170.954 und 174.871 Punkte; Meinls eigener Plan hat 174.119. Danach geändert: Zu enge Spiele kosten in der Suche beim Mindestabstand 15 statt 100 (gemessen an einem Tag Pause), näher an Meinls Preis; je drei Läufe zu 2,5 Minuten auf einem Kern ergaben 174.300 bis 176.700 statt 179.200 bis 185.600. Im HTTV (höchstens ein Spiel je Woche) bleibt es bei 100.
 

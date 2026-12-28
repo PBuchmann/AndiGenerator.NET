@@ -22,18 +22,6 @@ public static class Schwerpunkte
     /// <summary>Was in „Wünsche der Vereine zuerst“ gleich gewichtet nach den Wünschen und vor dem Feinschliff kommt (soweit es dort kein Wunsch ist).</summary>
     private static readonly Kostenkriterium[] NachDenWuenschen = [Kostenkriterium.DreiTageAbstand, Kostenkriterium.UngleichHeimAuswaerts, Kostenkriterium.WechselSerie];
 
-    /// <summary>
-    /// Holt den Plan, den das Programm rechnet (Peter, 28.12.2026: „Pläne zur Wahl brauchen wir nicht mehr“). Die übrigen Schwerpunkte
-    /// nahmen ihm die Kerne; sie gibt es nur noch zum Vergleichen (<see cref="ZumVergleichen"/>).
-    /// </summary>
-    public static IReadOnlyList<Schwerpunkt> ImProgramm { get; } = [Schwerpunkt.Wuensche];
-
-    /// <summary>
-    /// Holt die Schwerpunkte für <c>andigen schwerpunkte</c>. „Keine langen Serien“ nicht (Peter, 16.12.2026: in drei Tests fiel er
-    /// jedes Mal weg – der Grundplan hat kaum lange Serien –, und die Kerne fehlten den übrigen).
-    /// </summary>
-    public static IReadOnlyList<Schwerpunkt> ZumVergleichen { get; } = [.. Enum.GetValues<Schwerpunkt>().Where(s => s != Schwerpunkt.KeineLangenSerien)];
-
     /// <summary>Die Einteilung eines Schwerpunkts, ausgehend von der Einteilung der Staffel.</summary>
     /// <param name="s">Der Schwerpunkt.</param>
     /// <param name="basis">Die Einteilung der Staffel.</param>
@@ -85,7 +73,6 @@ public static class Schwerpunkte
             Schwerpunkt.WenigeDoppelbelastungen => Nur(basis, [Kostenkriterium.DreiTageAbstand]),
             Schwerpunkt.Ausgewogen or Schwerpunkt.Wechsel when offeneKoppeln.Length > 0 => Nur(basis, [.. offeneKoppeln, .. gleichViele]),
             Schwerpunkt.Ausgewogen => Nur(basis, [.. basis.B.Union(Wechselkriterien).Union([Kostenkriterium.DreiTageAbstand])]),
-            Schwerpunkt.KeineLangenSerien => Nur(basis, [.. basis.B.Union([Kostenkriterium.WechselSerie])]),
             Schwerpunkt.Wechsel => Nur(basis, [.. Wechselkriterien, Kostenkriterium.DreiTageAbstand]),
             _ => basis,
         };
@@ -152,7 +139,6 @@ public static class Schwerpunkte
         Schwerpunkt.Wuensche => "Wünsche der Vereine zuerst",
         Schwerpunkt.WenigeDoppelbelastungen => "Keine Spiele kurz hintereinander",
         Schwerpunkt.Ausgewogen => "Ausgewogen",
-        Schwerpunkt.KeineLangenSerien => "Keine langen Serien",
         Schwerpunkt.Wechsel => "Heim und Auswärts im Wechsel",
         _ => s.ToString(),
     };
@@ -194,14 +180,13 @@ public static class Schwerpunkte
             Schwerpunkt.Wechsel when koppeln => $"{vorn}, dann Heim-/Auswärtswechsel und {abstand}, dann die übrigen Wünsche der Vereine.",
             Schwerpunkt.WenigeDoppelbelastungen => $"Erst {abstand}, dann zählen {uebrige}{(woche ? ", lange Serien und 2 Spiele pro Woche" : " und lange Serien")} gleich viel.",
             Schwerpunkt.Ausgewogen => $"Wünsche der Vereine{(abstandIstWunsch ? " und Heim-/Auswärtswechsel" : $", Heim-/Auswärtswechsel und {abstand}")} zählen gleich viel{(woche ? "; 2 Spiele pro Woche, wo es nichts kostet" : string.Empty)}.",
-            Schwerpunkt.KeineLangenSerien => "Wie „Wünsche der Vereine zuerst“, aber keine langen Heim- oder Auswärtsserien.",
             Schwerpunkt.Wechsel => $"Erst Heim-/Auswärtswechsel und {abstand}, dann {uebrige}.",
             _ => string.Empty,
         };
     }
 
     /// <summary>
-    /// Was einem Schwerpunkt nach der Pflicht am wichtigsten ist, in Worten (Peter, 26.12.2026: für den Kopf der Pläne zur Wahl), z. B.
+    /// Was einem Schwerpunkt nach der Pflicht am wichtigsten ist, in Worten (Peter, 26.12.2026: für den Kopf eines Plans), z. B.
     /// „Koppeln und Sperrtermine“. Dafür gilt die Untergrenze des Laufs (<see cref="Schwerpunktlauf.SchrankeB"/>).
     /// </summary>
     /// <param name="vorn">Die Kriterien der Stufe B seiner Einteilung (<see cref="Einteilung"/>).</param>

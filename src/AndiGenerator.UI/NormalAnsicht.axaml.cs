@@ -47,7 +47,7 @@ public partial class NormalAnsicht : UserControl
     }
 
     /// <summary>
-    /// Ein Klick auf eine Zahl der Pläne zur Wahl öffnet das Fenster dazu (Peter, 26.12.2026), aber erst, wenn der Klick ganz
+    /// Ein Klick auf eine Zahl der Seite „Ihr Plan“ öffnet das Fenster dazu (Peter, 26.12.2026), aber erst, wenn der Klick ganz
     /// verarbeitet ist. Ist es schon offen, hat sich nur sein Inhalt geändert; es kommt nach vorn.
     /// </summary>
     private void Geklickt(object? sender, RoutedEventArgs e)

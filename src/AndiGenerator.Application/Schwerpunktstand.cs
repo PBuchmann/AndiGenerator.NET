@@ -4,15 +4,10 @@
 
 namespace AndiGenerator.Application;
 
-/// <summary>Der Stand der <see cref="Schwerpunktsuche"/>.</summary>
-/// <param name="Zeit">Rechenzeit bisher.</param>
-/// <param name="Rueckfrage">Wann sie anhält und fragt.</param>
-/// <param name="Angehalten">Sie hält an und wartet auf die Wahl oder „weiterrechnen“.</param>
-/// <param name="Fertig">Alle Schwerpunkte sind zu Ende.</param>
-/// <param name="Laeufe">Je Schwerpunkt der Stand.</param>
-/// <param name="Auswahl">Welche Pläne gerade zur Wahl stehen (<see cref="Planauswahl"/>).</param>
-public sealed record Schwerpunktstand(TimeSpan Zeit, TimeSpan Rueckfrage, bool Angehalten, bool Fertig, IReadOnlyList<Schwerpunktlauf> Laeufe, IReadOnlyList<Planwahl> Auswahl)
-{
-    /// <summary>Holt einen Wert, der angibt, ob der Grundplan fertig ist (danach rechnen die Schwerpunkte, so viele gleichzeitig, wie der Rechner schafft).</summary>
-    public bool GrundplanFertig { get; init; }
-}
+/// <summary>Der Stand einer <see cref="Schwerpunktsuche"/>.</summary>
+/// <param name="Zeit">Die Rechenzeit bisher.</param>
+/// <param name="Rueckfrage">Nach so langer Rechenzeit hält die Suche an und fragt.</param>
+/// <param name="Angehalten">Ob sie angehalten hat und wartet.</param>
+/// <param name="Fertig">Ob sie zu Ende ist.</param>
+/// <param name="Lauf">Der Plan mit seinen Kennzahlen.</param>
+public sealed record Schwerpunktstand(TimeSpan Zeit, TimeSpan Rueckfrage, bool Angehalten, bool Fertig, Schwerpunktlauf Lauf);

@@ -6,7 +6,7 @@ using AndiGenerator.Engine.Inseln;
 
 namespace AndiGenerator.Presentation;
 
-/// <summary>Eine Zeile der Vergleichstabelle „Pläne zur Wahl“: ein Kriterium, je Plan sein Wert.</summary>
+/// <summary>Eine Zeile der Tabelle auf der Seite „Ihr Plan“: ein Kriterium, je Plan sein Wert.</summary>
 /// <param name="Name">Das Kriterium in den Worten des Programms, z. B. „3-Tage-Abstand“.</param>
 /// <param name="Erklaerung">Was es bedeutet (Tooltip).</param>
 /// <param name="Unterzeile">Ob es ein Teil der Zeile darüber ist (eingerückt, kleiner).</param>

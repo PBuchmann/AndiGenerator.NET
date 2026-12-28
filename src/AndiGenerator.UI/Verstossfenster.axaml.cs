@@ -7,7 +7,7 @@ using Avalonia.Controls;
 
 namespace AndiGenerator.UI;
 
-/// <summary>Zeigt zu einer angeklickten Zahl der Pläne zur Wahl, wen es in diesem Plan trifft und wann (Peter, 26.12.2026).</summary>
+/// <summary>Zeigt zu einer angeklickten Zahl der Seite „Ihr Plan“, wen es in diesem Plan trifft und wann (Peter, 26.12.2026).</summary>
 public partial class Verstossfenster : Window
 {
     /// <summary>Initialisiert das Fenster (für den XAML-Designer).</summary>

@@ -111,7 +111,7 @@ public sealed class Ausgleich
     }
 
     /// <summary>
-    /// Feste weiche Grenzen, die immer gelten (Peter, 18.12.2026: in den Plänen zur Wahl werden 3-Tage-Abstand und 2 Spiele pro
+    /// Feste weiche Grenzen, die immer gelten (Peter, 18.12.2026: in den Schwerpunkten werden 3-Tage-Abstand und 2 Spiele pro
     /// Woche je Plan unterschiedlich stark gedrückt – „nur wenn gratis“ ist eine weiche Grenze 0). Der Ausgleich drückt diese
     /// Kriterien nicht selbst, gibt die Grenzen aber mit seinen eigenen weiter, statt sie zu überschreiben.
     /// </summary>

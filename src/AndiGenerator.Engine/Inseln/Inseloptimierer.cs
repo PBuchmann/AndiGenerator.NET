@@ -303,7 +303,7 @@ public sealed partial class Inseloptimierer : IDisposable
     }
 
     /// <summary>
-    /// Holt oder setzt, wie viele Inseln höchstens rechnen, 0 = alle (Peter, 23.12.2026: Mit allen Plänen zur Wahl rechneten sonst weit mehr
+    /// Holt oder setzt, wie viele Inseln höchstens rechnen, 0 = alle (Peter, 23.12.2026: Neben anderen Suchen rechneten sonst weit mehr
     /// Fäden, als der Rechner Kerne hat). Gilt ab dem nächsten Setzen von <see cref="Ruhend"/>.
     /// </summary>
     public int Kerngrenze

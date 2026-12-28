@@ -273,7 +273,7 @@
       <Setter Property="Background" Value="#F3F7FC" />
       <Setter Property="BorderBrush" Value="#C9DAF0" />
     </Style>
-    <!-- Anklickbare Zellen der Vergleichstabelle „Pläne zur Wahl“: ein Klick öffnet das Fenster dazu -->
+    <!-- Anklickbare Zellen der Tabelle auf der Seite „Ihr Plan“: ein Klick öffnet das Fenster dazu -->
     <Style Selector="Button.zelle">
       <Setter Property="Padding" Value="0" />
       <Setter Property="CornerRadius" Value="0" />
@@ -291,7 +291,7 @@
     <Style Selector="Button.zelle:pressed /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="{StaticResource Schwebe}" />
     </Style>
-    <!-- Der Kopf der Pläne zur Wahl (Peter, 26.12.2026): vier Felder für den Fortschritt, darunter die Empfehlung -->
+    <!-- Der Kopf eines Plans (Peter, 26.12.2026): vier Felder für den Fortschritt, darunter die Empfehlung -->
     <Style Selector="Border.feld">
       <Setter Property="Height" Value="7" />
       <Setter Property="CornerRadius" Value="3" />
@@ -1088,7 +1088,6 @@
             </ScrollViewer>
           </Border>
 
-          <TextBlock Text="{Binding Normal.Zusammengelegt}" Classes="klein" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding Normal.HatZusammengelegt}" />
         </StackPanel>
       </ScrollViewer>
 

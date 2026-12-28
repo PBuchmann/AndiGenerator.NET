@@ -340,11 +340,7 @@ public sealed class NormalmodusTests : IDisposable
         n.Wahlzeiten = new Schwerpunktzeiten(
             TimeSpan.FromSeconds(40),
             TimeSpan.FromSeconds(4),
-            TimeSpan.FromSeconds(4),
-            TimeSpan.FromSeconds(2),
-            TimeSpan.FromSeconds(10),
-            TimeSpan.FromSeconds(3),
-            TimeSpan.FromSeconds(8));
+            TimeSpan.FromSeconds(4));
         await n.OeffnenCommand.ExecuteAsync(null);
         await hf.Einrichtung!.AbschliessenCommand.ExecuteAsync(null);
         await WartenAsync(() => n.Laeuft, 10);

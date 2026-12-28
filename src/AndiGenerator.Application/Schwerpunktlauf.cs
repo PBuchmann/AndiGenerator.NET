@@ -6,15 +6,14 @@ using AndiGenerator.Domain.Stammdaten;
 
 namespace AndiGenerator.Application;
 
-/// <summary>Der Stand eines Schwerpunkts der <see cref="Schwerpunktsuche"/> (eine Kachel).</summary>
+/// <summary>Der Plan einer <see cref="Schwerpunktsuche"/> mit seinen Kennzahlen.</summary>
 /// <param name="Schwerpunkt">Der Schwerpunkt.</param>
-/// <param name="Plan">Sein bester Plan bis jetzt (leer, solange keiner).</param>
+/// <param name="Plan">Der beste Plan bis jetzt (leer, solange keiner).</param>
 /// <param name="Merkmale">Dessen Kennzahlen, oder <c>null</c>.</param>
 /// <param name="Zustand">Wie weit er ist.</param>
 /// <param name="SeitVerbesserung">So lange ist der Plan nicht mehr besser geworden.</param>
 /// <param name="SchrankeA">Bewiesene Untergrenze der Pflicht seiner Einteilung, oder <c>null</c>.</param>
 /// <param name="SchrankeB">Bewiesene Untergrenze der Wünsche seiner Einteilung, oder <c>null</c>.</param>
-/// <param name="WieBei">Bei <see cref="Schwerpunktzustand.Ueberholt"/>: der Plan, der alles erreicht.</param>
 public sealed record Schwerpunktlauf(
     Schwerpunkt Schwerpunkt,
     IReadOnlyList<Spiel> Plan,
@@ -22,8 +21,7 @@ public sealed record Schwerpunktlauf(
     Schwerpunktzustand Zustand,
     TimeSpan SeitVerbesserung,
     int? SchrankeA,
-    int? SchrankeB,
-    Schwerpunkt? WieBei)
+    int? SchrankeB)
 {
     /// <summary>Holt die offenen Wünsche der Stufe B seiner Einteilung (dafür gilt <see cref="SchrankeB"/>).</summary>
     public int WuenscheVorn { get; init; }

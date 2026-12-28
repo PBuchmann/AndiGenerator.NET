@@ -7,7 +7,7 @@
         Title="{Binding DiagrammTitel}"
         SizeToContent="WidthAndHeight" MinWidth="620" MinHeight="260" ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner" Classes="dialog">
-  <!-- Ein Klick auf eine Zahl der Pläne zur Wahl (Peter, 26.12.2026): nur dieses Kriterium in diesem Plan. Das Fenster sperrt das
+  <!-- Ein Klick auf eine Zahl der Seite „Ihr Plan“ (Peter, 26.12.2026): nur dieses Kriterium in diesem Plan. Das Fenster sperrt das
        Hauptfenster nicht; der nächste Klick auf eine Zahl tauscht den Inhalt. -->
   <Window.Styles>
     <Style Selector="Border.verstoss">

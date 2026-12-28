@@ -113,9 +113,9 @@ public sealed class Variantensuche : IDisposable
     /// <param name="loeser">Der Löser für HiGHS, oder <c>null</c> für CP-SAT bzw. HiGHS (<see cref="Cpsatbruecke.FuerKerne"/>).</param>
     /// <returns>Die laufende Suche.</returns>
     /// <param name="ausgleich">Ob der Hauptlauf nach Pflicht und Wünschen einen ausgewogenen Plan sucht (<see cref="Ausgleich"/>).</param>
-    /// <param name="kerne">So viele Kerne für den Hauptlauf, oder <c>null</c> für alle (<see cref="Schwerpunktsuche"/>: ein Teil je Schwerpunkt).</param>
+    /// <param name="kerne">So viele Kerne für den Hauptlauf, oder <c>null</c> für alle.</param>
     /// <param name="nurBasis">Ob HiGHS nur die Einteilung der Staffel rechnet (ohne „Muss + Kriterium“ und Hochstufen).</param>
-    /// <param name="start">Ein Startplan für den Hauptlauf und HiGHS (<see cref="Schwerpunktsuche"/>: der Grundplan), oder <c>null</c>.</param>
+    /// <param name="start">Ein Startplan für den Hauptlauf und HiGHS, oder <c>null</c>.</param>
     /// <param name="weiche">
     /// Weiche Grenzen des Hauptlaufs (Verstöße darüber zählen nach B und vor dem übrigen C; <see cref="Schwerpunktsuche"/>: die
     /// Kriterien, die ein Schwerpunkt „nur wenn gratis“ bzw. „wie einen Wunsch“ drückt), oder <c>null</c>.
@@ -150,16 +150,6 @@ public sealed class Variantensuche : IDisposable
         }
 
         return suche;
-    }
-
-    /// <summary>Lässt die laufenden Suchen höchstens so viele Inseln nutzen (<see cref="Schwerpunktsuche"/>: neben dem Grundplan rechnen die übrigen).</summary>
-    /// <param name="anzahl">So viele Kerne.</param>
-    public void KerneBegrenzen(int anzahl)
-    {
-        lock (sperre)
-        {
-            laeufe.ForEach(l => l.KerneBegrenzen(anzahl));
-        }
     }
 
     /// <summary>Der Stand der Suche.</summary>
@@ -327,7 +317,7 @@ public sealed class Variantensuche : IDisposable
             schrankeA = f.Zwischenbericht?.SchrankeA ?? f.SchrankeA ?? schrankeA;
             schrankeB = f.Zwischenbericht?.SchrankeB ?? schrankeB;
 
-            // Pflicht und Wünsche stehen: Die übrigen Pläne zur Wahl dürfen beginnen, auch wenn der Löser noch feilt.
+            // Pflicht und Wünsche stehen, auch wenn der Löser noch feilt.
             if (f.Zwischenbericht is not null && nurBasis)
             {
                 phase = Math.Max(phase, 1);
@@ -600,10 +590,10 @@ public sealed class Variantensuche : IDisposable
         private readonly CancellationTokenSource ende = new();
         private readonly bool endetMitGrenze;
         private readonly bool mitAbkuehlen;
+        private readonly int laufKerne;
         private Teilneuplaner? teilneuplaner;
         private Abkuehlsuche? abkuehlsuche;
         private Stufeneinteilung abkuehleinteilung;
-        private int laufKerne;
         private volatile Herausforderung? herausforderung;
         private long dauer;
         private bool gestartet;
@@ -771,16 +761,6 @@ public sealed class Variantensuche : IDisposable
             if (f.Plan is { Count: > 0 } plan)
             {
                 optimierer.PlanEinspielen(plan, $"Zwischenplan aus HiGHS (vor {f.Text})", inselnNachziehen: true);
-            }
-        }
-
-        public void KerneBegrenzen(int anzahl)
-        {
-            lock (teilneuplanerSperre)
-            {
-                laufKerne = anzahl;
-                optimierer.Kerngrenze = Inselkerne();
-                abkuehlsuche?.Kerngrenze = anzahl;
             }
         }
 

@@ -11,7 +11,7 @@ using AndiGenerator.Engine.Referenz;
 namespace AndiGenerator.Presentation;
 
 /// <summary>
-/// Wie gut ein Plan der Seite „Pläne zur Wahl“ ist (Peter, 25.12.2026: „Wir brauchen eine Standanzeige, die etwas aussagt, die zumindest
+/// Wie gut ein Plan der Seite „Ihr Plan“ ist (Peter, 25.12.2026: „Wir brauchen eine Standanzeige, die etwas aussagt, die zumindest
 /// aussagt, ob der Plan gut ist“): ein Urteil und je Stufe, was offen ist und ob es besser ginge. Pflicht und Wünsche misst es an der
 /// Untergrenze; für das Übrige gibt es keine, dort zählt, ob es je Mannschaft im Schnitt auffällig viel ist. Die Prozente der Tachos
 /// (<see cref="Normalurteil"/>) taugen dafür nicht: Sie stuften schlechtere Pläne höher ein.

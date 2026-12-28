@@ -14,39 +14,27 @@ using AndiGenerator.Engine.Referenz;
 namespace AndiGenerator.Cli;
 
 /// <summary>
-/// <c>andigen taeler</c> (Peter, 27.12.2026): vergleicht die Suche aus vielen Grundplänen (<see cref="Talsuche"/>) mit der jetzigen, bei
-/// gleicher Rechenzeit – mit allen vier Plänen zur Wahl zugleich („programm“) oder mit allen Kernen für einen („allein“).
+/// <c>andigen probelauf</c> (Peter, 28.12.2026): rechnet eine Datei mehrmals wie der normale Modus und stellt die Pläne nebeneinander, dazu
+/// je Lauf eine click-TT-Datei, zum Beispiel für die Bewertung mit Meinl. So zeigt sich, wie zuverlässig die Suche ist.
 /// </summary>
-internal static class TaelerBefehl
+internal static class ProbelaufBefehl
 {
     private const string Hilfe = """
-        Aufruf: andigen taeler <click-TT-Datei> [Optionen]
-          --verband KENNUNG    Profil: rttvr, bttv, battv, dttb, httv oder ttvwh (Standard battv)
-          --plan NAME          wuensche, abstand, ausgewogen oder wechsel (Standard wuensche)
-          --wertung meinl      Nach der Pflicht zählen nur Meinls Preise (alle außer rttvr)
-          --verfahren LISTE    Mit Komma: programm (alle vier Pläne zugleich), allein (nur dieser Plan, alle Kerne), taeler
-                               (Standard alle drei)
+        Aufruf: andigen probelauf <click-TT-Datei> [Optionen]
+          --verband KENNUNG    Profil: rttvr, bttv, battv, dttb, httv oder ttvwh (Standard dttb)
+          --wertung meinl      Zum Vergleich wie der Meinl-Generator werten (alle außer rttvr; sonst „Guter Plan“)
           --minuten N          Rechenzeit je Lauf (Standard 8)
-          --taeler N           So viele Täler zugleich (Standard 8)
           --kerne N            So viele Kerne (Standard alle)
-          --wiederholungen N   Läufe je Verfahren (Standard 1; für die Streuung 3 oder mehr)
-          --mit parallel       Parallele Spiele zählen auch mit --wertung meinl (sonst immer, wie beim „Guten Plan“ im Programm)
-          --ohne LISTE         Weglassen, mit Komma: parallel (parallele Spiele zählen gar nicht), bei „taeler“ auch kreuzen, loeser
-          --ziel ORDNER        Ausgabe (Standard: Unterordner „taeler“ neben der Datei)
+          --wiederholungen N   So viele Läufe (Standard 1; für die Streuung 3 oder mehr)
+          --mit parallel       Parallele Spiele zählen auch mit --wertung meinl (beim „Guten Plan“ immer)
+          --ohne parallel      Parallele Spiele zählen gar nicht
+          --ziel ORDNER        Ausgabe (Standard: Unterordner „probelauf“ neben der Datei)
           --ausgabe DATEI      Bildschirmausgabe zusätzlich in diese Datei schreiben
-        Ergebnis: eine Tabelle (.txt) und je Lauf der Plan als click-TT-Datei (.xml), zum Beispiel für die Bewertung mit Meinl. Die Namen
-        enthalten Verband, Tag und Uhrzeit, frühere Ergebnisse bleiben.
+        Ergebnis: eine Tabelle (.txt) und je Lauf der Plan als click-TT-Datei (.xml). Die Namen enthalten Verband, Tag und Uhrzeit, frühere
+        Ergebnisse bleiben.
         """;
 
     private static readonly CultureInfo Deutsch = CultureInfo.GetCultureInfo("de-DE");
-
-    private static readonly Dictionary<string, Schwerpunkt> Plaene = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["wuensche"] = Schwerpunkt.Wuensche,
-        ["abstand"] = Schwerpunkt.WenigeDoppelbelastungen,
-        ["ausgewogen"] = Schwerpunkt.Ausgewogen,
-        ["wechsel"] = Schwerpunkt.Wechsel,
-    };
 
     private static readonly (string Name, Kostenkriterium Kriterium)[] Zeilen =
     [
@@ -85,11 +73,9 @@ internal static class TaelerBefehl
             }
         }
 
-        string kennung = werte.GetValueOrDefault("--verband", "battv");
+        string kennung = werte.GetValueOrDefault("--verband", "dttb");
         Verband? verband = Verband.Alle.FirstOrDefault(v => v.Kennung.Equals(kennung, StringComparison.OrdinalIgnoreCase));
-        string[] verfahren = werte.GetValueOrDefault("--verfahren", "programm,allein,taeler").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        if (verband is null || !File.Exists(datei) || !Plaene.TryGetValue(werte.GetValueOrDefault("--plan", "wuensche"), out Schwerpunkt schwerpunkt)
-            || verfahren.Length == 0 || verfahren.Except(["programm", "allein", "taeler"], StringComparer.Ordinal).Any())
+        if (verband is null || !File.Exists(datei))
         {
             Console.WriteLine(Hilfe);
             return 2;
@@ -102,11 +88,11 @@ internal static class TaelerBefehl
             Console.SetOut(new DoppelSchreiber(konsole, ausgabe));
         }
 
-        string basis = Directory.CreateTempSubdirectory("andigen-taeler").FullName;
+        string basis = Directory.CreateTempSubdirectory("andigen-probelauf").FullName;
         try
         {
             using var wach = Energiesparen.Verhindern(bildschirm: true);
-            Rechnen(new Lauf(VergleichBefehl.Oeffnen(datei, verband, basis), verband, schwerpunkt, werte), verfahren, datei);
+            Rechnen(new Lauf(Oeffnen(datei, verband, basis), verband, werte), datei);
             return 0;
         }
         finally
@@ -116,33 +102,54 @@ internal static class TaelerBefehl
         }
     }
 
-    private static void Rechnen(Lauf lauf, string[] verfahren, string datei)
+    /// <summary>Öffnet die Datei wie der normale Modus mit dem Profil des Verbands (Mindestspiele, Abstände, Kriterien).</summary>
+    /// <param name="datei">Die click-TT-Datei.</param>
+    /// <param name="verband">Der Verband.</param>
+    /// <param name="basis">Ordner für die Arbeitsdateien.</param>
+    /// <returns>Die Sitzung.</returns>
+    private static Plansitzung Oeffnen(string datei, Verband verband, string basis)
     {
-        string ziel = lauf.Werte.GetValueOrDefault("--ziel") ?? Path.Combine(Path.GetDirectoryName(Path.GetFullPath(datei))!, "taeler");
+        Plansitzung sitzung = Plansitzung.OeffnenNurImport(datei, basis);
+        verband = Verbandsprofil.Wirksam(verband, Verbandsprofil.NachVereinswuenschen(sitzung.Staffel));
+        if (sitzung.Staffel is { Beginn: DateOnly beginn, Ende: DateOnly ende })
+        {
+            Datenbearbeitung daten = sitzung.DatenBearbeiten();
+            if (daten.MindestspieleAnwenden(verband, beginn, ende))
+            {
+                sitzung.DatenUebernehmen(daten);
+            }
+        }
+
+        (int tage, bool wochenende, int pause) = Verbandsprofil.Abstaende(verband);
+        sitzung.AbstaendeFuerDieseSitzung(tage, wochenende, pause);
+        sitzung.KostenartenWeglassenFuerDieseSitzung(Verbandsprofil.NachVereinswuenschen(sitzung.Staffel) ? Verbandsprofil.OhneBeiVereinswuenschen() : Verbandsprofil.Unberuecksichtigt(verband));
+        return sitzung;
+    }
+
+    private static void Rechnen(Lauf lauf, string datei)
+    {
+        string ziel = lauf.Werte.GetValueOrDefault("--ziel") ?? Path.Combine(Path.GetDirectoryName(Path.GetFullPath(datei))!, "probelauf");
         Directory.CreateDirectory(ziel);
         string name = Path.GetFileNameWithoutExtension(datei);
         int wiederholungen = lauf.Zahl("--wiederholungen", 1);
-        Console.WriteLine(string.Create(Deutsch, $"{name} · {lauf.Verband.Kennung.ToUpperInvariant()} · „{Schwerpunkte.Name(lauf.Schwerpunkt)}“ · {lauf.Kerne} Kerne · {verfahren.Length * wiederholungen} Läufe zu {lauf.Dauer.TotalMinutes:0.#} min"));
+        Console.WriteLine(string.Create(Deutsch, $"{name} · {lauf.Verband.Kennung.ToUpperInvariant()} · {(lauf.Basis.WieMeinl ? "Wertung wie Meinl" : "Guter Plan")} · {lauf.Kerne} Kerne · {wiederholungen} Läufe zu {lauf.Dauer.TotalMinutes:0.#} min"));
         var spalten = new List<(string Kopf, Planmerkmale M, long Punkte, int Meinl)>();
         string ohne = lauf.Ohne("parallel") ? "-ohneparallel" : string.Empty;
         string stamm = $"{name}_{lauf.Verband.Kennung}{(lauf.MitParallelen ? "-mitparallel" : ohne)}_{DateTime.Now:MMdd-HHmm}";
         for (int w = 1; w <= wiederholungen; w++)
         {
-            foreach (string v in verfahren)
+            string kopf = $"Lauf {w}";
+            Console.WriteLine();
+            Console.WriteLine($"--- {kopf} ---");
+            IReadOnlyList<Spiel> plan = Suchen(lauf);
+            if (plan.Count == 0)
             {
-                string kopf = $"{v} {w}";
-                Console.WriteLine();
-                Console.WriteLine($"--- {kopf} ---");
-                IReadOnlyList<Spiel> plan = v == "taeler" ? MitTaelern(lauf) : WieBisher(lauf, v == "allein");
-                if (plan.Count == 0)
-                {
-                    Console.WriteLine("  kein Plan");
-                    continue;
-                }
-
-                spalten.Add((kopf, lauf.Merkmale(plan), lauf.Punkte(plan), lauf.MeinlPunkte(plan)));
-                lauf.Sitzung.XmlExportieren(Path.Combine(ziel, $"{stamm}_{v}_{w}.xml"), plan);
+                Console.WriteLine("  kein Plan");
+                continue;
             }
+
+            spalten.Add((kopf, lauf.Merkmale(plan), lauf.Punkte(plan), lauf.MeinlPunkte(plan)));
+            lauf.Sitzung.XmlExportieren(Path.Combine(ziel, $"{stamm}_{w}.xml"), plan);
         }
 
         string tabelle = Tabelle(spalten, !Stufeneinteilung.Beruecksichtigt(Kostenkriterium.ParalleleSpiele, lauf.Sitzung.Optionen), lauf.MeinlBekannt);
@@ -152,85 +159,31 @@ internal static class TaelerBefehl
         Console.WriteLine($"Pläne und Tabelle ({stamm}…): {ziel}");
     }
 
-    /// <summary>Die jetzige Suche: allein mit allen Kernen oder wie im Programm mit den anderen Plänen zusammen.</summary>
-    private static IReadOnlyList<Spiel> WieBisher(Lauf lauf, bool allein)
+    /// <summary>Ein Lauf der Suche des normalen Modus.</summary>
+    private static IReadOnlyList<Spiel> Suchen(Lauf lauf)
     {
         Staffel staffel = lauf.Sitzung.Staffel with { Kriterienstufen = lauf.Basis.Text(), Kriteriengrenzen = string.Empty, BestehenderSpielplan = [] };
         Schwerpunktzeiten zeiten = Schwerpunktzeiten.Standard with { Rueckfrage = lauf.Dauer, Kerne = lauf.Kerne };
-        using var suche = Schwerpunktsuche.Starten(staffel, lauf.Sitzung.Optionen, zeiten, allein ? [lauf.Schwerpunkt] : null, wechselVorKoppeln: Verbandsprofil.WechselVorKoppeln(lauf.Verband));
+        using var suche = Schwerpunktsuche.Starten(staffel, lauf.Sitzung.Optionen, zeiten);
         int gemeldet = -1;
-        Schwerpunktlauf? eigener;
         Schwerpunktstand stand;
         do
         {
             Thread.Sleep(500);
             stand = suche.Stand();
-            eigener = stand.Laeufe.FirstOrDefault(l => l.Schwerpunkt == lauf.Schwerpunkt);
+            Schwerpunktlauf eigener = stand.Lauf;
             int halbe = (int)(stand.Zeit.TotalSeconds / 30);
-            if (halbe != gemeldet && eigener?.Merkmale is { } m)
+            if (halbe != gemeldet && eigener.Merkmale is { } m)
             {
                 gemeldet = halbe;
                 Console.WriteLine($"  {Zeit(stand.Zeit)}  {Kurz(lauf, m)}{(eigener.Plan is { Count: > 0 } plan ? lauf.MeinlText(plan) : string.Empty)}");
             }
         }
-        while (!stand.Fertig && !stand.Angehalten && eigener?.Zustand is not Schwerpunktzustand.Ausgereizt && stand.Zeit < lauf.Dauer);
+        while (!stand.Fertig && !stand.Angehalten && stand.Zeit < lauf.Dauer);
 
-        Console.WriteLine($"  {Zeit(stand.Zeit)}  {(eigener?.Zustand == Schwerpunktzustand.Ausgereizt ? "ausgereizt" : "Zeit um")}");
+        Console.WriteLine($"  {Zeit(stand.Zeit)}  {(stand.Lauf.Zustand == Schwerpunktzustand.Ausgereizt ? "ausgereizt" : "Zeit um")}");
         suche.Beenden();
-        return suche.Stand().Laeufe.FirstOrDefault(l => l.Schwerpunkt == lauf.Schwerpunkt)?.Plan ?? [];
-    }
-
-    private static IReadOnlyList<Spiel> MitTaelern(Lauf lauf)
-    {
-        bool sperrtermineZuerst = new[] { Kostenkriterium.Sperrtermine, Kostenkriterium.SperrtermineViele }.All(k => lauf.Basis.StufeVon(k) == Stufe.A);
-        var auftrag = new Talauftrag(
-            lauf.Einteilung,
-            [.. lauf.Vorgaben.Keys],
-            sperrtermineZuerst ? [Kostenkriterium.Sperrtermine, Kostenkriterium.SperrtermineViele] : null,
-            lauf.Kerne,
-            Math.Max(1, lauf.Zahl("--taeler", 8)),
-            lauf.Dauer * 0.5,
-            kerne => Cpsatbruecke.Verfuegbar ? new Cpsatbruecke(kerne) : new Highsbruecke(),
-            Stufenschranke.Laufzeit)
-        {
-            Kreuzen = !lauf.Ohne("kreuzen"),
-            LoeserHilft = !lauf.Ohne("loeser"),
-        };
-        Staffel staffel = lauf.Sitzung.Staffel with { Kriterienstufen = lauf.Einteilung.Text(), Kriteriengrenzen = string.Empty, BestehenderSpielplan = [] };
-        using var suche = new Talsuche(staffel, lauf.Sitzung.Optionen, auftrag);
-        int gemeldet = -1;
-        bool grundFertig = false;
-        while (suche.Zeit < lauf.Dauer && suche.Fehler is null)
-        {
-            Thread.Sleep(500);
-            Talstand stand = suche.Stand();
-            if (stand.GrundFertig && !grundFertig)
-            {
-                grundFertig = true;
-                Console.WriteLine($"  {Zeit(stand.Zeit)}  Pflicht, Wünsche und Vorgaben fertig gerechnet; ab jetzt werden weitere Täler gesucht");
-            }
-
-            int halbe = (int)(stand.Zeit.TotalSeconds / 30);
-            if (halbe != gemeldet && stand.Taeler.Count > 0)
-            {
-                gemeldet = halbe;
-                Console.WriteLine($"  {Zeit(stand.Zeit)}  {Kurz(lauf, lauf.Merkmale(stand.Taeler[0].Plan))}{lauf.MeinlText(stand.Taeler[0].Plan)} · {stand.Taeler.Count} Täler");
-            }
-        }
-
-        if (suche.Fehler is { } fehler)
-        {
-            Console.WriteLine("  Fehler: " + fehler);
-        }
-
-        Talstand ende = suche.Stand();
-        Console.WriteLine($"  {ende.Ketten} Pläne abgekühlt · Kreuzungen {ende.Kreuzungen.Anzahl}, davon {ende.Kreuzungen.Besser} aufgenommen · CP-SAT fand {ende.NeueTaeler} Täler und verbesserte {ende.Loeserlaeufe.Anzahl}-mal, davon {ende.Loeserlaeufe.Besser} aufgenommen");
-        foreach (Talplan t in ende.Taeler)
-        {
-            Console.WriteLine($"  Tal {t.Nummer,3} · {t.Anders,3} Spiele anders · {Kurz(lauf, lauf.Merkmale(t.Plan))} · {t.Herkunft}, seit {Zeit(t.Seit)}");
-        }
-
-        return ende.Taeler.Count == 0 ? [] : ende.Taeler[0].Plan;
+        return suche.Stand().Lauf.Plan;
     }
 
     private static string Zeit(TimeSpan zeit) => string.Create(Deutsch, $"{(int)zeit.TotalMinutes,2}:{zeit.Seconds:00}");
@@ -247,7 +200,7 @@ internal static class TaelerBefehl
     {
         var sb = new StringBuilder();
         void Zeile(string titel, IEnumerable<string> felder) => sb.Append(titel.PadRight(32)).AppendLine(string.Concat(felder.Select(f => f.PadLeft(12))));
-        Zeile("Verfahren", spalten.Select(s => s.Kopf));
+        Zeile("Lauf", spalten.Select(s => s.Kopf));
         Zeile("Pflicht verletzt", spalten.Select(s => s.M.Pflicht.ToString(Deutsch)));
         Zeile("Wünsche offen", spalten.Select(s => s.M.Wuensche.ToString(Deutsch)));
         foreach ((string titel, Kostenkriterium k) in Zeilen)
@@ -270,13 +223,12 @@ internal static class TaelerBefehl
     {
         private readonly Stufeneinteilung? wieMeinl;
 
-        public Lauf(Plansitzung sitzung, Verband verband, Schwerpunkt schwerpunkt, Dictionary<string, string> werte)
+        public Lauf(Plansitzung sitzung, Verband verband, Dictionary<string, string> werte)
         {
             Sitzung = sitzung;
             Verband = verband;
-            Schwerpunkt = schwerpunkt;
             Werte = werte;
-            Basis = VergleichBefehl.Einteilung(sitzung, verband);
+            Basis = Verbandsprofil.NachVereinswuenschen(sitzung.Staffel) ? Verbandsprofil.EinteilungNachVereinswuenschen() : Verbandsprofil.Einteilung(verband);
             wieMeinl = Verbandsprofil.EinteilungWieMeinl(verband);
             if (werte.GetValueOrDefault("--wertung") == "meinl")
             {
@@ -293,9 +245,9 @@ internal static class TaelerBefehl
                 }
             }
 
-            bool koppeln = Schwerpunkte.KoppelnZuerst(schwerpunkt, Schwerpunkte.MitKoppeln(sitzung.Staffel, sitzung.Optionen), Verbandsprofil.WechselVorKoppeln(verband));
-            Einteilung = Schwerpunkte.Einteilung(schwerpunkt, Basis, koppeln);
-            Vorgaben = Schwerpunkte.Vorgaben(schwerpunkt, Basis, koppeln);
+            bool koppeln = Schwerpunkte.MitKoppeln(sitzung.Staffel, sitzung.Optionen);
+            Einteilung = Schwerpunkte.Einteilung(Schwerpunkt.Wuensche, Basis, koppeln);
+            Vorgaben = Schwerpunkte.Vorgaben(Schwerpunkt.Wuensche, Basis, koppeln);
             Dauer = TimeSpan.FromMinutes(double.Parse(werte.GetValueOrDefault("--minuten", "8"), CultureInfo.InvariantCulture));
             Kerne = Math.Max(1, Zahl("--kerne", Environment.ProcessorCount));
         }
@@ -306,8 +258,6 @@ internal static class TaelerBefehl
         public Plansitzung Sitzung { get; }
 
         public Verband Verband { get; }
-
-        public Schwerpunkt Schwerpunkt { get; }
 
         public Dictionary<string, string> Werte { get; }
 
@@ -334,7 +284,7 @@ internal static class TaelerBefehl
             : Meinlwertung.Strafpunkte(Referenzbewertung.Bewerten(Sitzung.Staffel with { BestehenderSpielplan = plan, Kriterienstufen = wieMeinl.Text() }, Sitzung.Optionen), Verbandsprofil.Massstab(Verband, Sitzung.Staffel)).Punkte;
 
         public long Punkte(IReadOnlyList<Spiel> plan) =>
-            Talsuche.Feinpunkte(Sitzung.Staffel with { Kriterienstufen = Einteilung.Text() }, Sitzung.Optionen, Einteilung, [.. Vorgaben.Keys], plan);
+            Abkuehlsuche.Feinpunkte(Sitzung.Staffel with { Kriterienstufen = Einteilung.Text() }, Sitzung.Optionen, Einteilung, [.. Vorgaben.Keys], plan);
 
         public string MeinlText(IReadOnlyList<Spiel> plan) => MeinlBekannt ? string.Create(Deutsch, $" · Meinl {MeinlPunkte(plan):N0}") : string.Empty;
 

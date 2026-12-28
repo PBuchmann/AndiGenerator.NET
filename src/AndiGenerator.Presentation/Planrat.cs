@@ -4,7 +4,7 @@
 
 namespace AndiGenerator.Presentation;
 
-/// <summary>Was mit einem Plan der Seite „Pläne zur Wahl“ jetzt zu tun ist (Farbe der Empfehlung).</summary>
+/// <summary>Was mit einem Plan der Seite „Ihr Plan“ jetzt zu tun ist (Farbe der Empfehlung).</summary>
 public enum Planrat
 {
     /// <summary>Weiterrechnen lassen.</summary>
