@@ -187,7 +187,7 @@ public sealed class HauptfensterTests : IDisposable
         await ProfilWaehlenAsync(Verband.Rttvr, dttb);
         Assert.Equal(dttb, hf.GewaehlterVerband);
         Assert.Equal((5, 14), (hf.Optionen!.Mindestabstand, hf.Optionen.MindestpauseHeimAuswaerts));
-        Assert.Equal(Verbandsprofil.Einteilung(dttb).Text(), hf.Einteilung.Text());
+        Assert.Equal(Verbandsprofil.EinteilungWieMeinl(dttb)!.Text(), hf.Einteilung.Text());
         Assert.True(Plansitzung.Oeffnen(datei, basis).DatenBearbeiten().Pflichtspielzeiten().Count > anfangs.Count);
 
         // Andere Einstellungen speichern und eine eigene Einteilung: Die Abstände des Profils kommen dabei nicht in die Datei.

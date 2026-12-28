@@ -103,8 +103,35 @@ public static class Verbandsprofil
         {
             "battv" => Einteilung(verband) with { Meinl = Meinlwerte.Mindestabstand, MeinlHoechstpause = 21 },
             "httv" => Einteilung(verband) with { Meinl = Meinlwerte.JeWoche },
+            "bttv" or "dttb" or "ttvwh" => Einteilung(verband) with { Meinl = Meinlwerte.Mindestabstand },
             _ => null,
         };
+    }
+
+    /// <summary>Der Maßstab der Punkte im Meinl-Generator für eine Klasse (28.12.2026).</summary>
+    /// <param name="verband">Der Verband.</param>
+    /// <param name="staffel">Die Staffel: In BTTV, DTTB und TTVWH kosten leichte Verstöße in Klassen mit Koppelterminen weniger.</param>
+    /// <returns>Der Maßstab.</returns>
+    public static Meinlmassstab Massstab(Verband verband, Staffel staffel)
+    {
+        ArgumentNullException.ThrowIfNull(verband);
+        return verband.Kennung switch
+        {
+            _ when NachVereinswuenschen(staffel) => Meinlmassstab.Standard,
+            "bttv" => Meinlmassstab.Bttv(HatKoppeln(staffel)),
+            "dttb" => Meinlmassstab.Dttb(HatKoppeln(staffel)),
+            "ttvwh" => Meinlmassstab.Ttvwh(HatKoppeln(staffel)),
+            _ => Meinlmassstab.Standard,
+        };
+    }
+
+    /// <summary>Ob eine Mannschaft der Klasse Koppeltermine oder Auswärtskoppeln hat.</summary>
+    /// <param name="staffel">Die Staffel.</param>
+    /// <returns><c>true</c>, wenn es welche gibt.</returns>
+    public static bool HatKoppeln(Staffel staffel)
+    {
+        ArgumentNullException.ThrowIfNull(staffel);
+        return staffel.Mannschaften.Any(m => m.Auswaertskoppeln.Count > 0 || m.Heimspieltermine.Any(h => h.Koppelung != Terminkoppelung.Keine));
     }
 
     /// <summary>
@@ -115,7 +142,7 @@ public static class Verbandsprofil
     /// <param name="verband">Der Verband.</param>
     /// <param name="paralleleBeachten">Ob parallele Spiele zählen; <c>null</c> = wie beim Verband.</param>
     /// <returns>Die Einteilung.</returns>
-    public static Stufeneinteilung Gewaehlt(Verband verband, bool? paralleleBeachten) => paralleleBeachten == true
+    public static Stufeneinteilung Gewaehlt(Verband verband, bool? paralleleBeachten) => GuterPlan(verband, paralleleBeachten)
         ? MitParallelen(Einteilung(verband), true)
         : EinteilungWieMeinl(verband) ?? Einteilung(verband);
 
@@ -159,8 +186,22 @@ public static class Verbandsprofil
     /// <returns>Die Kostenarten.</returns>
     public static IReadOnlyList<MannschaftsKostenart> Unberuecksichtigt(Verband verband, bool? paralleleBeachten)
     {
+        ArgumentNullException.ThrowIfNull(verband);
         IEnumerable<MannschaftsKostenart> uebrige = Unberuecksichtigt(verband).Where(a => a != MannschaftsKostenart.ParalleleSpiele);
-        return [.. (paralleleBeachten ?? ParalleleZaehlen(verband)) ? uebrige : uebrige.Prepend(MannschaftsKostenart.ParalleleSpiele)];
+        return [.. verband.Kennung == "bttv" || GuterPlan(verband, paralleleBeachten) ? uebrige : uebrige.Prepend(MannschaftsKostenart.ParalleleSpiele)];
+    }
+
+    /// <summary>
+    /// Ob ein guter Plan für die Vereine gesucht wird statt eines, der sich mit denen des Meinl-Generators vergleichen lässt (Peter,
+    /// 28.12.2026). Ohne Wahl nur beim RTTVR, den der Meinl-Generator nicht kennt.
+    /// </summary>
+    /// <param name="verband">Der Verband.</param>
+    /// <param name="gewaehlt">Die Wahl des Staffelleiters; <c>null</c> = nichts gewählt.</param>
+    /// <returns><c>true</c> für einen guten Plan.</returns>
+    public static bool GuterPlan(Verband verband, bool? gewaehlt)
+    {
+        ArgumentNullException.ThrowIfNull(verband);
+        return gewaehlt ?? (verband == Verband.Rttvr);
     }
 
     /// <summary>

@@ -153,7 +153,9 @@ public sealed class UeberTests
         Assert.All(Verband.Alle, v =>
         {
             Assert.DoesNotContain(MannschaftsKostenart.ParalleleSpiele, Verbandsprofil.Unberuecksichtigt(v, true));
-            Assert.Contains(MannschaftsKostenart.ParalleleSpiele, Verbandsprofil.Unberuecksichtigt(v, false));
+            Assert.Equal(v.Kennung != "bttv", Verbandsprofil.Unberuecksichtigt(v, false).Contains(MannschaftsKostenart.ParalleleSpiele));
+            Assert.Equal(v == Verband.Rttvr, Verbandsprofil.GuterPlan(v, null));
+            Assert.Equal(v != Verband.Rttvr, Verbandsprofil.Gewaehlt(v, null).WieMeinl);
             Stufeneinteilung mit = Verbandsprofil.MitParallelen(Verbandsprofil.Einteilung(v), true);
             Assert.Contains(Kostenkriterium.ParalleleSpiele, mit.B);
             Assert.True(Verbandsprofil.IstEinteilungEinesProfils(mit));

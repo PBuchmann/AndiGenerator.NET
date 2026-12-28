@@ -23,7 +23,7 @@ internal static class TaelerBefehl
         Aufruf: andigen taeler <click-TT-Datei> [Optionen]
           --verband KENNUNG    Profil: rttvr, bttv, battv, dttb, httv oder ttvwh (Standard battv)
           --plan NAME          wuensche, abstand, ausgewogen oder wechsel (Standard wuensche)
-          --wertung meinl      Nach der Pflicht zählen nur Meinls Preise (bisher battv und httv)
+          --wertung meinl      Nach der Pflicht zählen nur Meinls Preise (alle außer rttvr)
           --verfahren LISTE    Mit Komma: programm (alle vier Pläne zugleich), allein (nur dieser Plan, alle Kerne), taeler
                                (Standard alle drei)
           --minuten N          Rechenzeit je Lauf (Standard 8)
@@ -279,7 +279,7 @@ internal static class TaelerBefehl
             wieMeinl = Verbandsprofil.EinteilungWieMeinl(verband);
             if (werte.GetValueOrDefault("--wertung") == "meinl")
             {
-                Basis = wieMeinl ?? throw new FormatException("Die Wertung des Meinl-Generators ist nur für battv und httv bekannt.");
+                Basis = wieMeinl ?? throw new FormatException("Die Wertung des Meinl-Generators ist für den rttvr nicht bekannt.");
             }
 
             if (Ohne("parallel") || MitParallelen)
@@ -326,7 +326,7 @@ internal static class TaelerBefehl
         /// <summary>Die Strafpunkte, die der Meinl-Generator beim Bewerten dieses Plans ungefähr nennt.</summary>
         public int MeinlPunkte(IReadOnlyList<Spiel> plan) => wieMeinl is null
             ? 0
-            : Meinlwertung.Strafpunkte(Referenzbewertung.Bewerten(Sitzung.Staffel with { BestehenderSpielplan = plan, Kriterienstufen = wieMeinl.Text() }, Sitzung.Optionen)).Punkte;
+            : Meinlwertung.Strafpunkte(Referenzbewertung.Bewerten(Sitzung.Staffel with { BestehenderSpielplan = plan, Kriterienstufen = wieMeinl.Text() }, Sitzung.Optionen), Verbandsprofil.Massstab(Verband, Sitzung.Staffel)).Punkte;
 
         public long Punkte(IReadOnlyList<Spiel> plan) =>
             Talsuche.Feinpunkte(Sitzung.Staffel with { Kriterienstufen = Einteilung.Text() }, Sitzung.Optionen, Einteilung, [.. Vorgaben.Keys], plan);

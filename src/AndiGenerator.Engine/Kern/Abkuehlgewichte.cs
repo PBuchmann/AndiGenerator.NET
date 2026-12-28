@@ -42,7 +42,7 @@ internal sealed class Abkuehlgewichte
     {
         Kriterien = [.. Vorn.Concat(Enum.GetValues<Kostenkriterium>().Except(Vorn))
             .Where(k => k != Kostenkriterium.VereinsinterneSpieleAmAnfang && Stufeneinteilung.HatAnzahl(k) && Stufeneinteilung.Beruecksichtigt(k, optionen)
-                && !(einteilung.WieMeinl && einteilung.StufeVon(k) == Stufe.C && Meinlwertung.Preis(k) == 0))];
+                && !(einteilung.WieMeinl && einteilung.StufeVon(k) == Stufe.C && Meinlwertung.Preis(k, einteilung.Meinl) == 0))];
         Raenge = [.. Kriterien.Select(k => zuerst?.Contains(k) == true ? VorDerPflicht : Rang(k, einteilung, vorgaben))];
         Vorgabengewichte = [.. Kriterien.Select((k, i) => Raenge[i] == 2 ? einteilung.Vorgabengewicht(k) : 1)];
 

@@ -426,7 +426,7 @@ public sealed class Variantensuche : IDisposable
                     IReadOnlyList<IReadOnlyList<Kostenkriterium>> danach = [vorgaben, [Kostenkriterium.WechselFenster, Kostenkriterium.WechselSerie, Kostenkriterium.Spielverteilung, Kostenkriterium.AbstandHeimAuswaerts]];
                     if (szenarien[0].E.WieMeinl)
                     {
-                        danach = [[.. Enum.GetValues<Kostenkriterium>().Where(k => Meinlwertung.Preis(k) > 0)]];
+                        danach = [[.. Enum.GetValues<Kostenkriterium>().Where(k => Meinlwertung.Preis(k, szenarien[0].E.Meinl) > 0)]];
                     }
 
                     Schrankenbericht b0 = Ligaschranke.Berechnen(

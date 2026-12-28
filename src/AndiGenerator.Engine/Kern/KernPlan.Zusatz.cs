@@ -310,6 +310,11 @@ internal sealed partial class KernPlan
     /// <returns>Die Wiederholungen und der Serienzuschlag.</returns>
     public (int Wiederholungen, int Serie) StrengerWechsel(int t)
     {
+        if (D.Meinl == Inseln.Meinlwerte.Mindestabstand)
+        {
+            return WechselWieMeinl(t);
+        }
+
         int gleich = 0;
         int summe = 0;
         int serie = 0;
@@ -456,6 +461,11 @@ internal sealed partial class KernPlan
     /// <returns>Der Preis (<see cref="Inseln.Meinlwertung.DichterAbstand"/>).</returns>
     internal int DichteTage(int t)
     {
+        if (D.Meinl == Inseln.Meinlwerte.Mindestabstand)
+        {
+            return EngePaare(t);
+        }
+
         int summe = 0;
         int[] liste = Spiele[t];
         for (int i = 0; i + 1 < SpieleAnzahl[t]; i++)
@@ -473,6 +483,84 @@ internal sealed partial class KernPlan
 
     /// <summary>Die Kalenderwoche eines Tages (Montag bis Sonntag; Delphi-Tag 0 ist ein Samstag).</summary>
     private static int Woche(int tag) => (tag + 5) / 7;
+
+    /// <summary>
+    /// Der Heim/Auswärts-Wechsel wie im Meinl-Generator (28.12.2026, belegt an fünf Plänen der Verbandsoberliga mit 0, 1, 21, 24 und 24
+    /// langen Serien): Es zählt nur das erste Spiel eines Tages. Ist es von derselben Art wie das letzte davor, ist es eine Wiederholung, und wie die
+    /// letzten beiden davor, eine lange Serie. Nach zwei Heimspielen an einem Tag kostet das nächste Heimspiel also eine Serie, ein
+    /// Heimspiel vor einem solchen Tag nicht. Eine gewünschte Auswärtskoppel über zwei Tage zählt nicht.
+    /// </summary>
+    private (int Wiederholungen, int Serie) WechselWieMeinl(int t)
+    {
+        int folge = 0;
+        int summe = 0;
+        int serie = 0;
+        int vorher = -1;
+        int[] liste = Spiele[t];
+        for (int i = 0; i < SpieleAnzahl[t]; i++)
+        {
+            int spiel = liste[i];
+            if (!Aktiv(spiel))
+            {
+                continue;
+            }
+
+            bool heim = Heim[spiel] == t;
+            bool gleich = vorher >= 0 && (Heim[vorher] == t) == heim;
+            if (gleich && Tag[vorher] != Tag[spiel] && !AuswaertsUeberZweiTage(t, vorher, spiel))
+            {
+                summe++;
+                serie += folge >= 2 ? 1 : 0;
+            }
+
+            folge = gleich ? folge + 1 : 1;
+            vorher = spiel;
+        }
+
+        return (summe, serie);
+    }
+
+    /// <summary>
+    /// Die fehlenden Tage zu enger Spiele wie im Meinl-Generator (28.12.2026): je Paar von Spielen an zwei aufeinander folgenden Spieltagen
+    /// der Mannschaft, nach zwei Heimspielen am Samstag also doppelt. Spiele am selben Tag und gewünschte Auswärtskoppeln zählen nicht. Auswärtsspiele an beiden Tagen eines
+    /// Wochenendes ohne Koppelwunsch kosten viel mehr (<see cref="Inseln.Meinlwertung.AuswaertsAmWochenende"/>).
+    /// </summary>
+    private int EngePaare(int t)
+    {
+        int summe = 0;
+        int[] liste = Spiele[t];
+        for (int i = 0; i + 1 < SpieleAnzahl[t]; i++)
+        {
+            int a = liste[i];
+            int naechster = -1;
+            for (int j = i + 1; Datum[a] != 0.0 && D.IstInZuPlanenderRunde(Datum[a]) && j < SpieleAnzahl[t] && Tag[liste[j]] - Tag[a] < D.Mindestabstand; j++)
+            {
+                int b = liste[j];
+                if (Datum[b] == 0.0 || Tag[a] == Tag[b])
+                {
+                    continue;
+                }
+
+                if (naechster >= 0 && Tag[b] != naechster)
+                {
+                    break;
+                }
+
+                naechster = Tag[b];
+                if (j == i + 1 && Tag[a] % 7 == 0 && Tag[b] == Tag[a] + 1 && Gast[a] == t && Gast[b] == t && !IstGekoppelt(t, a, b))
+                {
+                    summe += Inseln.Meinlwertung.AuswaertsAmWochenende;
+                }
+
+                summe += AuswaertsUeberZweiTage(t, a, b) ? 0 : Inseln.Meinlwertung.DichterAbstand(Tag[b] - Tag[a], D.Mindestabstand, false);
+            }
+        }
+
+        return summe;
+    }
+
+    /// <summary>Ob zwei Spiele eine gewünschte Auswärtskoppel über zwei Tage sind.</summary>
+    private bool AuswaertsUeberZweiTage(int t, int a, int b) => Gast[a] == t && Gast[b] == t && Tag[a] != Tag[b] && IstGekoppelt(t, a, b);
 
     /// <summary>
     /// Der Zuschlag zum Wechsel H/A einer Mannschaft (siehe <see cref="Zusatzverstoesse.Wechselzuschlag"/>): dieselbe Folge wie

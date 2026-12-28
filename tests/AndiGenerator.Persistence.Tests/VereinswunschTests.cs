@@ -127,7 +127,7 @@ public sealed class VereinswunschTests
         // Je Paarung 988 und je fehlender Mannschaft 1.235, dazu die übrigen Verstöße.
         (int punkte, int zuschlag) = Meinlwertung.Strafpunkte(b);
         double uebrige = (anzahl[(int)Kostenkriterium.GleicheHeimtermine] * 34783) + (anzahl[(int)Kostenkriterium.Spielverteilung] * 124)
-            + (((anzahl[(int)Kostenkriterium.UngleichHeimAuswaerts] * 280) + (anzahl[(int)Kostenkriterium.Pflichtspieltage] * 563)) * 123.5);
+            + (anzahl[(int)Kostenkriterium.UngleichHeimAuswaerts] * 34568) + (anzahl[(int)Kostenkriterium.Pflichtspieltage] * 69566);
         Assert.Equal((2 * 988) + (4 * 1235) + (anzahl[(int)Kostenkriterium.WechselFenster] * 494) + uebrige, punkte - zuschlag, 1.0);
         Assert.Equal(2, Gerechtigkeit.Zuschlag([0, 8], wieMeinl: true));
         Assert.Equal((83, 89), (Meinlwertung.TageHinRueck(90), Meinlwertung.TageHinRueck(96)));
@@ -177,6 +177,53 @@ public sealed class VereinswunschTests
         (long Suche, int Meinl) weit = Wert(15);
         Assert.True(eng.Suche > weit.Suche);
         Assert.Equal((eng.Meinl - weit.Meinl) / 123.5, eng.Suche - weit.Suche, 3.0);
+    }
+
+    /// <summary>
+    /// Die Punkte je nach Verband und Klasse (28.12.2026), abgelesen an der Verstoßliste und an 30 Plänen: 398 Punkte je Wechsel in der 4.
+    /// Kreisklasse mit DTTB, 494 mit BaTTV; in der Verbandsoberliga 33.120 je Auswärtskoppel.
+    /// </summary>
+    [Fact]
+    public void Der_Massstab_haengt_an_Verband_und_Koppelterminen()
+    {
+        Meinlmassstab ohne = Meinlmassstab.Dttb(mitKoppeln: false);
+        Assert.Equal((100, 199, 793, 991), (ohne.Punkte(1), ohne.Punkte(2), ohne.Punkte(8), ohne.Punkte(10)));
+        Meinlmassstab mit = Meinlmassstab.Dttb(mitKoppeln: true);
+        Assert.Equal((67, 133, 530, 663, 3312), (mit.Punkte(1), mit.Punkte(2), mit.Punkte(8), mit.Punkte(10), mit.Punkte(50)));
+        Assert.Equal((124, 247, 988, 1235, 3704), (Meinlmassstab.Standard.Punkte(1), Meinlmassstab.Standard.Punkte(2), Meinlmassstab.Standard.Punkte(8), Meinlmassstab.Standard.Punkte(10), Meinlmassstab.Standard.Punkte(30)));
+
+        Assert.Equal((141, 282, 1127, 1409), (Meinlmassstab.Ttvwh(false).Punkte(1), Meinlmassstab.Ttvwh(false).Punkte(2), Meinlmassstab.Ttvwh(false).Punkte(8), Meinlmassstab.Ttvwh(false).Punkte(10)));
+
+        Assert.Equal((124, 1235, 2470, 382, 3817), (Meinlmassstab.Bttv(false).Punkte(1), Meinlmassstab.Bttv(false).Punkte(10), Meinlmassstab.Bttv(false).Punkte(20), Meinlmassstab.Bttv(true).Punkte(5), Meinlmassstab.Bttv(true).Punkte(50)));
+
+        Staffel staffel = Laden();
+        Staffel einfach = staffel with { Mannschaften = [.. staffel.Mannschaften.Select(m => m with { Nachbarmannschaften = [] })] };
+        Assert.Equal(ohne, Verbandsprofil.Massstab(Verband.Finden("dttb"), einfach));
+        Assert.Equal(Meinlmassstab.Standard, Verbandsprofil.Massstab(Verband.Finden("battv"), einfach));
+        Assert.EndsWith(";M:14", Verbandsprofil.EinteilungWieMeinl(Verband.Finden("dttb"))!.Text(), StringComparison.Ordinal);
+    }
+
+    /// <summary>Meinl zählt den Wechsel nur beim ersten Spiel eines Tages: Nach zwei Heimspielen an einem Tag ist das nächste eine lange Serie, davor nicht.</summary>
+    [Fact]
+    public void Lange_Serien_zaehlen_im_DTTB_wie_bei_Meinl()
+    {
+        static Spiel Am(int tag, int stunde, string gast) => new(new DateTime(2025, 11, tag, stunde, 0, 0, DateTimeKind.Unspecified), "Dheim", gast, string.Empty);
+        string text = Verbandsprofil.EinteilungWieMeinl(Verband.Finden("dttb"))!.Text();
+        (int Wechsel, int Serie, int Enge) Zaehlen(params Spiel[] plan)
+        {
+            Zusatzverstoesse z = Referenzbewertung.Bewerten(Laden() with { Kriterienstufen = text, BestehenderSpielplan = plan }, Berechnungsoptionen.Standard with { Mindestabstand = 5 }).Zusatz!;
+            return (z.WechselFenster!.Sum(), z.WechselSerie!.Sum(), z.DichteTage!.Sum());
+        }
+
+        Assert.Equal((1, 0, 0), Zaehlen(Am(1, 18, "Bdorf"), Am(8, 14, "Astadt"), Am(8, 18, "Bdorf II")));
+        Assert.Equal((1, 1, 0), Zaehlen(Am(1, 14, "Bdorf"), Am(1, 18, "Astadt"), Am(8, 18, "Bdorf II")));
+
+        // Am Tag darauf: zwei Paare von Spielen mit je vier fehlenden Tagen.
+        Assert.Equal(8, Zaehlen(Am(8, 14, "Bdorf"), Am(8, 18, "Astadt"), Am(9, 18, "Bdorf II")).Enge);
+
+        // Auswärts am Samstag und am Sonntag ohne Koppelwunsch, bei der Gastmannschaft dazu vier Tage.
+        Spiel zweites = Am(9, 18, "Astadt") with { Heim = "Bdorf" };
+        Assert.Equal(4 + Meinlwertung.AuswaertsAmWochenende, Zaehlen(Am(8, 18, "Astadt"), zweites).Enge);
     }
 
     /// <summary>Die Untergrenze der Ausweichtermine: Paarungen ohne gemeinsamen Haupttermin und die zweiten Spiele wegen „im Wechsel mit“.</summary>

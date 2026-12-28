@@ -311,7 +311,7 @@ public sealed class OptionenAnsichtViewModel : Document
             Mindestabstand = o.Mindestabstand;
             WochenendeDazwischen = o.WochenendeDazwischen;
             MindestpauseHeimAuswaerts = o.MindestpauseHeimAuswaerts;
-            ParalleleBeachten = o.Fuer(MannschaftsKostenart.ParalleleSpiele) != Gewichtung.NichtBeruecksichtigen;
+            ParalleleBeachten = hauptfenster.ParalleleBeachten;
             OnPropertyChanged(nameof(ParalleleWaehlbar));
             SpielfreiAmPflichtspieltag = o.SpielfreiAmPflichtspieltag;
             RundenplanungIndex = (int)o.Rundenplanung;

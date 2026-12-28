@@ -1878,8 +1878,18 @@ public sealed partial class Ligaschranke
                     int z = modell.Spalte(0);
                     var zeile = new List<(int Spalte, double Faktor)> { (z, 1), (q[d1], -1), (q[d2], -1) };
                     zeile.AddRange(tage.Skip(a + 1).Take(b - a - 1).Select(g => (q[g.Key], 1.0)));
-                    zeile.AddRange(paare.Where(p => p.Tag1 == d1 && p.Tag2 == d2).Select(p => (p.Spalte, 1.0)));
+                    zeile.AddRange(paare.Where(p => (!engeNachTagen || !heimPaare.Contains(p.Spalte)) && p.Tag1 == d1 && p.Tag2 == d2).Select(p => (p.Spalte, 1.0)));
                     modell.Zeile(zeile, -1, double.PositiveInfinity);
+                    if (engeNachTagen && d1 % 7 == 0 && d2 == d1 + 1)
+                    {
+                        // Auswärts am Samstag und am Sonntag ohne Koppelwunsch (KernPlan.EngePaare).
+                        int x = modell.Spalte(0);
+                        int aus1 = Tagesart(tage[a].Where(i => d.SpielGast[termine[i].Spiel] == t));
+                        int aus2 = Tagesart(tage[b].Where(i => d.SpielGast[termine[i].Spiel] == t));
+                        modell.Zeile([(x, 1.0), (aus1, -1.0), (aus2, -1.0), .. paare.Where(p => p.Tag1 == d1 && p.Tag2 == d2 && !heimPaare.Contains(p.Spalte)).Select(p => (p.Spalte, 1.0))], -1, double.PositiveInfinity);
+                        ziel.Add((x, Meinlwertung.AuswaertsAmWochenende));
+                    }
+
                     ziel.Add((z, engeNachTagen ? Meinlwertung.DichterAbstand(d2 - d1, d.Mindestabstand, d.WochenendeDazwischen) : 1));
                 }
             }
@@ -2034,7 +2044,7 @@ public sealed partial class Ligaschranke
     /// </summary>
     private (List<(int Spalte, double Faktor)> Fenster, List<(int Spalte, double Faktor)> Serie) StrengerWechsel()
     {
-        if (straff)
+        if (straff || d.Meinl == Meinlwerte.Mindestabstand)
         {
             return StrafferWechsel();
         }
@@ -2119,10 +2129,12 @@ public sealed partial class Ligaschranke
     /// (23.12.2026): Mit der gezählten Folge und ihren großen Faktoren blieb CP-SAT in der Kreisliga B bei 45 stehen, so findet er 22 in
     /// Sekunden. Je Spieltag der Mannschaft: L „letztes Spiel heim“ und W1, W2 „letztes Spiel war mindestens die erste bzw. zweite
     /// Wiederholung derselben Art“. Ab der dritten Wiederholung zählt jede weitere 3 (sonst 4, 5 …); so lange Folgen kommen in guten
-    /// Plänen nicht vor.
+    /// Plänen nicht vor. In der Wertung des Meinl-Generators kostet jede Wiederholung nach zwei Spielen derselben Art eine Serie, auch wenn
+    /// beide am selben Tag waren (<c>KernPlan.WechselWieMeinl</c>).
     /// </summary>
     private (List<(int Spalte, double Faktor)> Fenster, List<(int Spalte, double Faktor)> Serie) StrafferWechsel()
     {
+        bool wieMeinl = d.Meinl == Meinlwerte.Mindestabstand;
         var ziel = new List<(int Spalte, double Faktor)>();
         var serie = new List<(int Spalte, double Faktor)>();
         for (int t = 0; t < d.N; t++)
@@ -2144,6 +2156,7 @@ public sealed partial class Ligaschranke
                 {
                     // Vor dem ersten Spiel gibt es keine Wiederholung; die Art davor darf der Löser frei wählen.
                     vorL = l;
+                    vorW1 = einzeln || !wieMeinl ? -1 : ZweiAmTag(modell.Spalte(0), t, tag);
                     continue;
                 }
 
@@ -2151,7 +2164,7 @@ public sealed partial class Ligaschranke
                 modell.Zeile([(l, 1.0), (vorL, -1.0), (h, -1.0)], double.NegativeInfinity, 0);
 
                 // Wiederholung: dieselbe Art wie das letzte Spiel, außer bei einem gekoppelten Paar, das heute endet.
-                List<(int Spalte, double Faktor)> gekoppelt = [.. paare.Where(p => p.Tag2 == tag.Key && p.Tag1 < p.Tag2).Select(p => (p.Spalte, 1.0))];
+                List<(int Spalte, double Faktor)> gekoppelt = [.. paare.Where(p => (!wieMeinl || !heimPaare.Contains(p.Spalte)) && p.Tag2 == tag.Key && p.Tag1 < p.Tag2).Select(p => (p.Spalte, 1.0))];
                 int w = modell.Spalte(0);
                 modell.Zeile([(w, 1.0), (h, -1.0), (vorL, -1.0), .. gekoppelt], -1, double.PositiveInfinity);
                 modell.Zeile([(w, 1.0), (a, -1.0), (vorL, 1.0), .. gekoppelt], 0, double.PositiveInfinity);
@@ -2159,6 +2172,14 @@ public sealed partial class Ligaschranke
 
                 // Die zweite und jede weitere Wiederholung in Folge zählen je 1 mehr.
                 int zweite = Zusammen(w, vorW1);
+                if (wieMeinl)
+                {
+                    vorW1 = Merken(w, vorW1, h, a, gekoppelt);
+                    _ = einzeln ? vorW1 : ZweiAmTag(vorW1, t, tag);
+                    vorL = l;
+                    continue;
+                }
+
                 _ = Zusammen(w, vorW2);
                 vorW1 = Merken(w, vorW1, h, a, gekoppelt);
                 vorW2 = zweite < 0 ? -1 : Merken(zweite, vorW2, h, a, gekoppelt);
@@ -2167,6 +2188,17 @@ public sealed partial class Ligaschranke
         }
 
         return (ziel, serie);
+
+        // Setzt den Merker, wenn an dem Tag zwei Spiele derselben Art sind.
+        int ZweiAmTag(int merker, int t, IGrouping<int, int> tag)
+        {
+            foreach (int[] spiele in new[] { d.SpielHeim, d.SpielGast })
+            {
+                modell.Zeile([(merker, 1.0), .. tag.Where(i => spiele[termine[i].Spiel] == t).Select(i => (termine[i].Spalte, -1.0))], -1, double.PositiveInfinity);
+            }
+
+            return merker;
+        }
 
         // Kostet als Serie 1, wenn beide 1 sind.
         int Zusammen(int eine, int andere)

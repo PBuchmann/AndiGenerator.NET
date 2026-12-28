@@ -42,14 +42,14 @@ public sealed partial class HauptfensterViewModel
 
     /// <summary>
     /// Holt die Einteilung, mit der sich die Strafpunkte des Meinl-Generators nachrechnen lassen, oder <c>null</c>: nur für Verbände mit
-    /// bekannten Preisen und Klassen ohne Koppeltermine (dafür ist die Wertung nicht geprüft).
+    /// bekannten Preisen; in Klassen mit Koppelterminen nur in BTTV, DTTB und TTVWH (BaTTV und HTTV werten Koppeln nicht).
     /// </summary>
     internal Stufeneinteilung? ZumVergleichMitMeinl
     {
         get
         {
             if (sitzung is not Plansitzung s
-                || s.Staffel.Mannschaften.Any(m => m.Auswaertskoppeln.Count > 0 || m.Heimspieltermine.Any(h => h.Koppelung != Terminkoppelung.Keine)))
+                || (AktiverVerband.Kennung is not ("bttv" or "dttb" or "ttvwh") && Verbandsprofil.HatKoppeln(s.Staffel)))
             {
                 return null;
             }
@@ -58,8 +58,14 @@ public sealed partial class HauptfensterViewModel
         }
     }
 
+    /// <summary>Holt den Maßstab der Punkte des Meinl-Generators für die geöffnete Staffel.</summary>
+    internal Meinlmassstab Meinlmassstab => sitzung is Plansitzung s ? Verbandsprofil.Massstab(AktiverVerband, s.Staffel) : Meinlmassstab.Standard;
+
     /// <summary>Holt einen Wert, der angibt, ob sich wählen lässt, dass parallele Spiele zählen (nicht bei „zusammen/im Wechsel mit“: Dort sind sie gewünscht).</summary>
     internal bool ParalleleWaehlbar => sitzung is Plansitzung s && !NachVereinswuenschen(s.Staffel);
+
+    /// <summary>Holt einen Wert, der angibt, ob „Guter Plan“ gilt: die Wahl des Staffelleiters, sonst der Standard des Verbands.</summary>
+    internal bool ParalleleBeachten => sitzung is Plansitzung s && !NachVereinswuenschen(s.Staffel) && Verbandsprofil.GuterPlan(AktiverVerband, s.Optionen.ParalleleBeachten);
 
     /// <summary>Holt den Verband, nach dem die geöffnete Staffel geplant wird: der in der Einrichtung gewählte, sonst der gespeicherte.</summary>
     private Verband AktiverVerband => sitzungsverband ?? GewaehlterVerband;
@@ -99,7 +105,7 @@ public sealed partial class HauptfensterViewModel
                 s.OptionenSpeichern(new KostenartGewichtungsziel(MannschaftsKostenart.ParalleleSpiele).Setzen(s.Optionen, Gewichtung.Normal));
             }
 
-            s.ParalleleSpeichern(beachten == Verbandsprofil.ParalleleZaehlen(AktiverVerband) ? null : beachten);
+            s.ParalleleSpeichern(beachten == Verbandsprofil.GuterPlan(AktiverVerband, null) ? null : beachten);
         }
         catch (Exception fehler) when (fehler is IOException or UnauthorizedAccessException)
         {
@@ -187,9 +193,9 @@ public sealed partial class HauptfensterViewModel
             {
                 ProfilwahlZeigen(neu, schritt);
             }
-            else if (e.PropertyName == nameof(Einrichtungsschritt.ParalleleBeachten) && schritt.ParalleleBeachten != ParalleleZaehlen(neu))
+            else if (e.PropertyName == nameof(Einrichtungsschritt.ParalleleBeachten) && schritt.ParalleleBeachten != ParalleleBeachten)
             {
-                neu.ParalleleFuerDieseSitzung(schritt.ParalleleBeachten == Verbandsprofil.ParalleleZaehlen(AktiverVerband) ? null : schritt.ParalleleBeachten);
+                neu.ParalleleFuerDieseSitzung(schritt.ParalleleBeachten == Verbandsprofil.GuterPlan(AktiverVerband, null) ? null : schritt.ParalleleBeachten);
                 ProfilwahlZeigen(neu, schritt);
             }
         };
@@ -219,11 +225,8 @@ public sealed partial class HauptfensterViewModel
     private void ParalleleZeigen(Plansitzung s, Einrichtungsschritt schritt)
     {
         schritt.ParalleleWaehlbar = !NachVereinswuenschen(s.Staffel);
-        schritt.ParalleleBeachten = ParalleleZaehlen(s);
+        schritt.ParalleleBeachten = ParalleleBeachten;
     }
-
-    /// <summary>Ob parallele Spiele nach der Wahl des Staffelleiters und dem Profil zählen.</summary>
-    private bool ParalleleZaehlen(Plansitzung s) => !OhneKostenarten(s).Contains(MannschaftsKostenart.ParalleleSpiele);
 
     /// <summary>Einrichtung: das gewählte Verbandsprofil übernehmen.</summary>
     private async Task<bool> ProfilschrittUebernehmenAsync(Plansitzung s, Einrichtungsschritt schritt)

@@ -11,12 +11,19 @@ namespace AndiGenerator.Engine.Inseln;
 /// Die Wertung des Meinl-Generators im HTTV (Peter, 25.12.2026: „die selbe Bewertung wie Meinl“) für das Verfahren „zusammen/im Wechsel
 /// mit“, ermittelt aus zwölf bewerteten Plänen. Gesucht wird mit ganzen Zahlen, gemessen an einem Tag zu langer Pause (124 Punkte).
 /// Im BaTTV gelten dieselben Preise (elf Pläne der 4. Kreisklasse vom 27.12.2026, auf höchstens 30 Punkte genau), nur mit 21 statt 14 Tagen
-/// Höchstpause und 5 Tagen Mindestabstand statt eines Wochenendes dazwischen.
+/// Höchstpause und 5 Tagen Mindestabstand statt eines Wochenendes dazwischen. Der DTTB (19 Pläne aus vier Klassen, 28.12.2026) hat 14 Tage
+/// Höchstpause und wertet auch Koppeln; wie viele Punkte ein Tag kostet, sagt der <see cref="Meinlmassstab"/>.
 /// </summary>
 public static class Meinlwertung
 {
     /// <summary>So viele Tage darf eine Pause bei den meisten Verbänden dauern.</summary>
     public const int StandardHoechstpause = 14;
+
+    /// <summary>
+    /// Was Auswärtsspiele am Samstag und am Sonntag kosten, wenn diese Koppel nicht gewünscht ist, in letzten Spieltagen: Meinl zählt sie
+    /// zusätzlich als „zu viele Spiele an einem Tag“ (80.000 Punkte im DTTB; belegt an acht Plänen der Verbandsoberliga).
+    /// </summary>
+    public const int AuswaertsAmWochenende = 120;
 
     /// <summary>
     /// So viele Tage liegen Hin- und Rückspiel mindestens auseinander: eine Woche weniger als vom ersten Heimtermin bis zum Beginn der
@@ -40,7 +47,7 @@ public static class Meinlwertung
     /// <summary>Der Preis eines Verstoßes, gemessen an einem Tag zu langer Pause.</summary>
     /// <param name="k">Das Kriterium.</param>
     /// <param name="meinl">Welche Regel für enge Spiele gilt; ohne Angabe die des HTTV.</param>
-    /// <returns>Der Preis; 0, wenn Meinl es im HTTV nicht zählt.</returns>
+    /// <returns>Der Preis; 0, wenn Meinl es nicht zählt.</returns>
     public static int Preis(Kostenkriterium k, Meinlwerte meinl = Meinlwerte.JeWoche) => k switch
     {
         Kostenkriterium.Spielverteilung => 1,
@@ -56,13 +63,18 @@ public static class Meinlwertung
         Kostenkriterium.UngleichHeimAuswaerts or Kostenkriterium.GleicheHeimtermine or Kostenkriterium.Hallenbelegung
             or Kostenkriterium.Sperrtermine or Kostenkriterium.SperrtermineViele => 280,
 
-        // Meinl zeigt sie nur an; hier zählen sie, wenn der Staffelleiter sie beachten will (Peter, 27.12.2026): so viel wie eine Paarung
-        // mit zu nahem Hin- und Rückspiel.
-        Kostenkriterium.ParalleleSpiele => 8,
+        // Nur im BTTV (2.470 Punkte, Verstoßliste vom 28.12.2026); bei BaTTV und HTTV zeigt Meinl sie nur an, dort sind sie abgewählt.
+        Kostenkriterium.ParalleleSpiele => 20,
 
         // 69.566 Punkte je fehlendem Pflichtspiel (BaTTV, elf Pläne).
         Kostenkriterium.Pflichtspieltage => 563,
         Kostenkriterium.WechselSerie => 996,
+
+        // Koppeln in BTTV, DTTB und TTVWH; im BaTTV sind sie abgewählt. Die unbedingte Heimkoppel ist Pflicht, ihr
+        // Preis zählt nur für die Last der Mannschaft.
+        Kostenkriterium.Auswaertskoppel when meinl == Meinlwerte.Mindestabstand => 500,
+        Kostenkriterium.Heimkoppel when meinl == Meinlwerte.Mindestabstand => 900,
+        Kostenkriterium.HeimkoppelWennMoeglich when meinl == Meinlwerte.Mindestabstand => 10,
         _ => 0,
     };
 
@@ -71,16 +83,20 @@ public static class Meinlwertung
     /// vorhandenen Plans nicht zählt).
     /// </summary>
     /// <param name="bewertung">Die Bewertung des Plans.</param>
-    /// <returns>Die Punkte ohne und mit dem Zuschlag für Gerechtigkeit und dieser Zuschlag.</returns>
-    public static (int Punkte, int Gerechtigkeit) Strafpunkte(Planbewertung bewertung)
+    /// <param name="massstab">Der Maßstab des Verbands; ohne Angabe der von BaTTV und HTTV.</param>
+    /// <returns>Die Punkte mit dem Zuschlag für Gerechtigkeit und dieser Zuschlag.</returns>
+    public static (int Punkte, int Gerechtigkeit) Strafpunkte(Planbewertung bewertung, Meinlmassstab? massstab = null)
     {
         ArgumentNullException.ThrowIfNull(bewertung);
+        Meinlmassstab m = massstab ?? Meinlmassstab.Standard;
+        Meinlwerte meinl = bewertung.Zusatz?.Meinl ?? Meinlwerte.Nein;
+        double Punkte(Kostenkriterium k) => Meinlwertung.Punkte(k, meinl, m);
         double[] anzahl = Stufeneinteilung.Anzahlen(bewertung).Anzahl;
-        double[] dicht = [.. Enumerable.Range(0, bewertung.Mannschaften.Count).Select(t => 1235.0 * (bewertung.Zusatz?.DichteTage?[t] ?? 0))];
+        double[] dicht = [.. Enumerable.Range(0, bewertung.Mannschaften.Count).Select(t => (double)m.Punkte(10) * (bewertung.Zusatz?.DichteTage?[t] ?? 0))];
         double summe = Enum.GetValues<Kostenkriterium>().Sum(k => anzahl[(int)k] * Punkte(k)) + dicht.Sum();
         double[] lasten = [.. Enumerable.Range(0, bewertung.Mannschaften.Count).Select(t => Gerechtigkeit.Verstoesse(bewertung, t).Sum(v => v.Value * Punkte(v.Key)) + dicht[t])];
         double mittel = lasten.Length == 0 ? 0 : lasten.Average();
-        int zuschlag = lasten.Length == 0 ? 0 : (int)Math.Round(Math.Sqrt(lasten.Average(l => (l - mittel) * (l - mittel))) / 2);
+        int zuschlag = lasten.Length == 0 ? 0 : (int)(Math.Sqrt(lasten.Average(l => (l - mittel) * (l - mittel))) / 2);
         return ((int)Math.Round(summe) + zuschlag, zuschlag);
     }
 
@@ -98,17 +114,27 @@ public static class Meinlwertung
         k == Kostenkriterium.DreiTageAbstand && meinl == Meinlwerte.Mindestabstand && stufe == Stufe.C ? fehlendeTage ?? anzahl : anzahl;
 
     /// <summary>Der Preis eines Verstoßes in Meinls Punkten.</summary>
-    private static double Punkte(Kostenkriterium k) => k switch
+    private static double Punkte(Kostenkriterium k, Meinlwerte meinl, Meinlmassstab m) => k switch
     {
-        Kostenkriterium.Spielverteilung => 124,
-        Kostenkriterium.AbstandHeimAuswaerts or Kostenkriterium.WechselFenster => 494,
-        Kostenkriterium.LetzterSpieltagLaenge => 1235,
-        Kostenkriterium.Ausweichtermine => 3704,
-        Kostenkriterium.GleicheHeimtermine => 34783,
+        // Die Hallenbelegung kennt Meinl mit Mindestabstand (BaTTV, DTTB) nicht.
+        Kostenkriterium.Hallenbelegung when meinl == Meinlwerte.Mindestabstand => 0,
+        Kostenkriterium.GleicheHeimtermine or Kostenkriterium.Hallenbelegung => m.ZuVieleSpiele,
+        Kostenkriterium.Pflichtspieltage => m.Pflichtspiel,
+        Kostenkriterium.Heimkoppel => m.Heimkoppel,
 
         // Je enger, desto teurer (Zusatzverstoesse.DichteTage).
         Kostenkriterium.DreiTageAbstand => 0,
-        Kostenkriterium.ParalleleSpiele => 0,
-        _ => Preis(k) * 123.5,
+        Kostenkriterium.ParalleleSpiele => m.MitParallelen ? m.Punkte(20) : 0,
+
+        // In seiner Liste zählt eine lange Serie so viel wie 500 halbe Wechsel, statt des einen, der sie sonst wäre.
+        Kostenkriterium.WechselSerie => 498 * m.Punkte(2),
+
+        // Der Wechsel zählt dort doppelt zum halben Preis.
+        Kostenkriterium.WechselFenster => 2 * m.Punkte(2),
+
+        // Eine Paarung hat ein Gewicht von 8 Zehnteln; gezählt wird sie bei beiden Mannschaften.
+        Kostenkriterium.AbstandHeimAuswaerts => m.Punkte(8) / 2.0,
+        Kostenkriterium.Auswaertskoppel when Preis(k, meinl) > 0 => 10 * m.Punkte(50),
+        _ => Preis(k, meinl) == 0 ? 0 : m.Punkte(Preis(k, meinl)),
     };
 }

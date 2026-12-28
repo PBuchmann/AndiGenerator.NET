@@ -219,16 +219,43 @@ Peter, 19.12.2026: Wir brauchen keine weiteren Kriterien. Zu lange Spielpausen d
 
 ## ToDo
 
-- Verstoßlisten der Verbände BTTV, BaTTV und TTVWH (Punkte je Verstoß); ein Plan mit „zusammen/im Wechsel mit“ aus dem BaTTV.
+- Ein Plan mit „zusammen/im Wechsel mit“ aus dem BaTTV.
 
 ## Preise des Meinl-Generators im BaTTV (27.12.2026)
 
 Ermittelt aus elf bewerteten Plänen einer 4. Kreisklasse, auf rund 80 Punkte genau: dieselben Preise wie im HTTV (`Meinlwertung`), aber eine Pause zählt erst ab 21 statt 14 Tagen, und enge Spiele kosten 1.235 × (5 − Tage) statt 1.235 × (12 − Tage). Ein fehlendes Pflichtspiel kostet 69.566 Punkte. Parallele Spiele der Nachbarmannschaft zählt Meinl im BaTTV, sie kosten aber keine Punkte. Deshalb sind sie bei BaTTV und HTTV seit dem 27.12.2026 aus, wenn man „Parallele Spiele beachten“ nicht wählt.
 
-`andigen taeler --verband battv --wertung meinl` sucht nach der Pflicht nur mit diesen Preisen (Einteilung mit `M:21`). Ziel (Peter, 27.12.2026): alle Verbände außer RTTVR so bewerten. Für BTTV, DTTB und TTVWH fehlen dafür noch bewertete Pläne.
+`andigen taeler --verband battv --wertung meinl` sucht nach der Pflicht nur mit diesen Preisen (Einteilung mit `M:21`). Ziel (Peter, 27.12.2026): alle Verbände außer RTTVR so bewerten. Der DTTB kam am 28.12.2026 dazu, BTTV und TTVWH ebenfalls.
 
 Ergebnis (8 Minuten je Lauf, 27.12.2026, von Meinl bewertet): 168.900, 170.954 und 174.871 Punkte; Meinls eigener Plan hat 174.119. Danach geändert: Zu enge Spiele kosten in der Suche beim Mindestabstand 15 statt 100 (gemessen an einem Tag Pause), näher an Meinls Preis; je drei Läufe zu 2,5 Minuten auf einem Kern ergaben 174.300 bis 176.700 statt 179.200 bis 185.600. Im HTTV (höchstens ein Spiel je Woche) bleibt es bei 100.
 
 Drei weitere Läufe mit dem Preis 15 (8 Minuten, von uns gerechnet): 170.693, 170.443 und 170.772; Meinl kam bei längerem Rechnen auf etwas über 171.000 (Peter, 27.12.2026). Weil 15 je Spiel nur ungefähr stimmt, wurden Meinls Punkte im Lauf manchmal wieder schlechter. Seitdem rechnen Abkühlsuche und CP-SAT im Testprogramm mit 10 × (5 − Tage), genau wie Meinl.
 
 Umgesetzt am 28.12.2026: Bei BaTTV und HTTV gilt diese Wertung im Programm, wenn der Schalter „Guter Plan“ aus ist (`Verbandsprofil.Gewaehlt`). Gemessen in der 4. Kreisklasse mit dem genauen Preis, 8 Minuten auf 12 Kernen: 170.320, 169.733 und 168.647 Punkte (`andigen taeler`, von uns gerechnet). Auf zwei Kernen, je 4 Minuten, war die Suche des Programms mit nur einem Plan etwa so gut (172.081, 175.796) wie die Suche mit vielen Tälern (174.664, 170.933).
+
+## Meinls Preise: ein Maßstab je Verband und Klasse (28.12.2026)
+
+Aus einer Verstoßliste (4. Kreisklasse, Konfiguration DTTB), 19 Zeilen mit Strafpunkten aus vier Klassen (DTTB), elf Plänen des BaTTV, fünf Zeilen des TTVWH und vier des BTTV (dazu Verstoßlisten beider Verbände). Leichte Verstöße haben überall dasselbe Verhältnis; die Einheit ist 100.000 / (1 + S). Jeder Preis wird aufgerundet. Damit gehen alle 39 Pläne auf den Punkt genau auf (`Meinlmassstab`).
+
+| | S | Einheit | Pause je Tag | Wechsel | Hin/Rück | Enge Spiele je Tag, letzte Woche | Ausweichtermin | Auswärtskoppel | Lange Serie |
+|---|---|---|---|---|---|---|---|---|---|
+| Gewicht | | 1 | 0,1 | 2 × 0,2 | 0,8 | 1 | 3 | 50 | 500 × 0,2 |
+| BTTV ohne Koppeltermine, BaTTV, HTTV | 80 | 1.234,6 | 124 | 494 | 988 | 1.235 | 3.704 (BTTV 0) | – | 123.500 |
+| BTTV mit Koppelterminen | 130 | 763,4 | 77 | 306 | 611 | 764 | 0 | 38.170 | 76.500 |
+| TTVWH ohne Koppeltermine | 70 | 1.408,5 | 141 | 564 | 1.127 | 1.409 | 0 | – | 141.000 |
+| TTVWH mit Koppelterminen | 120 | 826,4 | 83 | 332 | 662 | 827 | 0 | 41.330 | 83.000 |
+| DTTB ohne Koppeltermine | 100 | 990,1 | 100 | 398 | 793 | 991 | 2.971 | – | 99.500 |
+| DTTB mit Koppelterminen | 150 | 662,3 | 67 | 266 | 530 | 663 | 1.987 | 33.120 | 66.500 |
+
+- **Feste Preise in DTTB und TTVWH:** zu viele Spiele an einem Tag 80.000, fehlendes Pflichtspiel 80.000, unbedingte Heimkoppel 60.000 je fehlendem Heimspiel. **Im BTTV:** 66.667, 66.667 und 50.000.
+- **Schwestermannschaft** am selben Tag: nur im BTTV, zwei Einheiten (2.470). Unerwünschter Doppelspieltag eine Einheit, im BTTV keine (bei uns nicht gezählt), optionale Heimkoppel eine Einheit.
+- **Auswärtskoppeln** zählt Meinl auch halb (DTTB 16.560, BTTV 19.085); seine Anzeige rundet das weg.
+- **Lange Serie:** Es zählt nur das erste Spiel eines Tages. Ist es von derselben Art wie die beiden Spiele davor, kostet es eine Serie. Nach zwei Heimspielen an einem Tag also schon das nächste Heimspiel, ein Heimspiel vor einem solchen Tag nicht. Geprüft an fünf Plänen der Verbandsoberliga (0, 1, 21, 24 und 24 Serien).
+- **Enge Spiele** zählen je Paar von Spielen an zwei aufeinander folgenden Spieltagen, bei einem Doppel also zweimal.
+- **Auswärts am Samstag und am Sonntag** ohne Koppelwunsch: zusätzlich einmal „zu viele Spiele an einem Tag“ (in der Suche 120 Einheiten).
+
+Eine gewünschte Auswärtskoppel über zwei Tage zählt weder als enges Spiel noch als Wechsel.
+
+Unsere vier von Meinl bewerteten Pläne der Verbandsoberliga: 1.650.564, 1.915.403, 1.776.331 und 527.493 Punkte, von uns gerechnet 1.646.161, 1.913.871, 1.774.028 und 529.605. Der Plan der 4. Kreisklasse mit dem BTTV genau: 165.520.
+
+Bekannte Abweichungen: Die Zahl der offenen Auswärtskoppeln kann bei Plänen mit vielen offenen höher sein als bei Meinl (sein eigener Plan 11 statt 7, deshalb 738.914 statt 671.452 Punkte). Spielt nur ein Paar in der letzten Woche, zählt Meinl die beiden statt aller übrigen Mannschaften (Preis je zwei Einheiten).

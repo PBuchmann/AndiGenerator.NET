@@ -89,7 +89,7 @@ public sealed class Talsuche : IDisposable
         this.optionen = optionen;
         this.auftrag = auftrag;
         gewichte = new Abkuehlgewichte(auftrag.Einteilung.Vervollstaendigt(), [.. auftrag.Vorgaben], optionen, auftrag.Zuerst);
-        feinschliff = auftrag.Einteilung.WieMeinl ? [.. Enum.GetValues<Kostenkriterium>().Where(k => Meinlwertung.Preis(k) > 0)] : Feinschliff;
+        feinschliff = auftrag.Einteilung.WieMeinl ? [.. Enum.GetValues<Kostenkriterium>().Where(k => Meinlwertung.Preis(k, auftrag.Einteilung.Meinl) > 0)] : Feinschliff;
         vorlage = RefPlan.Laden(this.staffel, optionen);
         definition = new KernDefinition(vorlage);
         leer = NeueKette().Bester.Kopie();

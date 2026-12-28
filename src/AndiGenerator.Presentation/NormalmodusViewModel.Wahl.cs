@@ -333,7 +333,7 @@ public sealed partial class NormalmodusViewModel
 
         if (meinlpunkte is not { } alt || !ReferenceEquals(alt.Plan, plan))
         {
-            alt = (plan, Meinlwertung.Strafpunkte(Referenzbewertung.Bewerten(s.Staffel with { BestehenderSpielplan = plan, Kriterienstufen = einteilung.Text() }, s.Optionen)).Punkte);
+            alt = (plan, Meinlwertung.Strafpunkte(Referenzbewertung.Bewerten(s.Staffel with { BestehenderSpielplan = plan, Kriterienstufen = einteilung.Text() }, s.Optionen), hauptfenster.Meinlmassstab).Punkte);
             meinlpunkte = alt;
         }
 

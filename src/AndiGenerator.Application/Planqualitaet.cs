@@ -94,7 +94,7 @@ public static class Planqualitaet
             }
 
             // Was der Meinl-Generator nicht wertet, zählt nach seiner Wertung nicht.
-            if (bewertung.Zusatz?.WieMeinl == true && Stufeneinteilung.HatAnzahl(k) && k != Kostenkriterium.VereinsinterneSpieleAmAnfang && Meinlwertung.Preis(k) == 0)
+            if (bewertung.Zusatz is { WieMeinl: true } w && Stufeneinteilung.HatAnzahl(k) && k != Kostenkriterium.VereinsinterneSpieleAmAnfang && Meinlwertung.Preis(k, w.Meinl) == 0)
             {
                 continue;
             }
