@@ -195,6 +195,7 @@ internal sealed class KernDefinition
         HatAuswaertsKoppeltermine = plan.HatAuswaertsKoppeltermine();
         Wechselregel = plan.Wechselregel;
         Meinl = plan.Meinl;
+        SerieWieMeinl = Meinl == Inseln.Meinlwerte.Mindestabstand || (!WieMeinl && plan.SerienVorParallelen && (HatKoppeltermine || HatAuswaertsKoppeltermine));
         VieleSperrtermine = [.. Enumerable.Range(0, N).Select(t => t < plan.VieleSperrtermine.Count && plan.VieleSperrtermine[t])];
         HatSechzigKilometer = plan.HatSechzigKilometerWerte();
         HatAusweichtermine = plan.HatAusweichtermine();
@@ -433,6 +434,13 @@ internal sealed class KernDefinition
 
     /// <summary>Holt, ob und mit welchen Preisen für enge Spiele nach dem Meinl-Generator gewertet wird.</summary>
     public Inseln.Meinlwerte Meinl { get; }
+
+    /// <summary>
+    /// Holt einen Wert, der angibt, ob lange Serien wie im Meinl-Generator zählen (<see cref="KernPlan.WechselSerie(int)"/>): mit seiner
+    /// Wertung und beim „Guten Plan“ seiner Verbände in Klassen mit Koppelspieltagen (Peter, 28.12.2026). Beim RTTVR ist ein Koppelspieltag
+    /// ein Termin: Zwei nacheinander sind erlaubt, wenn ein Verein sie so meldet, ab dem dritten zählt eine Serie.
+    /// </summary>
+    public bool SerieWieMeinl { get; }
 
     /// <summary>Gets die Tage, die Hin- und Rückspiel in der Wertung des Meinl-Generators mindestens auseinander liegen (<see cref="Inseln.Meinlwertung.TageHinRueck"/>), sonst 0.</summary>
     public int TageHinRueck { get; }

@@ -81,6 +81,9 @@ public sealed partial class Ligaschranke
     /// <summary>Die Ziele des Wechsels im Fenster und der langen Serien (einmal je Modell gebaut, sie teilen die Wochenspalten).</summary>
     private (List<(int Spalte, double Faktor)> Fenster, List<(int Spalte, double Faktor)> Serie)? strengeZiele;
 
+    /// <summary>Lange Serien nach der Zählung des Meinl-Generators beim „Guten Plan“ (<see cref="KernDefinition.SerieWieMeinl"/>).</summary>
+    private List<(int Spalte, double Faktor)>? serieWieMeinl;
+
     /// <summary>Bricht die Rechnung ab (auch mitten in einem Lauf von HiGHS), oder <c>null</c>.</summary>
     private Func<bool>? aufhoeren;
 
@@ -1643,6 +1646,7 @@ public sealed partial class Ligaschranke
         Kostenkriterium.UngleichHeimAuswaerts => UngleichHeimAuswaerts(),
         Kostenkriterium.WechselHeimAuswaerts => [],
         Kostenkriterium.WechselFenster => [.. d.Wechselregel == Wechselregel.Streng ? (strengeZiele ??= StrengerWechsel()).Fenster : WechselFenster()],
+        Kostenkriterium.WechselSerie when d.SerieWieMeinl && d.Meinl != Meinlwerte.Mindestabstand => [.. serieWieMeinl ??= StrafferWechsel(wieMeinl: true).Serie],
         Kostenkriterium.WechselSerie => [.. (strengeZiele ??= StrengerWechsel()).Serie],
         _ => null,
     };
@@ -2046,7 +2050,7 @@ public sealed partial class Ligaschranke
     {
         if (straff || d.Meinl == Meinlwerte.Mindestabstand)
         {
-            return StrafferWechsel();
+            return StrafferWechsel(wieMeinl: d.Meinl == Meinlwerte.Mindestabstand);
         }
 
         var ziel = new List<(int Spalte, double Faktor)>();
@@ -2132,9 +2136,8 @@ public sealed partial class Ligaschranke
     /// Plänen nicht vor. In der Wertung des Meinl-Generators kostet jede Wiederholung nach zwei Spielen derselben Art eine Serie, auch wenn
     /// beide am selben Tag waren (<c>KernPlan.WechselWieMeinl</c>).
     /// </summary>
-    private (List<(int Spalte, double Faktor)> Fenster, List<(int Spalte, double Faktor)> Serie) StrafferWechsel()
+    private (List<(int Spalte, double Faktor)> Fenster, List<(int Spalte, double Faktor)> Serie) StrafferWechsel(bool wieMeinl)
     {
-        bool wieMeinl = d.Meinl == Meinlwerte.Mindestabstand;
         var ziel = new List<(int Spalte, double Faktor)>();
         var serie = new List<(int Spalte, double Faktor)>();
         for (int t = 0; t < d.N; t++)

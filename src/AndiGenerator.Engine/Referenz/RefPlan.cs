@@ -33,6 +33,9 @@ internal sealed partial class RefPlan
     /// <summary>Gets ob und mit welchen Preisen für enge Spiele wie im Meinl-Generator gezählt wird (<see cref="Inseln.Meinlwertung"/>).</summary>
     public Inseln.Meinlwerte Meinl { get; private set; }
 
+    /// <summary>Gets a value indicating whether lange Serien vor parallelen Spielen stehen (<see cref="Inseln.Vorgabenvorrang.VorParallelen"/>).</summary>
+    public bool SerienVorParallelen { get; private set; }
+
     /// <summary>Holt die Tage, über denen eine Pause zählt.</summary>
     public int Hoechstpause { get; private set; } = Kern.KernDefinition.PauseAb;
 
@@ -240,6 +243,7 @@ internal sealed partial class RefPlan
         Wechselregel = Inseln.Wechselregeln.Wirksam(staffel);
         Inseln.Stufeneinteilung einteilung = Inseln.Stufeneinteilung.AusText(staffel.Kriterienstufen);
         Meinl = einteilung.Meinl;
+        SerienVorParallelen = einteilung.Vorrang == Inseln.Vorgabenvorrang.VorParallelen;
         Hoechstpause = einteilung.WieMeinl ? einteilung.MeinlHoechstpause : Kern.KernDefinition.PauseAb;
         VieleSperrtermine = Inseln.Sperrterminregel.Viele(staffel);
 

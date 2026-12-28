@@ -416,11 +416,11 @@ internal sealed partial class KernPlan
     /// <summary>
     /// Die langen Serien einer Mannschaft (<see cref="Inseln.Kostenkriterium.WechselSerie"/>): ab dem dritten Spiel derselben Art in
     /// Folge die Länge der Folge minus 2 (<see cref="StrengerWechsel"/>), bei beiden Wechselregeln gleich (Peter, 24.12.2026; im Fenster
-    /// zählte vorher erst die vierte Woche).
+    /// zählte vorher erst die vierte Woche); mit <see cref="KernDefinition.SerieWieMeinl"/> wie im Meinl-Generator.
     /// </summary>
     /// <param name="t">Die Mannschaft.</param>
     /// <returns>Der Zuschlag.</returns>
-    public int WechselSerie(int t) => StrengerWechsel(t).Serie;
+    public int WechselSerie(int t) => D.SerieWieMeinl ? WechselWieMeinl(t).Serie : StrengerWechsel(t).Serie;
 
     /// <summary>Summe von <see cref="WechselSerie(int)"/> über alle Mannschaften.</summary>
     /// <returns>Der Zuschlag.</returns>

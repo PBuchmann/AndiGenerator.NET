@@ -181,6 +181,41 @@ public sealed class HeimkoppelTests
         Assert.True(modell is null || modell[Kostenkriterium.HeimkoppelWennMoeglich] == verfehlt);
     }
 
+    /// <summary>
+    /// Koppelspieltage zu Hause nacheinander (Peter, 28.12.2026): Beim RTTVR sind zwei erlaubt, ab dem dritten zählt eine lange Serie. Beim
+    /// „Guten Plan“ der übrigen Verbände zählt wie bei Meinl jeder Spieltag, der auf zwei Heimspiele folgt.
+    /// </summary>
+    /// <param name="tage">So viele Koppelspieltage nacheinander.</param>
+    /// <param name="rttvr">Die langen Serien beim RTTVR.</param>
+    /// <param name="wieMeinl">Die langen Serien bei den übrigen Verbänden.</param>
+    [Theory]
+    [InlineData(1, 0, 0)]
+    [InlineData(2, 0, 1)]
+    [InlineData(3, 1, 2)]
+    public void Zwei_Koppelspieltage_nacheinander_sind_nur_beim_RTTVR_keine_Serie(int tage, int rttvr, int wieMeinl)
+    {
+        string[] tag = ["05.09.2026", "12.09.2026", "19.09.2026"];
+        string[] gegner = ["B", "C", "D", "E", "F", "G"];
+        string plan = string.Concat(gegner.Take(2 * tage).Select((g, i) => $"""<game day="{tag[i / 2]}" time="{(i % 2 == 0 ? "14:00" : "18:00")}" homeTeam="A" guestTeam="{g}"/>"""));
+        string teams = string.Concat(gegner.Select((g, i) => $"""<team clubId="{i + 2}" id="{i + 2}" number="1"><name>{g}</name><gameDays><homeGame day="{3 + i:00}.10.2026" time="18:00"/></gameDays></team>"""));
+        string heim = string.Concat(tag.Select(t => $"""<homeGame day="{t}" time="14:00" coupleGame="soft"/>"""));
+        string xml = $"""
+            <?xml version="1.0" encoding="utf-8"?>
+            <TT name="Test" id="1" gender="Erwachsene" from="17.08.2026" until="09.05.2027" mid="07.12.2026"><existingSchedule>{plan}</existingSchedule><teams>
+            <team clubId="1" id="1" number="1"><name>A</name><gameDays>{heim}</gameDays></team>{teams}</teams></TT>
+            """;
+        Staffel staffel = StaffelAbbildung.AusPlanDaten(ClickTtNachPlanDaten.Erzeugen(ClickTtLeser.Lesen(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(xml)))));
+        foreach ((string kennung, int erwartet) in new[] { ("rttvr", rttvr), ("dttb", wieMeinl) })
+        {
+            Staffel s = staffel with { Kriterienstufen = Verbandsprofil.Gewaehlt(Verband.Finden(kennung), null).Text() };
+            Assert.Equal(erwartet, Referenzbewertung.Bewerten(s, Berechnungsoptionen.Standard).Zusatz!.WechselSerie!.Sum());
+
+            // Der Löser zählt genauso.
+            Dictionary<Kostenkriterium, int>? modell = Ligaschranke.ImModellZaehlen(s, s.BestehenderSpielplan, Berechnungsoptionen.Standard, new Highsbruecke(), [Kostenkriterium.WechselSerie]);
+            Assert.True(modell is null || modell[Kostenkriterium.WechselSerie] == erwartet);
+        }
+    }
+
     private static Staffel Laden(string datei)
     {
         string pfad = Path.Combine(Testdaten.Referenz, "eingabe", datei);
