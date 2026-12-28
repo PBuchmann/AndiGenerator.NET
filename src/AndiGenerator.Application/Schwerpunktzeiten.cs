@@ -34,12 +34,14 @@ public sealed record Schwerpunktzeiten(TimeSpan Rueckfrage, TimeSpan Mindestens,
 
     /// <summary>
     /// Holt die Zeiten des normalen Modus. Beurteilt wird frühestens vier Minuten nach dem Grundplan (Peter, 17.12.2026: in der
-    /// Verbandsoberliga fiel „Heim und Auswärts im Wechsel“ nach zwei Minuten mit kaum verändertem Plan weg).
+    /// Verbandsoberliga fiel „Heim und Auswärts im Wechsel“ nach zwei Minuten mit kaum verändertem Plan weg). Ausgereizt ist ein Plan
+    /// nach drei Minuten ohne Verbesserung, sechs, solange der Löser rechnet (28.12.2026, vorher zwei und vier: Ein Lauf hörte mit 15 langen
+    /// Serien auf, drei andere kamen auf 5 bis 9).
     /// </summary>
     public static Schwerpunktzeiten Standard { get; } = new(
         TimeSpan.FromMinutes(10),
         TimeSpan.FromMinutes(4),
-        TimeSpan.FromMinutes(2),
+        TimeSpan.FromMinutes(3),
         TimeSpan.FromMinutes(1),
         TimeSpan.FromMinutes(4),
         TimeSpan.FromSeconds(60),

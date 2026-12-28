@@ -93,8 +93,8 @@ public sealed class VereinswunschTests
         plan.Zuruecksetzen();
         plan.Sortieren();
         Stufenwert ganz = plan.StufenBewerten(einteilung.AlsFeld(), new double[Stufeneinteilung.AnzahlKriterien], new double[Stufeneinteilung.AnzahlKriterien]);
-        Assert.Equal(ganz.A, (kette.BesterWert / 1_000_000_000_000L) % 1000);
-        Assert.Equal(ganz.B, (kette.BesterWert / 1_000_000_000L) % 1000);
+        Assert.Equal(ganz.A, (kette.BesterWert / 10_000_000_000_000L) % 1000);
+        Assert.Equal(ganz.B, (kette.BesterWert / 10_000_000_000L) % 1000);
 
         // Der Feinschliff nach Meinls Preisen, dazu der Zuschlag für die Verteilung auf die Mannschaften.
         KernDefinition d = plan.D;

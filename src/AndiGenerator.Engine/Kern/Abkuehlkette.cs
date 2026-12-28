@@ -102,6 +102,11 @@ internal sealed class Abkuehlkette
     /// <returns>Der Teil; kleiner ist besser.</returns>
     public static long Vorrang(long rangwert) => rangwert / 1_000_000L;
 
+    /// <summary>Der Teil eines Rangwerts vor den Vorgaben: fehlende Spiele, Pflicht und Wünsche.</summary>
+    /// <param name="rangwert">Der Rangwert.</param>
+    /// <returns>Der Teil; kleiner ist besser.</returns>
+    public static long Wuensche(long rangwert) => rangwert / 10_000_000_000L;
+
     /// <summary>Macht mit dem Plan einer anderen Kette weiter; der eigene beste Plan bleibt.</summary>
     /// <param name="andere">Die andere Kette (rechnet gerade nicht).</param>
     public void Uebernehmen(Abkuehlkette andere)
@@ -179,7 +184,8 @@ internal sealed class Abkuehlkette
         }
     }
 
-    private static long Rangwert(int offen, long[] r) => ((offen + r[4]) * 1_000_000_000_000_000L) + (r[0] * 1_000_000_000_000L) + (r[1] * 1_000_000_000L) + (r[2] * 1_000_000L) + r[3];
+    // Die Vorgaben brauchen vier Stellen: Lange Serien zählen darin bis zu 50 (Stufeneinteilung.Vorgabengewicht).
+    private static long Rangwert(int offen, long[] r) => ((offen + r[4]) * 10_000_000_000_000_000L) + (r[0] * 10_000_000_000_000L) + (r[1] * 10_000_000_000L) + (r[2] * 1_000_000L) + r[3];
 
     private void Sortieren()
     {

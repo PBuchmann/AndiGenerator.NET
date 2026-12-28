@@ -287,6 +287,10 @@ internal static class TaelerBefehl
             {
                 sitzung.KostenartenWeglassenFuerDieseSitzung(Verbandsprofil.Unberuecksichtigt(verband, MitParallelen));
                 Basis = Verbandsprofil.MitParallelen(Basis, MitParallelen);
+                if (MitParallelen && !Basis.WieMeinl)
+                {
+                    Basis = Verbandsprofil.MitVorrang(Basis, verband);
+                }
             }
 
             bool koppeln = Schwerpunkte.KoppelnZuerst(schwerpunkt, Schwerpunkte.MitKoppeln(sitzung.Staffel, sitzung.Optionen), Verbandsprofil.WechselVorKoppeln(verband));

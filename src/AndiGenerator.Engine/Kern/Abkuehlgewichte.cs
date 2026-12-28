@@ -65,7 +65,7 @@ internal sealed class Abkuehlgewichte
             VorDerPflicht => 3 * pflicht,
             1 when hoechstes > 1 => WunschMitVorgaben,
             3 => Stufeneinteilung.Feingewicht(k, einteilung.Meinl),
-            2 when hoechstes > 1 => 2 * Vorrang * Vorgabengewichte[i] / hoechstes,
+            2 when hoechstes > 1 => Math.Max(2 * Vorrang / 5, 2 * Vorrang * Vorgabengewichte[i] / hoechstes),
             _ => pflicht,
         })];
         Lasten = [.. Kriterien.Select(k => einteilung.Gerecht ? Gerechtigkeit.Last(k, einteilung.Meinl) : 0)];

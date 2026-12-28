@@ -141,7 +141,7 @@ Aus der Meinl-Einteilung abgeleitet (schwer → A, leicht → B oder C, nicht ma
 | Heimkoppel wenn möglich (beim „Guten Plan“ erst nach den übrigen Koppeln, 28.12.2026) | C | B | aus | B | aus | B |
 | Auswärtskoppel | A | B | aus | B | aus | B |
 | Gleiche Heimtermine / im Wechsel mit | C | aus | A | aus | A | aus |
-| Parallele Spiele (bei Koppeln in den „Plänen zur Wahl“ erst nach ihnen, 25.12.2026; „aus“ lässt sich seit dem 27.12.2026 auf B stellen) | B | B | aus | aus | aus | aus |
+| Parallele Spiele (bei Koppeln erst nach ihnen, 25.12.2026; beim „Guten Plan“ außer beim RTTVR immer nach langen Serien und engen Spielen, 28.12.2026; „aus“ lässt sich seit dem 27.12.2026 auf B stellen) | B | B | aus | aus | aus | aus |
 | Sperrtermine (wenige / viele) | A / B | A / A | A / A | A / A | A / A | A / A |
 | Ausweichtermine | B | aus | B | B | B | aus |
 | Ungleich H/A | C | B | B | B | B | B |

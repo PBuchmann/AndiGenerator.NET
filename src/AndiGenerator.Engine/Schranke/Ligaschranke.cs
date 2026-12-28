@@ -177,7 +177,7 @@ public sealed partial class Ligaschranke
     /// </param>
     /// <param name="zuerst">Kriterien der Pflicht, die vor den übrigen so niedrig wie möglich sein sollen, oder <c>null</c>.</param>
     /// <param name="feinschliffBeginnt">
-    /// Erst wenn das <c>true</c> liefert, beginnen die Gruppen nach der ersten (<paramref name="danach"/>); <c>null</c> = sofort.
+    /// Erst wenn das <c>true</c> liefert, beginnt die letzte von mehreren Gruppen (<paramref name="danach"/>); <c>null</c> = sofort.
     /// </param>
     /// <returns>Der Bericht.</returns>
     public static Schrankenbericht Berechnen(Staffel staffel, Berechnungsoptionen optionen, ISchrankenloeser loeser, TimeSpan zeitJeStufe, Stufeneinteilung? einteilung = null, Action<Schrankenfortschritt>? fortschritt = null, TimeSpan? zeitStufeC = null, Func<bool>? aufhoeren = null, Func<IReadOnlyList<Spiel>?>? startplan = null, Laufzeitregel? laufzeit = null, bool mitVarianten = true, Schrankenvorrat? vorrat = null, bool mitStufeC = true, IReadOnlyList<IReadOnlyList<Kostenkriterium>>? danach = null, IReadOnlyCollection<Kostenkriterium>? zuerst = null, Func<bool>? feinschliffBeginnt = null)
@@ -1083,7 +1083,7 @@ public sealed partial class Ligaschranke
                 feinziele[nummer] = ziel;
             }
 
-            if (nummer > 0 && ziel.Count > 0 && (!wuenscheVersucht || feinschliffBeginnt?.Invoke() == false))
+            if (nummer > 0 && nummer == gruppenDanach.Count - 1 && ziel.Count > 0 && (!wuenscheVersucht || feinschliffBeginnt?.Invoke() == false))
             {
                 feinschliffOffen = true;
                 return plan;

@@ -426,7 +426,8 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
     /// vorgeht, so viel wie fünf der übrigen. Stehen parallele Spiele nicht unter den Wünschen, sondern hinter den Koppeln, wiegt eine lange
     /// Serie wie fünf und ein zu enges Spiel wie drei davon (28.12.2026): Parallele Spiele sind oft viel mehr, und gleich gewichtet tauschte
     /// die Suche Serien dagegen ein (Verbandsoberliga, DTTB, je 5 Minuten auf zwei Kernen, stets eine offene Koppel: 14 bis 29 lange Serien und
-    /// 54 bis 64 parallele Spiele, jetzt 4 bis 17 und 61 bis 89).
+    /// 54 bis 64 parallele Spiele, danach 4 bis 17 und 61 bis 89). Mit <see cref="Vorgabenvorrang.VorParallelen"/> wiegen beide zehnmal so
+    /// viel: Dagegen kommen parallele Spiele praktisch nicht an.
     /// </summary>
     /// <param name="k">Das Kriterium.</param>
     /// <returns>Das Gewicht.</returns>
@@ -435,6 +436,8 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
         (Vorgabenvorrang.Serien, Kostenkriterium.WechselSerie) or (Vorgabenvorrang.Abstand, Kostenkriterium.DreiTageAbstand) => 5,
         (Vorgabenvorrang.Gleich, Kostenkriterium.WechselSerie or Kostenkriterium.UngleichHeimAuswaerts) when StufeVon(Kostenkriterium.ParalleleSpiele) == Stufe.C => 5,
         (Vorgabenvorrang.Gleich, Kostenkriterium.DreiTageAbstand) when StufeVon(Kostenkriterium.ParalleleSpiele) == Stufe.C => 3,
+        (Vorgabenvorrang.VorParallelen, Kostenkriterium.WechselSerie or Kostenkriterium.UngleichHeimAuswaerts) => 50,
+        (Vorgabenvorrang.VorParallelen, Kostenkriterium.DreiTageAbstand) => 30,
         _ => 1,
     };
 

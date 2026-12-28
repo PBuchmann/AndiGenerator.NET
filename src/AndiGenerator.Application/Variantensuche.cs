@@ -424,6 +424,13 @@ public sealed class Variantensuche : IDisposable
                     // Bei „zusammen/im Wechsel mit“ senkt der Löser alles nach der Pflicht zusammen (Meinlwertung): Allein kam sie dort kaum voran.
                     Kostenkriterium[] vorgaben = [.. weiche?.Keys ?? []];
                     IReadOnlyList<IReadOnlyList<Kostenkriterium>> danach = [vorgaben, [Kostenkriterium.WechselFenster, Kostenkriterium.WechselSerie, Kostenkriterium.Spielverteilung, Kostenkriterium.AbstandHeimAuswaerts]];
+                    if (szenarien[0].E.Vorrang == Vorgabenvorrang.VorParallelen && vorgaben.Contains(Kostenkriterium.ParalleleSpiele))
+                    {
+                        // Zuerst nur, was vor den parallelen Spielen steht, dann alle Vorgaben (Peter, 28.12.2026): Auf einmal blieb der
+                        // Löser je nach Lauf bei 5 bis 15 langen Serien stehen.
+                        danach = [[.. vorgaben.Where(k => szenarien[0].E.Vorgabengewicht(k) > 1)], .. danach];
+                    }
+
                     if (szenarien[0].E.WieMeinl)
                     {
                         // Zuerst nur, was viel kostet (Peter, 28.12.2026): Offene Auswärtskoppeln schließt die Abkühlsuche allein kaum

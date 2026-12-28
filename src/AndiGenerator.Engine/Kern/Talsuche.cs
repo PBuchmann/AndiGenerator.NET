@@ -197,7 +197,7 @@ public sealed class Talsuche : IDisposable
     }
 
     /// <summary>Der Teil eines Rangwerts vor den Vorgaben: fehlende Spiele, Pflicht und Wünsche.</summary>
-    private static long Wuensche(long wert) => Abkuehlkette.Vorrang(wert) / 1000;
+    private static long Wuensche(long wert) => Abkuehlkette.Wuensche(wert);
 
     private Thread Faden(string name, Action rechnen) => new(() =>
     {

@@ -143,7 +143,7 @@ public static class Verbandsprofil
     /// <param name="paralleleBeachten">Ob parallele Spiele zählen; <c>null</c> = wie beim Verband.</param>
     /// <returns>Die Einteilung.</returns>
     public static Stufeneinteilung Gewaehlt(Verband verband, bool? paralleleBeachten) => GuterPlan(verband, paralleleBeachten)
-        ? MitParallelen(Einteilung(verband), true)
+        ? MitVorrang(MitParallelen(Einteilung(verband), true), verband)
         : EinteilungWieMeinl(verband) ?? Einteilung(verband);
 
     /// <summary>
@@ -212,6 +212,19 @@ public static class Verbandsprofil
     /// <returns><c>true</c>, wenn sie zählen.</returns>
     public static bool ParalleleZaehlen(Verband verband) => !Unberuecksichtigt(verband).Contains(MannschaftsKostenart.ParalleleSpiele);
 
+    /// <summary>
+    /// Stellt lange Serien und zu enge Spiele beim „Guten Plan“ vor die parallelen Spiele (Peter, 28.12.2026), nicht beim RTTVR: Ihm sind
+    /// die Wechsel mit den Nachbarmannschaften wichtig.
+    /// </summary>
+    /// <param name="einteilung">Die Einteilung mit parallelen Spielen unter den Wünschen.</param>
+    /// <param name="verband">Der Verband.</param>
+    /// <returns>Dieselbe Einteilung mit diesem Vorrang.</returns>
+    public static Stufeneinteilung MitVorrang(Stufeneinteilung einteilung, Verband verband)
+    {
+        ArgumentNullException.ThrowIfNull(einteilung);
+        return verband == Verband.Rttvr ? einteilung : einteilung with { Vorrang = Vorgabenvorrang.VorParallelen };
+    }
+
     /// <summary>Stellt parallele Spiele zu den Wünschen der Vereine, wenn der Staffelleiter sie beachten will und der Verband sie nicht prüft.</summary>
     /// <param name="einteilung">Die Einteilung des Verbands.</param>
     /// <param name="paralleleBeachten">Ob parallele Spiele zählen; <c>null</c> = wie beim Verband.</param>
@@ -264,7 +277,7 @@ public static class Verbandsprofil
             .Concat(Verband.Alle.Select(v => MitParallelen(Einteilung(v), true)))
             .Concat(Verband.Alle.Select(EinteilungWieMeinl).OfType<Stufeneinteilung>())
             .Append(EinteilungNachVereinswuenschen())
-            .Any(p => (p with { Wechsel = einteilung.Wechsel }).Vervollstaendigt().Text() == text);
+            .Any(p => (p with { Wechsel = einteilung.Wechsel, Vorrang = einteilung.Vorrang }).Vervollstaendigt().Text() == text);
     }
 
     /// <summary>

@@ -159,6 +159,22 @@ public sealed class UeberTests
             Stufeneinteilung mit = Verbandsprofil.MitParallelen(Verbandsprofil.Einteilung(v), true);
             Assert.Contains(Kostenkriterium.ParalleleSpiele, mit.B);
             Assert.True(Verbandsprofil.IstEinteilungEinesProfils(mit));
+
+            // Lange Serien und enge Spiele stehen immer vor den parallelen, nur beim RTTVR nicht (Peter, 28.12.2026).
+            Stufeneinteilung gut = Stufeneinteilung.AusText(Verbandsprofil.Gewaehlt(v, null).Text());
+            Assert.True(Verbandsprofil.IstEinteilungEinesProfils(gut));
+            Assert.Equal(v == Verband.Rttvr ? Vorgabenvorrang.Gleich : Vorgabenvorrang.VorParallelen, gut.Vorrang);
+            Assert.Equal(v == Verband.Rttvr, Schwerpunkte.Einteilung(Schwerpunkt.Wuensche, gut).B.Contains(Kostenkriterium.ParalleleSpiele));
+            foreach (bool koppeln in new[] { true, false })
+            {
+                Stufeneinteilung suche = Schwerpunkte.Einteilung(Schwerpunkt.Wuensche, gut, koppeln);
+                if (suche.StufeVon(Kostenkriterium.ParalleleSpiele) == Stufe.C)
+                {
+                    Assert.Contains(Kostenkriterium.ParalleleSpiele, Schwerpunkte.Vorgaben(Schwerpunkt.Wuensche, gut, koppeln).Keys);
+                    int erwartet = v == Verband.Rttvr ? 5 : 50;
+                    Assert.Equal((erwartet, 1), (suche.Vorgabengewicht(Kostenkriterium.WechselSerie), suche.Vorgabengewicht(Kostenkriterium.ParalleleSpiele)));
+                }
+            }
         });
 
         // Abstände nach Meinl: 5 Tage, beim HTTV höchstens ein Spiel je Woche; der RTTVR wie bisher.

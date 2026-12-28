@@ -48,9 +48,9 @@ public class AbkuehlsucheTests
         double[] anzahl = new double[Stufeneinteilung.AnzahlKriterien];
         Stufenwert ganz = plan.StufenBewerten(einteilung.AlsFeld(), anzahl, new double[Stufeneinteilung.AnzahlKriterien]);
         long rest = kette.BesterWert;
-        Assert.Equal(ganz.Harte, rest / 1_000_000_000_000_000L);
-        Assert.Equal(ganz.A, (rest / 1_000_000_000_000L) % 1000);
-        Assert.Equal(ganz.B, (rest / 1_000_000_000L) % 1000);
+        Assert.Equal(ganz.Harte, rest / 10_000_000_000_000_000L);
+        Assert.Equal(ganz.A, (rest / 10_000_000_000_000L) % 1000);
+        Assert.Equal(ganz.B, (rest / 10_000_000_000L) % 1000);
     }
 
     /// <summary>Sperrtermine zuerst (Peter, 24.12.2026): Sie zählen vor der übrigen Pflicht und nicht mehr in ihr.</summary>
