@@ -259,7 +259,7 @@ public sealed class UeberTests
     [Fact]
     public void Koppeln_stehen_in_jedem_Plan_zur_Wahl_vor_dem_Wechsel()
     {
-        Kostenkriterium[] koppeln = [Kostenkriterium.Heimkoppel, Kostenkriterium.HeimkoppelWennMoeglich, Kostenkriterium.Auswaertskoppel];
+        Kostenkriterium[] koppeln = [Kostenkriterium.Heimkoppel, Kostenkriterium.Auswaertskoppel];
         foreach (Verband v in Verband.Alle)
         {
             Stufeneinteilung basis = Verbandsprofil.Einteilung(v);
@@ -283,6 +283,10 @@ public sealed class UeberTests
             IReadOnlyDictionary<Kostenkriterium, int> danach = Schwerpunkte.Vorgaben(Schwerpunkt.Wuensche, basis, koppeln: true);
             Assert.Contains(Kostenkriterium.DreiTageAbstand, danach.Keys);
             Assert.Contains(Kostenkriterium.WechselSerie, danach.Keys);
+
+            // Heimkoppeln „wenn möglich“ stehen unter den übrigen Koppeln (Peter, 28.12.2026).
+            Assert.Contains(Kostenkriterium.HeimkoppelWennMoeglich, danach.Keys);
+            Assert.DoesNotContain(Kostenkriterium.HeimkoppelWennMoeglich, wuensche.B);
 
             // Parallele Spiele der Nachbarmannschaften kommen nach den Koppeln, ohne Koppeln bleiben sie ein Wunsch (Peter, 25.12.2026).
             bool parallele = basis.B.Contains(Kostenkriterium.ParalleleSpiele);

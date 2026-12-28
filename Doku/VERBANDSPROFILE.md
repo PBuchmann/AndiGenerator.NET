@@ -138,7 +138,7 @@ Aus der Meinl-Einteilung abgeleitet (schwer → A, leicht → B oder C, nicht ma
 | Pflichtspieltage | A | C | A | A | A | C |
 | Hallenbelegung | A | A | A | A | A | A |
 | Heimkoppel (unbedingt) | B | A | aus | A | aus | A |
-| Heimkoppel wenn möglich | C | B | aus | B | aus | B |
+| Heimkoppel wenn möglich (beim „Guten Plan“ erst nach den übrigen Koppeln, 28.12.2026) | C | B | aus | B | aus | B |
 | Auswärtskoppel | A | B | aus | B | aus | B |
 | Gleiche Heimtermine / im Wechsel mit | C | aus | A | aus | A | aus |
 | Parallele Spiele (bei Koppeln in den „Plänen zur Wahl“ erst nach ihnen, 25.12.2026; „aus“ lässt sich seit dem 27.12.2026 auf B stellen) | B | B | aus | aus | aus | aus |

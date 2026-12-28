@@ -65,7 +65,7 @@ public sealed record Planurteil(string Text, bool Gut, IReadOnlyList<string> Gru
         bool pflichtBest = harte == 0 && (pflicht == 0 || pflicht <= untenPflicht);
 
         // Die Untergrenze des Lösers für die Wünsche gilt nur für den Plan, der sie zuerst erfüllt, und beide nur, wenn die Pflicht stimmt.
-        // Zählt der Lauf vorn auch anderes mit (beim RTTVR die Koppeln „wenn möglich“), sagt sie über die Wünsche allein nichts.
+        // Zählt der Lauf vorn auch anderes mit, sagt sie über die Wünsche allein nichts.
         bool ausLoeser = lauf.Schwerpunkt == Schwerpunkt.Wuensche && lauf.SchrankeB is not null && vorn.Where(Stufeneinteilung.HatAnzahl).All(einteilung.B.Contains);
         int geprueft = ausLoeser ? lauf.SchrankeB!.Value : 0;
         int unten = pflichtBest ? Math.Max(ausweichgrenze, geprueft) : 0;
