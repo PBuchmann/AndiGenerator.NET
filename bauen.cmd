@@ -50,7 +50,12 @@ findstr /C:"[FAIL]" "%LOG%" >nul && (
   findstr /C:"[FAIL]" "%LOG%"
   echo.
 )
-findstr /C:"Gesamtzahl Tests" /C:"     Bestanden:" /C:"     Nicht bestanden:" "%LOG%"
+findstr /C:"[SKIP]" "%LOG%" >nul && (
+  echo UEBERSPRUNGENE TESTS:
+  findstr /C:"[SKIP]" "%LOG%"
+  echo.
+)
+findstr /C:"Gesamtzahl Tests" /C:"     Bestanden:" /C:"     Nicht bestanden:" /C:"bersprungen: " "%LOG%"
 echo.
 if not "%BUILDRC%"=="0" (
   echo ERGEBNIS: BAUEN FEHLGESCHLAGEN - Tests wurden nicht ausgefuehrt.
