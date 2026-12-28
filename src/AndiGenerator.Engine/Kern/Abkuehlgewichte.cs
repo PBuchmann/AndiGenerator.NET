@@ -22,6 +22,16 @@ internal sealed class Abkuehlgewichte
     /// </summary>
     private const int VorrangWieMeinl = 80;
 
+    /// <summary>
+    /// Dasselbe Gewicht der Pflicht, wenn eine Vorgabe vor den übrigen steht und unterwegs das Doppelte von <see cref="Vorrang"/> wiegt
+    /// (28.12.2026): Mit 20 gäbe die Suche Koppeln für Serien auf, und der Plan zählte am Ende nicht (Verbandsoberliga: 4 bis 13
+    /// lange Serien in vier Läufen, mit 20 waren es 7 und 17).
+    /// </summary>
+    private const int VorrangMitVorgaben = 60;
+
+    /// <summary>Dasselbe für die Wünsche.</summary>
+    private const int WunschMitVorgaben = 50;
+
     /// <summary>Der Rang vor der Pflicht: Er zählt wie ein nicht erlaubtes Spiel.</summary>
     private const int VorDerPflicht = 4;
 
@@ -48,10 +58,12 @@ internal sealed class Abkuehlgewichte
 
         // Steht eine Vorgabe vor den übrigen, wiegt sie unterwegs doppelt so viel wie sonst und die übrigen entsprechend weniger.
         int hoechstes = Vorgabengewichte.Max();
-        int pflicht = einteilung.WieMeinl ? VorrangWieMeinl : Vorrang;
+        int ohneMeinl = hoechstes > 1 ? VorrangMitVorgaben : Vorrang;
+        int pflicht = einteilung.WieMeinl ? VorrangWieMeinl : ohneMeinl;
         Gewichte = [.. Kriterien.Select((k, i) => Raenge[i] switch
         {
             VorDerPflicht => 3 * pflicht,
+            1 when hoechstes > 1 => WunschMitVorgaben,
             3 => Stufeneinteilung.Feingewicht(k, einteilung.Meinl),
             2 when hoechstes > 1 => 2 * Vorrang * Vorgabengewichte[i] / hoechstes,
             _ => pflicht,

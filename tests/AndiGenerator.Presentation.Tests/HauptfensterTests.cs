@@ -187,7 +187,7 @@ public sealed class HauptfensterTests : IDisposable
         await ProfilWaehlenAsync(Verband.Rttvr, dttb);
         Assert.Equal(dttb, hf.GewaehlterVerband);
         Assert.Equal((5, 14), (hf.Optionen!.Mindestabstand, hf.Optionen.MindestpauseHeimAuswaerts));
-        Assert.Equal(Verbandsprofil.EinteilungWieMeinl(dttb)!.Text(), hf.Einteilung.Text());
+        Assert.Equal(Verbandsprofil.Gewaehlt(dttb, null).Text(), hf.Einteilung.Text());
         Assert.True(Plansitzung.Oeffnen(datei, basis).DatenBearbeiten().Pflichtspielzeiten().Count > anfangs.Count);
 
         // Andere Einstellungen speichern und eine eigene Einteilung: Die Abstände des Profils kommen dabei nicht in die Datei.
@@ -213,45 +213,43 @@ public sealed class HauptfensterTests : IDisposable
     }
 
     [Fact]
-    public async Task Parallele_Spiele_lassen_sich_auswaehlen()
+    public async Task Zum_Vergleich_laesst_sich_die_Wertung_von_Meinl_waehlen()
     {
-        // Wie bei Meinl, wenn man nichts wählt; die Wahl gilt sofort und bleibt gespeichert (Peter, 27.12.2026).
+        // Der gute Plan ist überall vorausgewählt; die Wahl gilt sofort und bleibt gespeichert (Peter, 28.12.2026).
         string basis = Path.Combine(ordner, "basis");
         bool Zaehlen() => hf.Optionen!.Fuer(MannschaftsKostenart.ParalleleSpiele) != Gewichtung.NichtBeruecksichtigen;
         await hf.OeffnenCommand.ExecuteAsync(null);
         EinrichtungViewModel einrichtung = hf.Einrichtung!;
         Einrichtungsschritt profil = einrichtung.Schritte.Single(s => s.HatVerbaende);
         einrichtung.Aktiv = profil;
-        Assert.True(profil.ParalleleWaehlbar && profil.ParalleleBeachten);
-        profil.GewaehlterVerband = Verband.Finden("battv");
-        Assert.False(profil.ParalleleBeachten || Zaehlen());
 
-        // Ohne sie zählt im BaTTV Meinls Wertung, mit ihnen ist es ein guter Plan für die Vereine (Peter, 28.12.2026).
-        Assert.True(hf.Einteilung.WieMeinl);
+        // Den RTTVR kennt der Meinl-Generator nicht.
+        Assert.True(!profil.ParalleleWaehlbar && profil.ParalleleBeachten);
+        profil.GewaehlterVerband = Verband.Finden("battv");
+        Assert.True(profil.ParalleleWaehlbar && profil.ParalleleBeachten && Zaehlen() && !hf.Einteilung.WieMeinl);
+        Assert.Equal(Stufe.B, hf.Einteilung.StufeVon(Kostenkriterium.ParalleleSpiele));
+
+        profil.ParalleleBeachten = false;
+        Assert.True(!Zaehlen() && hf.Einteilung.WieMeinl);
         Assert.Contains(profil.Details, z => z.Text.Contains("Wie im Meinl-Generator", StringComparison.Ordinal));
         Assert.Equal(Stufe.C, hf.Einteilung.StufeVon(Kostenkriterium.ParalleleSpiele));
-
-        profil.ParalleleBeachten = true;
-        Assert.True(Zaehlen() && !hf.Einteilung.WieMeinl);
-        Assert.Equal(Stufe.B, hf.Einteilung.StufeVon(Kostenkriterium.ParalleleSpiele));
         await einrichtung.UebernehmenCommand.ExecuteAsync(null);
         await einrichtung.AbschliessenCommand.ExecuteAsync(null);
-        Assert.True(Zaehlen());
-        Assert.True(Plansitzung.Oeffnen(datei, basis).Optionen.ParalleleBeachten);
+        Assert.True(hf.Einteilung.WieMeinl);
+        Assert.False(Plansitzung.Oeffnen(datei, basis).Optionen.ParalleleBeachten);
 
-        // In den Einstellungen ebenso; andere Änderungen lassen die Wahl stehen, ein anderer Verband beginnt mit seinem Standard.
+        // In den Einstellungen ebenso; andere Änderungen lassen die Wahl stehen, ein anderer Verband beginnt mit dem guten Plan.
         hf.EinstellungenCommand.Execute(null);
         OptionenAnsichtViewModel optionen = Assert.Single(Ansichten<OptionenAnsichtViewModel>());
-        Assert.True(optionen.ParalleleWaehlbar && optionen.ParalleleBeachten);
+        Assert.True(optionen.ParalleleWaehlbar && !optionen.ParalleleBeachten);
         optionen.FreitagZaehltZumWochenende = !optionen.FreitagZaehltZumWochenende;
-        Assert.True(optionen.ParalleleBeachten && Zaehlen());
-        optionen.ParalleleBeachten = false;
-        Assert.False(Zaehlen());
-        Assert.Equal(Stufe.C, hf.Einteilung.StufeVon(Kostenkriterium.ParalleleSpiele));
-        Assert.Null(Plansitzung.Oeffnen(datei, basis).Optionen.ParalleleBeachten);
-        optionen.ParalleleBeachten = true;
-        optionen.GewaehlterVerband = Verband.Finden("dttb");
         Assert.False(optionen.ParalleleBeachten || Zaehlen());
+        optionen.ParalleleBeachten = true;
+        Assert.True(Zaehlen() && !hf.Einteilung.WieMeinl);
+        Assert.Null(Plansitzung.Oeffnen(datei, basis).Optionen.ParalleleBeachten);
+        optionen.ParalleleBeachten = false;
+        optionen.GewaehlterVerband = Verband.Finden("dttb");
+        Assert.True(optionen.ParalleleBeachten && Zaehlen());
         Assert.Null(Plansitzung.Oeffnen(datei, basis).Optionen.ParalleleBeachten);
     }
 

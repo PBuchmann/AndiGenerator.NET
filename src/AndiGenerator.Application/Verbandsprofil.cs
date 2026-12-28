@@ -193,7 +193,7 @@ public static class Verbandsprofil
 
     /// <summary>
     /// Ob ein guter Plan für die Vereine gesucht wird statt eines, der sich mit denen des Meinl-Generators vergleichen lässt (Peter,
-    /// 28.12.2026). Ohne Wahl nur beim RTTVR, den der Meinl-Generator nicht kennt.
+    /// 28.12.2026: in allen Klassen vorausgewählt). Beim RTTVR immer, der Meinl-Generator kennt ihn nicht.
     /// </summary>
     /// <param name="verband">Der Verband.</param>
     /// <param name="gewaehlt">Die Wahl des Staffelleiters; <c>null</c> = nichts gewählt.</param>
@@ -201,7 +201,7 @@ public static class Verbandsprofil
     public static bool GuterPlan(Verband verband, bool? gewaehlt)
     {
         ArgumentNullException.ThrowIfNull(verband);
-        return gewaehlt ?? (verband == Verband.Rttvr);
+        return verband == Verband.Rttvr || gewaehlt != false;
     }
 
     /// <summary>

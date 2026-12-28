@@ -74,8 +74,8 @@ public sealed class Einrichtungsschritt : ObservableObject
     public bool HatVerbaende => Verbaende.Count > 0;
 
     /// <summary>
-    /// Holt oder setzt einen Wert, der angibt, ob Spiele zur selben Zeit wie eine Nachbarmannschaft zählen (nur beim Punkt
-    /// „Verbandsprofil“; Peter, 27.12.2026).
+    /// Holt oder setzt einen Wert, der angibt, ob ein guter Plan gesucht wird statt eines mit der Wertung des Meinl-Generators (nur beim
+    /// Punkt „Verbandsprofil“; Peter, 28.12.2026).
     /// </summary>
     public bool ParalleleBeachten
     {

@@ -61,8 +61,8 @@ public sealed partial class HauptfensterViewModel
     /// <summary>Holt den Maßstab der Punkte des Meinl-Generators für die geöffnete Staffel.</summary>
     internal Meinlmassstab Meinlmassstab => sitzung is Plansitzung s ? Verbandsprofil.Massstab(AktiverVerband, s.Staffel) : Meinlmassstab.Standard;
 
-    /// <summary>Holt einen Wert, der angibt, ob sich wählen lässt, dass parallele Spiele zählen (nicht bei „zusammen/im Wechsel mit“: Dort sind sie gewünscht).</summary>
-    internal bool ParalleleWaehlbar => sitzung is Plansitzung s && !NachVereinswuenschen(s.Staffel);
+    /// <summary>Holt einen Wert, der angibt, ob sich statt eines guten Plans die Wertung des Meinl-Generators wählen lässt (nicht beim RTTVR und nicht bei „zusammen/im Wechsel mit“).</summary>
+    internal bool ParalleleWaehlbar => sitzung is Plansitzung s && !NachVereinswuenschen(s.Staffel) && Verbandsprofil.EinteilungWieMeinl(AktiverVerband) is not null;
 
     /// <summary>Holt einen Wert, der angibt, ob „Guter Plan“ gilt: die Wahl des Staffelleiters, sonst der Standard des Verbands.</summary>
     internal bool ParalleleBeachten => sitzung is Plansitzung s && !NachVereinswuenschen(s.Staffel) && Verbandsprofil.GuterPlan(AktiverVerband, s.Optionen.ParalleleBeachten);
@@ -179,7 +179,7 @@ public sealed partial class HauptfensterViewModel
             Verbaende = Verband.Alle,
             GewaehlterVerband = bisher,
         };
-        ParalleleZeigen(neu, schritt);
+        ParalleleZeigen(schritt);
         schritt.Vorwaehlen(0);
         schritt.VerbandGeaendert += (_, _) =>
         {
@@ -219,12 +219,12 @@ public sealed partial class HauptfensterViewModel
         // Auch nach dem Übernehmen lässt sich neu wählen; der Punkt ist dann wieder offen und gilt beim Abschließen.
         schritt.Zustand = Schrittzustand.Offen;
         schritt.Neufassen(Profiltext(s, geaendert), Profildetails(s, geaendert), Profiloptionen(s, geaendert));
-        ParalleleZeigen(s, schritt);
+        ParalleleZeigen(schritt);
     }
 
-    private void ParalleleZeigen(Plansitzung s, Einrichtungsschritt schritt)
+    private void ParalleleZeigen(Einrichtungsschritt schritt)
     {
-        schritt.ParalleleWaehlbar = !NachVereinswuenschen(s.Staffel);
+        schritt.ParalleleWaehlbar = ParalleleWaehlbar;
         schritt.ParalleleBeachten = ParalleleBeachten;
     }
 

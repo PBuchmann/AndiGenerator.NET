@@ -30,7 +30,7 @@ internal static class TaelerBefehl
           --taeler N           So viele Täler zugleich (Standard 8)
           --kerne N            So viele Kerne (Standard alle)
           --wiederholungen N   Läufe je Verfahren (Standard 1; für die Streuung 3 oder mehr)
-          --mit parallel       Parallele Spiele zählen, auch wo der Verband sie nicht wertet
+          --mit parallel       Parallele Spiele zählen auch mit --wertung meinl (sonst immer, wie beim „Guten Plan“ im Programm)
           --ohne LISTE         Weglassen, mit Komma: parallel (parallele Spiele zählen gar nicht), bei „taeler“ auch kreuzen, loeser
           --ziel ORDNER        Ausgabe (Standard: Unterordner „taeler“ neben der Datei)
           --ausgabe DATEI      Bildschirmausgabe zusätzlich in diese Datei schreiben
@@ -170,7 +170,7 @@ internal static class TaelerBefehl
             if (halbe != gemeldet && eigener?.Merkmale is { } m)
             {
                 gemeldet = halbe;
-                Console.WriteLine($"  {Zeit(stand.Zeit)}  {Kurz(lauf, m)}");
+                Console.WriteLine($"  {Zeit(stand.Zeit)}  {Kurz(lauf, m)}{(eigener.Plan is { Count: > 0 } plan ? lauf.MeinlText(plan) : string.Empty)}");
             }
         }
         while (!stand.Fertig && !stand.Angehalten && eigener?.Zustand is not Schwerpunktzustand.Ausgereizt && stand.Zeit < lauf.Dauer);
@@ -239,7 +239,8 @@ internal static class TaelerBefehl
     {
         int vorgaben = lauf.Vorgaben.Keys.Sum(k => m.Anzahl.GetValueOrDefault(k));
         int vorn = lauf.Einteilung.B.Sum(k => m.Anzahl.GetValueOrDefault(k));
-        return string.Create(Deutsch, $"Pflicht {m.Pflicht} · zuerst {vorn} · danach {vorgaben} · Wechsel {m.Anzahl.GetValueOrDefault(Kostenkriterium.WechselFenster)} · Pausen {m.Anzahl.GetValueOrDefault(Kostenkriterium.Spielverteilung)} · Hin/Rück {m.Anzahl.GetValueOrDefault(Kostenkriterium.AbstandHeimAuswaerts)}");
+        int koppeln = m.Anzahl.GetValueOrDefault(Kostenkriterium.Heimkoppel) + m.Anzahl.GetValueOrDefault(Kostenkriterium.Auswaertskoppel);
+        return string.Create(Deutsch, $"Pflicht {m.Pflicht} · zuerst {vorn} · danach {vorgaben} · Koppeln {koppeln} · Serien {m.Anzahl.GetValueOrDefault(Kostenkriterium.WechselSerie)} · eng {m.Anzahl.GetValueOrDefault(Kostenkriterium.DreiTageAbstand)} · Wechsel {m.Anzahl.GetValueOrDefault(Kostenkriterium.WechselFenster)} · Pausen {m.Anzahl.GetValueOrDefault(Kostenkriterium.Spielverteilung)} · Hin/Rück {m.Anzahl.GetValueOrDefault(Kostenkriterium.AbstandHeimAuswaerts)}");
     }
 
     private static string Tabelle(List<(string Kopf, Planmerkmale M, long Punkte, int Meinl)> spalten, bool ohneParallele, bool meinlBekannt)
@@ -317,7 +318,7 @@ internal static class TaelerBefehl
         public int Kerne { get; }
 
         /// <summary>Holt einen Wert, der angibt, ob parallele Spiele auf Wunsch zählen.</summary>
-        public bool MitParallelen => Werte.GetValueOrDefault("--mit") == "parallel";
+        public bool MitParallelen => Werte.GetValueOrDefault("--mit") == "parallel" || (Werte.GetValueOrDefault("--wertung") != "meinl" && !Ohne("parallel") && !Verbandsprofil.NachVereinswuenschen(Sitzung.Staffel));
 
         public bool Ohne(string was) => Werte.GetValueOrDefault("--ohne", string.Empty).Split(',', StringSplitOptions.TrimEntries).Contains(was, StringComparer.Ordinal);
 

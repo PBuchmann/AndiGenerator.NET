@@ -129,8 +129,8 @@ public sealed class OptionenAnsichtViewModel : Document
     }
 
     /// <summary>
-    /// Holt oder setzt einen Wert, der angibt, ob Spiele zur selben Zeit wie eine Nachbarmannschaft zählen (Peter, 27.12.2026; vorbelegt
-    /// nach dem Verband, dort wie im Meinl-Generator).
+    /// Holt oder setzt einen Wert, der angibt, ob ein guter Plan gesucht wird (Peter, 28.12.2026: überall vorausgewählt) statt eines mit
+    /// der Wertung des Meinl-Generators.
     /// </summary>
     public bool ParalleleBeachten
     {
@@ -144,7 +144,7 @@ public sealed class OptionenAnsichtViewModel : Document
         }
     }
 
-    /// <summary>Holt einen Wert, der angibt, ob sich das wählen lässt (nicht bei „zusammen/im Wechsel mit“).</summary>
+    /// <summary>Holt einen Wert, der angibt, ob sich das wählen lässt (nicht beim RTTVR und nicht bei „zusammen/im Wechsel mit“).</summary>
     public bool ParalleleWaehlbar => hauptfenster.ParalleleWaehlbar;
 
     /// <summary>Holt einen Wert, der angibt, ob der Mindestabstand gilt (nicht, wenn ein Wochenende dazwischen liegen muss).</summary>

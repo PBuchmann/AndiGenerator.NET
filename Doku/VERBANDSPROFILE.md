@@ -223,7 +223,7 @@ Peter, 19.12.2026: Wir brauchen keine weiteren Kriterien. Zu lange Spielpausen d
 
 ## Preise des Meinl-Generators im BaTTV (27.12.2026)
 
-Ermittelt aus elf bewerteten Plänen einer 4. Kreisklasse, auf rund 80 Punkte genau: dieselben Preise wie im HTTV (`Meinlwertung`), aber eine Pause zählt erst ab 21 statt 14 Tagen, und enge Spiele kosten 1.235 × (5 − Tage) statt 1.235 × (12 − Tage). Ein fehlendes Pflichtspiel kostet 69.566 Punkte. Parallele Spiele der Nachbarmannschaft zählt Meinl im BaTTV, sie kosten aber keine Punkte. Deshalb sind sie bei BaTTV und HTTV seit dem 27.12.2026 aus, wenn man „Parallele Spiele beachten“ nicht wählt.
+Ermittelt aus elf bewerteten Plänen einer 4. Kreisklasse, auf rund 80 Punkte genau: dieselben Preise wie im HTTV (`Meinlwertung`), aber eine Pause zählt erst ab 21 statt 14 Tagen, und enge Spiele kosten 1.235 × (5 − Tage) statt 1.235 × (12 − Tage). Ein fehlendes Pflichtspiel kostet 69.566 Punkte. Parallele Spiele der Nachbarmannschaft zählt Meinl im BaTTV, sie kosten aber keine Punkte. Deshalb sind sie bei BaTTV und HTTV mit Meinls Wertung aus.
 
 `andigen taeler --verband battv --wertung meinl` sucht nach der Pflicht nur mit diesen Preisen (Einteilung mit `M:21`). Ziel (Peter, 27.12.2026): alle Verbände außer RTTVR so bewerten. Der DTTB kam am 28.12.2026 dazu, BTTV und TTVWH ebenfalls.
 
@@ -231,7 +231,7 @@ Ergebnis (8 Minuten je Lauf, 27.12.2026, von Meinl bewertet): 168.900, 170.954 u
 
 Drei weitere Läufe mit dem Preis 15 (8 Minuten, von uns gerechnet): 170.693, 170.443 und 170.772; Meinl kam bei längerem Rechnen auf etwas über 171.000 (Peter, 27.12.2026). Weil 15 je Spiel nur ungefähr stimmt, wurden Meinls Punkte im Lauf manchmal wieder schlechter. Seitdem rechnen Abkühlsuche und CP-SAT im Testprogramm mit 10 × (5 − Tage), genau wie Meinl.
 
-Umgesetzt am 28.12.2026: Bei BaTTV und HTTV gilt diese Wertung im Programm, wenn der Schalter „Guter Plan“ aus ist (`Verbandsprofil.Gewaehlt`). Gemessen in der 4. Kreisklasse mit dem genauen Preis, 8 Minuten auf 12 Kernen: 170.320, 169.733 und 168.647 Punkte (`andigen taeler`, von uns gerechnet). Auf zwei Kernen, je 4 Minuten, war die Suche des Programms mit nur einem Plan etwa so gut (172.081, 175.796) wie die Suche mit vielen Tälern (174.664, 170.933).
+Umgesetzt am 28.12.2026: Diese Wertung gilt im Programm bei allen Verbänden außer dem RTTVR, wenn „Zum Vergleich: werten wie der Meinl-Generator“ gewählt ist (`Verbandsprofil.Gewaehlt`); vorausgewählt ist „Guter Plan“ (Peter, 28.12.2026). Gemessen in der 4. Kreisklasse mit dem genauen Preis, 8 Minuten auf 12 Kernen: 170.320, 169.733 und 168.647 Punkte (`andigen taeler`, von uns gerechnet). Auf zwei Kernen, je 4 Minuten, war die Suche des Programms mit nur einem Plan etwa so gut (172.081, 175.796) wie die Suche mit vielen Tälern (174.664, 170.933).
 
 ## Meinls Preise: ein Maßstab je Verband und Klasse (28.12.2026)
 

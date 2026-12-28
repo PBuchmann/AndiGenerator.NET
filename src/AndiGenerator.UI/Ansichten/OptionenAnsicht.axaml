@@ -91,8 +91,9 @@
         <Border Classes="karte bereich">
           <StackPanel Spacing="8">
             <TextBlock Text="Art des Plans" Classes="bereichstitel" />
-            <CheckBox Content="Guter Plan: parallele und zu enge Spiele vermeiden" IsChecked="{Binding ParalleleBeachten}" IsEnabled="{Binding ParalleleWaehlbar}" />
-            <TextBlock Text="An: Spiele zur selben Zeit wie eine Nachbarmannschaft zählen als Wunsch der Vereine, ebenso der Mindestabstand. Aus: Gewertet wird wie im Meinl-Generator (parallele Spiele zählen dann nur beim BTTV), die Pläne lassen sich mit seinen vergleichen. Standard: nur beim RTTVR an, den der Meinl-Generator nicht kennt. Nicht wählbar bei „zusammen/im Wechsel mit“." Classes="klein" FontSize="12" TextWrapping="Wrap" />
+            <RadioButton GroupName="ArtDesPlansOptionen" IsEnabled="{Binding ParalleleWaehlbar}" IsChecked="{Binding ParalleleBeachten}" Content="Guter Plan" />
+            <RadioButton GroupName="ArtDesPlansOptionen" IsEnabled="{Binding ParalleleWaehlbar}" IsChecked="{Binding !ParalleleBeachten}" Content="Zum Vergleich: werten wie der Meinl-Generator" />
+            <TextBlock Text="Guter Plan: erst Pflicht und Wünsche der Vereine, vor allem die Koppeln, dann wenige enge Spiele, lange Serien und Spiele zur selben Zeit wie eine Nachbarmannschaft. Zum Vergleich: Nach der Pflicht zählt jeder Verstoß so viel wie im Meinl-Generator (parallele Spiele nur beim BTTV), die Pläne lassen sich mit seinen vergleichen. Nicht wählbar beim RTTVR, den er nicht kennt, und bei „zusammen/im Wechsel mit“." Classes="klein" FontSize="12" TextWrapping="Wrap" />
           </StackPanel>
         </Border>
 

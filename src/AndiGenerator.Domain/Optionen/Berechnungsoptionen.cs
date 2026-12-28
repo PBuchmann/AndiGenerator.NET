@@ -95,8 +95,8 @@ public sealed record Berechnungsoptionen(
     public int MindestpauseHeimAuswaerts { get; init; }
 
     /// <summary>
-    /// Holt die Wahl, ob Spiele zur selben Zeit wie eine Nachbarmannschaft zählen (Peter, 27.12.2026); <c>null</c> = wie im Verbandsprofil
-    /// (dort wie im Meinl-Generator). Element <c>parallel-games</c>, Attribut <c>count</c>.
+    /// Holt die Wahl zwischen einem guten Plan, bei dem auch Spiele zur selben Zeit wie eine Nachbarmannschaft zählen, und der Wertung
+    /// des Meinl-Generators (<c>false</c>; Peter, 28.12.2026); <c>null</c> = nichts gewählt, also ein guter Plan. Element <c>parallel-games</c>, Attribut <c>count</c>.
     /// </summary>
     public bool? ParalleleBeachten { get; init; }
 
