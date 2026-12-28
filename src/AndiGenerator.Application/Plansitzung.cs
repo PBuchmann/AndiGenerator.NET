@@ -696,7 +696,7 @@ public sealed class Plansitzung
 
     /// <summary>
     /// Exportiert einen Plan mit Kompaktspieltagen als CSV für click-TT (nicht im Original): Spiele des Ausrichters erhalten
-    /// das Spiellokal seines Heimtermins an diesem Tag (sonst sein Standardlokal); Spiele anderer Heimmannschaften bleiben
+    /// das Spiellokal seines Heimtermins an diesem Tag (sonst sein Standardlokal, ohne Eintrag „1“ wie in der Planung); Spiele anderer Heimmannschaften bleiben
     /// leer – ihre Halle ist die des Ausrichters, und click-TT kennt im Import nur die Nummern der Hallen des Heimvereins.
     /// </summary>
     /// <param name="pfad">Zieldatei.</param>
@@ -706,10 +706,23 @@ public sealed class Plansitzung
     {
         ArgumentNullException.ThrowIfNull(spieltage);
         var verlegt = spieltage.SelectMany(t => t.HalleVerlegen).Select(s => (s.Zeitpunkt, s.Heim, s.Gast)).ToHashSet();
+
+        // Ist der Ausrichter nicht eindeutig, bleibt ein Spiel ohne eingetragenes Lokal leer.
+        var beimAusrichter = spieltage.SelectMany(t => t.Spiele.Where(s => s.Heim == t.Ausrichter)).Select(s => (s.Zeitpunkt, s.Heim, s.Gast)).ToHashSet();
         var lokale = new Spiellokale(stand, Optionen.Rundenplanung == Rundenplanung.Halbrunde);
-        CsvSchreiben(pfad, spiele, s => s.Zeitpunkt is DateTime z && !verlegt.Contains((s.Zeitpunkt, s.Heim, s.Gast))
-            ? lokale.AmTag(DateOnly.FromDateTime(z), s.Heim)
-            : string.Empty);
+        CsvSchreiben(pfad, spiele, Lokal);
+
+        string Lokal(Spiel s)
+        {
+            var spiel = (s.Zeitpunkt, s.Heim, s.Gast);
+            if (s.Zeitpunkt is not DateTime z || verlegt.Contains(spiel))
+            {
+                return string.Empty;
+            }
+
+            string eingetragen = lokale.AmTag(DateOnly.FromDateTime(z), s.Heim);
+            return eingetragen.Length == 0 && beimAusrichter.Contains(spiel) ? "1" : eingetragen;
+        }
     }
 
     private static bool Gleich(Berechnungsoptionen a, Berechnungsoptionen b) =>
