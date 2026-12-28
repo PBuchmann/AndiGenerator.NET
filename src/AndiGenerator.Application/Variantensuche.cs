@@ -426,7 +426,10 @@ public sealed class Variantensuche : IDisposable
                     IReadOnlyList<IReadOnlyList<Kostenkriterium>> danach = [vorgaben, [Kostenkriterium.WechselFenster, Kostenkriterium.WechselSerie, Kostenkriterium.Spielverteilung, Kostenkriterium.AbstandHeimAuswaerts]];
                     if (szenarien[0].E.WieMeinl)
                     {
-                        danach = [[.. Enum.GetValues<Kostenkriterium>().Where(k => Meinlwertung.Preis(k, szenarien[0].E.Meinl) > 0)]];
+                        // Zuerst nur, was viel kostet (Peter, 28.12.2026): Offene Auswärtskoppeln schließt die Abkühlsuche allein kaum
+                        // (Verbandsoberliga: 7 bis 11 bleiben offen), und in der Summe aller Kriterien kam der Löser je nach Lauf nicht so weit.
+                        Kostenkriterium[] alle = [.. Enum.GetValues<Kostenkriterium>().Where(k => Meinlwertung.Preis(k, szenarien[0].E.Meinl) > 0)];
+                        danach = [[.. alle.Where(k => Meinlwertung.Preis(k, szenarien[0].E.Meinl) >= Meinlwertung.Teuer)], alle];
                     }
 
                     Schrankenbericht b0 = Ligaschranke.Berechnen(
@@ -447,7 +450,7 @@ public sealed class Variantensuche : IDisposable
                         mitStufeC: !abkuehlen,
                         danach: danach,
                         zuerst: Zuerst(grenzen),
-                        feinschliffBeginnt: abkuehlen ? haupt.AbkuehlenStehtGeblieben : null);
+                        feinschliffBeginnt: abkuehlen && !szenarien[0].E.WieMeinl ? haupt.AbkuehlenStehtGeblieben : null);
                     Volatile.Write(ref loeserRechnet, false);
                     berichte[0] = b0;
                     rechnungen[0].Fertig(b0);

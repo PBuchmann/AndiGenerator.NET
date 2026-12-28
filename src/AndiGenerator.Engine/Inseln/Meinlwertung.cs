@@ -25,6 +25,9 @@ public static class Meinlwertung
     /// </summary>
     public const int AuswaertsAmWochenende = 120;
 
+    /// <summary>Ab diesem Preis ist ein Verstoß so teuer, dass der Löser ihn vor allem Übrigen senkt: Serien, Auswärtskoppeln, ungleich viele Heimspiele.</summary>
+    public const int Teuer = 100;
+
     /// <summary>
     /// So viele Tage liegen Hin- und Rückspiel mindestens auseinander: eine Woche weniger als vom ersten Heimtermin bis zum Beginn der
     /// Rückrunde. Belegt an zwölf Plänen aus drei Klassen: Von 90 Tagen zählen 78 noch und 83 nicht mehr, von 96 Tagen 85 und 90, von

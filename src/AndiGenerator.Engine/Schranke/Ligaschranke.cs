@@ -1076,7 +1076,7 @@ public sealed partial class Ligaschranke
             if (!feinziele.TryGetValue(nummer, out List<(int Spalte, double Faktor)>? ziel))
             {
                 // Gewichtet wie in der Summe der Stufe; bei den Vorgaben zählt nur, was dort vorgeht, mehr.
-                bool mehrere = gruppe.Contains(Kostenkriterium.Spielverteilung);
+                bool mehrere = d.WieMeinl || gruppe.Contains(Kostenkriterium.Spielverteilung);
                 ziel = Zusammenfassen(gruppe
                     .Where(k => einteilung.StufeVon(k) == Stufe.C && (Stufeneinteilung.HatAnzahl(k) || d.WieMeinl))
                     .SelectMany(k => (Ziel(k, naeherung: true) ?? []).Select(e => (e.Spalte, e.Faktor * (mehrere ? Stufeneinteilung.Feingewicht(k, d.Meinl) : einteilung.Vorgabengewicht(k))))));
