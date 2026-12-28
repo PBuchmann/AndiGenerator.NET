@@ -71,6 +71,9 @@ public sealed partial class HauptfensterViewModel
     /// </summary>
     private (Staffel? Staffel, Berechnungsoptionen? Optionen, IReadOnlyList<Kostenkriterium>? Unbekannt) modellUnbekannt;
 
+    /// <summary>Holt einen Wert, der angibt, ob der Löser gerade rechnet (Leitstand).</summary>
+    internal bool LoeserRechnet => schranke is null || highsFortschritt is not null;
+
     /// <summary>Holt, woran HiGHS gerade rechnet, z. B. <c>A3 Parallele Spiele</c>; leer, wenn nicht gerechnet wird.</summary>
     internal string SchrankeFortschritt => schrankeFortschritt;
 
@@ -178,6 +181,14 @@ public sealed partial class HauptfensterViewModel
         andererPlanAbbruch?.Cancel();
         andererPlanAbbruch?.Dispose();
         andererPlanAbbruch = null;
+        if (Laeuft && dienst.Automodus && Optimierungsdienst.WieNormalmodus(Einteilung))
+        {
+            // Der Löser rechnet bis zum Ende mit; die Abkühlsuche beginnt ohnehin mit anderen Plänen.
+            schrankeFuer = (null, null, string.Empty);
+            HighsEinspielen();
+            return;
+        }
+
         if (!Laeuft || !dienst.Automodus || sitzung is not Plansitzung s || schrankeFortschritt.Length > 0
             || SchrankeHolen() is not { Stufen.Count: > 0, SummeA.Gefunden: int a, SummeB.Gefunden: int b } bericht)
         {
@@ -281,7 +292,6 @@ public sealed partial class HauptfensterViewModel
 
             schrankeFortschritt = f.Text;
             highsFortschritt = f;
-            leitstandAnsicht?.HighsZeigen(f);
             foreach (QualitaetAnsichtViewModel qualitaet in ansichten.OfType<QualitaetAnsichtViewModel>())
             {
                 qualitaet.FortschrittZeigen();
@@ -355,8 +365,15 @@ public sealed partial class HauptfensterViewModel
 
             // Vorrang für HiGHS, bis A und B fertig sind (die Teilneuplanung wartet); Startlösung ist der beste Plan der Generierung.
             dienst.HighsVorrang = true;
+
+            // Neben der Generierung mit Abkühlsuche senkt der Löser auch C und D, wie im normalen Modus.
+            bool mitrechnen = dienst.Laeuft && dienst.Automodus && Optimierungsdienst.WieNormalmodus(einteilung);
             Schrankenvorrat? vorrat = SzenarienVersuchen() ? schrankenvorrat : null;
-            ergebnis = await Task.Run(() => Stufenschranke.Berechnen(schluessel.Staffel, schluessel.Optionen, einteilung, f => FortschrittMelden(f, schluessel), () => abbruch.IsCancellationRequested, dienst.BesterPlan, vorrat), CancellationToken.None).ConfigureAwait(false);
+            ergebnis = await Task.Run(
+                () => mitrechnen
+                    ? Stufenschranke.Mitrechnen(schluessel.Staffel, schluessel.Optionen, einteilung, f => FortschrittMelden(f, schluessel), () => abbruch.IsCancellationRequested || !dienst.Laeuft, dienst.BesterPlan, dienst.AbkuehlenSteht)
+                    : Stufenschranke.Berechnen(schluessel.Staffel, schluessel.Optionen, einteilung, f => FortschrittMelden(f, schluessel), () => abbruch.IsCancellationRequested, dienst.BesterPlan, vorrat),
+                CancellationToken.None).ConfigureAwait(false);
 
             // Die Varianten gleich hier bewerten (nicht im Bedienfaden).
             bewertet = Bewerten(ergebnis, schluessel);
@@ -376,7 +393,6 @@ public sealed partial class HauptfensterViewModel
 
             dienst.HighsVorrang = false;
             highsFortschritt = null;
-            leitstandAnsicht?.HighsZeigen(null);
             schranke = ergebnis;
             alternativen = bewertet;
             schrankeFortschritt = string.Empty;

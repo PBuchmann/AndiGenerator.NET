@@ -18,6 +18,9 @@ namespace AndiGenerator.Engine.Inseln;
 /// </summary>
 public sealed partial class Inseloptimierer : IDisposable
 {
+    /// <summary>Die Herkunft eines Plans der Abkühlsuche (<see cref="PlanEinspielen"/>).</summary>
+    public const string Abkuehlen = "Abkühlen";
+
     private const int AbgleichMs = 200;
     private const int AbgleicheJeOptimiererSchritt = 5;
     private const int SchritteJeAbgleich = 2_000;

@@ -27,7 +27,7 @@ internal sealed class Verlaufszeichnung
     private const double Punkt = 4.5;
 
     private static readonly CultureInfo Deutsch = CultureInfo.GetCultureInfo("de-DE");
-    private static readonly string[] Herkuenfte = ["Inseln", "HiGHS", "Teilneuplanung"];
+    private static readonly string[] Herkuenfte = ["Abkühlsuche", "Löser", "Teilneuplanung", "Inseln"];
 
     private readonly DrawingContext context;
     private readonly IReadOnlyList<Verlaufspunkt> punkte;
@@ -160,8 +160,9 @@ internal sealed class Verlaufszeichnung
 
     private IBrush Herkunftsfarbe(string herkunft) => herkunft switch
     {
-        "HiGHS" => highs,
+        "Löser" => highs,
         "Teilneuplanung" => Pinsel.Farbe("Teilneuplanung"),
+        "Abkühlsuche" => Pinsel.Farbe("Gut"),
         _ => Pinsel.Farbe("Akzent"),
     };
 

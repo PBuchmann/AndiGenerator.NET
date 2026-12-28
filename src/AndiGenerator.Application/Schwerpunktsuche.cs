@@ -54,7 +54,7 @@ public sealed class Schwerpunktsuche : IDisposable
 
     private Schwerpunktsuche(Staffel staffel, Berechnungsoptionen optionen, Schwerpunktzeiten zeiten, Schwerpunkt schwerpunkt, Func<ISchrankenloeser>? loeser, bool wechselVorKoppeln)
     {
-        this.staffel = MitSperrterminenZuerst(staffel);
+        this.staffel = Loesergruppen.MitSperrterminenZuerst(staffel);
         this.optionen = optionen;
         this.zeiten = zeiten;
         this.schwerpunkt = schwerpunkt;
@@ -146,34 +146,6 @@ public sealed class Schwerpunktsuche : IDisposable
         aufwachen.Dispose();
     }
 
-    /// <summary>
-    /// Stehen die Sperrtermine aller Mannschaften in der Pflicht (DTTB), gilt für sie „höchstens 0“ und sie kommen vor den übrigen
-    /// Pflichten (Peter, 24.12.2026); eine eigene Grenze des Klassenleiters geht vor.
-    /// </summary>
-    private static Staffel MitSperrterminenZuerst(Staffel staffel)
-    {
-        Stufeneinteilung einteilung = Stufeneinteilung.FuerStaffel(staffel);
-        if (einteilung.StufeVon(Kostenkriterium.SperrtermineViele) != Stufe.A || einteilung.StufeVon(Kostenkriterium.Sperrtermine) != Stufe.A)
-        {
-            return staffel;
-        }
-
-        var grenzen = new Dictionary<Kostenkriterium, int>(Kriteriengrenzen.Lesen(staffel.Kriteriengrenzen));
-        grenzen.TryAdd(Kostenkriterium.Sperrtermine, 0);
-        grenzen.TryAdd(Kostenkriterium.SperrtermineViele, 0);
-        if (einteilung.WieMeinl)
-        {
-            // Sonst tauschte die Suche das vereinsinterne Spiel am Rundenanfang gegen „zusammen/im Wechsel mit“ (beide Pflicht).
-            grenzen.TryAdd(Kostenkriterium.VereinsinterneSpieleAmAnfang, 0);
-        }
-
-        return staffel with { Kriteriengrenzen = Kriteriengrenzen.Text(grenzen) };
-    }
-
-    /// <summary>Was Verstöße nach dem ersten einer Mannschaft zusätzlich wiegen (<see cref="Stufeneinteilung.Wiederholungsgewicht"/>).</summary>
-    private static int Wiederholt(Stufeneinteilung einteilung, Planbewertung b, Kostenkriterium k) =>
-        einteilung.Wiederholungsgewicht(k) is > 0 and int gewicht ? gewicht * b.Mannschaften.Sum(m => Math.Max(0, m.JeKostenart[(int)k].Anzahl - 1)) : 0;
-
     /// <summary>Die Rechenzeit: die Zeit seit dem Start ohne Pausen des Rechners (Peter, 17.12.2026: der Laptop schlief mitten im Test ein).</summary>
     private TimeSpan Rechenzeit() => uhr.Elapsed - pause;
 
@@ -263,7 +235,7 @@ public sealed class Schwerpunktsuche : IDisposable
     {
         // Die Kriterien mit weicher Grenze 0 zählen nach B und vor dem übrigen C (wie im Automodus).
         double[] anzahl = Stufeneinteilung.Anzahlen(b).Anzahl;
-        Stufenwert w = einteilung.Zaehlen(b) with { Weich = (int)Math.Round(vorgaben.Keys.Sum(k => anzahl[(int)k] * einteilung.Vorgabengewicht(k))) + vorgaben.Keys.Sum(k => Wiederholt(einteilung, b, k)) };
+        Stufenwert w = einteilung.Zaehlen(b) with { Weich = (int)Math.Round(vorgaben.Keys.Sum(k => anzahl[(int)k] * einteilung.Vorgabengewicht(k))) + vorgaben.Keys.Sum(k => Planqualitaet.Wiederholt(b, k, einteilung.Wiederholungsgewicht(k))) };
         if (einteilung.Gerecht)
         {
             w = w with { CAnzahl = w.CAnzahl + (Gerechtigkeit.Zuschlag(Gerechtigkeit.Lasten(b), einteilung.WieMeinl) / (einteilung.WieMeinl ? 1 : Stufeneinteilung.Verstossgewicht)) };

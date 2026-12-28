@@ -70,6 +70,10 @@ public sealed partial class HauptfensterViewModel
     /// <summary>Holt den Verband, nach dem die geöffnete Staffel geplant wird: der in der Einrichtung gewählte, sonst der gespeicherte.</summary>
     private Verband AktiverVerband => sitzungsverband ?? GewaehlterVerband;
 
+    /// <summary>Die Startbelegungen des Expertenmodus für die geöffnete Staffel.</summary>
+    /// <returns>Die Startbelegungen; leer ohne Staffel.</returns>
+    internal IReadOnlyList<Startbelegung> Startbelegungen() => sitzung is Plansitzung s ? StartbelegungenFuer(s) : [];
+
     /// <summary>Wechselt das Verbandsprofil (Einstellungen): gespeichert und sofort auf die geöffnete Staffel angewendet.</summary>
     /// <param name="verband">Der Verband.</param>
     /// <returns>Erledigt, wenn das Profil gilt.</returns>
@@ -298,7 +302,7 @@ public sealed partial class HauptfensterViewModel
         }
 
         s.KostenartenWeglassenFuerDieseSitzung(OhneKostenarten(s));
-        s.KriterienstufenFuerDieseSitzung(eigeneEinteilung ? s.GespeicherteKriterienstufen : Sitzungstext(VerbandsEinteilung(s)));
+        s.KriterienstufenFuerDieseSitzung(eigeneEinteilung ? Startbelegung.AusDreiStufen(Stufeneinteilung.AusText(s.GespeicherteKriterienstufen)).Text() : Sitzungstext(VerbandsEinteilung(s)));
     }
 
     private void ProfilabstaendeSetzen(Plansitzung s)
@@ -396,11 +400,30 @@ public sealed partial class HauptfensterViewModel
     /// <summary>Der Verband, dessen Abstände und Mindestspiele gelten (<see cref="Verbandsprofil.Wirksam"/>).</summary>
     private Verband WirksamerVerband(Staffel staffel) => Verbandsprofil.Wirksam(AktiverVerband, NachVereinswuenschen(staffel));
 
-    private IReadOnlyList<MannschaftsKostenart> OhneKostenarten(Plansitzung s) =>
-        NachVereinswuenschen(s.Staffel) ? Verbandsprofil.OhneBeiVereinswuenschen() : Verbandsprofil.Unberuecksichtigt(AktiverVerband, s.Optionen.ParalleleBeachten);
+    private IReadOnlyList<MannschaftsKostenart> OhneKostenarten(Plansitzung s)
+    {
+        // Im Expertenmodus lässt sich jede Startbelegung wählen; „Wie Meinl“ gibt parallelen Spielen von sich aus keinen Preis.
+        bool? parallele = IstExperte ? true : s.Optionen.ParalleleBeachten;
+        return NachVereinswuenschen(s.Staffel) ? Verbandsprofil.OhneBeiVereinswuenschen() : Verbandsprofil.Unberuecksichtigt(AktiverVerband, parallele);
+    }
 
     /// <summary>Die Einteilung des Verfahrens „zusammen/im Wechsel mit“ oder des gewählten Verbands, mit der Wechselregel der Staffel.</summary>
-    private Stufeneinteilung VerbandsEinteilung(Plansitzung s) =>
+    private Stufeneinteilung VerbandsEinteilung(Plansitzung s)
+    {
+        if (!IstExperte)
+        {
+            return VerbandsBasis(s);
+        }
+
+        // Der Expertenmodus beginnt mit einer Startbelegung (Peter, 28.12.2026), nach der Wahl in der Einrichtung.
+        IReadOnlyList<Startbelegung> start = StartbelegungenFuer(s);
+        return ((ParalleleBeachten ? null : start.FirstOrDefault(b => b.Einteilung.WieMeinl)) ?? start[0]).Einteilung.Vervollstaendigt();
+    }
+
+    private IReadOnlyList<Startbelegung> StartbelegungenFuer(Plansitzung s) =>
+        Startbelegung.Fuer(s.Staffel, s.Optionen, AktiverVerband, normalTrotzVereinswuenschen);
+
+    private Stufeneinteilung VerbandsBasis(Plansitzung s) =>
         ((NachVereinswuenschen(s.Staffel) ? Verbandsprofil.EinteilungNachVereinswuenschen() : Verbandsprofil.Gewaehlt(AktiverVerband, s.Optionen.ParalleleBeachten)) with { Wechsel = Stufeneinteilung.FuerStaffel(s.Staffel).Wechsel }).Vervollstaendigt();
 
     private void VerbandSpeichern(Verband verband)

@@ -273,7 +273,6 @@ public sealed class BedienungTests : IDisposable
             await WartenAsync(o, fenster, TimeSpan.FromSeconds(20), () => modell.Anzeige.Phase.Length > 0);
             await WartenAsync(o, fenster, TimeSpan.FromSeconds(2), () => false);
             Zeigen<LeitstandAnsicht>(fenster, o, modell.LeitstandCommand);
-            Ueberfahren<Maschinenschaubild>(fenster);
             Zeigen<VerlaufAnsicht>(fenster, o, modell.VerlaufCommand);
             Ueberfahren<Verlaufsdiagramm>(fenster);
 

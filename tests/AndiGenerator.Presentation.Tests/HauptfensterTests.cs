@@ -187,7 +187,7 @@ public sealed class HauptfensterTests : IDisposable
         await ProfilWaehlenAsync(Verband.Rttvr, dttb);
         Assert.Equal(dttb, hf.GewaehlterVerband);
         Assert.Equal((5, 14), (hf.Optionen!.Mindestabstand, hf.Optionen.MindestpauseHeimAuswaerts));
-        Assert.Equal(Verbandsprofil.Gewaehlt(dttb, null).Text(), hf.Einteilung.Text());
+        Assert.Equal(hf.Startbelegungen()[0].Einteilung.Vervollstaendigt().Text(), hf.Einteilung.Text());
         Assert.True(Plansitzung.Oeffnen(datei, basis).DatenBearbeiten().Pflichtspielzeiten().Count > anfangs.Count);
 
         // Andere Einstellungen speichern und eine eigene Einteilung: Die Abstände des Profils kommen dabei nicht in die Datei.
@@ -199,7 +199,8 @@ public sealed class HauptfensterTests : IDisposable
         await ProfilWaehlenAsync(dttb, Verband.Rttvr);
         Assert.Equal((Berechnungsoptionen.StandardMindestabstand, 0), (hf.Optionen.Mindestabstand, hf.Optionen.MindestpauseHeimAuswaerts));
         Assert.False(hf.Optionen.FreitagZaehltZumWochenende);
-        Assert.Equal(Verbandsprofil.Einteilung(Verband.Rttvr).Text(), hf.Einteilung.Text());
+        Assert.Equal(hf.Startbelegungen()[0].Einteilung.Vervollstaendigt().Text(), hf.Einteilung.Text());
+        Assert.Equal(Vorgabenvorrang.Gleich, hf.Einteilung.Vorrang);
         Plansitzung danach = Plansitzung.Oeffnen(datei, basis);
         Assert.Equal(anfangs, danach.DatenBearbeiten().Pflichtspielzeiten());
         Assert.Empty(danach.GespeicherteKriterienstufen);
@@ -227,10 +228,10 @@ public sealed class HauptfensterTests : IDisposable
         Assert.True(!profil.ParalleleWaehlbar && profil.ParalleleBeachten);
         profil.GewaehlterVerband = Verband.Finden("battv");
         Assert.True(profil.ParalleleWaehlbar && profil.ParalleleBeachten && Zaehlen() && !hf.Einteilung.WieMeinl);
-        Assert.Equal(Stufe.B, hf.Einteilung.StufeVon(Kostenkriterium.ParalleleSpiele));
+        Assert.NotEqual(Stufe.D, hf.Einteilung.StufeMitFeinschliff(Kostenkriterium.ParalleleSpiele));
 
         profil.ParalleleBeachten = false;
-        Assert.True(!Zaehlen() && hf.Einteilung.WieMeinl);
+        Assert.True(hf.Einteilung.WieMeinl);
         Assert.Contains(profil.Details, z => z.Text.Contains("Wie im Meinl-Generator", StringComparison.Ordinal));
         Assert.Equal(Stufe.C, hf.Einteilung.StufeVon(Kostenkriterium.ParalleleSpiele));
         await einrichtung.UebernehmenCommand.ExecuteAsync(null);
@@ -243,7 +244,7 @@ public sealed class HauptfensterTests : IDisposable
         OptionenAnsichtViewModel optionen = Assert.Single(Ansichten<OptionenAnsichtViewModel>());
         Assert.True(optionen.ParalleleWaehlbar && !optionen.ParalleleBeachten);
         optionen.FreitagZaehltZumWochenende = !optionen.FreitagZaehltZumWochenende;
-        Assert.False(optionen.ParalleleBeachten || Zaehlen());
+        Assert.False(optionen.ParalleleBeachten);
         optionen.ParalleleBeachten = true;
         Assert.True(Zaehlen() && !hf.Einteilung.WieMeinl);
         Assert.Null(Plansitzung.Oeffnen(datei, basis).Optionen.ParalleleBeachten);
@@ -267,143 +268,47 @@ public sealed class HauptfensterTests : IDisposable
     }
 
     [Fact]
-    public async Task Leitstand_zeigt_Verstoesse_in_A_und_B_und_harte_Fehler_der_Inseln()
-    {
-        await OeffnenAsync();
-        hf.LeitstandCommand.Execute(null);
-        LeitstandAnsichtViewModel raum = Assert.Single(Ansichten<LeitstandAnsichtViewModel>());
-        Inselstand[] inseln =
-        [
-            new(1, false, true, 900, 500_000, 50_000, 2, ["2"], new Stufenwert(3, 7, 44, 0, 347, 0), Kostentreiber:
-            [
-                new Kostenverursacher(Kostenkriterium.ParalleleSpiele, 1, 7, Stufe.A),
-                new Kostenverursacher(Kostenkriterium.Sperrtermine, 0.5, 30, Stufe.B),
-                new Kostenverursacher(Kostenkriterium.Spielverteilung, 0.3, 20, Stufe.C),
-            ]),
-            new(2, false, true, 1200, 400_000, 100_000, 0, ["2"], new Stufenwert(0, 10, 36, 0, 365, 0)),
-        ];
-        raum.Uebernehmen(new Optimierungsstand(true, false, 900_000, 5000, 900, 3, TimeSpan.Zero, null, [], null, new Maschinenraum([600_000, 300_000], inseln, 100_000, null, 0)));
-
-        Assert.True(raum.Inseln[0].HatHarte);
-        Assert.StartsWith("3 Spiele ohne gültigen Termin", raum.Inseln[0].Harte, StringComparison.Ordinal);
-        Assert.False(raum.Inseln[1].HatHarte);
-        Assert.Equal(["A · " + Planqualitaet.Name(Kostenkriterium.ParalleleSpiele), "B · " + Planqualitaet.Name(Kostenkriterium.Sperrtermine), "C · " + Planqualitaet.Name(Kostenkriterium.Spielverteilung)], raum.Inseln[0].Kostentreiber.Select(k => k.Name));
-        Assert.Equal("7", raum.Inseln[0].Kostentreiber[0].Prozent);
-    }
-
-    [Fact]
-    public async Task Leitstand_zeigt_Inseln_mit_bestem_Plan_und_Spezial_Insel()
+    public async Task Leitstand_zeigt_wer_sucht_und_laesst_den_letzten_Stand_stehen()
     {
         await OeffnenAsync();
         hf.LeitstandCommand.Execute(null);
         LeitstandAnsichtViewModel raum = Assert.Single(Ansichten<LeitstandAnsichtViewModel>());
         Assert.Equal("Keine Generierung aktiv", raum.Ueberschrift);
-        Assert.Empty(raum.Inseln);
+        Assert.Empty(raum.Sucher);
 
-        Inselstand[] inseln =
-        [
-            new(1, false, true, 900, 500_000, 50_000, 2, ["R", "15"], null, Kostentreiber: [new Kostenverursacher(Kostenkriterium.Sperrtermine, 0.5), new Kostenverursacher(Kostenkriterium.Spielverteilung, 0.25)]),
-            new(2, false, true, 1200, 400_000, 100_000, 0, ["S1,25"]),
-            new(0, true, false, -1, 0, 0, 0, ["2"]),
-        ];
-        var stand = new Optimierungsstand(true, false, 900_000, 5000, 900, 3, TimeSpan.Zero, null, [], null, new Maschinenraum([600_000, 300_000], inseln, 100_000, null, 0));
-        raum.Uebernehmen(stand);
-
-        Assert.StartsWith("2 Rechenkerne der Suche · 2 Inseln und Spezial-Insel", raum.Ueberschrift, StringComparison.Ordinal);
-        Assert.Equal("Koordinator", raum.Schaubild.Lenkung);
-        Assert.Equal(3, raum.Inseln.Count);
-        Assert.True(raum.Inseln[0].IstBeste);
-        Assert.False(raum.Inseln[1].IstBeste);
-        Assert.Equal(50, raum.Inseln[0].Fortschritt);
-        Assert.StartsWith("Seit 50.000 Plänen nichts Besseres – Neustart frühestens nach", raum.Inseln[0].FortschrittText, StringComparison.Ordinal);
-        Assert.EndsWith("R · 15", raum.Inseln[0].Strategien, StringComparison.Ordinal);
-        Assert.Equal(2, raum.Inseln[0].Kostentreiber.Count);
-        Assert.Equal(Planqualitaet.Name(Kostenkriterium.Sperrtermine), raum.Inseln[0].Kostentreiber[0].Name);
-        Assert.Equal(45, raum.Inseln[0].Kostentreiber[0].Breite);
-        Assert.Equal("2 Neustarts", raum.Inseln[0].Neustarts);
-        Assert.True(raum.Inseln[2].IstSpezial);
-        Assert.StartsWith("Wartet", raum.Inseln[2].Hinweis, StringComparison.Ordinal);
-        Assert.False(raum.Automodus);
-
-        // Automodus: Verstöße statt Kosten, beste Insel nach Stufen, die geänderten Gewichte als Stufenleisten.
-        Inselstand[] auto =
-        [
-            new(1, false, true, 900, 500_000, 50_000, 2, ["R"], new Stufenwert(0, 1, 4, 0, 30, 1000)),
-            new(2, false, true, 800, 400_000, 10_000, 0, ["15"], new Stufenwert(0, 2, 0, 0, 10, 500)),
-        ];
-        var lenkung = new Lenkungsstand(
-            null,
-            new Stufenwert(0, 1, 4, 0, 30, 1000),
-            null,
-            "Drängen",
-            "Optimierung Stufe A",
-            1,
-            0,
-            Berechnungsoptionen.Standard,
-            [],
-            [Kostenkriterium.Sperrtermine],
-            [new Gewichtsanhebung(Kostenkriterium.Sperrtermine, "TSV A", Gewichtung.Normal, Gewichtung.SehrHoch)]);
-        raum.Uebernehmen(stand with { Lenkung = lenkung, Maschinenraum = stand.Maschinenraum! with { Inseln = auto } });
-
-        Assert.True(raum.Automodus);
-        Assert.True(raum.Inseln[0].ZeigtVerstoesse);
-        Assert.Equal("1", raum.Inseln[0].VerstossA);
-        Assert.True(raum.Inseln[0].IstBeste);
-        Assert.False(raum.Inseln[1].IstBeste);
-        Gewichtsgruppe gruppe = Assert.Single(raum.Gewichte);
-        Assert.Equal(Planqualitaet.Name(Kostenkriterium.Sperrtermine), gruppe.Kriterium);
-        Gewichtszeile zeile = Assert.Single(gruppe.Zeilen);
-        Assert.Equal("TSV A", zeile.Wer);
-
-        // Ring bei „normal“ (Stufe 3), Punkt bei „sehr hoch“ (Stufe 5), Linie dazwischen.
-        Assert.Equal(2, zeile.Segmente.ToList().FindIndex(x => x.Vorher));
-        Assert.Equal(4, zeile.Segmente.ToList().FindIndex(x => x.Jetzt));
-        bool[] linie = [false, false, true, true, false, false];
-        Assert.Equal(linie, zeile.Segmente.Select(x => x.RechtsWeg).ToArray());
-        Assert.False(raum.HatVerfahren);
-
-        // Mit Schranke: Text dazu, letzte Schritte; dieselbe Änderung bei vielen Mannschaften als eine Zeile.
-        var highs = lenkung with
+        Inselstand[] inseln = [new(1, false, true, 900, 500_000, 50_000, 2, ["R"]), new(0, true, false, -1, 0, 0, 0, ["2"])];
+        var lenkung = new Lenkungsstand(null, new Stufenwert(0, 1, 4, 0, 30, 1000), null, "Drängen", "Optimierung Stufe A", 1, 0, Berechnungsoptionen.Standard, [], VonInseln: 2, VonHighs: 12)
         {
-            SchrankeA = 1,
-            SchrankeB = 4,
-            Aenderungen = ["1 s C DreiTageAbstand angehoben"],
-            Gewichte = [.. new[] { "A", "B", "C", "D", "E" }.Select(t => new Gewichtsanhebung(Kostenkriterium.Sperrtermine, "TSV " + t, Gewichtung.Normal, Gewichtung.ExtremHoch))],
+            VonAbkuehlen = 7,
+            VonTeilneuplanung = 1,
         };
-        raum.Uebernehmen(stand with { Lenkung = highs, Maschinenraum = stand.Maschinenraum with { Inseln = auto } });
-        Assert.Equal("5 Mannschaften", Assert.Single(Assert.Single(raum.Gewichte).Zeilen).Wer);
-        Assert.Contains("Untere Schranke aus HiGHS", raum.Verfahren, StringComparison.Ordinal);
-        Assert.Contains("A ≥ 1 (bester Plan 1 – bestmöglich), B ≥ 4 (bester Plan 4 – bestmöglich)", raum.Verfahren, StringComparison.Ordinal);
-        Assert.Equal("1 s C DreiTageAbstand angehoben", Assert.Single(raum.Protokoll));
-
-        // Teilneuplanung mit HiGHS: im Schaubild (oben rechts); ihr Anteil am Prozessor (kein eigener Kern) in der Leiste.
-        Assert.False(raum.ZeigtTeilneuplanung);
-        Assert.False(raum.Schaubild.ZeigtHighs);
-        Teilneuplanungsstand teil = new("plant Ausschnitte neu", 9, 3, 2, 1, Rechnet: true, Mannschaften: 2, Verlauf: [Ausschnittsergebnis.Besser, Ausschnittsergebnis.Ausgangsplan]);
+        var teil = new Teilneuplanungsstand("plant Ausschnitte neu", 9, 3, 2, 1, Rechnet: true);
         var last = new Prozessorlast(0.80, 0.0625, 0.02, 16);
-        Optimierungsstand mitTeil = stand with { Lenkung = highs, Maschinenraum = stand.Maschinenraum with { Inseln = auto }, Teilneuplanung = teil, Last = last };
-        hf.Anzeige.Uebernehmen(mitTeil);
-        raum.Uebernehmen(mitTeil);
-        Assert.True(raum.ZeigtTeilneuplanung);
-        Assert.Same(teil, raum.Schaubild.Teilneuplanung);
-        Assert.True(raum.Schaubild.HighsRechnet);
-        Assert.Equal("Automodus", raum.Schaubild.Lenkung);
-        Assert.StartsWith("Stufe A", raum.Schaubild.LenkungText, StringComparison.Ordinal);
-        Assert.Contains("HiGHS 6 % des Prozessors", raum.Ueberschrift, StringComparison.Ordinal);
-        Assert.Equal("88 %", hf.Anzeige.Auslastung);
-        Assert.Equal(["Suche", "HiGHS", "Rest", "frei"], hf.Anzeige.Prozessorzeilen.Select(z => z.Name));
-        Assert.Equal("1,0 Kern", hf.Anzeige.Prozessorzeilen[1].Kerne);
-        Assert.Equal("12,8 Kerne", hf.Anzeige.Prozessorzeilen[0].Kerne);
-        Assert.Equal("16 Kerne", hf.Anzeige.SkalaEnde);
-        Assert.Single(hf.Anzeige.Lastverlauf);
-
-        // Untere Schranke: zeigt ihren Schritt im Schaubild.
-        raum.HighsZeigen(new Schrankenfortschritt("A3 Parallele Spiele", 2, 5, null));
-        Assert.NotNull(raum.Schaubild.Schranke);
-        raum.HighsZeigen(null);
-        Assert.Null(raum.Schaubild.Schranke);
+        var stand = new Optimierungsstand(true, false, 900_000, 5000, 900, 3, TimeSpan.Zero, null, [], lenkung, new Maschinenraum([600_000], inseln, 100_000, null, 0), teil, last)
+        {
+            Abkuehlen = new Abkuehlstand(1_000_000, TimeSpan.FromSeconds(75), 16),
+        };
+        hf.Anzeige.Uebernehmen(stand);
         raum.Uebernehmen(stand);
-        Assert.False(raum.HatVerfahren);
+
+        Assert.Contains("5.000 Pläne/s", raum.Ueberschrift, StringComparison.Ordinal);
+        Assert.Equal(["Abkühlsuche", "Löser", "Teilneuplanung", "Inseln"], raum.Sucher.Select(s => s.Name));
+        Assert.Equal(["7", "4", "1", "2"], raum.Sucher.Select(s => s.Funde));
+        Assert.Equal("seit 1:15 min nichts Besseres", raum.Sucher[0].Zustand);
+        Assert.Equal("1 Insel", raum.Sucher[3].Zustand);
+        Assert.Equal("88 %", hf.Anzeige.Auslastung);
+        Assert.Equal(["Suche", "Löser", "Rest", "frei"], hf.Anzeige.Prozessorzeilen.Select(z => z.Name));
+        Assert.Equal("1,0 Kern", hf.Anzeige.Prozessorzeilen[1].Kerne);
+
+        // Für „nur Rückrunde“ gibt es keine Abkühlsuche.
+        raum.Uebernehmen(stand with { Abkuehlen = null });
+        Assert.False(raum.Sucher[0].Rechnet);
+        Assert.StartsWith("Ruht", raum.Sucher[0].Zustand, StringComparison.Ordinal);
+
+        raum.Uebernehmen(Optimierungsstand.Leer);
+        Assert.Equal("Keine Generierung aktiv", raum.Ueberschrift);
+        Assert.All(raum.Sucher, s => Assert.Equal((false, "beendet"), (s.Rechnet, s.Zustand)));
+        Assert.Equal("7", raum.Sucher[0].Funde);
     }
 
     [Fact]

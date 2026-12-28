@@ -195,6 +195,7 @@ internal sealed class KernDefinition
         HatAuswaertsKoppeltermine = plan.HatAuswaertsKoppeltermine();
         Wechselregel = plan.Wechselregel;
         Meinl = plan.Meinl;
+        Feinpunkte = [.. plan.Feinpunkte];
         SerieWieMeinl = Meinl == Inseln.Meinlwerte.Mindestabstand || (!WieMeinl && plan.SerienVorParallelen && (HatKoppeltermine || HatAuswaertsKoppeltermine));
         VieleSperrtermine = [.. Enumerable.Range(0, N).Select(t => t < plan.VieleSperrtermine.Count && plan.VieleSperrtermine[t])];
         HatSechzigKilometer = plan.HatSechzigKilometerWerte();
@@ -434,6 +435,9 @@ internal sealed class KernDefinition
 
     /// <summary>Holt, ob und mit welchen Preisen für enge Spiele nach dem Meinl-Generator gewertet wird.</summary>
     public Inseln.Meinlwerte Meinl { get; }
+
+    /// <summary>Holt je Kriterium, was ein Verstoß im Feinschliff wiegt (<see cref="Inseln.Stufeneinteilung.Feinpunkte"/>).</summary>
+    public int[] Feinpunkte { get; }
 
     /// <summary>
     /// Holt einen Wert, der angibt, ob lange Serien wie im Meinl-Generator zählen (<see cref="KernPlan.WechselSerie(int)"/>): mit seiner

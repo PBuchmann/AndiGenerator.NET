@@ -589,6 +589,9 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
     /// <summary>Holt die Einteilung der Kriterien in die Stufen A, B und C der geöffneten Staffel (sonst den Standard).</summary>
     internal Stufeneinteilung Einteilung => sitzung is { } s ? Stufeneinteilung.FuerStaffel(s.Staffel) : Stufeneinteilung.Standard;
 
+    /// <summary>Holt die Bewertung des besten Plans der laufenden Generierung (<c>null</c>, solange es keinen gibt).</summary>
+    internal Planbewertung? LaufendeBewertung => laufenderStand?.Bewertung;
+
     /// <summary>Holt die Grenzen des Staffelleiters je Kriterium (leer: keine).</summary>
     internal IReadOnlyDictionary<Kostenkriterium, int> Grenzen => Kriteriengrenzen.Lesen(sitzung?.Staffel.Kriteriengrenzen);
 
@@ -734,6 +737,25 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
         AlleAnsichtenAktualisieren();
     }
 
+    /// <summary>Der Stand des laufenden Automodus (Tests).</summary>
+    /// <returns>Der Stand, oder <c>null</c>.</returns>
+    internal Lenkungsstand? LenkungHolen() => dienst.Stand().Lenkung;
+
+    /// <summary>Legt fest, ob ein Kriterium zählt (Expertenmodus): Seine Kostenart wird berücksichtigt oder nicht, gespeichert mit den Optionen.</summary>
+    /// <param name="kriterium">Das Kriterium.</param>
+    /// <param name="zaehlt">Ob es zählt.</param>
+    internal void ZaehlenLassen(Kostenkriterium kriterium, bool zaehlt)
+    {
+        if (sitzung is Plansitzung s && Stufeneinteilung.Kostenart(kriterium) is { } art)
+        {
+            OptionenAnwenden(new KostenartGewichtungsziel(art).Setzen(s.Optionen, zaehlt ? Gewichtung.Normal : Gewichtung.NichtBeruecksichtigen));
+        }
+    }
+
+    /// <summary>Die Kostenarten, die der Verband nicht prüft; sie lassen sich nicht wieder einschalten.</summary>
+    /// <returns>Die Kostenarten.</returns>
+    internal IReadOnlyList<MannschaftsKostenart> VomVerbandWeggelassen() => sitzung is Plansitzung s ? OhneKostenarten(s) : [];
+
     /// <summary>
     /// Wählt die Wechselregel (Peter, 14.12.2026) und speichert sie mit der Einteilung; der Heim/Auswärts-Wechsel bleibt, wo er steht.
     /// </summary>
@@ -767,7 +789,15 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
         {
             // Im Hintergrund: Bei click-TT-Dateien wird dabei die Datei neu gelesen (sonst hängt die Oberfläche kurz).
             string text = neu.Text();
-            await Task.Run(() => s.KriterienstufenSpeichern(text), CancellationToken.None);
+
+            // Die Startbelegung des Profils ist keine eigene Einteilung: gespeichert wird dann nur die Wechselregel.
+            bool vomProfil = IstExperte && text == (VerbandsEinteilung(s) with { Wechsel = neu.Wechsel }).Text();
+            string gespeichert = vomProfil ? Sitzungstext((Stufeneinteilung.Standard with { Wechsel = neu.Wechsel }).Vervollstaendigt()) : text;
+            await Task.Run(() => s.KriterienstufenSpeichern(gespeichert), CancellationToken.None);
+            if (vomProfil)
+            {
+                s.KriterienstufenFuerDieseSitzung(text);
+            }
         }
         catch (Exception fehler) when (fehler is IOException or UnauthorizedAccessException)
         {
@@ -2277,7 +2307,6 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
         {
             leitstandAnsicht = new LeitstandAnsichtViewModel(this);
             leitstandAnsicht.Uebernehmen(Laeuft ? dienst.Stand() : Optimierungsstand.Leer);
-            leitstandAnsicht.HighsZeigen(highsFortschritt);
             fabrik.AnsichtHinzufuegen(leitstandAnsicht);
         }
         else

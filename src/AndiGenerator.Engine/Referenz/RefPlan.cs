@@ -36,6 +36,9 @@ internal sealed partial class RefPlan
     /// <summary>Gets a value indicating whether lange Serien vor parallelen Spielen stehen (<see cref="Inseln.Vorgabenvorrang.VorParallelen"/>).</summary>
     public bool SerienVorParallelen { get; private set; }
 
+    /// <summary>Holt je Kriterium, was ein Verstoß im Feinschliff wiegt (<see cref="Inseln.Stufeneinteilung.Feinpunkte"/>).</summary>
+    public IReadOnlyList<int> Feinpunkte { get; private set; } = [.. Enum.GetValues<Inseln.Kostenkriterium>().Select(Inseln.Stufeneinteilung.Standard.Feinpunkte)];
+
     /// <summary>Holt die Tage, über denen eine Pause zählt.</summary>
     public int Hoechstpause { get; private set; } = Kern.KernDefinition.PauseAb;
 
@@ -243,6 +246,7 @@ internal sealed partial class RefPlan
         Wechselregel = Inseln.Wechselregeln.Wirksam(staffel);
         Inseln.Stufeneinteilung einteilung = Inseln.Stufeneinteilung.AusText(staffel.Kriterienstufen);
         Meinl = einteilung.Meinl;
+        Feinpunkte = [.. Enum.GetValues<Inseln.Kostenkriterium>().Select(einteilung.Feinpunkte)];
         SerienVorParallelen = einteilung.Vorrang == Inseln.Vorgabenvorrang.VorParallelen;
         Hoechstpause = einteilung.WieMeinl ? einteilung.MeinlHoechstpause : Kern.KernDefinition.PauseAb;
         VieleSperrtermine = Inseln.Sperrterminregel.Viele(staffel);

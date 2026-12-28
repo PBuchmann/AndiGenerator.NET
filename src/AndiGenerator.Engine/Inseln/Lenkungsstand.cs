@@ -44,4 +44,11 @@ public sealed record Lenkungsstand(
     int VonInseln = 0,
     int VonHighs = 0,
     string? ZuletztVon = null,
-    string? Festgelegt = null);
+    string? Festgelegt = null)
+{
+    /// <summary>Holt, wie oft ein Plan der Abkühlsuche bester Plan geworden ist (in <see cref="VonHighs"/> enthalten).</summary>
+    public int VonAbkuehlen { get; init; }
+
+    /// <summary>Holt, wie oft ein Plan der Teilneuplanung bester Plan geworden ist (in <see cref="VonHighs"/> enthalten).</summary>
+    public int VonTeilneuplanung { get; init; }
+}

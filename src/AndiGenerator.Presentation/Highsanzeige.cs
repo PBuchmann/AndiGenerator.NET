@@ -12,7 +12,7 @@ namespace AndiGenerator.Presentation;
 /// Rechte Hälfte der Kachel „Berechnete Pläne“ im Automodus: woran HiGHS gerade rechnet – die Schritte der Untergrenze (A1,
 /// Stufe A, Stufe B, A+B, Stufe C), danach dauerhaft die Teilneuplanung –, wie lange schon und was danach kommt.
 /// </summary>
-/// <param name="Titel">Die Überschrift, z. B. <c>HiGHS · Untergrenze</c>.</param>
+/// <param name="Titel">Die Überschrift, z. B. <c>Löser · Untergrenze</c>.</param>
 /// <param name="Schritt">Woran HiGHS rechnet, z. B. <c>Summe B</c>, bzw. der Zustand der Teilneuplanung.</param>
 /// <param name="Zeit">Wie lange schon und höchstens noch bzw. der Erfolg der Teilneuplanung.</param>
 /// <param name="Anteil">Anteil der Zeitgrenze des Schritts (0 bis 1); <c>null</c> ohne Zeitgrenze.</param>
@@ -25,6 +25,9 @@ public sealed record Highsanzeige(string Titel, string Schritt, string Zeit, dou
     internal static readonly string[] Namen = ["A1", "Stufe A", "Stufe B", "A+B", "Stufe C", "Teilneuplanung"];
 
     private const int Teilneuplanung = 5;
+
+    /// <summary>So heißt der Schritt neben der Abkühlsuche, der erst mit der Generierung endet.</summary>
+    private const string Mitrechnen = "Feinschliff bei festen Wünschen";
 
     /// <summary>Holt einen Wert, der angibt, ob ein Balken die Zeit des Schritts zeigt.</summary>
     public bool ZeigtAnteil => Anteil is not null;
@@ -45,7 +48,7 @@ public sealed record Highsanzeige(string Titel, string Schritt, string Zeit, dou
     {
         if (!verfuegbar)
         {
-            return new Highsanzeige("HiGHS", "nicht verfügbar", "Der Löser fehlt auf diesem Rechner – die Inseln rechnen allein.", null, string.Empty, false, []);
+            return new Highsanzeige("Löser", "nicht verfügbar", "Der Löser fehlt auf diesem Rechner – die Inseln rechnen allein.", null, string.Empty, false, []);
         }
 
         int aktiv = (fortschritt, untergrenzeFertig) switch
@@ -61,7 +64,7 @@ public sealed record Highsanzeige(string Titel, string Schritt, string Zeit, dou
                 ? string.Create(CultureInfo.InvariantCulture, $"{t.Besser} von {t.Ausschnitte} Ausschnitten besser")
                 : "noch kein Ausschnitt geplant";
             return new Highsanzeige(
-                "HiGHS · Teilneuplanung",
+                "Löser · Teilneuplanung",
                 teilneuplanung?.Zustand ?? "wartet",
                 pausiert ? "angehalten · " + erfolg : erfolg,
                 null,
@@ -72,6 +75,12 @@ public sealed record Highsanzeige(string Titel, string Schritt, string Zeit, dou
 
         ArgumentNullException.ThrowIfNull(regel);
         int sekunden = (int)seit.TotalSeconds;
+        if (fortschritt?.Text.StartsWith(Mitrechnen, StringComparison.Ordinal) == true)
+        {
+            // Pflicht und Wünsche stehen; der Löser senkt den Rest, solange die Generierung läuft.
+            return new Highsanzeige("Löser · Rest", "Senkt die übrigen Stufen", pausiert ? "angehalten" : "rechnet bis zum Ende mit", null, string.Empty, !pausiert, schritte);
+        }
+
         int mindestens = (int)regel.Mindestens.TotalSeconds;
         int hoechstens = (int)regel.Hoechstens.TotalSeconds;
         string zeit = pausiert switch
@@ -87,7 +96,7 @@ public sealed record Highsanzeige(string Titel, string Schritt, string Zeit, dou
             ? seit / regel.Mindestens / 2
             : 0.5 + ((seit - regel.Mindestens) / (regel.Hoechstens - regel.Mindestens) / 2);
         return new Highsanzeige(
-            "HiGHS · Untergrenze",
+            "Löser · Untergrenze",
             fortschritt?.Text ?? "beginnt …",
             zeit,
             pausiert || fortschritt is null ? null : Math.Clamp(anteil, 0, 1),
@@ -100,7 +109,7 @@ public sealed record Highsanzeige(string Titel, string Schritt, string Zeit, dou
     private static int Index(Schrankenfortschritt f) => f.Text switch
     {
         _ when f.Text.StartsWith("A und B", StringComparison.Ordinal) => 3,
-        _ when f.Text.StartsWith("Stufe C", StringComparison.Ordinal) => 4,
+        _ when f.Text.StartsWith("Stufe C", StringComparison.Ordinal) || f.Text.StartsWith(Mitrechnen, StringComparison.Ordinal) => 4,
         _ when f.Text.StartsWith("B-Varianten nachbessern", StringComparison.Ordinal) => 4,
         _ => Math.Clamp(f.Schritt, 0, 2),
     };

@@ -47,6 +47,7 @@ public sealed class Generierungsanzeige : ObservableObject
     private string verstossA = Leer;
     private string verstossB = Leer;
     private string verstossC = Leer;
+    private string verstossD = string.Empty;
     private string basisA = string.Empty;
     private string basisB = string.Empty;
     private string basisC = string.Empty;
@@ -164,6 +165,22 @@ public sealed class Generierungsanzeige : ObservableObject
         private set => SetProperty(ref verstossC, value);
     }
 
+    /// <summary>Holt die Punkte der Stufe D des besten Plans; leer bei drei Stufen.</summary>
+    public string VerstossD
+    {
+        get => verstossD;
+        private set
+        {
+            if (SetProperty(ref verstossD, value))
+            {
+                OnPropertyChanged(nameof(HatStufeD));
+            }
+        }
+    }
+
+    /// <summary>Holt einen Wert, der angibt, ob es Stufe D gibt; dann stehen bei C und D Punkte statt Verstöße.</summary>
+    public bool HatStufeD => VerstossD.Length > 0;
+
     /// <summary>Holt die Verstöße der Stufe A am Ende der Basisoptimierung mit Pfeil, z. B. <c>14 →</c>; leer davor.</summary>
     public string BasisA
     {
@@ -248,7 +265,7 @@ public sealed class Generierungsanzeige : ObservableObject
         ?
         [
             new("Suche", l.Suche, 0, 0, 0, KerneText(l.Suche * l.Prozessoren)),
-            new("HiGHS", 0, l.Highs, 0, 0, KerneText(l.HighsKerne)),
+            new("Löser", 0, l.Highs, 0, 0, KerneText(l.HighsKerne)),
             new("Rest", 0, 0, l.Sonstiges, 0, KerneText(l.Sonstiges * l.Prozessoren)),
             new("frei", 0, 0, 0, l.Frei, KerneText(l.Frei * l.Prozessoren)),
         ]
@@ -341,6 +358,7 @@ public sealed class Generierungsanzeige : ObservableObject
         VerstossA = Leer;
         VerstossB = Leer;
         VerstossC = Leer;
+        VerstossD = string.Empty;
         LenkungZeigen(null);
         Highs = null;
         Last = null;
@@ -373,7 +391,9 @@ public sealed class Generierungsanzeige : ObservableObject
 
         VerstossA = wert.A.ToString(Deutsch);
         VerstossB = wert.B.ToString(Deutsch);
-        VerstossC = wert.CAnzahl.ToString(Deutsch);
+        int Summe(char stufe) => kriterien.Where(k => k.Stufe[0] == stufe).Sum(k => k.Punktsumme ?? 0);
+        VerstossC = einteilung.VierStufen ? Summe('C').ToString("N0", Deutsch) : wert.CAnzahl.ToString(Deutsch);
+        VerstossD = einteilung.VierStufen ? Summe('D').ToString("N0", Deutsch) : string.Empty;
     }
 
     private static string Basiswert(int? wert) => wert is int w ? string.Create(Deutsch, $"{w} →") : string.Empty;
@@ -384,7 +404,7 @@ public sealed class Generierungsanzeige : ObservableObject
         Stufenwert? basis = lenkung?.Basis;
         BasisA = Basiswert(basis?.A);
         BasisB = Basiswert(basis?.B);
-        BasisC = Basiswert(basis?.CAnzahl);
+        BasisC = HatStufeD ? string.Empty : Basiswert(basis?.CAnzahl);
         IReadOnlyList<Kostenkriterium> kriterien = lenkung?.Kriterien ?? [];
         Phase = string.Join(", ", kriterien.Select(Planqualitaet.Name));
     }

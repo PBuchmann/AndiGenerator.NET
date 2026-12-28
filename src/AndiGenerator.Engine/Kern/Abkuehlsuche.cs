@@ -56,7 +56,8 @@ public sealed class Abkuehlsuche : IDisposable
     /// <param name="kerne">So viele Fäden.</param>
     /// <param name="melden">Bekommt jeden besseren Plan (auf einem Faden der Suche).</param>
     /// <param name="zuerst">Kriterien, die vor der übrigen Pflicht kommen, oder <c>null</c>.</param>
-    public Abkuehlsuche(Staffel staffel, Berechnungsoptionen optionen, Stufeneinteilung einteilung, IEnumerable<Kostenkriterium> vorgaben, int kerne, Action<IReadOnlyList<Spiel>> melden, IReadOnlyCollection<Kostenkriterium>? zuerst = null)
+    /// <param name="fadenstart">Wird zu Beginn jedes Fadens auf ihm aufgerufen (Messung der Rechenzeit), oder <c>null</c>.</param>
+    public Abkuehlsuche(Staffel staffel, Berechnungsoptionen optionen, Stufeneinteilung einteilung, IEnumerable<Kostenkriterium> vorgaben, int kerne, Action<IReadOnlyList<Spiel>> melden, IReadOnlyCollection<Kostenkriterium>? zuerst = null, Action? fadenstart = null)
     {
         ArgumentNullException.ThrowIfNull(staffel);
         ArgumentNullException.ThrowIfNull(optionen);
@@ -71,7 +72,11 @@ public sealed class Abkuehlsuche : IDisposable
         var zufall = new Random();
         Abkuehlkette[] ketten = [.. Enumerable.Range(0, this.kerne).Select(_ => new Abkuehlkette(new KernPlan(vorlage, definition), gewichte, zufall.Next()))];
         vorrat = new Abkuehlvorrat(ketten[0].Bester.Kopie(), zufall);
-        faeden = [.. ketten.Select(k => new Thread(() => Rechnen(k)) { IsBackground = true, Name = "Abkühlen", Priority = ThreadPriority.BelowNormal })];
+        faeden = [.. ketten.Select(k => new Thread(() =>
+        {
+            fadenstart?.Invoke();
+            Rechnen(k);
+        }) { IsBackground = true, Name = "Abkühlen", Priority = ThreadPriority.BelowNormal })];
         foreach (Thread f in faeden)
         {
             f.Start();

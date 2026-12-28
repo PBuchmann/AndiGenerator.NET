@@ -60,19 +60,20 @@ public sealed class HauptfensterHighsTests : IDisposable
             hf.LeitstandCommand.Execute(null);
             LeitstandAnsichtViewModel raum = Assert.Single(Ansichten<LeitstandAnsichtViewModel>());
 
-            // Der Leitstand zeigt nur die letzten Zeilen des Protokolls; direkt nach der Schranke bietet HiGHS seine Pläne an, und
-            // auf einem langsamen Rechner schieben diese Zeilen die der Schranke hinaus, bevor die Anzeige sie zeigt. Deshalb zählt
-            // jede Zeile, die der Leitstand unterwegs gezeigt hat (Peter, 08.11.2026).
-            var gesehen = new HashSet<string>(StringComparer.Ordinal);
-            for (int i = 0; i < 3600 && !(raum.Verfahren.Contains("Untere Schranke", StringComparison.Ordinal) && gesehen.Any(z => z.Contains("HiGHS", StringComparison.Ordinal))); i++)
+            // Die Untergrenze der Pflicht steht im laufenden Automodus, der Leitstand zeigt ihr Ergebnis (Peter, 08.11.2026).
+            for (int i = 0; i < 3600 && hf.LenkungHolen()?.SchrankeA is null; i++)
             {
-                gesehen.UnionWith(raum.Protokoll);
                 await Task.Delay(50);
             }
 
-            gesehen.UnionWith(raum.Protokoll);
-            Assert.Contains("Untere Schranke aus HiGHS (Summe je Stufe): A ≥", raum.Verfahren, StringComparison.Ordinal);
-            Assert.Contains(gesehen, z => z.Contains("HiGHS", StringComparison.Ordinal));
+            Assert.NotNull(hf.LenkungHolen()?.SchrankeA);
+            for (int i = 0; i < 100 && raum.Stufen.Count == 0; i++)
+            {
+                await Task.Delay(50);
+            }
+
+            Assert.Equal(["A · Pflicht", "B · Wünsche", "C · Güte", "D · Feinschliff"], raum.Stufen.Select(z => z.Titel));
+            Assert.Equal(4, raum.Sucher.Count);
         }
         finally
         {
@@ -136,14 +137,12 @@ public sealed class HauptfensterHighsTests : IDisposable
             hf.StoppenCommand.Execute(null);
 
             await hf.GenerierungCommand.ExecuteAsync(null);
-            hf.LeitstandCommand.Execute(null);
-            LeitstandAnsichtViewModel raum = Assert.Single(Ansichten<LeitstandAnsichtViewModel>());
-            for (int i = 0; i < 300 && !raum.Verfahren.Contains("Untere Schranke", StringComparison.Ordinal); i++)
+            for (int i = 0; i < 600 && hf.LenkungHolen()?.SchrankeA is null; i++)
             {
                 await Task.Delay(100);
             }
 
-            Assert.Contains("Untere Schranke aus HiGHS (Summe je Stufe): A ≥", raum.Verfahren, StringComparison.Ordinal);
+            Assert.NotNull(hf.LenkungHolen()?.SchrankeA);
         }
         finally
         {
@@ -185,7 +184,7 @@ public sealed class HauptfensterHighsTests : IDisposable
         Assert.All(qualitaet.Zeilen.Where(z => z.IstC), z => Assert.Empty(z.Bestmoeglich));
 
         // Je Stufe eine Kopfzeile über ihrer ersten Zeile: Plan, Grenze und in Klartext, ob das Optimum erreicht ist.
-        Assert.Equal(["Stufe A · muss", "Stufe B · soll", "Stufe C · wird geglättet"], qualitaet.Zeilen.Where(z => z.HatKopf).Select(z => z.Kopf!.Titel));
+        Assert.Equal(["Stufe A · Pflicht", "Stufe B · Wünsche", "Stufe C · Güte", "Stufe D · Feinschliff"], qualitaet.Zeilen.Where(z => z.HatKopf).Select(z => z.Kopf!.Titel));
         Stufenkopf a = qualitaet.Zeilen.First(z => z.HatKopf).Kopf!;
         Assert.StartsWith("Grenze ≥ ", a.Grenze, StringComparison.Ordinal);
         Assert.Contains("Optimum", a.Spielraum, StringComparison.Ordinal);
@@ -225,7 +224,7 @@ public sealed class HauptfensterHighsTests : IDisposable
         qualitaet.ZiehenUeber(b, davor: true);
         Assert.NotNull(qualitaet.Schwebend);
         Assert.True(qualitaet.Schwebend.HatAblehnung);
-        Assert.Equal("C", Assert.Single(qualitaet.Zeilen, z => z.Kriterium == Kostenkriterium.AbstandHeimAuswaerts).Klasse);
+        Assert.Equal("D", Assert.Single(qualitaet.Zeilen, z => z.Kriterium == Kostenkriterium.AbstandHeimAuswaerts).Klasse);
 
         // Innerhalb von C geht es weiter: Vorschau ohne Ablehnung.
         Qualitaetszeile c = qualitaet.Zeilen.Last(z => z.IstC && z.Kriterium is not null && z.Kriterium != Kostenkriterium.AbstandHeimAuswaerts);

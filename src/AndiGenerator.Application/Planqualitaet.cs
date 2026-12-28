@@ -35,7 +35,18 @@ public static class Planqualitaet
         };
         ergebnis.AddRange(Stufe(bewertung, "A", e.A, 2));
         ergebnis.AddRange(Stufe(bewertung, "B", e.B, 1));
-        ergebnis.AddRange(Stufe(bewertung, "C", e.C, 1));
+        if (e.Guete is not { } guete)
+        {
+            IEnumerable<Qualitaetskriterium> uebrige = Stufe(bewertung, "C", e.C, 1);
+            ergebnis.AddRange(e.WieMeinl ? uebrige.Select(q => MitPunkten(bewertung, q, e.Feinpunkte(q.Kriterium!.Value), 0)) : uebrige);
+            return ergebnis;
+        }
+
+        // Vier Stufen: In C und D zählen die Punkte, nicht die Reihenfolge – das Wichtigste steht oben.
+        ergebnis.AddRange(Stufe(bewertung, "C", [.. guete.Kriterien.Where(k => e.StufeVon(k) == Engine.Inseln.Stufe.C).OrderByDescending(e.Vorgabengewicht)], 1)
+            .Select(q => MitPunkten(bewertung, q, e.Vorgabengewicht(q.Kriterium!.Value), e.Wiederholungsgewicht(q.Kriterium.Value))));
+        ergebnis.AddRange(Stufe(bewertung, "D", [.. e.C.Where(k => e.StufeMitFeinschliff(k) == Engine.Inseln.Stufe.D).OrderByDescending(e.Feinpunkte)], 1)
+            .Select(q => MitPunkten(bewertung, q, e.Feinpunkte(q.Kriterium!.Value), 0)));
         return ergebnis;
     }
 
@@ -69,25 +80,41 @@ public static class Planqualitaet
         _ => Gewichtungsanzeige.Name((MannschaftsKostenart)(int)k),
     };
 
+    /// <summary>Was Verstöße nach dem ersten einer Mannschaft zusätzlich wiegen (<see cref="Stufeneinteilung.Wiederholungsgewicht"/>).</summary>
+    /// <param name="bewertung">Die Bewertung.</param>
+    /// <param name="k">Das Kriterium.</param>
+    /// <param name="gewicht">Das Gewicht.</param>
+    /// <returns>Die Punkte.</returns>
+    internal static int Wiederholt(Planbewertung bewertung, Kostenkriterium k, int gewicht) =>
+        gewicht > 0 ? gewicht * bewertung.Mannschaften.Sum(m => Math.Max(0, m.JeKostenart[(int)k].Anzahl - 1)) : 0;
+
+    private static Qualitaetskriterium MitPunkten(Planbewertung bewertung, Qualitaetskriterium q, int punkte, int weitere) => q with
+    {
+        Punkte = punkte,
+        Weitere = weitere,
+        Punktsumme = ((q.Anzahl ?? 0) * punkte) + Wiederholt(bewertung, q.Kriterium!.Value, weitere),
+    };
+
     private static IEnumerable<Qualitaetskriterium> Stufe(Planbewertung bewertung, string stufe, IReadOnlyList<Kostenkriterium> kriterien, int erste)
     {
         int nummer = erste;
+        bool feinschliff = stufe is "C" or "D";
         foreach (Kostenkriterium k in kriterien)
         {
             // Kostenarten, die in dieser Staffel keine Rolle spielen (z. B. Setzliste ohne Setzliste), zeigt die Ansicht in C nicht.
-            if (stufe == "C" && (int)k < (int)Kostenkriterium.VereinsinterneSpieleAmAnfang && !bewertung.SichtbareKostenarten.Contains((MannschaftsKostenart)(int)k))
+            if (feinschliff && (int)k < (int)Kostenkriterium.VereinsinterneSpieleAmAnfang && !bewertung.SichtbareKostenarten.Contains((MannschaftsKostenart)(int)k))
             {
                 continue;
             }
 
             // Der Wechsel im Fenster wie der Wechsel H/A, dessen Gewicht ihn steuert (Peter, 01.12.2026).
-            if (stufe == "C" && k is Kostenkriterium.WechselFenster or Kostenkriterium.WechselSerie && !bewertung.SichtbareKostenarten.Contains(MannschaftsKostenart.WechselHeimAuswaerts))
+            if (feinschliff && k is Kostenkriterium.WechselFenster or Kostenkriterium.WechselSerie && !bewertung.SichtbareKostenarten.Contains(MannschaftsKostenart.WechselHeimAuswaerts))
             {
                 continue;
             }
 
             // Heimkoppel „wenn möglich“ nur, wenn es solche Wünsche gibt (in C wie die übrigen Kostenarten ohne Rolle).
-            if (stufe == "C" && k == Kostenkriterium.HeimkoppelWennMoeglich
+            if (feinschliff && k == Kostenkriterium.HeimkoppelWennMoeglich
                 && (!bewertung.SichtbareKostenarten.Contains(MannschaftsKostenart.Heimkoppel) || bewertung.Zusatz?.Koppeln?.Sum(x => x.SollWeich) is null or 0))
             {
                 continue;

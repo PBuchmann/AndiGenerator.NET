@@ -11,6 +11,9 @@ namespace AndiGenerator.Application;
 /// <summary>Einteilung, Name und Beschreibung der <see cref="Schwerpunkt"/>e.</summary>
 public static class Schwerpunkte
 {
+    /// <summary>Was in „Wünsche der Vereine zuerst“ gleich gewichtet nach den Wünschen und vor dem Feinschliff kommt (soweit es dort kein Wunsch ist).</summary>
+    internal static readonly Kostenkriterium[] NachDenWuenschen = [Kostenkriterium.DreiTageAbstand, Kostenkriterium.UngleichHeimAuswaerts, Kostenkriterium.WechselSerie];
+
     /// <summary>
     /// Die Koppeln, die vor allem Übrigen stehen. Heimkoppeln „wenn möglich“ nicht (Peter, 28.12.2026): Sie kommen nach ihnen mit langen
     /// Serien, engen und parallelen Spielen. Alle zu erfüllen kostete in der Verbandsoberliga 10 bis 13 lange Serien statt 3 bis 5.
@@ -18,9 +21,6 @@ public static class Schwerpunkte
     private static readonly Kostenkriterium[] Koppelkriterien = [Kostenkriterium.Heimkoppel, Kostenkriterium.Auswaertskoppel];
 
     private static readonly Kostenkriterium[] Wechselkriterien = [Kostenkriterium.WechselFenster, Kostenkriterium.WechselSerie];
-
-    /// <summary>Was in „Wünsche der Vereine zuerst“ gleich gewichtet nach den Wünschen und vor dem Feinschliff kommt (soweit es dort kein Wunsch ist).</summary>
-    private static readonly Kostenkriterium[] NachDenWuenschen = [Kostenkriterium.DreiTageAbstand, Kostenkriterium.UngleichHeimAuswaerts, Kostenkriterium.WechselSerie];
 
     /// <summary>Die Einteilung eines Schwerpunkts, ausgehend von der Einteilung der Staffel.</summary>
     /// <param name="s">Der Schwerpunkt.</param>
@@ -37,6 +37,12 @@ public static class Schwerpunkte
         {
             // Nach der Pflicht zählt alles zusammen, jedes Kriterium mit seinem Preis (Meinlwertung).
             return Nur(basis, []).Vervollstaendigt() with { Gerecht = true };
+        }
+
+        if (basis.VierStufen)
+        {
+            // Der Staffelleiter hat alles selbst eingeteilt (Expertenmodus).
+            return basis.Vervollstaendigt() with { Gerecht = true };
         }
 
         // Die Pflicht bleibt in jedem Schwerpunkt allein in A (Peter, 16.12.2026, zweiter Test): Mit dem Wechsel oder den
@@ -93,6 +99,11 @@ public static class Schwerpunkte
         if (basis.WieMeinl)
         {
             return new Dictionary<Kostenkriterium, int>();
+        }
+
+        if (basis.Guete is { } guete)
+        {
+            return guete.Kriterien.Where(k => basis.StufeVon(k) == Stufe.C && Stufeneinteilung.HatAnzahl(k)).ToDictionary(k => k, _ => 0);
         }
 
         IEnumerable<Kostenkriterium> wuensche = basis.B;

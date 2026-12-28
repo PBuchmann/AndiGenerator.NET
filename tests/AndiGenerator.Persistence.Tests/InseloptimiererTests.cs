@@ -144,7 +144,7 @@ public class InseloptimiererTests
         fest.WeicheGrenzenSetzen(new Dictionary<Kostenkriterium, int> { [begrenzt] = 1 });
         Lenkungsstand weich = Assert.IsType<Lenkungsstand>(fest.Lenkung);
         Assert.Equal(aufgehoben.Bester.Harte, weich.Bester.Harte);
-        int gewichtet = (int)Stufeneinteilung.ImVergleich(Stufe.C, begrenzt, ueber); // wie in der Summe der Stufe C (Peter, 23.12.2026)
+        int gewichtet = (int)Stufeneinteilung.ImVergleich(Stufe.C, begrenzt, ueber, Meinlwerte.Nein, Stufeneinteilung.Feingewicht(begrenzt)); // wie in der Summe der Stufe C (Peter, 23.12.2026)
         Assert.Equal(gewichtet, weich.Bester.Weich);
         Assert.Contains(weich.Aenderungen, z => z.Contains($"weiche Grenzen: {begrenzt} ≤ 1", StringComparison.Ordinal));
 

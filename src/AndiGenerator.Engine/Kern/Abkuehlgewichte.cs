@@ -73,7 +73,7 @@ internal sealed class Abkuehlgewichte
         {
             VorDerPflicht => 3 * pflicht,
             1 when hoechstes > 1 => WunschMitVorgaben,
-            3 => Stufeneinteilung.Feingewicht(k, einteilung.Meinl),
+            3 => einteilung.Feinpunkte(k),
             2 when hoechstes > 1 => Math.Clamp(2 * Vorrang * Vorgabengewichte[i] / hoechstes, 2 * Vorrang / 5, 2 * Vorrang),
             _ => pflicht,
         })];

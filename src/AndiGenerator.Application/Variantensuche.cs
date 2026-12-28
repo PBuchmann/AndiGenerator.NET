@@ -280,9 +280,6 @@ public sealed class Variantensuche : IDisposable
         }
     }
 
-    /// <summary>Kriterien, von denen der Klassenleiter oder der Verband keinen Verstoß will: Sie kommen vor der übrigen Pflicht.</summary>
-    private static Kostenkriterium[] Zuerst(IReadOnlyDictionary<Kostenkriterium, int>? grenzen) => [.. (grenzen ?? new Dictionary<Kostenkriterium, int>()).Where(g => g.Value == 0).Select(g => g.Key)];
-
     private Suchlauf[] Basislaeufe()
     {
         lock (sperre)
@@ -413,22 +410,7 @@ public sealed class Variantensuche : IDisposable
                     // er erst, wenn sie stehen bleibt: Solange sie selbst vorankommt, nähme er ihr nur Rechenzeit.
                     // Bei „zusammen/im Wechsel mit“ senkt der Löser alles nach der Pflicht zusammen (Meinlwertung): Allein kam sie dort kaum voran.
                     Kostenkriterium[] vorgaben = [.. weiche?.Keys ?? []];
-                    IReadOnlyList<IReadOnlyList<Kostenkriterium>> danach = [vorgaben, [Kostenkriterium.WechselFenster, Kostenkriterium.WechselSerie, Kostenkriterium.Spielverteilung, Kostenkriterium.AbstandHeimAuswaerts]];
-                    if (szenarien[0].E.Vorrang == Vorgabenvorrang.VorParallelen && vorgaben.Contains(Kostenkriterium.ParalleleSpiele))
-                    {
-                        // Zuerst nur, was vor den parallelen Spielen steht, dann alle Vorgaben (Peter, 28.12.2026): Auf einmal blieb der
-                        // Löser je nach Lauf bei 5 bis 15 langen Serien stehen.
-                        danach = [[.. vorgaben.Where(k => szenarien[0].E.Vorgabengewicht(k) > 1)], .. danach];
-                    }
-
-                    if (szenarien[0].E.WieMeinl)
-                    {
-                        // Zuerst nur, was viel kostet (Peter, 28.12.2026): Offene Auswärtskoppeln schließt die Abkühlsuche allein kaum
-                        // (Verbandsoberliga: 7 bis 11 bleiben offen), und in der Summe aller Kriterien kam der Löser je nach Lauf nicht so weit.
-                        Kostenkriterium[] alle = [.. Enum.GetValues<Kostenkriterium>().Where(k => Meinlwertung.Preis(k, szenarien[0].E.Meinl) > 0)];
-                        danach = [[.. alle.Where(k => Meinlwertung.Preis(k, szenarien[0].E.Meinl) >= Meinlwertung.Teuer)], alle];
-                    }
-
+                    IReadOnlyList<IReadOnlyList<Kostenkriterium>> danach = Loesergruppen.Nach(szenarien[0].E, vorgaben);
                     Schrankenbericht b0 = Ligaschranke.Berechnen(
                         staffel,
                         optionen,
@@ -446,7 +428,7 @@ public sealed class Variantensuche : IDisposable
                         laufzeit: Stufenschranke.Laufzeit,
                         mitStufeC: !abkuehlen,
                         danach: danach,
-                        zuerst: Zuerst(grenzen),
+                        zuerst: Loesergruppen.Zuerst(grenzen),
                         feinschliffBeginnt: abkuehlen && !szenarien[0].E.WieMeinl ? haupt.AbkuehlenStehtGeblieben : null);
                     Volatile.Write(ref loeserRechnet, false);
                     berichte[0] = b0;
@@ -899,9 +881,9 @@ public sealed class Variantensuche : IDisposable
                 plan =>
                 {
                     Interlocked.Exchange(ref abgekuehlt, uhr.Elapsed.Ticks);
-                    optimierer.PlanEinspielen(plan, "Abkühlen");
+                    optimierer.PlanEinspielen(plan, Inseloptimierer.Abkuehlen);
                 },
-                Zuerst(auftrag.Grenzen))
+                Loesergruppen.Zuerst(auftrag.Grenzen))
             {
                 Pausiert = optimierer.Pausiert,
             };

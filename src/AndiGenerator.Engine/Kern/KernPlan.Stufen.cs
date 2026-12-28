@@ -124,7 +124,7 @@ internal sealed partial class KernPlan
         for (int k = 0; k < stufen.Length; k++)
         {
             double zahl = Meinlwertung.EngeSpiele(stufen[k], (Kostenkriterium)k, D.Meinl, anzahl[k], fehlendeTage);
-            jeStufe[(int)stufen[k]] += Stufeneinteilung.ImVergleich(stufen[k], (Kostenkriterium)k, zahl, D.Meinl);
+            jeStufe[(int)stufen[k]] += Stufeneinteilung.ImVergleich(stufen[k], (Kostenkriterium)k, zahl, D.Meinl, D.Feinpunkte[k]);
             if (stufen[k] == Stufe.C)
             {
                 kostenC += kosten[k];

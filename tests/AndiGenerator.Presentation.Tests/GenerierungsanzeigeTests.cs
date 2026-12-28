@@ -102,8 +102,8 @@ public sealed class GenerierungsanzeigeTests
 
         // Jede Verbesserung mit Herkunft und Werten danach; die erste aus HiGHS bringt A von 35 auf 10.
         Assert.Equal(18, verlauf.Verbesserungen.Count);
-        Assert.Equal(["Inseln", "HiGHS", "Teilneuplanung"], verlauf.Verbesserungen.Select(v => v.Herkunft).Distinct());
-        Verlaufsverbesserung highs = verlauf.Verbesserungen.First(v => v.Herkunft == "HiGHS");
+        Assert.Equal(["Inseln", "Löser", "Teilneuplanung"], verlauf.Verbesserungen.Select(v => v.Herkunft).Distinct());
+        Verlaufsverbesserung highs = verlauf.Verbesserungen.First(v => v.Herkunft == "Löser");
         Assert.Equal((78, 10, 29), (highs.Sekunden, highs.A, highs.B));
         Assert.Contains(highs.Aenderungen, a => a.Besser && a.Text.Contains("35 → 10", StringComparison.Ordinal));
 

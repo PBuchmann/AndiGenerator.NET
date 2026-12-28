@@ -136,11 +136,11 @@ internal sealed class Werkzeuge
 
     /// <summary>Einstufen.</summary>
     /// <param name="kriterium">Name des Kriteriums.</param>
-    /// <param name="stufe">A, B oder C.</param>
+    /// <param name="stufe">A, B, C oder D.</param>
     /// <returns>Das Ergebnis.</returns>
     [McpServerTool(Name = "einstufen")]
-    [Description("Stuft ein Kriterium im Automodus in A (muss), B (soll) oder C (wird geglättet) ein; gilt sofort, auch während der Generierung. Vorher den Anwender fragen.")]
-    public Task<Aktionsergebnis> Einstufen([Description("Name des Kriteriums.")] string kriterium, [Description("„A“, „B“ oder „C“.")] string stufe) =>
+    [Description("Stuft ein Kriterium im Automodus in A (Pflicht), B (Wünsche), C (Güte) oder D (Feinschliff) ein; gilt sofort, auch während der Generierung. Vorher den Anwender fragen.")]
+    public Task<Aktionsergebnis> Einstufen([Description("Name des Kriteriums.")] string kriterium, [Description("„A“, „B“, „C“ oder „D“.")] string stufe) =>
         s.EinstufenAsync(kriterium, stufe);
 
     /// <summary>Plan merken.</summary>

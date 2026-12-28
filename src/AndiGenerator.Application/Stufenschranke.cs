@@ -5,6 +5,7 @@
 using AndiGenerator.Domain.Optionen;
 using AndiGenerator.Domain.Stammdaten;
 using AndiGenerator.Engine.Inseln;
+using AndiGenerator.Engine.Kern;
 using AndiGenerator.Engine.Schranke;
 using AndiGenerator.Engine.Turniere;
 using AndiGenerator.Import;
@@ -87,6 +88,44 @@ public static class Stufenschranke
 
         int startwert = Random.Shared.Next(1, int.MaxValue);
         return Ligaschranke.AndererPlan(staffel, optionen, new Highsbruecke(new Highsvorgabe(startwert)), einteilung, werte, start, startwert, AndererPlanZeit, aufhoeren, zwischen);
+    }
+
+    /// <summary>
+    /// Rechnet neben der Generierung für eine Einteilung in vier Stufen oder mit der Wertung wie Meinl (28.12.2026), wie im normalen
+    /// Modus: Grenzen und bester Plan für Pflicht und Wünsche, danach die Stufen C und D mit ihren Punkten, bis die Generierung endet.
+    /// </summary>
+    /// <param name="staffel">Die Staffel.</param>
+    /// <param name="optionen">Die Optionen.</param>
+    /// <param name="einteilung">Die Einteilung.</param>
+    /// <param name="fortschritt">Meldet, woran der Löser gerade rechnet.</param>
+    /// <param name="aufhoeren">Bricht die Rechnung ab.</param>
+    /// <param name="startplan">Liefert den besten Plan der Generierung.</param>
+    /// <param name="feinschliffBeginnt">Ob die Abkühlsuche stehen geblieben ist (dann hilft der Löser auch bei Stufe D).</param>
+    /// <returns>Der Bericht.</returns>
+    public static Schrankenbericht Mitrechnen(Staffel staffel, Berechnungsoptionen optionen, Stufeneinteilung einteilung, Action<Schrankenfortschritt> fortschritt, Func<bool> aufhoeren, Func<IReadOnlyList<Spiel>?> startplan, Func<bool> feinschliffBeginnt)
+    {
+        ArgumentNullException.ThrowIfNull(staffel);
+        ArgumentNullException.ThrowIfNull(einteilung);
+        if (!Verfuegbar)
+        {
+            return new Schrankenbericht(0, 0, [], ["Der Löser HiGHS ist auf diesem Rechner nicht verfügbar."], []);
+        }
+
+        Kostenkriterium[] vorgaben = [.. Schwerpunkte.Vorgaben(Schwerpunkt.Wuensche, einteilung).Keys];
+        return Ligaschranke.Berechnen(
+            staffel,
+            optionen,
+            Cpsatbruecke.FuerKerne(Environment.ProcessorCount),
+            ZeitJeStufe,
+            einteilung,
+            fortschritt,
+            aufhoeren: aufhoeren,
+            startplan: startplan,
+            laufzeit: Laufzeit,
+            mitStufeC: !Abkuehlsuche.Passt(optionen),
+            danach: Loesergruppen.Nach(einteilung, vorgaben),
+            zuerst: Loesergruppen.Zuerst(Loesergruppen.MitSperrterminenZuerst(einteilung, Kriteriengrenzen.Lesen(staffel.Kriteriengrenzen))),
+            feinschliffBeginnt: Abkuehlsuche.Passt(optionen) && !einteilung.WieMeinl ? feinschliffBeginnt : null);
     }
 
     /// <summary>Berechnet die Schranke.</summary>

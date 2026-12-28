@@ -116,10 +116,11 @@ public sealed class Suchverlauf : ObservableObject
         return (null, null, null);
     }
 
-    /// <summary>Herkunft der letzten Verbesserung: Inseln, HiGHS oder Teilneuplanung.</summary>
+    /// <summary>Herkunft der letzten Verbesserung: Abkühlsuche, Löser, Teilneuplanung oder Inseln.</summary>
     private static string Herkunft(string? zuletztVon) => zuletztVon switch
     {
-        "HiGHS" => "HiGHS",
+        "HiGHS" => "Löser",
+        "Abkühlsuche" => "Abkühlsuche",
         "Teilneuplanung" => "Teilneuplanung",
         _ => "Inseln",
     };
@@ -176,7 +177,7 @@ public sealed class Suchverlauf : ObservableObject
                 punkt.B,
                 punkt.C,
                 stand.Kosten,
-                Schaubild.Vergleichen(kriterienVorher, kriterien)));
+                Planaenderung.Vergleichen(kriterienVorher, kriterien)));
             if (verbesserungen.Count > HoechsteVerbesserungen)
             {
                 for (int i = verbesserungen.Count - 2; i > 0; i -= 2)

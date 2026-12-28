@@ -127,6 +127,8 @@ internal sealed class Automodus
     private int zurueckgezogen;
     private int vonInseln;
     private int vonHighs;
+    private int vonAbkuehlen;
+    private int vonTeilneuplanung;
     private string? zuletztVon;
     private int zaehlerAnhebungen;
     private Stufeneinteilung einteilung;
@@ -265,7 +267,11 @@ internal sealed class Automodus
         vonInseln,
         vonHighs,
         zuletztVon,
-        festgelegt);
+        festgelegt)
+    {
+        VonAbkuehlen = vonAbkuehlen,
+        VonTeilneuplanung = vonTeilneuplanung,
+    };
 
     /// <summary>Rang der laufenden Phase wie bei <see cref="ErsteAenderung"/>: Drängen A = 0, Drängen B = 1, Glätten des i-ten C-Kriteriums = 2 + i.</summary>
     private int Rang => phase switch
@@ -692,7 +698,20 @@ internal sealed class Automodus
         if (besser)
         {
             vonHighs++;
-            zuletztVon = herkunft.StartsWith("Teilneuplanung", StringComparison.Ordinal) ? "Teilneuplanung" : "HiGHS";
+            if (herkunft == Inseloptimierer.Abkuehlen)
+            {
+                vonAbkuehlen++;
+                zuletztVon = "Abkühlsuche";
+            }
+            else if (herkunft.StartsWith("Teilneuplanung", StringComparison.Ordinal))
+            {
+                vonTeilneuplanung++;
+                zuletztVon = "Teilneuplanung";
+            }
+            else
+            {
+                zuletztVon = "HiGHS";
+            }
         }
 
         Notieren($"{jetzt:0} s {herkunft} ({wert}): " + (besser ? "bester Plan" : "nicht besser"));
@@ -737,7 +756,7 @@ internal sealed class Automodus
         double[] anzahl = Auswerten(loesung).Anzahl;
         return Enumerable.Range(0, stufen.Length)
             .Where(k => Stufeneinteilung.HatAnzahl((Kostenkriterium)k))
-            .Select(k => new Kriterienwert((Kostenkriterium)k, anzahl[k], stufen[k]))
+            .Select(k => new Kriterienwert((Kostenkriterium)k, anzahl[k], einteilung.StufeMitFeinschliff((Kostenkriterium)k)))
             .ToArray();
     }
 
@@ -1456,7 +1475,9 @@ internal sealed class Automodus
             {
                 // Weiche Grenzen (mit Vorrang) wiegen wie in der Summe der Stufe C, feste zählen jeden Verstoß.
                 double darueber = anzahl[k] - liste[k];
-                ueber += (int)Math.Ceiling(vorrang is null ? darueber : Stufeneinteilung.ImVergleich(Stufe.C, (Kostenkriterium)k, darueber, einteilung.Meinl)) * (vorrang?.Contains(k) == true ? Vorranggewicht * einteilung.Vorgabengewicht((Kostenkriterium)k) : 1);
+                int feinpunkte = einteilung.VierStufen && vorrang?.Contains(k) == true ? Stufeneinteilung.Verstossgewicht : einteilung.Feinpunkte((Kostenkriterium)k);
+                double gezaehlt = vorrang is null ? darueber : Stufeneinteilung.ImVergleich(Stufe.C, (Kostenkriterium)k, darueber, einteilung.Meinl, feinpunkte);
+                ueber += (int)Math.Ceiling(gezaehlt) * (vorrang?.Contains(k) == true ? Vorranggewicht * einteilung.Vorgabengewicht((Kostenkriterium)k) : 1);
             }
         }
 

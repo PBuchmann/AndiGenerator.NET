@@ -19,7 +19,7 @@ public sealed class HighsanzeigeTests
 
         Highsanzeige a = Highsanzeige.Bilden(true, false, summeB, TimeSpan.FromSeconds(12), Grenze, false, null);
 
-        Assert.Equal("HiGHS · Untergrenze", a.Titel);
+        Assert.Equal("Löser · Untergrenze", a.Titel);
         Assert.Equal("Summe B", a.Schritt);
         Assert.Equal("12 s · noch mindestens 8 s", a.Zeit);
         Assert.Equal(30, a.Prozent, 3);
@@ -55,7 +55,7 @@ public sealed class HighsanzeigeTests
 
         Highsanzeige a = Highsanzeige.Bilden(true, false, null, TimeSpan.Zero, Grenze, true, stand);
 
-        Assert.Equal("HiGHS · Teilneuplanung", a.Titel);
+        Assert.Equal("Löser · Teilneuplanung", a.Titel);
         Assert.Equal("plant neu (3 von 6 gleichzeitig)", a.Schritt);
         Assert.Equal("5 von 250 Ausschnitten besser", a.Zeit);
         Assert.False(a.ZeigtAnteil);

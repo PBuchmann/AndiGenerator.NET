@@ -38,6 +38,9 @@ public sealed record Optimierungsstand(
     Teilneuplanungsstand? Teilneuplanung = null,
     Prozessorlast? Last = null)
 {
+    /// <summary>Holt den Stand der Abkühlsuche; <c>null</c>, wenn sie nicht rechnet.</summary>
+    public Abkuehlstand? Abkuehlen { get; init; }
+
     /// <summary>Stand ohne laufende Generierung.</summary>
     public static Optimierungsstand Leer { get; } = new(false, false, 0, 0, -1, 0, TimeSpan.Zero, null, []);
 }

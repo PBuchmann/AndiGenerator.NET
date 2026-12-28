@@ -416,7 +416,11 @@
                     <TextBlock Text="C" Classes="klein" FontWeight="SemiBold" />
                     <TextBlock Text="{Binding Anzeige.BasisC}" Classes="klein ziffer" ToolTip.Tip="Verstöße am Ende der Basisoptimierung" />
                   </StackPanel>
-                  <TextBlock Text="{Binding Anzeige.VerstossC}" Classes="ziffer wert" />
+                  <TextBlock Text="{Binding Anzeige.VerstossC}" Classes="ziffer wert" ToolTip.Tip="Bei vier Stufen die Punkte, sonst die Verstöße" />
+                </StackPanel>
+                <StackPanel Spacing="0" IsVisible="{Binding Anzeige.HatStufeD}">
+                  <TextBlock Text="D" Classes="klein" FontWeight="SemiBold" />
+                  <TextBlock Text="{Binding Anzeige.VerstossD}" Classes="ziffer wert" ToolTip.Tip="Punkte des Feinschliffs" />
                 </StackPanel>
               </StackPanel>
             </Viewbox>

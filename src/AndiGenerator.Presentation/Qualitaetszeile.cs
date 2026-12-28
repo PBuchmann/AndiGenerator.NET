@@ -29,6 +29,8 @@ public sealed class Qualitaetszeile : ObservableObject
     private string ablehnung = string.Empty;
     private string grenze = string.Empty;
     private bool ueberGrenze;
+    private string punkte = string.Empty;
+    private string punkteHinweis = string.Empty;
 
     /// <summary>Initialisiert die Zeile; Verstöße, Kosten und Zustand werden danach gesetzt.</summary>
     /// <param name="stufe">Stufe mit Nummer, z. B. <c>A2</c>.</param>
@@ -47,7 +49,9 @@ public sealed class Qualitaetszeile : ObservableObject
         this.bearbeitung = kriterium is null ? null : bearbeitung;
         EinstufenACommand = new RelayCommand(() => Einstufen(Klassenstufe.A), () => KannAB && Klasse != "A");
         EinstufenBCommand = new RelayCommand(() => Einstufen(Klassenstufe.B), () => KannAB && Klasse != "B");
-        EinstufenCCommand = new RelayCommand(() => Einstufen(Klassenstufe.C), () => IstEinstufbar && Klasse != "C");
+        EinstufenCCommand = new RelayCommand(() => Einstufen(Klassenstufe.C), () => IstEinstufbar && Klasse != "C" && (!VierStufen || HatAnzahl));
+        EinstufenDCommand = new RelayCommand(() => Einstufen(Klassenstufe.D), () => IstEinstufbar && VierStufen && Klasse != "D");
+        WeglassenCommand = new RelayCommand(() => this.bearbeitung?.Weglassen?.Invoke(), () => this.bearbeitung?.Weglassen is not null);
         HochCommand = new RelayCommand(() => this.bearbeitung?.Hoch?.Invoke(), () => this.bearbeitung?.Hoch is not null);
         RunterCommand = new RelayCommand(() => this.bearbeitung?.Runter?.Invoke(), () => this.bearbeitung?.Runter is not null);
     }
@@ -79,11 +83,55 @@ public sealed class Qualitaetszeile : ObservableObject
     /// <summary>Holt einen Wert, der angibt, ob die Zeile in Stufe C steht.</summary>
     public bool IstC => Klasse == "C";
 
+    /// <summary>Holt einen Wert, der angibt, ob die Zeile in Stufe D steht.</summary>
+    public bool IstD => Klasse == "D";
+
+    /// <summary>Holt einen Wert, der angibt, ob die Einteilung vier Stufen hat: Dann gibt es Stufe D, und statt der Reihenfolge zählen Punkte.</summary>
+    public bool VierStufen { get; init; }
+
+    /// <summary>Holt einen Wert, der angibt, ob die Pfeile zum Verschieben gezeigt werden (drei Stufen).</summary>
+    public bool HatPfeile => IstEinstufbar && !VierStufen;
+
+    /// <summary>Holt einen Wert, der angibt, ob die Punkte geändert werden können (Stufen C und D).</summary>
+    public bool HatPunktfeld => bearbeitung?.PunkteSetzen is not null;
+
+    /// <summary>Holt einen Wert, der angibt, ob die Punkte nur gezeigt werden (Wertung wie Meinl).</summary>
+    public bool ZeigtPunkte => !HatPunktfeld && punkte.Length > 0;
+
+    /// <summary>Holt, was ein Verstoß derselben Mannschaft ab dem zweiten zählt, z. B. „+97 je weiterem“; sonst leer.</summary>
+    public string PunkteHinweis
+    {
+        get => punkteHinweis;
+        private set => SetProperty(ref punkteHinweis, value);
+    }
+
+    /// <summary>Holt oder setzt die Punkte je Verstoß; was keine Zahl von 1 bis 100 ist, stellt den alten Wert wieder her.</summary>
+    public string Punkte
+    {
+        get => punkte;
+        set
+        {
+            string eingabe = (value ?? string.Empty).Trim();
+            if (eingabe == punkte)
+            {
+                return;
+            }
+
+            if (Kriterium is Kostenkriterium k && int.TryParse(eingabe, NumberStyles.None, CultureInfo.InvariantCulture, out int neu) && neu is >= 1 and <= Punktliste.Hoechstens)
+            {
+                punkte = neu.ToString(CultureInfo.InvariantCulture);
+                bearbeitung?.PunkteSetzen?.Invoke(k, neu);
+            }
+
+            OnPropertyChanged();
+        }
+    }
+
     /// <summary>
     /// Holt einen Wert, der angibt, ob das Kriterium in A oder B stehen darf (nicht bei den Spieltagen ohne Anzahl und nicht,
     /// wenn HiGHS es für diese Staffel nicht kennt – siehe <see cref="NurCGrund"/>).
     /// </summary>
-    public bool KannAB => IstEinstufbar && Kriterium is Kostenkriterium k && Stufeneinteilung.HatAnzahl(k) && NurCGrund.Length == 0;
+    public bool KannAB => IstEinstufbar && HatAnzahl && NurCGrund.Length == 0;
 
     /// <summary>Holt, warum das Kriterium in C bleibt (HiGHS kennt es für diese Staffel nicht); leer, wenn es nach A oder B darf.</summary>
     public string NurCGrund { get; }
@@ -240,11 +288,34 @@ public sealed class Qualitaetszeile : ObservableObject
     /// <summary>Holt den Befehl „in Stufe C“.</summary>
     public IRelayCommand EinstufenCCommand { get; }
 
+    /// <summary>Holt den Befehl „in Stufe D“.</summary>
+    public IRelayCommand EinstufenDCommand { get; }
+
+    /// <summary>Holt den Befehl „zählt nicht“.</summary>
+    public IRelayCommand WeglassenCommand { get; }
+
     /// <summary>Holt den Befehl „nach oben“ (wichtiger innerhalb der Stufe).</summary>
     public IRelayCommand HochCommand { get; }
 
     /// <summary>Holt den Befehl „nach unten“ (weniger wichtig innerhalb der Stufe).</summary>
     public IRelayCommand RunterCommand { get; }
+
+    private bool HatAnzahl => Kriterium is Kostenkriterium k && Stufeneinteilung.HatAnzahl(k);
+
+    /// <summary>Zeigt die eingestellten Punkte (ohne sie neu zu setzen).</summary>
+    /// <param name="wert">Die Punkte, oder <c>null</c>.</param>
+    /// <param name="weitere">Was jeder weitere Verstoß derselben Mannschaft zusätzlich zählt.</param>
+    internal void PunkteAnzeigen(int? wert, int weitere)
+    {
+        PunkteHinweis = weitere > 0 ? string.Create(CultureInfo.InvariantCulture, $"+{weitere}") : string.Empty;
+        string text = wert?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+        if (text != punkte)
+        {
+            punkte = text;
+            OnPropertyChanged(nameof(Punkte));
+            OnPropertyChanged(nameof(ZeigtPunkte));
+        }
+    }
 
     /// <summary>Zeigt die gespeicherte Grenze und ob der Plan darüber liegt (ohne sie neu zu setzen).</summary>
     /// <param name="wert">Die Grenze, oder <c>null</c>.</param>

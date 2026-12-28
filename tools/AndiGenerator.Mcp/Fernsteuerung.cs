@@ -307,6 +307,7 @@ internal sealed partial class Fernsteuerung : IDisposable
             "A" => zeile.EinstufenACommand,
             "B" => zeile.EinstufenBCommand,
             "C" => zeile.EinstufenCCommand,
+            "D" => zeile.EinstufenDCommand,
             _ => null,
         };
         if (befehl is null || !befehl.CanExecute(null))

@@ -97,6 +97,18 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
     public int MeinlHoechstpause { get; init; } = Meinlwertung.StandardHoechstpause;
 
     /// <summary>
+    /// Gets die Kriterien der Stufe C (Güte) mit ihren Punkten je Verstoß, wenn die Einteilung vier Stufen hat (Peter, 28.12.2026); was sonst
+    /// in <see cref="C"/> steht, ist dann Stufe D (Feinschliff). <c>null</c> = drei Stufen. Gespeichert als <c>Q:WechselSerie=50,…</c>.
+    /// </summary>
+    public Punktliste? Guete { get; init; }
+
+    /// <summary>Gets geänderte Punkte im Feinschliff, oder <c>null</c> für die üblichen; gespeichert als <c>F:WechselFenster=6,…</c>.</summary>
+    public Punktliste? Feinschliff { get; init; }
+
+    /// <summary>Gets a value indicating whether die Einteilung den Feinschliff als Stufe D trennt.</summary>
+    public bool VierStufen => Guete is not null;
+
+    /// <summary>
     /// Die Einteilung einer Staffel: die gespeicherte, sonst der <see cref="Standard"/>. Der Heim/Auswärts-Wechsel steht nach beiden
     /// Wechselregeln vorn in C (Peter, 14.12.2026: als Wunsch in B tauschte die Suche Sperrtermine gegen Wechsel).
     /// </summary>
@@ -121,8 +133,21 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
         bool gerecht = false;
         Meinlwerte meinl = Meinlwerte.Nein;
         int hoechstpause = Meinlwertung.StandardHoechstpause;
+        Punktliste? guete = null;
+        Punktliste? feinschliff = null;
         foreach (string teil in text.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
+            if (teil.StartsWith("Q:", StringComparison.OrdinalIgnoreCase) || teil.StartsWith("F:", StringComparison.OrdinalIgnoreCase))
+            {
+                if (Punktliste.Lesen(teil[2..]) is not { } punkte)
+                {
+                    return null;
+                }
+
+                (guete, feinschliff) = char.ToUpperInvariant(teil[0]) == 'Q' ? (punkte, feinschliff) : (guete, punkte);
+                continue;
+            }
+
             if (teil.Equals("G:Ja", StringComparison.OrdinalIgnoreCase))
             {
                 gerecht = true;
@@ -167,7 +192,7 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
                 continue;
             }
 
-            if (paar.Length != 2 || !Enum.TryParse(paar[0].Trim(), true, out Stufe stufe) || !Enum.IsDefined(stufe))
+            if (paar.Length != 2 || !Enum.TryParse(paar[0].Trim(), true, out Stufe stufe) || stufe is < Stufe.A or > Stufe.C)
             {
                 return null;
             }
@@ -214,7 +239,7 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
             listen[w].Insert(listen[w].IndexOf(Kostenkriterium.WechselFenster) + 1, Kostenkriterium.WechselSerie);
         }
 
-        return new Stufeneinteilung(listen[0], listen[1], listen[2]) { Wechsel = wechsel, Vorrang = vorrang, Gerecht = gerecht, Meinl = meinl, MeinlHoechstpause = hoechstpause }.Vervollstaendigt();
+        return new Stufeneinteilung(listen[0], listen[1], listen[2]) { Wechsel = wechsel, Vorrang = vorrang, Gerecht = gerecht, Meinl = meinl, MeinlHoechstpause = hoechstpause, Guete = guete, Feinschliff = feinschliff }.Vervollstaendigt();
     }
 
     /// <summary>Liest den Namen eines Kriteriums, auch einen umbenannten (die „Serie über 3“ als <c>LangeSerie</c>).</summary>
@@ -250,6 +275,18 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
     /// <returns><c>true</c>, wenn es ersetzt ist.</returns>
     public static bool Ersetzt(Kostenkriterium k) => k == Kostenkriterium.WechselHeimAuswaerts;
 
+    /// <summary>Die Kostenart, deren Gewichtung bestimmt, ob ein Kriterium zählt; Heimkoppel und Sperrtermine gelten für beide Arten.</summary>
+    /// <param name="k">Das Kriterium.</param>
+    /// <returns>Die Kostenart, oder <c>null</c> bei Kriterien des ganzen Plans.</returns>
+    public static MannschaftsKostenart? Kostenart(Kostenkriterium k) => k switch
+    {
+        Kostenkriterium.HeimkoppelWennMoeglich => MannschaftsKostenart.Heimkoppel,
+        Kostenkriterium.SperrtermineViele => MannschaftsKostenart.Sperrtermine,
+        Kostenkriterium.WechselFenster or Kostenkriterium.WechselSerie => MannschaftsKostenart.WechselHeimAuswaerts,
+        < Kostenkriterium.VereinsinterneSpieleAmAnfang => (MannschaftsKostenart)(int)k,
+        _ => null,
+    };
+
     /// <summary>
     /// Ob ein Kriterium zählt: nicht, wenn seine Kostenart in den Optionen auf „nicht berücksichtigen“ steht (Peter, 22.12.2026: so
     /// lässt das Verbandsprofil Kriterien weg, die der Verband nicht prüft). Heimkoppel und Sperrtermine gelten für beide Arten.
@@ -260,15 +297,7 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
     public static bool Beruecksichtigt(Kostenkriterium k, Berechnungsoptionen optionen)
     {
         ArgumentNullException.ThrowIfNull(optionen);
-        MannschaftsKostenart? art = k switch
-        {
-            Kostenkriterium.HeimkoppelWennMoeglich => MannschaftsKostenart.Heimkoppel,
-            Kostenkriterium.SperrtermineViele => MannschaftsKostenart.Sperrtermine,
-            Kostenkriterium.WechselFenster or Kostenkriterium.WechselSerie => MannschaftsKostenart.WechselHeimAuswaerts,
-            < Kostenkriterium.VereinsinterneSpieleAmAnfang => (MannschaftsKostenart)(int)k,
-            _ => null,
-        };
-        return art is not { } a || optionen.Fuer(a) != Gewichtung.NichtBeruecksichtigen;
+        return Kostenart(k) is not { } a || optionen.Fuer(a) != Gewichtung.NichtBeruecksichtigen;
     }
 
     /// <summary>
@@ -362,6 +391,8 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
         $"A:{string.Join(',', A)};B:{string.Join(',', B)};C:{string.Join(',', Vervollstaendigt().C)}" + (Wechsel == Wechselregel.Automatisch ? string.Empty : $";W:{Wechsel}")
         + (Vorrang == Vorgabenvorrang.Gleich ? string.Empty : $";V:{Vorrang}")
         + (Gerecht ? ";G:Ja" : string.Empty)
+        + (Guete is { } q ? $";Q:{q.Text()}" : string.Empty)
+        + (Feinschliff is { } f ? $";F:{f.Text()}" : string.Empty)
         + MeinlText();
 
     /// <summary>Stufe eines Kriteriums.</summary>
@@ -432,6 +463,7 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
     /// <returns>Das Gewicht.</returns>
     public int Vorgabengewicht(Kostenkriterium k) => (Vorrang, k) switch
     {
+        _ when Guete is { } q => q.Punkte(k) ?? 1,
         (Vorgabenvorrang.Gleich, Kostenkriterium.WechselSerie or Kostenkriterium.UngleichHeimAuswaerts) when StufeVon(Kostenkriterium.ParalleleSpiele) == Stufe.C => 5,
         (Vorgabenvorrang.Gleich, Kostenkriterium.DreiTageAbstand) when StufeVon(Kostenkriterium.ParalleleSpiele) == Stufe.C => 3,
         (Vorgabenvorrang.VorParallelen, Kostenkriterium.WechselSerie or Kostenkriterium.UngleichHeimAuswaerts) => 50,
@@ -446,7 +478,15 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
     /// </summary>
     /// <param name="k">Das Kriterium.</param>
     /// <returns>Das Gewicht; 0, wenn alle gleich zählen.</returns>
-    public int Wiederholungsgewicht(Kostenkriterium k) => Vorrang == Vorgabenvorrang.VorParallelen && k == Kostenkriterium.Ausweichtermine && StufeVon(k) == Stufe.C ? 97 : 0;
+    public int Wiederholungsgewicht(Kostenkriterium k) => Guete is { } q ? q.Weitere(k) : KlassischesWiederholungsgewicht(k);
+
+    /// <summary>
+    /// Wie viel ein Verstoß im Feinschliff nach dieser Einteilung wiegt: die eingestellten Punkte (<see cref="Feinschliff"/>), sonst das
+    /// übliche <see cref="Feingewicht"/>.
+    /// </summary>
+    /// <param name="k">Das Kriterium.</param>
+    /// <returns>Die Punkte.</returns>
+    public int Feinpunkte(Kostenkriterium k) => WieMeinl ? Meinlwertung.Preis(k, Meinl) : Feinschliff?.Punkte(k) ?? Feingewicht(k);
 
     /// <summary>Position eines Kriteriums innerhalb seiner Stufe (0 = wichtigstes).</summary>
     /// <param name="k">Das Kriterium.</param>
@@ -481,6 +521,46 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
         (liste[alt], liste[neu]) = (liste[neu], liste[alt]);
         return Neu(listen[0], listen[1], listen[2]);
     }
+
+    /// <summary>Die Stufe eines Kriteriums mit dem Feinschliff als eigener Stufe D (<see cref="VierStufen"/>).</summary>
+    /// <param name="k">Das Kriterium.</param>
+    /// <returns>A, B, C oder D; ohne Trennung höchstens C.</returns>
+    public Stufe StufeMitFeinschliff(Kostenkriterium k)
+    {
+        Stufe stufe = StufeVon(k);
+        return stufe == Stufe.C && Guete is { } q && q.Punkte(k) is null ? Stufe.D : stufe;
+    }
+
+    /// <summary>
+    /// Stuft ein Kriterium in einer Einteilung mit vier Stufen um. In C und D bekommt es seine üblichen Punkte, bis man sie ändert
+    /// (<see cref="MitPunkten"/>).
+    /// </summary>
+    /// <param name="k">Das Kriterium.</param>
+    /// <param name="ziel">Die neue Stufe.</param>
+    /// <returns>Die neue Einteilung (unverändert, wenn nicht möglich).</returns>
+    public Stufeneinteilung Umstufen(Kostenkriterium k, Stufe ziel)
+    {
+        if (Guete is not { } q || Ersetzt(k) || (!HatAnzahl(k) && ziel != Stufe.D) || StufeMitFeinschliff(k) == ziel)
+        {
+            return this;
+        }
+
+        Stufeneinteilung neu = Einstufen(k, ziel == Stufe.D ? Stufe.C : ziel);
+        return neu with { Guete = ziel == Stufe.C ? q.Mit(k, KlassischesVorgabengewicht(k), KlassischesWiederholungsgewicht(k)) : q.Ohne(k) };
+    }
+
+    /// <summary>Ändert, wie viele Punkte ein Verstoß in Stufe C oder D zählt; in A und B zählt jeder gleich.</summary>
+    /// <param name="k">Das Kriterium.</param>
+    /// <param name="punkte">Die Punkte, 1 bis <see cref="Punktliste.Hoechstens"/>.</param>
+    /// <param name="weitere">Was jeder weitere Verstoß derselben Mannschaft zusätzlich zählt (nur Stufe C), oder 0.</param>
+    /// <returns>Die neue Einteilung (unverändert, wenn nicht möglich).</returns>
+    public Stufeneinteilung MitPunkten(Kostenkriterium k, int punkte, int weitere = 0) => StufeMitFeinschliff(k) switch
+    {
+        _ when WieMeinl => this,
+        Stufe.C when Guete is { } q => this with { Guete = q.Mit(k, punkte, weitere) },
+        Stufe.D => this with { Feinschliff = (Feinschliff ?? Punktliste.Leer).Mit(k, punkte, 0) },
+        _ => this,
+    };
 
     /// <summary>Die Stufe jedes Kriteriums als Feld.</summary>
     /// <returns>Stufe je Kriterium, Index = Enumwert.</returns>
@@ -521,7 +601,8 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
                 stufen[k],
                 (Kostenkriterium)k,
                 Meinlwertung.EngeSpiele(stufen[k], (Kostenkriterium)k, Meinl, anzahl[k], bewertung.Zusatz?.DichteTage?.Sum()),
-                Meinl);
+                Meinl,
+                Feinpunkte((Kostenkriterium)k));
             c += stufen[k] == Stufe.C ? kosten[k] : 0;
         }
 
@@ -549,11 +630,12 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
     /// <param name="k">Das Kriterium.</param>
     /// <param name="anzahl">Seine Verstöße.</param>
     /// <param name="meinl">Nach den Preisen des Meinl-Generators, in Tagen zu langer Pause (<see cref="WieMeinl"/>).</param>
+    /// <param name="feinpunkte">Was ein Verstoß im Feinschliff wiegt (<see cref="Feinpunkte"/>).</param>
     /// <returns>Der Beitrag zur Summe.</returns>
-    internal static double ImVergleich(Stufe stufe, Kostenkriterium k, double anzahl, Meinlwerte meinl = Meinlwerte.Nein) => (stufe, meinl) switch
+    internal static double ImVergleich(Stufe stufe, Kostenkriterium k, double anzahl, Meinlwerte meinl, int feinpunkte) => (stufe, meinl) switch
     {
         (not Stufe.C, _) => anzahl,
-        (_, Meinlwerte.Nein) => Math.Ceiling(anzahl * Feingewicht(k) / Verstossgewicht),
+        (_, Meinlwerte.Nein) => Math.Ceiling(anzahl * feinpunkte / Verstossgewicht),
         _ => anzahl * Meinlwertung.Preis(k, meinl),
     };
 
@@ -590,6 +672,10 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
 
     /// <summary>Eine neue Einteilung mit denselben Einstellungen (Wechselregel).</summary>
     private Stufeneinteilung Neu(IReadOnlyList<Kostenkriterium> a, IReadOnlyList<Kostenkriterium> b, IReadOnlyList<Kostenkriterium> c) => this with { A = a, B = b, C = c };
+
+    private int KlassischesWiederholungsgewicht(Kostenkriterium k) => Vorrang == Vorgabenvorrang.VorParallelen && k == Kostenkriterium.Ausweichtermine && StufeVon(k) == Stufe.C ? 97 : 0;
+
+    private int KlassischesVorgabengewicht(Kostenkriterium k) => (this with { Guete = null }).Vorgabengewicht(k);
 
     private string MeinlText()
     {

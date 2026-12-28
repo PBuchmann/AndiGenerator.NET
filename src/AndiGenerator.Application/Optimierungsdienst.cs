@@ -6,6 +6,7 @@ using System.Diagnostics;
 using AndiGenerator.Domain.Optionen;
 using AndiGenerator.Domain.Stammdaten;
 using AndiGenerator.Engine.Inseln;
+using AndiGenerator.Engine.Kern;
 using AndiGenerator.Engine.Referenz;
 using AndiGenerator.Engine.Schranke;
 using AndiGenerator.Import;
@@ -22,10 +23,14 @@ public sealed class Optimierungsdienst : IDisposable
     /// <summary>Abstand, in dem auf Verbesserungen geprüft wird.</summary>
     public static readonly TimeSpan Meldeabstand = TimeSpan.FromMilliseconds(500);
 
+    /// <summary>Findet die Abkühlsuche so lange nichts Besseres, hilft der Löser auch beim Feinschliff.</summary>
+    private static readonly TimeSpan Stehzeit = TimeSpan.FromSeconds(60);
+
     private readonly Lock sperre = new();
     private readonly Optimierungseinstellungen einstellungen;
     private readonly Stopwatch seitVerbesserung = new();
     private readonly Prozessormessung messung = new();
+    private readonly Stopwatch kuehlzeit = new();
     private Inseloptimierer? optimierer;
     private CancellationTokenSource? beobachtung;
     private Thread? beobachter;
@@ -38,6 +43,10 @@ public sealed class Optimierungsdienst : IDisposable
     private bool laufenderAutomodus;
     private volatile bool highsVorrang;
     private Teilneuplaner? teilneuplaner;
+    private Abkuehlsuche? abkuehlsuche;
+    private Stufeneinteilung? abkuehleinteilung;
+    private long abkuehlplaene;
+    private long abkuehlfund;
     private (Staffel Staffel, Berechnungsoptionen Optionen)? laufend;
 
     /// <summary>Legt den Dienst an.</summary>
@@ -81,6 +90,16 @@ public sealed class Optimierungsdienst : IDisposable
                 if (optimierer is not null)
                 {
                     optimierer.Pausiert = value;
+                }
+
+                abkuehlsuche?.Pausiert = value;
+                if (value)
+                {
+                    kuehlzeit.Stop();
+                }
+                else if (abkuehlsuche is not null)
+                {
+                    kuehlzeit.Start();
                 }
             }
         }
@@ -131,6 +150,20 @@ public sealed class Optimierungsdienst : IDisposable
         }
     }
 
+    private static int Inselkerne => Math.Max(1, Environment.ProcessorCount / 8);
+
+    /// <summary>
+    /// Ob die laufende Generierung wie der normale Modus rechnet: Einteilung in vier Stufen oder Wertung wie Meinl. Dann rechnet der Löser
+    /// mit <see cref="Stufenschranke.Mitrechnen"/> bis zum Ende mit.
+    /// </summary>
+    /// <param name="einteilung">Die Einteilung.</param>
+    /// <returns><c>true</c> bei vier Stufen oder der Wertung wie Meinl.</returns>
+    public static bool WieNormalmodus(Stufeneinteilung einteilung)
+    {
+        ArgumentNullException.ThrowIfNull(einteilung);
+        return einteilung.VierStufen || einteilung.WieMeinl;
+    }
+
     /// <summary>
     /// Startet die Generierung. Das Original beginnt nach dem Öffnen mit leerem Plan; mit <paramref name="ausgangsplan"/>
     /// wird von einem vorhandenen Plan aus weitergerechnet (ungültige Termine werden entfernt).
@@ -146,6 +179,7 @@ public sealed class Optimierungsdienst : IDisposable
         lock (sperre)
         {
             fruehereDurchlaeufe = 0;
+            abkuehlplaene = 0;
             fruehereVerbesserungen = 0;
 
             // Bei „nur Rückrunde“ bleibt die Vorrunde aus click-TT fest, auch mit leerem oder gemerktem Startplan.
@@ -178,8 +212,19 @@ public sealed class Optimierungsdienst : IDisposable
             Optimierungsergebnis bisher = optimierer.BesterStand();
             fruehereDurchlaeufe += optimierer.Durchlaeufe;
             fruehereVerbesserungen += bisher.Verbesserungen;
-            TeilneuplanungBeenden();
-            optimierer.Dispose();
+            AbkuehlenBeenden();
+
+            // Die alte Suche endet im Hintergrund: Die Teilneuplanung wartet bis zu 3 s auf den Löser, und die Oberfläche hinge so lange.
+            (Teilneuplaner? alterPlaner, Inseloptimierer alterOptimierer) = (teilneuplaner, optimierer);
+            teilneuplaner = null;
+            alterOptimierer.Pausiert = true;
+            _ = Task.Run(
+                () =>
+                {
+                    alterPlaner?.Dispose();
+                    alterOptimierer.Dispose();
+                },
+                CancellationToken.None);
 
             // Wechsel von der Kostenoptimierung in den Automodus: Der Plan ist schon optimiert, keine neue Basisoptimierung.
             bool wechselZumAutomodus = automodus && !laufenderAutomodus && bisher.Spiele.Count > 0;
@@ -236,7 +281,12 @@ public sealed class Optimierungsdienst : IDisposable
         {
             if (laufenderAutomodus)
             {
-                optimierer?.GrenzenSetzen(grenzen);
+                optimierer?.GrenzenSetzen(abkuehleinteilung is { } e ? Loesergruppen.MitSperrterminenZuerst(e, grenzen) : grenzen);
+                if (laufend is { } l)
+                {
+                    laufend = (l.Staffel with { Kriteriengrenzen = Kriteriengrenzen.Text(grenzen) }, l.Optionen);
+                    AbkuehlenStarten();
+                }
             }
         }
     }
@@ -251,6 +301,13 @@ public sealed class Optimierungsdienst : IDisposable
         ArgumentNullException.ThrowIfNull(neu);
         lock (sperre)
         {
+            if (optimierer is not null && laufend is { } l && (WieNormalmodus(neu) || abkuehleinteilung is not null))
+            {
+                // Punkte und Wertung stecken im Aufbau der Suche: Sie beginnt neu, vom besten Plan aus.
+                DatenAendern(l.Staffel with { Kriterienstufen = neu.Text() }, l.Optionen);
+                return;
+            }
+
             optimierer?.EinteilungAendern(neu);
             TeilneuplanungStarten(neu);
         }
@@ -285,6 +342,16 @@ public sealed class Optimierungsdienst : IDisposable
         }
     }
 
+    /// <summary>Ob die Abkühlsuche seit einer Minute nichts Besseres findet; dann hilft der Löser auch beim Feinschliff.</summary>
+    /// <returns><c>true</c>, wenn sie steht oder nicht rechnet.</returns>
+    public bool AbkuehlenSteht()
+    {
+        lock (sperre)
+        {
+            return abkuehlsuche is null || kuehlzeit.Elapsed - TimeSpan.FromTicks(Interlocked.Read(ref abkuehlfund)) >= Stehzeit;
+        }
+    }
+
     /// <summary>Beendet die Generierung (Original <c>KillOptimizer</c>).</summary>
     public void Stoppen()
     {
@@ -295,6 +362,7 @@ public sealed class Optimierungsdienst : IDisposable
         beobachter = null;
         lock (sperre)
         {
+            AbkuehlenBeenden();
             TeilneuplanungBeenden();
             optimierer?.Dispose();
             optimierer = null;
@@ -312,12 +380,15 @@ public sealed class Optimierungsdienst : IDisposable
             return Optimierungsstand.Leer;
         }
 
+        long gekuehlt = abkuehlplaene + (abkuehlsuche?.Plaene ?? 0);
+        double gekuehltProSekunde = abkuehlsuche is not null && kuehlzeit.Elapsed.TotalSeconds > 1 ? abkuehlsuche.Plaene / kuehlzeit.Elapsed.TotalSeconds : 0;
         (Optimierungsergebnis bester, Lenkungsstand? lenkung, Maschinenraum raum) = optimierer.Momentaufnahme();
+        TimeSpan? fund = abkuehlfund > 0 ? kuehlzeit.Elapsed - TimeSpan.FromTicks(Interlocked.Read(ref abkuehlfund)) : null;
         return new Optimierungsstand(
             true,
             pausiert,
-            fruehereDurchlaeufe + optimierer.Durchlaeufe,
-            optimierer.PlaeneProSekunde,
+            fruehereDurchlaeufe + optimierer.Durchlaeufe + gekuehlt,
+            optimierer.PlaeneProSekunde + gekuehltProSekunde,
             bester.Kosten,
             fruehereVerbesserungen + bester.Verbesserungen,
             seitVerbesserung.Elapsed,
@@ -326,32 +397,45 @@ public sealed class Optimierungsdienst : IDisposable
             lenkung,
             raum,
             teilneuplaner?.Stand,
-            messung.Messen());
+            messung.Messen())
+        {
+            Abkuehlen = abkuehlsuche is null ? null : new Abkuehlstand(gekuehlt, fund, Environment.ProcessorCount),
+        };
     }
 
     private void NeuStarten(Staffel staffel, Berechnungsoptionen optionen, bool ausgangsplanMelden, bool ohneGrundlauf = false)
     {
         // Der Automodus lenkt nach der Einteilung der Kriterien, die der Staffelleiter in der Qualitätsansicht gewählt hat.
+        // Vier Stufen und die Wertung wie Meinl rechnet er wie der normale Modus: mit Abkühlsuche und ohne Basisoptimierung.
+        Stufeneinteilung einteilung = Stufeneinteilung.FuerStaffel(staffel);
+        abkuehleinteilung = automodus && WieNormalmodus(einteilung) ? Schwerpunkte.Einteilung(Schwerpunkt.Wuensche, einteilung) : null;
         Optimierungseinstellungen e = einstellungen with
         {
             Automodus = automodus,
-            AutoStufen = Stufeneinteilung.FuerStaffel(staffel),
-            AutoOhneGrundlauf = ohneGrundlauf,
+            AutoStufen = abkuehleinteilung ?? einteilung,
+            AutoOhneGrundlauf = ohneGrundlauf || abkuehleinteilung is not null,
             Fadenstart = Rechenfaeden.SucheBeginnt,
         };
         Rechenfaeden.SucheVergessen();
         messung.Zuruecksetzen();
 
+        staffel = abkuehleinteilung is { } a ? staffel with { Kriterienstufen = a.Text() } : staffel;
         optimierer = new Inseloptimierer(staffel, optionen, e);
         laufenderAutomodus = automodus;
         optimierer.Pausiert = pausiert;
         if (automodus)
         {
-            optimierer.GrenzenSetzen(Kriteriengrenzen.Lesen(staffel.Kriteriengrenzen));
+            IReadOnlyDictionary<Kostenkriterium, int> grenzen = Kriteriengrenzen.Lesen(staffel.Kriteriengrenzen);
+            optimierer.GrenzenSetzen(abkuehleinteilung is null ? grenzen : Loesergruppen.MitSperrterminenZuerst(abkuehleinteilung, grenzen));
+            if (abkuehleinteilung is not null && Schwerpunkte.Vorgaben(Schwerpunkt.Wuensche, abkuehleinteilung) is { Count: > 0 } vorgaben)
+            {
+                optimierer.WeicheGrenzenSetzen(vorgaben, vorgaben.Keys);
+            }
         }
 
         optimierer.Starten();
         laufend = (staffel, optionen);
+        AbkuehlenStarten();
         TeilneuplanungStarten(e.AutoStufen ?? Stufeneinteilung.Standard);
 
         // Ein vorgegebener Ausgangsplan (Start mit gemerktem Plan, neu bewerteter Plan nach einer Datenänderung) wird
@@ -381,8 +465,51 @@ public sealed class Optimierungsdienst : IDisposable
             return;
         }
 
-        teilneuplaner = new Teilneuplaner(optimierer, l.Staffel, l.Optionen, new Highsbruecke(), einteilung.Vervollstaendigt(), null, () => highsVorrang, linienloeser: Stufenschranke.Linienloeser, linien: Stufenschranke.Linien);
+        int? arbeiter = abkuehlsuche is null ? null : Inselkerne;
+        teilneuplaner = new Teilneuplaner(optimierer, l.Staffel, l.Optionen, new Highsbruecke(), einteilung.Vervollstaendigt(), null, () => highsVorrang, arbeiter: arbeiter, linienloeser: Stufenschranke.Linienloeser, linien: Stufenschranke.Linien);
         teilneuplaner.Starten();
+    }
+
+    /// <summary>Startet die Abkühlsuche mit der jetzigen Einteilung; ihre Pläne gelten wie die des Lösers (Aufruf mit Sperre).</summary>
+    private void AbkuehlenStarten()
+    {
+        AbkuehlenBeenden();
+        if (optimierer is not { } ziel || abkuehleinteilung is not { } einteilung || laufend is not { } l || !Abkuehlsuche.Passt(l.Optionen))
+        {
+            return;
+        }
+
+        // Neben ihr rechnen die Inseln nur mit wenigen Kernen (Peter, 24.12.2026: Sie findet viel bessere Pläne).
+        ziel.Kerngrenze = Inselkerne;
+        Interlocked.Exchange(ref abkuehlfund, 0);
+        kuehlzeit.Restart();
+        abkuehlsuche = new Abkuehlsuche(
+            l.Staffel,
+            l.Optionen,
+            einteilung,
+            Schwerpunkte.Vorgaben(Schwerpunkt.Wuensche, einteilung).Keys,
+            Environment.ProcessorCount,
+            plan =>
+            {
+                Interlocked.Exchange(ref abkuehlfund, Math.Max(1, kuehlzeit.Elapsed.Ticks));
+                ziel.PlanEinspielen(plan, Inseloptimierer.Abkuehlen);
+            },
+            Loesergruppen.Zuerst(Loesergruppen.MitSperrterminenZuerst(einteilung, Kriteriengrenzen.Lesen(l.Staffel.Kriteriengrenzen))),
+            Rechenfaeden.SucheBeginnt)
+        {
+            Pausiert = pausiert,
+        };
+        if (pausiert)
+        {
+            kuehlzeit.Stop();
+        }
+    }
+
+    private void AbkuehlenBeenden()
+    {
+        abkuehlplaene += abkuehlsuche?.Plaene ?? 0;
+        abkuehlsuche?.Dispose();
+        abkuehlsuche = null;
     }
 
     private void TeilneuplanungBeenden()
@@ -411,6 +538,11 @@ public sealed class Optimierungsdienst : IDisposable
                 // werden) – dieselbe Zahl, die Kachel, Verlauf und Leitstand zeigen.
                 Optimierungsergebnis bester = optimierer.BesterStand();
                 double kosten = bester.Kosten;
+                if (abkuehlsuche is not null && bester.Spiele.Count > 0)
+                {
+                    abkuehlsuche.Einspielen(bester.Spiele);
+                }
+
                 bool besser = letzteKosten < 0 || bester.Verbesserungen != letzteVerbesserungen;
                 if (kosten >= 0 && besser)
                 {

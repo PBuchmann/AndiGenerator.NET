@@ -4,6 +4,7 @@
 
 using System.Globalization;
 using AndiGenerator.Application;
+using AndiGenerator.Domain.Optionen;
 using AndiGenerator.Domain.Stammdaten;
 using AndiGenerator.Engine.Inseln;
 using AndiGenerator.Engine.Referenz;
@@ -37,6 +38,10 @@ public sealed class QualitaetAnsichtViewModel : AnsichtViewModel
     private Stufeneinteilung? ausgangslage;
     private Stufeneinteilung? vorschau;
     private string? gewaehlt;
+    private IReadOnlyList<Startbelegung> belegungen = [];
+    private string? belegung;
+    private IReadOnlyList<Weggelassen> nichtGezaehlt = [];
+    private bool vierStufen;
     private (Planstand? Stand, string? Name) detailsFuer;
     private IReadOnlyList<Meldungsgruppe> details = [];
     private string detailTitel = string.Empty;
@@ -50,6 +55,7 @@ public sealed class QualitaetAnsichtViewModel : AnsichtViewModel
         : base(hauptfenster, "Qualität", id)
     {
         DetailsSchliessenCommand = new RelayCommand(() => Waehlen(null));
+        ZuruecksetzenCommand = new RelayCommand(() => BelegungAnwenden(belegung), () => IstGeaendert);
     }
 
     /// <summary>Holt die Kriterien.</summary>
@@ -165,6 +171,54 @@ public sealed class QualitaetAnsichtViewModel : AnsichtViewModel
     /// <summary>Holt einen Wert, der angibt, ob ein Grund für die fehlende Spalte „Bestmöglich“ gezeigt wird.</summary>
     public bool HatSchrankeHinweis => SchrankeHinweis.Length > 0;
 
+    /// <summary>Holt die Namen der Startbelegungen, z. B. „Guter Plan“ und „Ausgewogen“.</summary>
+    public IReadOnlyList<string> Belegungen { get; private set; } = [];
+
+    /// <summary>Holt oder setzt die gewählte Startbelegung; das Setzen übernimmt ihre Einteilung.</summary>
+    public string? Belegung
+    {
+        get => belegung;
+        set
+        {
+            if (value is not null && value != belegung)
+            {
+                BelegungAnwenden(value);
+            }
+        }
+    }
+
+    /// <summary>Holt, was die gewählte Startbelegung bedeutet.</summary>
+    public string BelegungText { get; private set; } = string.Empty;
+
+    /// <summary>Holt einen Wert, der angibt, ob die Einteilung von der Startbelegung abweicht.</summary>
+    public bool IstGeaendert { get; private set; }
+
+    /// <summary>Holt den Befehl „Zurücksetzen“: die gewählte Startbelegung wieder herstellen.</summary>
+    public IRelayCommand ZuruecksetzenCommand { get; }
+
+    /// <summary>Holt die Kriterien, die der Staffelleiter nicht zählen lässt.</summary>
+    public IReadOnlyList<Weggelassen> NichtGezaehlt
+    {
+        get => nichtGezaehlt;
+        private set
+        {
+            if (SetProperty(ref nichtGezaehlt, value))
+            {
+                OnPropertyChanged(nameof(HatNichtGezaehlt));
+            }
+        }
+    }
+
+    /// <summary>Holt einen Wert, der angibt, ob es nicht gezählte Kriterien gibt.</summary>
+    public bool HatNichtGezaehlt => NichtGezaehlt.Count > 0;
+
+    /// <summary>Holt einen Wert, der angibt, ob die Einteilung vier Stufen mit Punkten hat.</summary>
+    public bool VierStufen
+    {
+        get => vierStufen;
+        private set => SetProperty(ref vierStufen, value);
+    }
+
     /// <summary>Holt oder setzt die Wechselregel als Index (0 automatisch, 1 streng, 2 im Fenster); gespeichert mit der Einteilung.</summary>
     public int WechselregelIndex
     {
@@ -252,7 +306,8 @@ public sealed class QualitaetAnsichtViewModel : AnsichtViewModel
         }
 
         // Kennt HiGHS das Kriterium nicht, bleibt es in C: Über A oder B zeigt die schwebende Zeile den Grund, die Lücke bleibt.
-        Stufeneinteilung neu = ausgangslage.Platzieren(k, nachbar, davor);
+        // Mit vier Stufen zählt nur, in welche Stufe das Kriterium kommt; die Reihenfolge ergibt sich aus den Punkten.
+        Stufeneinteilung neu = ausgangslage.VierStufen ? ausgangslage.Umstufen(k, ausgangslage.StufeMitFeinschliff(nachbar)) : ausgangslage.Platzieren(k, nachbar, davor);
         string ablehnung = neu.StufeVon(k) != Stufe.C ? Hauptfenster.NurCGrund(k) : string.Empty;
         if (ablehnung.Length > 0)
         {
@@ -308,6 +363,8 @@ public sealed class QualitaetAnsichtViewModel : AnsichtViewModel
         Bearbeitbar = Hauptfenster.Automodus;
         OnPropertyChanged(nameof(WechselregelIndex));
         OnPropertyChanged(nameof(WechselregelText));
+        VierStufen = (vorschau ?? Hauptfenster.Einteilung).VierStufen;
+        BelegungZeigen();
         if (stand is null)
         {
             Zeilen = [];
@@ -332,6 +389,7 @@ public sealed class QualitaetAnsichtViewModel : AnsichtViewModel
         foreach ((Qualitaetszeile zeile, Qualitaetskriterium k) in Zeilen.Zip(kriterien))
         {
             Werte(zeile, k);
+            zeile.PunkteAnzeigen(k.Punkte, k.Weitere);
             zeile.GrenzeAnzeigen(k.Kriterium is Kostenkriterium x && grenzen.TryGetValue(x, out int g) ? g : null, k.Anzahl);
         }
 
@@ -456,12 +514,13 @@ public sealed class QualitaetAnsichtViewModel : AnsichtViewModel
 
             // C bei bestmöglichem A und B: Fehlt die Grenze (Wechsel H/A rechnet HiGHS in C nicht, manche Kriterien kennt es für die
             // Staffel nicht), steht das da, statt die Stelle leer zu lassen.
-            if (k.Stufe[0] == 'C' && b && schranke is not null && stufe is null)
+            bool feinschliff = k.Stufe[0] is 'C' or 'D';
+            if (feinschliff && b && schranke is not null && stufe is null)
             {
                 ohne = ("keine Untergrenze", false);
             }
 
-            (zeile.Bestmoeglich, zeile.BestmoeglichErreicht) = stufe is not null && (ab || (k.Stufe[0] == 'C' && b)) ? Schrankentext(k, stufe.Schranke) : ohne;
+            (zeile.Bestmoeglich, zeile.BestmoeglichErreicht) = stufe is not null && (ab || (feinschliff && b)) ? Schrankentext(k, stufe.Schranke) : ohne;
 
             // Erreicht der Plan die Grenze der Stufe A, sind die übrigen Verstöße dort unvermeidbar: kein rotes Kreuz.
             if (a && k.Stufe[0] == 'A' && zeile.Zustand == Qualitaetszustand.PflichtVerletzt)
@@ -488,11 +547,20 @@ public sealed class QualitaetAnsichtViewModel : AnsichtViewModel
         {
             string titel = stufe switch
             {
-                'A' => "Stufe A · muss",
-                'B' => "Stufe B · soll",
-                _ => "Stufe C · wird geglättet",
+                'A' => "Stufe A · Pflicht",
+                'B' => "Stufe B · Wünsche",
+                'C' when Hauptfenster.Einteilung.VierStufen => "Stufe C · Güte",
+                'C' => "Stufe C · danach",
+                _ => "Stufe D · Feinschliff",
             };
             int plan = Summe(stufe);
+            if (stufe is 'C' or 'D' && Hauptfenster.Einteilung.VierStufen)
+            {
+                int punkte = kriterien.Where(k => k.Stufe[0] == stufe).Sum(k => k.Punktsumme ?? 0);
+                string was = stufe == 'C' ? "Punkte zählen hier, sobald A und B gleich sind" : "zählt erst, wenn auch Stufe C gleich ist";
+                return new Stufenkopf(titel, Zahl(punkte) + (punkte == 1 ? " Punkt" : " Punkte"), string.Empty, was, Spielraumzustand.Unbekannt);
+            }
+
             string planText = "Plan " + Zahl(plan);
             Schrankenstufe? summe = stufe switch
             {
@@ -618,15 +686,59 @@ public sealed class QualitaetAnsichtViewModel : AnsichtViewModel
                     }
                 }
 
-                int cJetzt = jetzt.Where(k => k.Stufe[0] == 'C').Sum(k => k.Anzahl ?? 0);
-                int cDann = dann.Where(k => k.Stufe[0] == 'C').Sum(k => k.Anzahl ?? 0);
-                folgen.Add(new Unterschied(string.Create(deutsch, $"C zusammen: {cJetzt} → {cDann} (vor dem Glätten)"), 0));
+                int cJetzt = jetzt.Where(k => k.Stufe[0] is 'C' or 'D').Sum(k => k.Anzahl ?? 0);
+                int cDann = dann.Where(k => k.Stufe[0] is 'C' or 'D').Sum(k => k.Anzahl ?? 0);
+                folgen.Add(new Unterschied(string.Create(deutsch, $"Übrige zusammen: {cJetzt} → {cDann} (vor dem Glätten)"), 0));
                 liste = folgen;
             }
         }
 
         Folge = liste;
         FolgeTitel = titel;
+    }
+
+    /// <summary>Sucht die Startbelegung zur jetzigen Einteilung; weicht sie ab, bleibt die zuletzt gewählte mit dem Zusatz „geändert“.</summary>
+    private void BelegungZeigen()
+    {
+        belegungen = Hauptfenster.Startbelegungen();
+        if (belegungen.Count == 0)
+        {
+            return;
+        }
+
+        string text = Hauptfenster.Einteilung.Vervollstaendigt().Text();
+        Startbelegung? gleich = belegungen.FirstOrDefault(b => b.Einteilung.Vervollstaendigt().Text() == text);
+        Startbelegung aktuell = gleich ?? belegungen.FirstOrDefault(b => b.Name == belegung) ?? belegungen[0];
+        IReadOnlyList<string> namen = [.. belegungen.Select(b => b.Name)];
+        if (!namen.SequenceEqual(Belegungen))
+        {
+            Belegungen = namen;
+            OnPropertyChanged(nameof(Belegungen));
+        }
+
+        belegung = aktuell.Name;
+        IstGeaendert = gleich is null;
+        BelegungText = IstGeaendert ? "Geändert: Du rechnest mit deiner eigenen Einteilung." : aktuell.Beschreibung;
+        OnPropertyChanged(nameof(Belegung));
+        OnPropertyChanged(nameof(IstGeaendert));
+        OnPropertyChanged(nameof(BelegungText));
+        ZuruecksetzenCommand.NotifyCanExecuteChanged();
+        IReadOnlyList<MannschaftsKostenart> verband = Hauptfenster.VomVerbandWeggelassen();
+        List<Kostenkriterium> ohne = [.. Enum.GetValues<Kostenkriterium>().Where(k => Hauptfenster.Optionen is { } o && !Stufeneinteilung.Ersetzt(k)
+            && !Stufeneinteilung.Beruecksichtigt(k, o) && Stufeneinteilung.Kostenart(k) is { } art && !verband.Contains(art))];
+        if (!ohne.SequenceEqual(NichtGezaehlt.Select(w => w.Kriterium)))
+        {
+            NichtGezaehlt = [.. ohne.Select(k => new Weggelassen(k, Planqualitaet.Name(k), new RelayCommand(() => Hauptfenster.ZaehlenLassen(k, zaehlt: true))))];
+        }
+    }
+
+    private void BelegungAnwenden(string? name)
+    {
+        if (belegungen.FirstOrDefault(b => b.Name == name) is { } neu)
+        {
+            belegung = neu.Name;
+            _ = Hauptfenster.EinteilungAendernAsync(e => (neu.Einteilung with { Wechsel = e.Wechsel }).Vervollstaendigt());
+        }
     }
 
     /// <summary>
@@ -639,7 +751,7 @@ public sealed class QualitaetAnsichtViewModel : AnsichtViewModel
     {
         bool einstufbar = Bearbeitbar && k.Kriterium is not null;
         string nurC = einstufbar ? Hauptfenster.NurCGrund(k.Kriterium!.Value) : string.Empty;
-        return zeile.IstEinstufbar == einstufbar && zeile.NurCGrund == nurC && zeile.IstGezogen == (einstufbar && k.Kriterium == gezogen);
+        return zeile.IstEinstufbar == einstufbar && zeile.NurCGrund == nurC && zeile.IstGezogen == (einstufbar && k.Kriterium == gezogen) && zeile.VierStufen == (einstufbar && VierStufen);
     }
 
     private Qualitaetszeile NeueZeile(Qualitaetskriterium k, Kostenkriterium? oben, Kostenkriterium? unten)
@@ -647,6 +759,16 @@ public sealed class QualitaetAnsichtViewModel : AnsichtViewModel
         if (k.Kriterium is not Kostenkriterium kriterium || !Bearbeitbar)
         {
             return new Qualitaetszeile(k.Stufe, k.Name, k.Kriterium);
+        }
+
+        if (VierStufen)
+        {
+            Action<Kostenkriterium, int>? punkteSetzen = k.Punkte is null
+                ? null
+                : (x, punkte) => _ = Hauptfenster.EinteilungAendernAsync(e => e.MitPunkten(x, punkte, e.Wiederholungsgewicht(x)));
+            Action? weglassen = Stufeneinteilung.Kostenart(kriterium) is null ? null : () => Hauptfenster.ZaehlenLassen(kriterium, zaehlt: false);
+            var vier = new Zeilenbearbeitung((x, stufe) => _ = Hauptfenster.EinteilungAendernAsync(e => e.Umstufen(x, stufe)), null, null, (x, wert) => _ = Hauptfenster.GrenzeSetzenAsync(x, wert), punkteSetzen, weglassen);
+            return new Qualitaetszeile(k.Stufe, k.Name, kriterium, vier, kriterium == gezogen, Hauptfenster.NurCGrund(kriterium)) { VierStufen = true };
         }
 
         // Hoch/runter innerhalb der Stufe; am Rand der Stufe in die Nachbarstufe: nach unten an deren erste Stelle,
