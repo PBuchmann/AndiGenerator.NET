@@ -116,7 +116,7 @@
           <TextBlock Text="{Binding Kopf.Titel}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
           <TextBlock Grid.Column="1" Text="{Binding Kopf.Plan}" Classes="ziffer" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
           <TextBlock Grid.Column="2" Text="{Binding Kopf.Grenze}" Classes="ziffer" FontSize="11" Foreground="{StaticResource Tinte2}" VerticalAlignment="Center"
-                     ToolTip.Tip="So wenige Verstöße hat jeder Plan in dieser Stufe mindestens (berechnet mit HiGHS; in B bei bestmöglichem A)." />
+                     ToolTip.Tip="So wenige Verstöße hat jeder Plan in dieser Stufe mindestens (in B bei bestmöglichem A)." />
           <!-- Leiste: grau die Verstöße, die jeder Plan hat; orange, wie viele sich höchstens noch vermeiden lassen -->
           <Border Grid.Column="3" IsVisible="{Binding Kopf.HatLeiste}" Width="110" Height="8" CornerRadius="4" Background="#F3D9AE"
                   HorizontalAlignment="Left" VerticalAlignment="Center" ClipToBounds="True"
@@ -158,7 +158,7 @@
           <!-- Untere Schranke (Automodus): grüner Haken, wenn der Plan sie erreicht – besser geht es nicht -->
           <Border Grid.Column="6" Width="170" Margin="16,0,0,0" Background="Transparent" VerticalAlignment="Center"
                   IsVisible="{Binding $parent[UserControl].((p:QualitaetAnsichtViewModel)DataContext).ZeigtSchranke}"
-                  ToolTip.Tip="Untergrenze: Weniger Verstöße hat kein Plan bei diesem Kriterium – selbst wenn nur es zählte (in B bei bestmöglichem A; berechnet mit HiGHS). Ob es einen Plan mit genau diesem Wert gibt, ist offen; zusammen mit den anderen Kriterien der Stufe ist er meist nicht erreichbar. Ob der Plan besser werden kann, steht in der Kopfzeile der Stufe. „kein Verstoß zwingend“: Die Untergrenze ist 0. Haken: Der Plan erreicht die Untergrenze. Sanduhr: wird berechnet.">
+                  ToolTip.Tip="Untergrenze: Weniger Verstöße hat kein Plan bei diesem Kriterium – selbst wenn nur es zählte (in B bei bestmöglichem A). Ob es einen Plan mit genau diesem Wert gibt, ist offen; zusammen mit den anderen Kriterien der Stufe ist er meist nicht erreichbar. Ob der Plan besser werden kann, steht in der Kopfzeile der Stufe. „kein Verstoß zwingend“: Die Untergrenze ist 0. Haken: Der Plan erreicht die Untergrenze. Sanduhr: wird berechnet.">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="6">
               <ui:Symbol Daten="{StaticResource SymbolSanduhr}" Farbe="{StaticResource Tinte2}" Groesse="14" VerticalAlignment="Center" IsVisible="{Binding BestmoeglichRechnet}"
                          ToolTip.Tip="Wird berechnet …" />

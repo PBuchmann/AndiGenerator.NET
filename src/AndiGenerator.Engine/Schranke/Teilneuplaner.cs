@@ -200,7 +200,7 @@ public sealed class Teilneuplaner : IDisposable
             await Task.Delay(NachDerBasis, token).ConfigureAwait(false);
             while (warten())
             {
-                Setzen("wartet auf HiGHS (Stufen A und B)");
+                Setzen("wartet auf den Löser (Stufen A und B)");
                 await Task.Delay(Warten, token).ConfigureAwait(false);
             }
 
@@ -452,7 +452,7 @@ public sealed class Teilneuplaner : IDisposable
         {
             if (nummer == 0)
             {
-                Setzen(optimierer.Pausiert ? "angehalten" : "wartet auf HiGHS (Stufen A und B)");
+                Setzen(optimierer.Pausiert ? "angehalten" : "wartet auf den Löser (Stufen A und B)");
             }
 
             Rechnen(false);

@@ -553,7 +553,7 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
     /// <summary>Holt den Hinweis zur Wahl des Verfahrens: was das gewählte tut und wie gewechselt wird.</summary>
     public string VerfahrenErklaerung => (Automodus, Laeuft) switch
     {
-        (true, false) => "Lenkt sich selbst: erst Verstöße der Stufen A und B herausdrängen, dann die übrigen Kriterien glätten. HiGHS rechnet nebenher den für A und B bestmöglichen Plan und sagt, wann bei A und B nichts mehr zu holen ist.",
+        (true, false) => "Senkt eine Stufe nach der anderen: Pflicht, Wünsche, Güte, Feinschliff. Neben der Abkühlsuche rechnet CP-SAT mit und beweist, wann bei A und B nichts mehr zu holen ist.",
         (false, false) => "Wie im Original: senkt die Gesamtkosten mit Ihren Gewichtungen.",
         _ => "Wechsel jederzeit möglich – die Suche macht mit dem bisher besten Plan weiter.",
     };
@@ -1928,7 +1928,7 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
         {
             dienst.Automodus = auto;
             dienst.DatenAendern(s.Staffel, s.Optionen);
-            HighsEinspielen();
+            BeimStartEinspielen();
             Anzeige.KostenAngepasst();
             dienst.Pausiert = false;
             Pausiert = false;

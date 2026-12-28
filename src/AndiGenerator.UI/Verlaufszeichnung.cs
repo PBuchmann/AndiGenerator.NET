@@ -511,7 +511,7 @@ internal sealed class Verlaufszeichnung
         {
             double x = flaeche.Right - zaehlerBreite + 8;
             double y = bereich.Top;
-            foreach ((string name, IBrush farbe) in new[] { ("Suche (Inseln)", Pinsel.Farbe("Akzent")), ("HiGHS", highs), ("Rest", Pinsel.Farbe("Fremdlast")) })
+            foreach ((string name, IBrush farbe) in new[] { ("Suche (Inseln)", Pinsel.Farbe("Akzent")), ("Löser", highs), ("Rest", Pinsel.Farbe("Fremdlast")) })
             {
                 context.FillRectangle(farbe, new Rect(x, y + 3, 7, 9), 1.5f);
                 Text(name, new Point(x + 12, y), tinte2, 10);

@@ -479,10 +479,10 @@
                 <TextBlock Text="{Binding Anzeige.Tempo}" Classes="klein hinweis" TextTrimming="CharacterEllipsis" />
                 <TextBlock Grid.Column="1" Text="{Binding Anzeige.Auslastung}" Classes="klein" Margin="8,0,0,0" />
               </Grid>
-              <!-- Der ganze Prozessor wie im Leitstand: blau die Suche, orange HiGHS, grau andere Programme, hell frei; je Kern ein Strich -->
+              <!-- Der ganze Prozessor wie im Leitstand: blau die Suche, orange der Löser, grau andere Programme, hell frei; je Kern ein Strich -->
               <ui:Anteilsleiste Height="10" Margin="0,2,0,0" Kerne="{Binding Anzeige.Last.Prozessoren, FallbackValue=0}" Suche="{Binding Anzeige.Last.Suche, FallbackValue=0}"
                                 Highs="{Binding Anzeige.Last.Highs, FallbackValue=0}" Rest="{Binding Anzeige.Last.Sonstiges, FallbackValue=0}"
-                                ToolTip.Tip="Der ganze Prozessor: blau die Suche, orange HiGHS, grau andere Programme, hell frei – je Kern ein Strich" />
+                                ToolTip.Tip="Der ganze Prozessor: blau die Suche, orange der Löser, grau andere Programme, hell frei – je Kern ein Strich" />
             </StackPanel>
             <Border Grid.Column="1" Width="1" Background="#E4E1DA" Margin="16,0" IsVisible="{Binding Anzeige.ZeigtHighs}" />
               <StackPanel Grid.Column="2" Spacing="2" IsVisible="{Binding Anzeige.ZeigtHighs}">

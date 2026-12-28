@@ -202,8 +202,8 @@ public sealed class LeitstandAnsichtViewModel : Document
         return
         [
             new("Abkühlsuche", "Ändert Pläne Spiel für Spiel, erst grob, dann immer vorsichtiger.", AbkuehlText(stand.Abkuehlen, stand.Pausiert), Zahl(abkuehlen), stand.Abkuehlen is not null && !stand.Pausiert),
-            new("Löser", "Rechnet Stufe für Stufe exakt und beweist, was bestmöglich ist.", untergrenze ? h?.Schritt ?? "beginnt" : "fertig", Zahl(loeser), untergrenze && !stand.Pausiert),
-            new("Teilneuplanung", "Plant immer wieder die Spiele einiger Mannschaften neu.", stand.Teilneuplanung?.Zustand ?? "ruht", Zahl(teil), stand.Teilneuplanung is { Rechnet: true } && !stand.Pausiert),
+            new("Löser", "Rechnet Stufe für Stufe exakt und beweist, was bestmöglich ist.", untergrenze ? $"{hauptfenster.Loesername}: {h?.Schritt ?? "beginnt"}" : "fertig", Zahl(loeser), untergrenze && !stand.Pausiert),
+            new("Teilneuplanung", "Plant immer wieder die Spiele einiger Mannschaften neu (mit HiGHS).", stand.Teilneuplanung?.Zustand ?? "ruht", Zahl(teil), stand.Teilneuplanung is { Rechnet: true } && !stand.Pausiert),
             new("Inseln", "Suchen unabhängig voneinander und bringen andere Pläne ein.", inseln == 1 ? "1 Insel" : Zahl(inseln) + " Inseln", Zahl(l?.VonInseln ?? 0), !stand.Pausiert),
         ];
     }

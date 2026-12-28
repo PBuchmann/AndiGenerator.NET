@@ -686,7 +686,7 @@ public sealed class HauptfensterTests : IDisposable
         // Ein Klick auf das schon gewählte Verfahren lässt es gewählt.
         hf.AutomodusGewaehlt = false;
         Assert.True(hf.Automodus);
-        Assert.StartsWith("Lenkt sich selbst", hf.VerfahrenErklaerung, StringComparison.Ordinal);
+        Assert.StartsWith("Senkt eine Stufe", hf.VerfahrenErklaerung, StringComparison.Ordinal);
 
         await hf.GenerierungCommand.ExecuteAsync(null);
         Assert.True(hf.Laeuft);

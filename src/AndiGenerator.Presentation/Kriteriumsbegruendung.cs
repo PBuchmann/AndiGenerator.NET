@@ -32,7 +32,7 @@ public static class Kriteriumsbegruendung
             Stufe.B => Soll(k, anzahl, lage, gilt),
             _ => gilt is not null
                 ? Versucht(gilt)
-                : new Begruendung(Begruendungsart.Offen, "Noch nicht versucht. HiGHS kennt hier keine Untergrenze – ein Versuch kann sich lohnen."),
+                : new Begruendung(Begruendungsart.Offen, "Noch nicht versucht. Der Löser kennt hier keine Untergrenze – ein Versuch kann sich lohnen."),
         };
     }
 
@@ -53,7 +53,7 @@ public static class Kriteriumsbegruendung
 
         string offen = lage.UntenA is int g && g > 0
             ? string.Create(Deutsch, $"Noch nicht ausgeschöpft: Mindestens {Verstoesse(g)} gegen Muss-Kriterien sind unvermeidbar (bewiesen), der Plan hat {lage.SummeA}.")
-            : "Noch nicht ausgeschöpft: HiGHS hat keine Untergrenze bewiesen – vielleicht geht es besser.";
+            : "Noch nicht ausgeschöpft: Der Löser hat keine Untergrenze bewiesen – vielleicht geht es besser.";
         return new Begruendung(Begruendungsart.Offen, offen);
     }
 

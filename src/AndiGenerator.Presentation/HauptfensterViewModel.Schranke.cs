@@ -58,6 +58,7 @@ public sealed partial class HauptfensterViewModel
 
     /// <summary>Seit wann HiGHS am Schritt <see cref="highsFortschritt"/> rechnet (Zeitstempel).</summary>
     private long highsSeit;
+    private volatile string loesername = "HiGHS";
 
     /// <summary>Bricht die laufende Rechnung ab, wenn eine neue beginnt (andere Staffel, Optionen oder Einteilung).</summary>
     private CancellationTokenSource? schrankeAbbruch;
@@ -70,6 +71,9 @@ public sealed partial class HauptfensterViewModel
     /// <c>null</c>, solange nicht bestimmt oder ohne Modell.
     /// </summary>
     private (Staffel? Staffel, Berechnungsoptionen? Optionen, IReadOnlyList<Kostenkriterium>? Unbekannt) modellUnbekannt;
+
+    /// <summary>Holt den Namen des Lösers: CP-SAT neben der Generierung, HiGHS davor (oder wo es CP-SAT nicht gibt).</summary>
+    internal string Loesername => loesername;
 
     /// <summary>Holt einen Wert, der angibt, ob der Löser gerade rechnet (Leitstand).</summary>
     internal bool LoeserRechnet => schranke is null || highsFortschritt is not null;
@@ -233,14 +237,14 @@ public sealed partial class HauptfensterViewModel
     /// Fortschritt von HiGHS (aus dem Rechen-Thread): in die Qualitätsansichten und in den Leitstand. Im Automodus geht der
     /// Plan des letzten Schritts gleich an die Generierung – ist er besser, wird er sofort bester Plan.
     /// </summary>
-    private void FortschrittMelden(Schrankenfortschritt f, (Staffel Staffel, Berechnungsoptionen Optionen, string Einteilung) schluessel)
+    private void FortschrittMelden(Schrankenfortschritt f, (Staffel Staffel, Berechnungsoptionen Optionen, string Einteilung) schluessel, CancellationToken abbruch)
     {
         // Sind A und B fertig, kommen Schranken und Varianten in B schon vor der Stufe C (hier im Rechen-Thread bewertet).
         IReadOnlyList<(Planalternative Alternative, Planbewertung Bewertung)>? zwischen = f.Zwischenbericht is { } z ? Bewerten(z, schluessel) : null;
         oberflaeche.AufOberflaeche(() =>
         {
             // Ein veralteter Lauf (inzwischen andere Staffel, Optionen oder Einteilung) meldet nichts mehr.
-            if (!Aktuell(schluessel))
+            if (!Aktuell(schluessel, abbruch))
             {
                 return;
             }
@@ -333,9 +337,12 @@ public sealed partial class HauptfensterViewModel
         }
     }
 
-    /// <summary>Gibt an, ob ein Lauf für die aktuelle Staffel, Optionen und Einteilung rechnet.</summary>
-    private bool Aktuell((Staffel Staffel, Berechnungsoptionen Optionen, string Einteilung) schluessel) =>
-        ReferenceEquals(schrankeFuer.Staffel, schluessel.Staffel) && ReferenceEquals(schrankeFuer.Optionen, schluessel.Optionen) && schrankeFuer.Einteilung == schluessel.Einteilung;
+    /// <summary>
+    /// Gibt an, ob ein Lauf für die aktuelle Staffel, Optionen und Einteilung rechnet. Ein abgebrochener zählt nicht mehr: Beim Start
+    /// ersetzt CP-SAT die Vorabrechnung von HiGHS für dieselbe Einteilung, und deren Meldungen überschrieben sonst seine.
+    /// </summary>
+    private bool Aktuell((Staffel Staffel, Berechnungsoptionen Optionen, string Einteilung) schluessel, CancellationToken abbruch) =>
+        !abbruch.IsCancellationRequested && ReferenceEquals(schrankeFuer.Staffel, schluessel.Staffel) && ReferenceEquals(schrankeFuer.Optionen, schluessel.Optionen) && schrankeFuer.Einteilung == schluessel.Einteilung;
 
     private async Task SchrankeBerechnenAsync((Staffel Staffel, Berechnungsoptionen Optionen, string Einteilung) schluessel, Stufeneinteilung einteilung, CancellationToken abbruch)
     {
@@ -350,7 +357,7 @@ public sealed partial class HauptfensterViewModel
                 IReadOnlyList<Kostenkriterium>? unbekannt = await Task.Run(() => Stufenschranke.Unbekannt(schluessel.Staffel, schluessel.Optionen), CancellationToken.None).ConfigureAwait(false);
                 oberflaeche.AufOberflaeche(() =>
                 {
-                    if (!Aktuell(schluessel))
+                    if (!Aktuell(schluessel, abbruch))
                     {
                         return;
                     }
@@ -368,11 +375,12 @@ public sealed partial class HauptfensterViewModel
 
             // Neben der Generierung mit Abkühlsuche senkt der Löser auch C und D, wie im normalen Modus.
             bool mitrechnen = dienst.Laeuft && dienst.Automodus && Optimierungsdienst.WieNormalmodus(einteilung);
+            loesername = mitrechnen && Cpsatbruecke.Verfuegbar ? "CP-SAT" : "HiGHS";
             Schrankenvorrat? vorrat = SzenarienVersuchen() ? schrankenvorrat : null;
             ergebnis = await Task.Run(
                 () => mitrechnen
-                    ? Stufenschranke.Mitrechnen(schluessel.Staffel, schluessel.Optionen, einteilung, f => FortschrittMelden(f, schluessel), () => abbruch.IsCancellationRequested || !dienst.Laeuft, dienst.BesterPlan, dienst.AbkuehlenSteht)
-                    : Stufenschranke.Berechnen(schluessel.Staffel, schluessel.Optionen, einteilung, f => FortschrittMelden(f, schluessel), () => abbruch.IsCancellationRequested, dienst.BesterPlan, vorrat),
+                    ? Stufenschranke.Mitrechnen(schluessel.Staffel, schluessel.Optionen, einteilung, f => FortschrittMelden(f, schluessel, abbruch), () => abbruch.IsCancellationRequested || !dienst.Laeuft, dienst.BesterPlan, dienst.AbkuehlenSteht)
+                    : Stufenschranke.Berechnen(schluessel.Staffel, schluessel.Optionen, einteilung, f => FortschrittMelden(f, schluessel, abbruch), () => abbruch.IsCancellationRequested, dienst.BesterPlan, vorrat),
                 CancellationToken.None).ConfigureAwait(false);
 
             // Die Varianten gleich hier bewerten (nicht im Bedienfaden).
@@ -386,7 +394,7 @@ public sealed partial class HauptfensterViewModel
         oberflaeche.AufOberflaeche(() =>
         {
             // Ein veralteter Lauf ändert nichts mehr (auch nicht die Anzeige des neuen).
-            if (!Aktuell(schluessel))
+            if (!Aktuell(schluessel, abbruch))
             {
                 return;
             }

@@ -348,7 +348,7 @@ public sealed class QualitaetAnsichtViewModel : AnsichtViewModel
     {
         if (Hauptfenster.Automodus && Hauptfenster.SchrankeFortschritt.Length > 0)
         {
-            SchrankeHinweis = $"HiGHS rechnet: {Hauptfenster.SchrankeFortschritt} …";
+            SchrankeHinweis = $"{Hauptfenster.Loesername} rechnet: {Hauptfenster.SchrankeFortschritt} …";
         }
     }
 
@@ -475,7 +475,7 @@ public sealed class QualitaetAnsichtViewModel : AnsichtViewModel
         SchrankeHinweis = bericht is { Stufen.Count: 0, Hinweise.Count: > 0 } ? "Bestmöglich nicht berechnet: " + string.Join(" ", bericht.Hinweise) : string.Empty;
         if (Hauptfenster.Automodus && schranke is null)
         {
-            SchrankeHinweis = Hauptfenster.SchrankeFortschritt.Length > 0 ? $"HiGHS rechnet: {Hauptfenster.SchrankeFortschritt} …" : "HiGHS rechnet …";
+            SchrankeHinweis = Hauptfenster.SchrankeFortschritt.Length > 0 ? $"{Hauptfenster.Loesername} rechnet: {Hauptfenster.SchrankeFortschritt} …" : $"{Hauptfenster.Loesername} rechnet …";
         }
 
         // Die Stufen zählen als Summe (wie im Automodus): A ist bestmöglich, wenn der Plan keine harten Fehler hat und die Summe
@@ -488,7 +488,7 @@ public sealed class QualitaetAnsichtViewModel : AnsichtViewModel
         bool b = a && schrankeB is int sb && Summe('B') <= sb;
         if (bericht?.SummeA is not null)
         {
-            SchrankeHinweis = "Je Stufe: Grenze = so wenige Verstöße hat jeder Plan in der Stufe mindestens (HiGHS). Je Kriterium: Untergrenze = weniger hat kein Plan, selbst wenn nur dieses Kriterium zählte – ob sie erreichbar ist, ist offen.";
+            SchrankeHinweis = "Je Stufe: Grenze = so wenige Verstöße hat jeder Plan in der Stufe mindestens. Je Kriterium: Untergrenze = weniger hat kein Plan, selbst wenn nur dieses Kriterium zählte – ob sie erreichbar ist, ist offen.";
         }
 
         KoepfeSetzen(kriterien, bericht, schranke is null, harte, (a, b));
@@ -510,7 +510,7 @@ public sealed class QualitaetAnsichtViewModel : AnsichtViewModel
             // diese erreicht (sonst unbekannt). Kennt HiGHS das Kriterium nicht, steht das dort. In einem Zug gesetzt (kein
             // kurzes Leeren dazwischen).
             bool unbekannt = ab && schranke is not null && k.Kriterium is { } x && bericht?.Unbekannt?.Contains(x) == true;
-            (string Text, bool Erreicht) ohne = (unbekannt ? "HiGHS kennt es nicht" : string.Empty, false);
+            (string Text, bool Erreicht) ohne = (unbekannt ? "der Löser kennt es nicht" : string.Empty, false);
 
             // C bei bestmöglichem A und B: Fehlt die Grenze (Wechsel H/A rechnet HiGHS in C nicht, manche Kriterien kennt es für die
             // Staffel nicht), steht das da, statt die Stelle leer zu lassen.
@@ -575,7 +575,7 @@ public sealed class QualitaetAnsichtViewModel : AnsichtViewModel
 
             if (summe is null)
             {
-                return new Stufenkopf(titel, planText, string.Empty, rechnet ? "HiGHS rechnet …" : "keine Grenze", Spielraumzustand.Unbekannt);
+                return new Stufenkopf(titel, planText, string.Empty, rechnet ? $"{Hauptfenster.Loesername} rechnet …" : "keine Grenze", Spielraumzustand.Unbekannt);
             }
 
             string grenze = "Grenze ≥ " + Zahl(summe.Schranke);

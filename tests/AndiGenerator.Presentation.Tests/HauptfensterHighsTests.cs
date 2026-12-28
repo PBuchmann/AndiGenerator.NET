@@ -234,6 +234,64 @@ public sealed class HauptfensterHighsTests : IDisposable
         Assert.Equal(vorher, string.Join(",", qualitaet.Zeilen.Select(z => z.Stufe + z.Name)));
     }
 
+    /// <summary>Peter, 28.12.2026: „Rechnet im Expertenmodus tatsächlich noch HiGHS?“ – die Vorabrechnung meldete sich nach dem Start weiter.</summary>
+    /// <param name="wechselBeimRechnen">Ob der Automodus erst während der Generierung gewählt wird.</param>
+    /// <returns>Ein <see cref="Task"/>.</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Neben_der_Generierung_rechnet_CP_SAT_statt_der_Vorabrechnung(bool wechselBeimRechnen)
+    {
+        if (!Highsbruecke.Verfuegbar)
+        {
+            return;
+        }
+
+        await hf.OeffnenCommand.ExecuteAsync(null);
+        if (hf.Einrichtung is { } einrichtung)
+        {
+            await einrichtung.AbschliessenCommand.ExecuteAsync(null);
+        }
+
+        if (wechselBeimRechnen)
+        {
+            hf.KostenoptimierungCommand.Execute(null);
+            await hf.GenerierungCommand.ExecuteAsync(null);
+            await Task.Delay(1000);
+
+            // Die offene Qualitätsansicht beginnt beim Wechsel die Vorabrechnung, noch bevor die Generierung umgestellt ist.
+            hf.QualitaetsansichtCommand.Execute(null);
+            hf.AutomodusCommand.Execute(null);
+        }
+        else
+        {
+            hf.AutomodusCommand.Execute(null);
+            Assert.Null(hf.SchrankeHolen());
+            Assert.Equal("HiGHS", hf.Loesername);
+            await Task.Delay(1000);
+            await hf.GenerierungCommand.ExecuteAsync(null);
+        }
+
+        try
+        {
+            for (int i = 0; i < 600 && hf.SchrankeHolen() is null; i++)
+            {
+                await Task.Delay(100);
+            }
+
+            Assert.NotNull(hf.SchrankeHolen()?.SchrankeA);
+            Assert.Equal(Application.Cpsatbruecke.Verfuegbar ? "CP-SAT" : "HiGHS", hf.Loesername);
+
+            // Er senkt danach C und D und hört nicht auf, weil die Vorabrechnung endet.
+            await Task.Delay(3000);
+            Assert.True(hf.LoeserRechnet);
+        }
+        finally
+        {
+            hf.StoppenCommand.Execute(null);
+        }
+    }
+
     private static void Sammeln<T>(IDockable dockable, List<T> liste)
         where T : class
     {
