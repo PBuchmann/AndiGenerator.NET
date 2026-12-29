@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Peter Buchmann
 // SPDX-License-Identifier: GPL-3.0-only
 
+using System.Globalization;
+
 namespace AndiGenerator.Presentation;
 
 /// <summary>
@@ -12,6 +14,88 @@ namespace AndiGenerator.Presentation;
 /// <param name="Ende">Die Rechenzeit jetzt.</param>
 /// <param name="Schichten">Die Schichten von unten nach oben.</param>
 /// <param name="Titel">Was die Kurve zeigt.</param>
-/// <param name="Stand">Der letzte Stand in Worten, z. B. „noch 67 % offen“.</param>
-/// <param name="Oben">Die Beschriftung der Höhe des ersten Plans, z. B. „100 %“.</param>
-public sealed record Summenbild(IReadOnlyList<TimeSpan> Zeiten, TimeSpan Ende, IReadOnlyList<Summenschicht> Schichten, string Titel, string Stand, string Oben);
+/// <param name="Stand">Der letzte Stand in Worten, z. B. „97 % weniger“.</param>
+/// <param name="Zusatz">Die Zeile darunter, z. B. „als am Anfang“.</param>
+public sealed record Summenbild(IReadOnlyList<TimeSpan> Zeiten, TimeSpan Ende, IReadOnlyList<Summenschicht> Schichten, string Titel, string Stand, string Zusatz)
+{
+    private static readonly CultureInfo Deutsch = CultureInfo.GetCultureInfo("de-DE");
+
+    /// <summary>Holt, wie viel vom Rest bewiesen unvermeidbar ist, z. B. „19 % unvermeidbar“; leer, wenn nichts bewiesen ist.</summary>
+    public string Unvermeidbar { get; init; } = string.Empty;
+
+    /// <summary>Holt die Strafpunkte des ersten Plans, wenn die Kurve Punkte zeigt; <c>null</c> bei Prozent.</summary>
+    public double? Punkte { get; init; }
+
+    /// <summary>
+    /// Wie hoch ein Wert steht (0 bis 1). Die Skala ist unten gedehnt (Wurzel): Gegen den Anfang ist der Rest winzig, und gerade dort sieht man,
+    /// was noch offen ist (Peter, 29.12.2026: Bei so steilen Kurven wünscht man sich eine logarithmische Skala; die hätte keine Null).
+    /// </summary>
+    /// <param name="wert">Der Wert, 1 = Anfang.</param>
+    /// <returns>Die Höhe.</returns>
+    public static double Hoehe(double wert) => Math.Sqrt(Math.Max(0, wert));
+
+    /// <summary>Die Beschriftung der Skala.</summary>
+    /// <param name="wert">Der Wert, 1 = Anfang.</param>
+    /// <returns>Prozent oder Strafpunkte.</returns>
+    public string Beschriftung(double wert) => (wert, Punkte) switch
+    {
+        (0, _) => "0",
+        (_, { } p) => (wert * p).ToString("N0", Deutsch),
+        _ => string.Create(Deutsch, $"{100 * wert:0} %"),
+    };
+
+    /// <summary>Welche Schicht an einer Stelle liegt. Eine dünne daneben geht vor, sonst träfe man sie mit der Maus kaum.</summary>
+    /// <param name="stand">Der Stand (Stelle in <see cref="Zeiten"/>).</param>
+    /// <param name="hoehe">Die Höhe (<see cref="Hoehe"/>).</param>
+    /// <param name="spielraum">So weit darf eine Schicht danebenliegen.</param>
+    /// <returns>Ihre Nummer, oder −1.</returns>
+    public int Schichtnummer(int stand, double hoehe, double spielraum)
+    {
+        int beste = -1;
+        double duennste = double.MaxValue;
+        double summe = 0;
+        for (int i = 0; i < Schichten.Count; i++)
+        {
+            double unten = Hoehe(summe);
+            summe += Schichten[i].Werte[stand];
+            double dicke = Hoehe(summe) - unten;
+            double rand = dicke < 2 * spielraum ? spielraum : 0;
+            if (Schichten[i].Werte[stand] > 0 && hoehe >= unten - rand && hoehe <= unten + dicke + rand && dicke < duennste)
+            {
+                (beste, duennste) = (i, dicke);
+            }
+        }
+
+        return beste;
+    }
+
+    /// <summary>Was beim Überfahren einer Schicht steht: das Ziel, seine Gruppe und wie viel es hier und jetzt ausmacht.</summary>
+    /// <param name="schicht">Die Nummer der Schicht.</param>
+    /// <param name="stand">Der Stand unter der Maus.</param>
+    /// <returns>Der Text, mehrzeilig.</returns>
+    public string Hinweis(int schicht, int stand)
+    {
+        Summenschicht s = Schichten[schicht];
+        List<string> zeilen = [s.Name];
+        if (s.Gruppe.Length > 0)
+        {
+            zeilen.Add(s.Gruppe);
+        }
+
+        if (stand < Zeiten.Count - 1)
+        {
+            zeilen.Add("hier: " + Anteil(s, stand));
+        }
+
+        zeilen.Add("jetzt: " + Anteil(s, Zeiten.Count - 1));
+        return string.Join(Environment.NewLine, zeilen);
+    }
+
+    private string Anteil(Summenschicht s, int stand)
+    {
+        double ganz = Schichten.Sum(x => x.Werte[stand]);
+        return Punkte is { } p
+            ? string.Create(Deutsch, $"{s.Werte[stand] * p:N0} von {ganz * p:N0} Strafpunkten")
+            : string.Create(Deutsch, $"{100 * s.Werte[stand]:0.#} von {100 * ganz:0.#} %");
+    }
+}

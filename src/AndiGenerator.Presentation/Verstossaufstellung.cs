@@ -14,7 +14,7 @@ namespace AndiGenerator.Presentation;
 /// <summary>
 /// Stellt zusammen, wen ein Kriterium trifft und wann (Peter, 26.12.2026: „beim Klicken auf jede einzelne Zahl möglichst das Kriterium
 /// möglichst gut visualisiert bekommen“): je Mannschaft ihre Verstöße als Balken und als Tage, bei Koppeln alle Wünsche, die
-/// erfüllten grün. Für Pflicht und Wünsche insgesamt steht je Mannschaft, woraus sich die Zahl zusammensetzt.
+/// erfüllten grün, alles übrige in der Farbe seines Ziels auf der Seite „Ihr Plan“. Für Pflicht und Wünsche insgesamt steht je Mannschaft, woraus sich die Zahl zusammensetzt.
 /// </summary>
 internal static class Verstossaufstellung
 {
@@ -30,8 +30,9 @@ internal static class Verstossaufstellung
     /// <param name="plan">Der Plan.</param>
     /// <param name="bewertung">Seine Bewertung.</param>
     /// <param name="kriterien">Das Kriterium, oder mehrere für eine Summe.</param>
+    /// <param name="farbe">Die Farbe eines Ziels.</param>
     /// <returns>Die Zeilen.</returns>
-    public static IReadOnlyList<Verstosszeile> Bilden(Plansitzung s, IReadOnlyList<Spiel> plan, Planbewertung bewertung, IReadOnlyList<Kostenkriterium> kriterien)
+    public static IReadOnlyList<Verstosszeile> Bilden(Plansitzung s, IReadOnlyList<Spiel> plan, Planbewertung bewertung, IReadOnlyList<Kostenkriterium> kriterien, Func<Kostenkriterium, Zielfarbe> farbe)
     {
         IReadOnlyList<Fundstelle> fundstellen = s.Fundstellen(plan);
         var zeilen = new List<Verstosszeile>();
@@ -45,11 +46,12 @@ internal static class Verstossaufstellung
                 .ToList();
             int anzahl = teile.Sum(x => x.Anzahl);
             List<Verstossmarke> marken = kriterien.Count == 1
-                ? Marken(s.Staffel, plan, name, kriterien[0], teile[0].Funde)
-                : [.. teile.Where(x => x.Anzahl > 0).Select(x => new Verstossmarke(string.Create(Deutsch, $"{Planqualitaet.Name(x.Kriterium)} {x.Anzahl}"), Kriteriumserklaerung.Text(x.Kriterium), false))];
+                ? Marken(s.Staffel, plan, name, kriterien[0], teile[0].Funde, farbe(kriterien[0]))
+                : [.. teile.Where(x => x.Anzahl > 0).Select(x => new Verstossmarke(string.Create(Deutsch, $"{Planqualitaet.Name(x.Kriterium)} {x.Anzahl}"), Kriteriumserklaerung.Text(x.Kriterium), false, farbe(x.Kriterium)))];
             if (anzahl > 0 || marken.Count > 0)
             {
-                zeilen.Add(new Verstosszeile(name, anzahl, Math.Min(HoechsterBalken, anzahl * BalkenJeVerstoss), marken));
+                double jeVerstoss = Math.Min(BalkenJeVerstoss, HoechsterBalken / Math.Max(1, anzahl));
+                zeilen.Add(new Verstosszeile(name, anzahl, [.. teile.Where(x => x.Anzahl > 0).Select(x => new Balkenstueck(farbe(x.Kriterium), x.Anzahl * jeVerstoss))], marken));
             }
         }
 
@@ -73,23 +75,23 @@ internal static class Verstossaufstellung
         return [.. alle.Where(f => f.Mannschaft == mannschaft && f.Art == art).OrderBy(f => f.Von)];
     }
 
-    private static List<Verstossmarke> Marken(Staffel staffel, IReadOnlyList<Spiel> plan, string name, Kostenkriterium k, List<Fundstelle> funde)
+    private static List<Verstossmarke> Marken(Staffel staffel, IReadOnlyList<Spiel> plan, string name, Kostenkriterium k, List<Fundstelle> funde, Zielfarbe farbe)
     {
         Mannschaft? m = staffel.Mannschaften.FirstOrDefault(x => x.Name == name);
         return (k, m) switch
         {
-            (Kostenkriterium.Heimkoppel, not null) => Heimkoppeln(plan, m, unbedingt: true),
-            (Kostenkriterium.HeimkoppelWennMoeglich, not null) => Heimkoppeln(plan, m, unbedingt: false),
-            (Kostenkriterium.Auswaertskoppel, not null) => Auswaertskoppeln(plan, m),
+            (Kostenkriterium.Heimkoppel, not null) => Heimkoppeln(plan, m, unbedingt: true, farbe),
+            (Kostenkriterium.HeimkoppelWennMoeglich, not null) => Heimkoppeln(plan, m, unbedingt: false, farbe),
+            (Kostenkriterium.Auswaertskoppel, not null) => Auswaertskoppeln(plan, m, farbe),
             _ =>
             [
                 .. funde.GroupBy(f => DateOnly.FromDateTime(f.Von))
-                    .Select(g => new Verstossmarke(Tag(g.Key), string.Join(Environment.NewLine, g.Select(f => f.Text).Distinct()), false)),
+                    .Select(g => new Verstossmarke(Tag(g.Key), string.Join(Environment.NewLine, g.Select(f => f.Text).Distinct()), false, farbe)),
             ],
         };
     }
 
-    private static List<Verstossmarke> Heimkoppeln(IReadOnlyList<Spiel> plan, Mannschaft m, bool unbedingt)
+    private static List<Verstossmarke> Heimkoppeln(IReadOnlyList<Spiel> plan, Mannschaft m, bool unbedingt, Zielfarbe farbe)
     {
         ILookup<DateOnly, Spiel> heim = plan.Where(x => x.Heim == m.Name && x.Zeitpunkt is not null).ToLookup(x => DateOnly.FromDateTime(x.Zeitpunkt!.Value));
         var marken = new List<Verstossmarke>();
@@ -106,13 +108,13 @@ internal static class Verstossaufstellung
                 1 => $"Koppel gewünscht, nur ein Heimspiel: gegen {spiele[0].Gast}",
                 _ => "Koppel erfüllt: gegen " + string.Join(" und ", spiele.Select(x => x.Gast)),
             };
-            marken.Add(new Verstossmarke(Tag(tag), text, spiele.Length > 1));
+            marken.Add(new Verstossmarke(Tag(tag), text, spiele.Length > 1, farbe));
         }
 
         return marken;
     }
 
-    private static List<Verstossmarke> Auswaertskoppeln(IReadOnlyList<Spiel> plan, Mannschaft m)
+    private static List<Verstossmarke> Auswaertskoppeln(IReadOnlyList<Spiel> plan, Mannschaft m, Zielfarbe farbe)
     {
         var marken = new List<Verstossmarke>();
         DateTime? Bei(string gastgeber) => plan.FirstOrDefault(x => x.Gast == m.Name && x.Heim == gastgeber)?.Zeitpunkt;
@@ -127,7 +129,7 @@ internal static class Verstossaufstellung
                 _ => false,
             };
             string wann = $"bei {k.MannschaftA} am {Zeit(a)}, bei {k.MannschaftB} am {Zeit(b)}";
-            marken.Add(new Verstossmarke($"{k.MannschaftA} + {k.MannschaftB}", (erfuellt ? "Koppel erfüllt: " : "Nicht zusammengelegt: ") + wann, erfuellt));
+            marken.Add(new Verstossmarke($"{k.MannschaftA} + {k.MannschaftB}", (erfuellt ? "Koppel erfüllt: " : "Nicht zusammengelegt: ") + wann, erfuellt, farbe));
         }
 
         return marken;

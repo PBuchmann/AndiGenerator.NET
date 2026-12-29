@@ -372,6 +372,11 @@ public sealed class NormalmodusTests : IDisposable
         double[] summen = [.. Enumerable.Range(0, n.Summenbild!.Zeiten.Count).Select(i => n.Summenbild.Schichten.Sum(s => s.Werte[i]))];
         Assert.Equal(1, summen[0], 6);
         Assert.True(summen.Zip(summen.Skip(1)).All(p => p.Second < p.First));
+
+        // Kurve und Tabelle zeigen denselben Plan: offene Ziele haben eine Schicht, erreichte keine mehr.
+        Assert.Equal(
+            n.Ziele.SelectMany(g => g.Offene).Select(z => z.Name).Order(),
+            n.Summenbild.Schichten.Where(s => s.Gruppe.Length > 0 && s.Werte[^1] > 0).Select(s => s.Name).Order());
         n.DiagrammCommand.Execute(ziel);
         Assert.True(n.HatPlanbild);
         Assert.StartsWith(ziel.Name + ": ", n.DiagrammTitel, StringComparison.Ordinal);

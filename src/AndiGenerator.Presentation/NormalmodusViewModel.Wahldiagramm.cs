@@ -67,9 +67,9 @@ public sealed partial class NormalmodusViewModel
     private static string Lesehilfe(Kostenkriterium k) => k switch
     {
         Kostenkriterium.Heimkoppel or Kostenkriterium.HeimkoppelWennMoeglich =>
-            "Je Mannschaft alle gewünschten Tage: grün mit zwei Heimspielen, orange ohne. Mehr Koppeln, als Heimspiele da sind, zählen nicht als Verstoß.",
+            "Je Mannschaft alle gewünschten Tage: grün mit zwei Heimspielen, sonst ohne. Mehr Koppeln, als Heimspiele da sind, zählen nicht als Verstoß.",
         Kostenkriterium.Auswaertskoppel =>
-            "Je Mannschaft alle gewünschten Paare von Gastgebern: grün zusammengelegt, orange nicht. Reicht für einen Gastgeber eins von mehreren Paaren, zählt das andere nicht als Verstoß.",
+            "Je Mannschaft alle gewünschten Paare von Gastgebern: grün zusammengelegt, sonst nicht. Reicht für einen Gastgeber eins von mehreren Paaren, zählt das andere nicht als Verstoß.",
         _ when IstWechsel(k) =>
             "Oben die Verstöße je Mannschaft, wie sie in der Tabelle zählen. Darunter je Mannschaft alle Spiele der Reihe nach; die „Brüche“ daneben sind einfache Wiederholungen, die Tabelle zählt je nach Regel anders.",
         _ when Kriteriumserklaerung.Diagramm(k) is not null => Kriteriumserklaerung.Lesehilfe(k),
@@ -134,7 +134,9 @@ public sealed partial class NormalmodusViewModel
             : "Je Mannschaft, woraus sich die Zahl zusammensetzt; darunter die Saison nur mit diesen Verstößen.";
         Planbild = new Plandiagramm(Planname(lauf.Schwerpunkt), teil is null ? null : s.Diagramme(lauf.Plan), teil is { } t ? [t] : [])
         {
-            Zeilen = teil is null || IstWechsel(kriterien[0]) ? Verstossaufstellung.Bilden(s, lauf.Plan, bewertet.Bewertung, kriterien) : [],
+            Zeilen = teil is null || IstWechsel(kriterien[0]) ? Verstossaufstellung.Bilden(s, lauf.Plan, bewertet.Bewertung, kriterien, k2 => zielfarben.TryGetValue(k2, out Zielfarbe f) ? f : new Zielfarbe(Zielart.Feinschliff, 0)) : [],
+            Kriterium = einzeln,
+            Farben = zielfarben,
             Matrix = einzeln is null && anzahl > 0 ? Summenmatrix(s, lauf.Plan, bewertet.Bewertung, kriterien) : null,
         };
     }

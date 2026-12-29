@@ -43,6 +43,7 @@ public sealed partial class NormalmodusViewModel
     private IReadOnlyList<Zielgruppe> ziele = [];
     private IReadOnlyList<Mannschaftskopf> mannschaftskoepfe = [];
     private Summenbild? summenbild;
+    private IReadOnlyDictionary<Kostenkriterium, Zielfarbe> zielfarben = new Dictionary<Kostenkriterium, Zielfarbe>();
     private string meinltext = string.Empty;
     private string wahlStatus = string.Empty;
     private string wahlFrage = string.Empty;
@@ -205,12 +206,15 @@ public sealed partial class NormalmodusViewModel
 
         if (meinlpunkte is not { } alt || !ReferenceEquals(alt.Plan, plan))
         {
-            alt = (plan, Meinlwertung.Aufteilung(Referenzbewertung.Bewerten(s.Staffel with { BestehenderSpielplan = plan, Kriterienstufen = einteilung.Text() }, s.Optionen), hauptfenster.Meinlmassstab));
+            alt = (plan, Meinlaufteilung(s, einteilung, plan));
             meinlpunkte = alt;
         }
 
         return alt.Punkte;
     }
+
+    private Planpunkte Meinlaufteilung(Plansitzung s, Stufeneinteilung einteilung, IReadOnlyList<Spiel> plan) =>
+        Meinlwertung.Aufteilung(Referenzbewertung.Bewerten(s.Staffel with { BestehenderSpielplan = plan, Kriterienstufen = einteilung.Text() }, s.Optionen), hauptfenster.Meinlmassstab);
 
     private Plankachel Kachel(Schwerpunktlauf l, bool laeuft, string beschreibung, Planurteil? urteil)
     {
@@ -400,12 +404,13 @@ public sealed partial class NormalmodusViewModel
         Stufeneinteilung einteilung = hauptfenster.Einteilung;
         (Stufeneinteilung ordnung, IReadOnlyCollection<Kostenkriterium> vorgaben) = Sucheinteilung(s, l, optionen);
         Planpunkte? meinl = basisEinteilung.WieMeinl ? Meinlpunkte(l) : null;
-        Planpunkte gewichtet = meinl ?? Abkuehlsuche.Punkte(optionen, ordnung, vorgaben, bewertet.Bewertung);
-        zielverlauf.Aufnehmen(l.Plan, merkmale, einteilung.Zaehlen(bewertet.Bewertung).OhneTermin, gewichtet, laeuft ? zeit - l.SeitVerbesserung : zeit);
-        if (!laeuft)
+        Planpunkte gewichtet = meinl ?? Abkuehlsuche.Rangpunkte(optionen, ordnung, vorgaben, bewertet.Bewertung);
+        if (zielverlauf.Erster is null)
         {
-            zielverlauf.Abschliessen();
+            AnfangAufnehmen(s, optionen, einteilung, ordnung, vorgaben);
         }
+
+        zielverlauf.Aufnehmen(l.Plan, merkmale, einteilung.Zaehlen(bewertet.Bewertung).OhneTermin, gewichtet, laeuft ? zeit - l.SeitVerbesserung : zeit);
 
         // Nach der Wertung des Meinl-Generators zählt nach der Pflicht alles zusammen; einen Feinschliff gibt es dort nicht.
         IReadOnlyCollection<Kostenkriterium> guete = basisEinteilung.WieMeinl ? einteilung.C.ToHashSet() : vorgaben;
@@ -415,12 +420,31 @@ public sealed partial class NormalmodusViewModel
         }
 
         Summenbild = bild.Summe;
+        zielfarben = bild.Farben;
         if (zielstand is not { } alt || !ReferenceEquals(alt.Plan, l.Plan) || (alt.SchrankeA, alt.SchrankeB) != (l.SchrankeA, l.SchrankeB))
         {
             zielstand = (l.Plan, l.SchrankeA, l.SchrankeB);
             Mannschaftskoepfe = bild.Mannschaften;
             Ziele = bild.Gruppen;
         }
+    }
+
+    /// <summary>
+    /// Der Anfang der Kurve: zufällig verteilte Spiele. Von mehreren solchen Plänen der mittlere, damit nicht der Zufall bestimmt, wie viel
+    /// die Suche geschafft hat.
+    /// </summary>
+    private void AnfangAufnehmen(Plansitzung s, Berechnungsoptionen optionen, Stufeneinteilung einteilung, Stufeneinteilung ordnung, IReadOnlyCollection<Kostenkriterium> vorgaben)
+    {
+        const int Anzahl = 5;
+        Stufeneinteilung? meinl = basisEinteilung.WieMeinl ? hauptfenster.ZumVergleichMitMeinl : null;
+        var plaene = Enumerable.Range(1, Anzahl).Select(i =>
+        {
+            IReadOnlyList<Spiel> plan = Zufallsplan.Bilden(s.Staffel, optionen, i);
+            Planbewertung bewertung = s.Bewerten(plan);
+            return (Plan: plan, Bewertung: bewertung, Punkte: meinl is null ? Abkuehlsuche.Rangpunkte(optionen, ordnung, vorgaben, bewertung) : Meinlaufteilung(s, meinl, plan));
+        });
+        (IReadOnlyList<Spiel> mittlerer, Planbewertung b, Planpunkte punkte) = plaene.OrderBy(p => p.Punkte.Summe).ElementAt(Anzahl / 2);
+        zielverlauf.Aufnehmen(mittlerer, Planmerkmale.Aus(b, einteilung), einteilung.Zaehlen(b).OhneTermin, punkte, TimeSpan.Zero);
     }
 
     /// <summary>„Diesen Plan nehmen“: Suche beenden, Plan als besten sichern, Ergebnis zeigen.</summary>

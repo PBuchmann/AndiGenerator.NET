@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 using AndiGenerator.Engine.Referenz;
+using AndiGenerator.Presentation;
 using AndiGenerator.Rendering;
 using Avalonia;
 using Avalonia.Controls;
@@ -26,6 +27,10 @@ public sealed class Diagrammzeichnung : Control
     public static readonly StyledProperty<IReadOnlyList<Diagrammteil>?> TeileProperty =
         AvaloniaProperty.Register<Diagrammzeichnung, IReadOnlyList<Diagrammteil>?>(nameof(Teile));
 
+    /// <summary>Definiert die Eigenschaft <see cref="Ziel"/>.</summary>
+    public static readonly StyledProperty<Plandiagramm?> ZielProperty =
+        AvaloniaProperty.Register<Diagrammzeichnung, Plandiagramm?>(nameof(Ziel));
+
     /// <summary>Die Kreise der letzten Zeichnung mit ihren Texten.</summary>
     private IReadOnlyList<Diagrammhinweis> hinweise = [];
 
@@ -34,7 +39,7 @@ public sealed class Diagrammzeichnung : Control
 
     static Diagrammzeichnung()
     {
-        AffectsRender<Diagrammzeichnung>(DatenProperty, TeileProperty);
+        AffectsRender<Diagrammzeichnung>(DatenProperty, TeileProperty, ZielProperty);
         AffectsMeasure<Diagrammzeichnung>(DatenProperty, TeileProperty);
     }
 
@@ -52,13 +57,20 @@ public sealed class Diagrammzeichnung : Control
         set => SetValue(TeileProperty, value);
     }
 
+    /// <summary>Holt oder setzt das Ziel der Seite „Ihr Plan“, dessen Farbe die Verstöße bekommen; <c>null</c> = die üblichen Farben.</summary>
+    public Plandiagramm? Ziel
+    {
+        get => GetValue(ZielProperty);
+        set => SetValue(ZielProperty, value);
+    }
+
     /// <inheritdoc/>
     public override void Render(DrawingContext context)
     {
         base.Render(context);
         if (Daten is Diagrammdaten daten)
         {
-            var zeichner = new Diagrammzeichner(daten, new AvaloniaZeichenflaeche(context), mitTiteln: Teile is not { Count: 1 });
+            var zeichner = new Diagrammzeichner(daten, new AvaloniaZeichenflaeche(context, umsetzung: Farbumsetzung.Fuer(Ziel)), mitTiteln: Teile is not { Count: 1 });
             Zeichnen(zeichner);
             hinweise = zeichner.Hinweise;
             if (gezeigt >= 0 && gezeigt < hinweise.Count)

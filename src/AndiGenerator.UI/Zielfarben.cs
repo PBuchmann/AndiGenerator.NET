@@ -28,6 +28,9 @@ public static class Zielfarben
     /// <summary>Holt den Umwandler von einer <see cref="Zielfarbe"/> in ihren Pinsel.</summary>
     public static IValueConverter Farbe { get; } = new FuncValueConverter<Zielfarbe, IBrush>(Von);
 
+    /// <summary>Holt den Umwandler von einer <see cref="Zielfarbe"/> in einen hellen Grund für dunkle Schrift.</summary>
+    public static IValueConverter Hell { get; } = new FuncValueConverter<Zielfarbe, IBrush>(f => new ImmutableSolidColorBrush(((ISolidColorBrush)Von(f)).Color, 0.35));
+
     /// <summary>Holt den Umwandler von einer Gruppe in die Farbe ihrer Überschrift.</summary>
     public static IValueConverter Ueberschrift { get; } = new FuncValueConverter<Zielart, IBrush>(Schrift);
 
@@ -58,7 +61,10 @@ public static class Zielfarben
     /// <returns>Der Pinsel.</returns>
     public static IBrush Mitte(Zielart art) => Stufen[art][art is Zielart.Guete or Zielart.Verteilung ? 0 : 1];
 
-    private static IBrush Schrift(Zielart art) => Stufen[art][art == Zielart.Pflicht ? 1 : 0];
+    /// <summary>Der dunkle Ton einer Gruppe, lesbar als Schrift.</summary>
+    /// <param name="art">Die Gruppe.</param>
+    /// <returns>Der Pinsel.</returns>
+    public static IBrush Schrift(Zielart art) => Stufen[art][art == Zielart.Pflicht ? 1 : 0];
 
     private static IBrush[] Pinsel(params string[] farben) => [.. farben.Select(f => (IBrush)new ImmutableSolidColorBrush(Color.Parse(f)))];
 }

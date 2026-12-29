@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Peter Buchmann
 // SPDX-License-Identifier: GPL-3.0-only
 
+using AndiGenerator.Engine.Inseln;
 using AndiGenerator.Engine.Referenz;
 using AndiGenerator.Rendering;
 
@@ -13,6 +14,12 @@ namespace AndiGenerator.Presentation;
 /// <param name="Teile">Der Teil der Diagramme, der zum Kriterium gehört.</param>
 public sealed record Plandiagramm(string Name, Diagrammdaten? Daten, IReadOnlyList<Diagrammteil> Teile)
 {
+    /// <summary>Holt das Kriterium, um das es geht, oder <c>null</c> bei einer ganzen Gruppe.</summary>
+    public Kostenkriterium? Kriterium { get; init; }
+
+    /// <summary>Holt die Farben der Ziele auf der Seite „Ihr Plan“; das Fenster zeigt jedes in derselben.</summary>
+    public IReadOnlyDictionary<Kostenkriterium, Zielfarbe> Farben { get; init; } = new Dictionary<Kostenkriterium, Zielfarbe>();
+
     /// <summary>Holt einen Wert, der angibt, ob es ein Diagramm gibt.</summary>
     public bool HatDiagramm => Daten is not null;
 

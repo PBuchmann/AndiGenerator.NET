@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Peter Buchmann
 // SPDX-License-Identifier: GPL-3.0-only
 
+using AndiGenerator.Engine.Inseln;
 using AndiGenerator.Presentation;
 using AndiGenerator.Rendering;
 using Avalonia;
@@ -21,12 +22,16 @@ public sealed class Saisonmatrixzeichnung : Control
     public static readonly StyledProperty<Saisonmatrix?> MatrixProperty =
         AvaloniaProperty.Register<Saisonmatrixzeichnung, Saisonmatrix?>(nameof(Matrix));
 
+    /// <summary>Definiert die Eigenschaft <see cref="Farben"/>.</summary>
+    public static readonly StyledProperty<IReadOnlyDictionary<Kostenkriterium, Zielfarbe>?> FarbenProperty =
+        AvaloniaProperty.Register<Saisonmatrixzeichnung, IReadOnlyDictionary<Kostenkriterium, Zielfarbe>?>(nameof(Farben));
+
     private IReadOnlyList<Diagrammhinweis> hinweise = [];
     private int gezeigt = -1;
 
     static Saisonmatrixzeichnung()
     {
-        AffectsRender<Saisonmatrixzeichnung>(MatrixProperty);
+        AffectsRender<Saisonmatrixzeichnung>(MatrixProperty, FarbenProperty);
         AffectsMeasure<Saisonmatrixzeichnung>(MatrixProperty);
     }
 
@@ -35,6 +40,13 @@ public sealed class Saisonmatrixzeichnung : Control
     {
         get => GetValue(MatrixProperty);
         set => SetValue(MatrixProperty, value);
+    }
+
+    /// <summary>Holt oder setzt die Farben der Ziele; <c>null</c> = nach dem Gewicht.</summary>
+    public IReadOnlyDictionary<Kostenkriterium, Zielfarbe>? Farben
+    {
+        get => GetValue(FarbenProperty);
+        set => SetValue(FarbenProperty, value);
     }
 
     /// <inheritdoc/>
@@ -48,7 +60,7 @@ public sealed class Saisonmatrixzeichnung : Control
         }
 
         var flaeche = new AvaloniaZeichenflaeche(context);
-        var zeichner = new Saisonmatrixzeichner(matrix, flaeche);
+        var zeichner = new Saisonmatrixzeichner(matrix, flaeche, Farben is { } farben ? k => Farbumsetzung.Ton(farben.TryGetValue(k, out Zielfarbe z) ? z : new Zielfarbe(Zielart.Feinschliff, 0)) : null);
         zeichner.Zeichnen(Bounds.Width);
         hinweise = zeichner.Hinweise;
         if (gezeigt >= 0 && gezeigt < hinweise.Count)

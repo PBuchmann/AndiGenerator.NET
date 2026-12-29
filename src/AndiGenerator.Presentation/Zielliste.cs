@@ -99,7 +99,7 @@ public static class Zielliste
             _ => guete.Contains(k) ? Zielart.Guete : Zielart.Feinschliff,
         };
 
-        // Die kräftigen Farben bekommen die Ziele, die im ersten Plan offen waren; Nummer 0 der Pflicht gehört den Spielen ohne gültigen Termin.
+        // Die kräftigen Farben bekommen die Ziele, die am Anfang offen waren; Nummer 0 der Pflicht gehört den Spielen ohne gültigen Termin.
         Dictionary<Kostenkriterium, Zielfarbe> farben = alle.GroupBy(ArtVon)
             .SelectMany(g => g.OrderBy(k => erster.Anzahl.GetValueOrDefault(k) > 0 ? 0 : 1).Select((k, i) => (Kriterium: k, Farbe: new Zielfarbe(g.Key, g.Key == Zielart.Pflicht ? i + 1 : i))))
             .ToDictionary(x => x.Kriterium, x => x.Farbe);
@@ -136,7 +136,7 @@ public static class Zielliste
             }
         }
 
-        return new Zielbild(gruppen, Koepfe(namen, gewichtet, farben), Summe(verlauf, alle, farben, wieMeinl, zeit));
+        return new Zielbild(gruppen, Koepfe(namen, gewichtet, farben), Summe(verlauf, alle, farben, [.. alle.Where(Bewiesen)], wieMeinl, zeit), farben);
     }
 
     private static IReadOnlyList<Zielzelle> Zellen(int[] anzahl, string[] namen, Zielart art, string ziel)
@@ -154,27 +154,34 @@ public static class Zielliste
         return [.. namen.Select((n, t) => new Mannschaftskopf(kurz[n], n, t < lasten.Length ? [.. lasten[t].Select(l => l / hoechste)] : []))];
     }
 
-    private static Summenbild Summe(Zielverlauf verlauf, Kostenkriterium[] alle, Dictionary<Kostenkriterium, Zielfarbe> farben, bool wieMeinl, TimeSpan zeit)
+    private static Summenbild Summe(Zielverlauf verlauf, Kostenkriterium[] alle, Dictionary<Kostenkriterium, Zielfarbe> farben, Kostenkriterium[] bewiesen, bool wieMeinl, TimeSpan zeit)
     {
         IReadOnlyList<Summenpunkt> punkte = verlauf.Punkte;
         double ganz = Math.Max(1e-9, punkte[0].Summe);
-        Summenschicht Schicht(string name, Zielfarbe farbe, Func<Summenpunkt, double> wert) => new(name, farbe, [.. punkte.Select(p => wert(p) / ganz)]);
+        Summenschicht Schicht(string name, Zielfarbe farbe, Func<Summenpunkt, double> wert) => new(name, Arten.FirstOrDefault(a => a.Art == farbe.Art).Name ?? string.Empty, farbe, [.. punkte.Select(p => wert(p) / ganz)]);
         Summenschicht[] schichten =
         [
             Schicht(GueltigeTermine, new Zielfarbe(Zielart.Pflicht, 0), p => p.OhneTermin),
             .. alle.OrderBy(k => farben[k].Art).Select(k => Schicht(Planqualitaet.Name(k), farben[k], p => p.Punkte.JeKriterium.GetValueOrDefault(k))),
 
             // Der Zuschlag für eine ungleiche Verteilung und was der Meinl-Generator sonst noch zählt (letzter Spieltag).
-            Schicht("Ungleiche Verteilung", new Zielfarbe(Zielart.Verteilung, 0), p => Math.Max(0, p.Punkte.Summe - alle.Sum(k => p.Punkte.JeKriterium.GetValueOrDefault(k)))),
+            Schicht("Ungleiche Verteilung und letzter Spieltag", new Zielfarbe(Zielart.Verteilung, 0), p => Math.Max(0, p.Punkte.Summe - alle.Sum(k => p.Punkte.JeKriterium.GetValueOrDefault(k)))),
         ];
         double jetzt = punkte[^1].Summe;
+        double unvermeidbar = 100 * bewiesen.Sum(k => punkte[^1].Punkte.JeKriterium.GetValueOrDefault(k)) / ganz;
+        double rest = 100 * jetzt / ganz;
+        string weniger = string.Create(Deutsch, $"{(rest < 5 ? Math.Floor(10 * (100 - rest)) / 10 : Math.Round(100 - rest)):0.#} % weniger");
         return new Summenbild(
             [.. punkte.Select(p => p.Zeit)],
             zeit,
             [.. schichten.Where(s => s.Werte.Any(w => w > 0))],
-            wieMeinl ? "Strafpunkte wie im Meinl-Generator (geschätzt)" : "Was noch offen ist, gewichtet wie in der Suche",
-            wieMeinl ? string.Create(Deutsch, $"etwa {jetzt:N0}") : string.Create(Deutsch, $"noch {100 * jetzt / ganz:0} % offen"),
-            wieMeinl ? ganz.ToString("N0", Deutsch) : "100 %");
+            wieMeinl ? "Strafpunkte wie im Meinl-Generator (geschätzt)" : "Was noch offen ist, nach Wichtigkeit gewichtet",
+            wieMeinl ? string.Create(Deutsch, $"etwa {jetzt:N0}") : weniger,
+            wieMeinl ? weniger : "als am Anfang")
+        {
+            Punkte = wieMeinl ? ganz : null,
+            Unvermeidbar = unvermeidbar >= 0.5 ? string.Create(Deutsch, $"{unvermeidbar:0} % unvermeidbar") : string.Empty,
+        };
     }
 
     /// <summary>Ob ein Kriterium in dieser Staffel eine Rolle spielt; sonst stünde es als erreicht da, obwohl es nichts zu erreichen gab.</summary>

@@ -14,7 +14,9 @@
       <Setter Property="CornerRadius" Value="4" />
       <Setter Property="Padding" Value="7,2" />
       <Setter Property="Margin" Value="0,2,5,2" />
-      <Setter Property="Background" Value="#FBE6C8" />
+    </Style>
+    <Style Selector="Border.verstoss:not(.erfuellt)" x:DataType="p:Verstossmarke">
+      <Setter Property="Background" Value="{Binding Farbe, Converter={x:Static ui:Zielfarben.Hell}}" />
     </Style>
     <Style Selector="Border.verstoss.erfuellt">
       <Setter Property="Background" Value="#CFE8D6" />
@@ -40,7 +42,16 @@
               <Grid ColumnDefinitions="290,40,170,Auto" Margin="0,2">
                 <TextBlock Text="{Binding Mannschaft}" FontSize="12.5" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip.Tip="{Binding Mannschaft}" />
                 <TextBlock Grid.Column="1" Text="{Binding Anzahl}" FontSize="13" FontWeight="Bold" HorizontalAlignment="Right" Margin="0,0,8,0" VerticalAlignment="Center" />
-                <Border Grid.Column="2" Height="10" CornerRadius="3" Background="#D98C1F" Width="{Binding Balken}" HorizontalAlignment="Left" VerticalAlignment="Center" />
+                <ItemsControl Grid.Column="2" ItemsSource="{Binding Balken}" HorizontalAlignment="Left" VerticalAlignment="Center">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="p:Balkenstueck">
+                      <Border Height="10" Width="{Binding Breite}" Background="{Binding Farbe, Converter={x:Static ui:Zielfarben.Farbe}}" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
                 <ItemsControl Grid.Column="3" ItemsSource="{Binding Marken}" VerticalAlignment="Center" MaxWidth="760">
                   <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
@@ -59,9 +70,9 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
-        <ui:Saisonmatrixzeichnung Matrix="{Binding Planbild.Matrix}" IsVisible="{Binding Planbild.HatMatrix, FallbackValue=False}" Width="1240" HorizontalAlignment="Left" />
+        <ui:Saisonmatrixzeichnung Matrix="{Binding Planbild.Matrix}" Farben="{Binding Planbild.Farben}" IsVisible="{Binding Planbild.HatMatrix, FallbackValue=False}" Width="1240" HorizontalAlignment="Left" />
         <Viewbox MaxHeight="560" MaxWidth="1240" Stretch="Uniform" HorizontalAlignment="Left" IsVisible="{Binding Planbild.HatDiagramm, FallbackValue=False}">
-          <ui:Diagrammzeichnung Daten="{Binding Planbild.Daten}" Teile="{Binding Planbild.Teile}" />
+          <ui:Diagrammzeichnung Daten="{Binding Planbild.Daten}" Teile="{Binding Planbild.Teile}" Ziel="{Binding Planbild}" />
         </Viewbox>
       </StackPanel>
     </ScrollViewer>

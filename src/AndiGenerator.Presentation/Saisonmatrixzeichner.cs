@@ -17,7 +17,8 @@ namespace AndiGenerator.Presentation;
 /// </summary>
 /// <param name="m">Die Matrix.</param>
 /// <param name="f">Die Zeichenfläche oder <c>null</c> zum Messen.</param>
-public sealed class Saisonmatrixzeichner(Saisonmatrix m, IZeichenflaeche? f)
+/// <param name="farbe">Die Farbe eines Kriteriums; <c>null</c>: nach seinem Gewicht (<see cref="FarbeVon"/>).</param>
+public sealed class Saisonmatrixzeichner(Saisonmatrix m, IZeichenflaeche? f, Func<Kostenkriterium, Farbe>? farbe = null)
 {
     /// <summary>Breite der Namensspalte.</summary>
     public const double Namen = 170;
@@ -93,9 +94,13 @@ public sealed class Saisonmatrixzeichner(Saisonmatrix m, IZeichenflaeche? f)
         return new Zeichengroesse(rechts, y + 4);
     }
 
-    /// <summary>Die Farbe des wichtigsten Verstoßes einer Form in der Zelle.</summary>
-    private static Farbe Formfarbe(Saisonzelle c, Saisonzeichen zeichen) =>
-        FarbeVon(c.Marken.Where(x => x.Zeichen == zeichen).Select(x => x.Stufe).DefaultIfEmpty(Stufe.C).Min());
+    /// <summary>Die Farbe eines Gewichts, hell für die Striche langer Pausen.</summary>
+    private static Farbe Schraffurfarbe(Stufe stufe) => stufe switch
+    {
+        Stufe.A => new(0xEF, 0xB3, 0xAC),
+        Stufe.B => new(0xF2, 0xCE, 0x97),
+        _ => new(0xC4, 0xC2, 0xBB),
+    };
 
     private static string Hinweistext(Saisonzeile z, Saisonzelle c)
     {
@@ -137,6 +142,10 @@ public sealed class Saisonmatrixzeichner(Saisonmatrix m, IZeichenflaeche? f)
         }
     }
 
+    /// <summary>Die Farbe des wichtigsten Verstoßes einer Form in der Zelle.</summary>
+    private Farbe Formfarbe(Saisonzelle c, Saisonzeichen zeichen) =>
+        c.Marken.Where(x => x.Zeichen == zeichen).MinBy(x => x.Stufe) is { } marke ? farbe?.Invoke(marke.Kriterium) ?? FarbeVon(marke.Stufe) : Feinschliff;
+
     private void Zelle(Saisonzeile z, Saisonzelle c, double x, double y, double b, double h)
     {
         bool luecke = c.Marken.Any(x => x.Zeichen == Saisonzeichen.Luecke);
@@ -147,7 +156,7 @@ public sealed class Saisonmatrixzeichner(Saisonmatrix m, IZeichenflaeche? f)
 
         if (luecke)
         {
-            Schraffur(c.Marken.First(x => x.Zeichen == Saisonzeichen.Luecke).Stufe, x, y, b, h);
+            Schraffur(farbe is null ? Schraffurfarbe(c.Marken.First(x => x.Zeichen == Saisonzeichen.Luecke).Stufe) : Formfarbe(c, Saisonzeichen.Luecke), x, y, b, h);
         }
 
         // Die Spiele übereinander, je ein Kästchen mit dem Kurznamen des Gegners.
@@ -178,9 +187,9 @@ public sealed class Saisonmatrixzeichner(Saisonmatrix m, IZeichenflaeche? f)
         }
 
         // Rahmen: das wichtigste Gewicht; zwei Spiele in einer Woche gestrichelt.
-        if (c.Marken.Where(x => x.Zeichen == Saisonzeichen.Rahmen).OrderBy(x => x.Stufe).FirstOrDefault() is { } rahmen)
+        if (c.Marken.Any(x => x.Zeichen == Saisonzeichen.Rahmen))
         {
-            f?.Vieleck(Rundrechteck.Punkte(x - 1, y - 1, x + b + 1, y + h + 1, 5), null, FarbeVon(rahmen.Stufe), 2.6, geschlossen: true);
+            f?.Vieleck(Rundrechteck.Punkte(x - 1, y - 1, x + b + 1, y + h + 1, 5), null, Formfarbe(c, Saisonzeichen.Rahmen), 2.6, geschlossen: true);
         }
         else if (c.Marken.Any(x => x.Zeichen == Saisonzeichen.Doppel))
         {
@@ -208,39 +217,33 @@ public sealed class Saisonmatrixzeichner(Saisonmatrix m, IZeichenflaeche? f)
         }
     }
 
-    /// <summary>Schräge Striche über die Zelle, hell in der Farbe des Gewichts.</summary>
-    private void Schraffur(Stufe stufe, double x, double y, double b, double h)
+    /// <summary>Schräge Striche über die Zelle.</summary>
+    private void Schraffur(Farbe strich, double x, double y, double b, double h)
     {
-        Farbe farbe = stufe switch
-        {
-            Stufe.A => new(0xEF, 0xB3, 0xAC),
-            Stufe.B => new(0xF2, 0xCE, 0x97),
-            _ => new(0xC4, 0xC2, 0xBB),
-        };
         for (double d = -h; d < b; d += 8)
         {
             double x1 = Math.Max(x, x + d);
             double y1 = y + h - Math.Max(0, -d);
             double x2 = Math.Min(x + b, x + d + h);
             double y2 = y + h - (x2 - (x + d));
-            f?.Linie(x1, y1, x2, y2, farbe, 1);
+            f?.Linie(x1, y1, x2, y2, strich, 1);
         }
     }
 
     /// <summary>Ein gestrichelter Rahmen.</summary>
-    private void Gestrichelt(double x, double y, double b, double h, Farbe farbe)
+    private void Gestrichelt(double x, double y, double b, double h, Farbe strich)
     {
         const double Strich = 4;
         for (double d = 0; d < b; d += Strich * 2)
         {
-            f?.Linie(x + d, y, Math.Min(x + b, x + d + Strich), y, farbe, 2);
-            f?.Linie(x + d, y + h, Math.Min(x + b, x + d + Strich), y + h, farbe, 2);
+            f?.Linie(x + d, y, Math.Min(x + b, x + d + Strich), y, strich, 2);
+            f?.Linie(x + d, y + h, Math.Min(x + b, x + d + Strich), y + h, strich, 2);
         }
 
         for (double d = 0; d < h; d += Strich * 2)
         {
-            f?.Linie(x, y + d, x, Math.Min(y + h, y + d + Strich), farbe, 2);
-            f?.Linie(x + b, y + d, x + b, Math.Min(y + h, y + d + Strich), farbe, 2);
+            f?.Linie(x, y + d, x, Math.Min(y + h, y + d + Strich), strich, 2);
+            f?.Linie(x + b, y + d, x + b, Math.Min(y + h, y + d + Strich), strich, 2);
         }
     }
 }

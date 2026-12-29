@@ -68,6 +68,20 @@ public class AbkuehlsucheTests
         Assert.True(mit.Gewichte[i] > ohne.Gewichte[i]);
     }
 
+    /// <summary>Der Anfang der Kurve auf der Seite „Ihr Plan“: fast alle Spiele haben einen erlaubten Termin, mehr aber auch nicht.</summary>
+    [Fact]
+    public void Zufallsplan_ist_erlaubt_aber_schlecht()
+    {
+        Staffel staffel = LeereStaffel("R2_4__Kreisklasse_Gruppe_A (2).xml");
+        IReadOnlyList<Spiel> plan = Zufallsplan.Bilden(staffel, Berechnungsoptionen.Standard, 1);
+        Assert.True(plan.Count(s => s.Zeitpunkt is null) <= plan.Count / 10);
+        Assert.Equal(plan, Zufallsplan.Bilden(staffel, Berechnungsoptionen.Standard, 1));
+        Planbewertung bewertung = Referenzbewertung.Bewerten(staffel with { BestehenderSpielplan = plan }, Berechnungsoptionen.Standard);
+        Assert.Equal(0, bewertung.UngueltigeSpiele);
+        Planpunkte punkte = Abkuehlsuche.Rangpunkte(Berechnungsoptionen.Standard, Stufeneinteilung.FuerStaffel(staffel), [], bewertung);
+        Assert.True(punkte.Summe > 1000);
+    }
+
     /// <summary>Die Suche meldet immer bessere, gültige Pläne und endet, wenn sie soll.</summary>
     [Fact]
     public void Suche_meldet_gueltige_Plaene()

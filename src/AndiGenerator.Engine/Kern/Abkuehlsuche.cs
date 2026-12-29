@@ -30,6 +30,15 @@ public sealed class Abkuehlsuche : IDisposable
     /// <summary>Temperatur am Ende einer Kette, in Tagen zu langer Pause; darunter wird kaum noch etwas besser.</summary>
     private const double Kalt = 2.5;
 
+    /// <summary>Was ein Verstoß gegen die Pflicht in den Rangpunkten wiegt; ein Verstoß im Feinschliff wiegt 1 bis 6.</summary>
+    private const int PunktePflicht = 600;
+
+    /// <summary>Dasselbe für einen Wunsch.</summary>
+    private const int PunkteWunsch = 120;
+
+    /// <summary>Dasselbe für die wichtigste Vorgabe (Güte).</summary>
+    private const int PunkteVorgabe = 60;
+
     /// <summary>So lange rechnet eine Kette höchstens (in großen Klassen und auf langsamen Rechnern).</summary>
     private static readonly TimeSpan Hoechstens = TimeSpan.FromSeconds(75);
 
@@ -113,22 +122,38 @@ public sealed class Abkuehlsuche : IDisposable
     }
 
     /// <summary>
-    /// Was die Verstöße eines Plans mit den Gewichten wiegen, mit denen diese Suche von Plan zu Plan geht (Peter, 29.12.2026: für die Kurve
-    /// auf der Seite „Ihr Plan“).
+    /// Was die Verstöße eines Plans nach ihrem Rang wiegen (Peter, 29.12.2026: für die Kurve auf der Seite „Ihr Plan“). Die Suche entscheidet
+    /// streng nach dem Rang; ihre eigenen Gewichte sind viel dichter beisammen, damit sie von Plan zu Plan kommt, und ließen in der Kurve ein
+    /// paar Pausentage so schwer aussehen wie einen Sperrtermin.
     /// </summary>
     /// <param name="optionen">Die Optionen.</param>
     /// <param name="einteilung">Die Einteilung der Suche.</param>
     /// <param name="vorgaben">Kriterien, die nach den Wünschen und vor dem übrigen C kommen.</param>
     /// <param name="bewertung">Die Bewertung des Plans.</param>
     /// <returns>Die Punkte, ohne Zuschlag für eine ungleiche Verteilung.</returns>
-    public static Planpunkte Punkte(Berechnungsoptionen optionen, Stufeneinteilung einteilung, IReadOnlyCollection<Kostenkriterium> vorgaben, Planbewertung bewertung)
+    public static Planpunkte Rangpunkte(Berechnungsoptionen optionen, Stufeneinteilung einteilung, IReadOnlyCollection<Kostenkriterium> vorgaben, Planbewertung bewertung)
     {
         ArgumentNullException.ThrowIfNull(optionen);
         ArgumentNullException.ThrowIfNull(einteilung);
         ArgumentNullException.ThrowIfNull(bewertung);
         var g = new Abkuehlgewichte(einteilung.Vervollstaendigt(), vorgaben, optionen);
+        double hoechstes = g.Vorgabengewichte.Max();
+        double[] gewichte = [.. g.Kriterien.Select((_, i) => g.Raenge[i] switch
+        {
+            1 => PunkteWunsch,
+            2 => PunkteVorgabe * Math.Max(0.5, g.Vorgabengewichte[i] / hoechstes),
+            3 => g.Gewichte[i],
+            _ => (double)PunktePflicht,
+        })];
+        double vereinsintern = g.GewichtVereinsintern == 0 ? 0 : g.RangVereinsintern switch
+        {
+            1 => PunkteWunsch,
+            2 => PunkteVorgabe,
+            3 => g.GewichtVereinsintern,
+            _ => PunktePflicht,
+        };
         double[] anzahl = Stufeneinteilung.Anzahlen(bewertung).Anzahl;
-        var je = new Dictionary<Kostenkriterium, double> { [Kostenkriterium.VereinsinterneSpieleAmAnfang] = anzahl[(int)Kostenkriterium.VereinsinterneSpieleAmAnfang] * g.GewichtVereinsintern };
+        var je = new Dictionary<Kostenkriterium, double> { [Kostenkriterium.VereinsinterneSpieleAmAnfang] = anzahl[(int)Kostenkriterium.VereinsinterneSpieleAmAnfang] * vereinsintern };
         var mannschaften = new Dictionary<Kostenkriterium, double>[bewertung.Mannschaften.Count];
         for (int t = 0; t < mannschaften.Length; t++)
         {
@@ -143,11 +168,11 @@ public sealed class Abkuehlsuche : IDisposable
                 continue;
             }
 
-            je[k] = anzahl[(int)k] * g.Gewichte[i];
+            je[k] = anzahl[(int)k] * gewichte[i];
             int[] eigene = Gerechtigkeit.JeMannschaft(bewertung, k);
             for (int t = 0; t < eigene.Length; t++)
             {
-                mannschaften[t][k] = eigene[t] * g.Gewichte[i];
+                mannschaften[t][k] = eigene[t] * gewichte[i];
             }
         }
 

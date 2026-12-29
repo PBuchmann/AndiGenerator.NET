@@ -14,7 +14,8 @@ namespace AndiGenerator.UI;
 /// <summary>Zeichenfläche auf einem Avalonia-Zeichenkontext (Bildschirm); Einheiten sind geräteunabhängige Pixel.</summary>
 /// <param name="kontext">Der Zeichenkontext.</param>
 /// <param name="schrift">Schrift (fett = SemiBold) oder <c>null</c> für die Standardschrift (fett = Bold).</param>
-internal sealed class AvaloniaZeichenflaeche(DrawingContext kontext, FontFamily? schrift = null) : IZeichenflaeche
+/// <param name="umsetzung">Andere Farben für die festen der Zeichner, oder <c>null</c>.</param>
+internal sealed class AvaloniaZeichenflaeche(DrawingContext kontext, FontFamily? schrift = null, Farbumsetzung? umsetzung = null) : IZeichenflaeche
 {
     private static readonly CultureInfo Deutsch = CultureInfo.GetCultureInfo("de-DE");
     private static readonly Typeface Fett = new(FontFamily.Default, FontStyle.Normal, FontWeight.Bold);
@@ -102,9 +103,11 @@ internal sealed class AvaloniaZeichenflaeche(DrawingContext kontext, FontFamily?
     /// <inheritdoc/>
     public IDisposable Begrenzen(double x, double y, double breite, double hoehe) => kontext.PushClip(new Rect(x, y, breite, hoehe));
 
-    private static IImmutableSolidColorBrush Brush(Farbe farbe) =>
+    private static IImmutableSolidColorBrush Fest(Farbe farbe) =>
         Pinsel.GetOrAdd(farbe, f => new ImmutableSolidColorBrush(Color.FromRgb(f.R, f.G, f.B)));
 
+    private IImmutableSolidColorBrush Brush(Farbe farbe) => Fest(umsetzung?.Flaechen.TryGetValue(farbe, out Farbe neu) == true ? neu : farbe);
+
     private FormattedText Formatiert(string text, double groesse, Farbe farbe, bool fett) =>
-        new(text, Deutsch, FlowDirection.LeftToRight, fett ? fettschrift : normal, groesse, Brush(farbe));
+        new(text, Deutsch, FlowDirection.LeftToRight, fett ? fettschrift : normal, groesse, Fest(umsetzung?.Schriften.TryGetValue(farbe, out Farbe neu) == true ? neu : farbe));
 }

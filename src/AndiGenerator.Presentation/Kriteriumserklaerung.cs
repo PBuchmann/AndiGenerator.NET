@@ -254,7 +254,7 @@ public static class Kriteriumserklaerung
     public static string Lesehilfe(Kostenkriterium k) => k switch
     {
         Kostenkriterium.WechselHeimAuswaerts or Kostenkriterium.UngleichHeimAuswaerts or Kostenkriterium.WechselFenster or Kostenkriterium.WechselSerie =>
-            "Je Mannschaft eine Zeile, je Spiel eine Kachel (H = Heim, A = Auswärts). Rot unterstrichen sind Serien ab drei gleichen.",
+            "Je Mannschaft eine Zeile, je Spiel eine Kachel (H = Heim, A = Auswärts). Unterstrichen sind Serien ab drei gleichen.",
         Kostenkriterium.AbstandHeimAuswaerts =>
             "Je Mannschaft und Gegner der Abstand zwischen Hin- und Rückspiel; grün ist der gewünschte Abstand.",
         Kostenkriterium.Spielverteilung or Kostenkriterium.DreiTageAbstand =>

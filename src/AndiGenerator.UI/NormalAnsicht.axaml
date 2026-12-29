@@ -976,9 +976,10 @@
           <Grid ColumnDefinitions="*,300" ColumnSpacing="16" HorizontalAlignment="Stretch">
             <Border Classes="normalkarte" Padding="18,14,10,8" IsVisible="{Binding Normal.HatZiele}">
               <DockPanel>
-                <TextBlock DockPanel.Dock="Top" Text="{Binding Normal.Summenbild.Titel, FallbackValue=''}" FontSize="14.5" FontWeight="Bold" Margin="0,0,0,8" />
-                <ui:Summenkurve Bild="{Binding Normal.Summenbild}" MinHeight="230"
-                                ToolTip.Tip="Je Ziel eine Schicht, in der Farbe des Kästchens vor seiner Zeile; die wichtigsten unten. Die Höhe ist die Zahl der Verstöße mal ihr Gewicht. Eine Schicht kann wachsen, wenn dafür eine wichtigere schrumpft. Nimmt ein neuer Plan für einen erfüllten Wunsch mehr Übriges in Kauf, bleibt die Kurve beim Rechnen stehen; am Ende zeigt sie genau Ihren Plan." />
+                <TextBlock DockPanel.Dock="Top" HorizontalAlignment="Left" Text="{Binding Normal.Summenbild.Titel, FallbackValue=''}" FontSize="14.5" FontWeight="Bold"
+                           ToolTip.Tip="Je Ziel eine Schicht, die wichtigsten unten; mit der Maus darauf steht, welches es ist. Jede ist so groß wie die Zahl der Verstöße mal ihr Gewicht: Pflicht wiegt am meisten, Feinschliff am wenigsten. Die Skala ist unten gedehnt, sonst sähe man vom Rest nichts." />
+                <TextBlock DockPanel.Dock="Top" Text="Am Anfang liegen die Spiele zufällig auf den gemeldeten Terminen. Ganz auf null kommt kaum ein Plan; ob noch etwas geht, steht rechts." FontSize="12" Foreground="{StaticResource Tinte2}" TextWrapping="Wrap" Margin="0,2,0,8" />
+                <ui:Summenkurve Bild="{Binding Normal.Summenbild}" MinHeight="230" />
               </DockPanel>
             </Border>
 
@@ -1117,7 +1118,7 @@
               </Border>
             </StackPanel>
           </Border>
-          <TextBlock Text="Klick auf ein Ziel: wen es trifft und wann. Maus auf ein Kästchen: welche Mannschaft." FontSize="12"
+          <TextBlock Text="Maus auf eine Farbe der Kurve: welches Ziel es ist. Klick auf ein Ziel: wen es trifft und wann. Maus auf ein Kästchen: welche Mannschaft." FontSize="12"
                      Foreground="{StaticResource Tinte2}" TextWrapping="Wrap" IsVisible="{Binding Normal.HatZiele}" />
         </StackPanel>
       </ScrollViewer>
