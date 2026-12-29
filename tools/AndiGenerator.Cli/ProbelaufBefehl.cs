@@ -26,6 +26,7 @@ internal static class ProbelaufBefehl
           --minuten N          Rechenzeit je Lauf (Standard 8)
           --kerne N            So viele Kerne (Standard alle)
           --wiederholungen N   So viele Läufe (Standard 1; für die Streuung 3 oder mehr)
+          --vergleich verfahren  Jeden Lauf zweimal: mit der Suche von vor dem 29.12.2026 („alt“) und mit der jetzigen („neu“)
           --mit parallel       Parallele Spiele zählen auch mit --wertung meinl (beim „Guten Plan“ immer)
           --ohne parallel      Parallele Spiele zählen gar nicht
           --ziel ORDNER        Ausgabe (Standard: Unterordner „probelauf“ neben der Datei)
@@ -136,9 +137,16 @@ internal static class ProbelaufBefehl
         var spalten = new List<(string Kopf, Planmerkmale M, long Punkte, int Meinl)>();
         string ohne = lauf.Ohne("parallel") ? "-ohneparallel" : string.Empty;
         string stamm = $"{name}_{lauf.Verband.Kennung}{(lauf.MitParallelen ? "-mitparallel" : ohne)}_{DateTime.Now:MMdd-HHmm}";
-        for (int w = 1; w <= wiederholungen; w++)
+        bool vergleich = lauf.Werte.GetValueOrDefault("--vergleich") == "verfahren";
+        foreach ((int w, bool alt) in Enumerable.Range(1, wiederholungen).SelectMany(w => vergleich ? [(w, true), (w, false)] : new[] { (w, false) }))
         {
             string kopf = $"Lauf {w}";
+            if (vergleich)
+            {
+                Abkuehlsuche.Verfahren = alt ? Suchverfahren.Alt : Suchverfahren.Neu;
+                kopf = $"{(alt ? "alt" : "neu")} {w}";
+            }
+
             Console.WriteLine();
             Console.WriteLine($"--- {kopf} ---");
             IReadOnlyList<Spiel> plan = Suchen(lauf);
@@ -149,7 +157,7 @@ internal static class ProbelaufBefehl
             }
 
             spalten.Add((kopf, lauf.Merkmale(plan), lauf.Punkte(plan), lauf.MeinlPunkte(plan)));
-            lauf.Sitzung.XmlExportieren(Path.Combine(ziel, $"{stamm}_{w}.xml"), plan);
+            lauf.Sitzung.XmlExportieren(Path.Combine(ziel, $"{stamm}_{kopf.Replace("Lauf ", string.Empty, StringComparison.Ordinal).Replace(' ', '-')}.xml"), plan);
         }
 
         string tabelle = Tabelle(spalten, !Stufeneinteilung.Beruecksichtigt(Kostenkriterium.ParalleleSpiele, lauf.Sitzung.Optionen), lauf.MeinlBekannt);

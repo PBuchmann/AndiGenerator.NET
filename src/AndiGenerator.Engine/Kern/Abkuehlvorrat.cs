@@ -10,7 +10,9 @@ namespace AndiGenerator.Engine.Kern;
 /// </summary>
 /// <param name="leer">Der leere Plan.</param>
 /// <param name="zufall">Die Zufallszahlen.</param>
-internal sealed class Abkuehlvorrat(Loesung leer, Random zufall)
+/// <param name="wieMeinl">Ob nach den Preisen des Meinl-Generators gewertet wird.</param>
+/// <param name="koppeln">Ob es Koppeln gibt.</param>
+internal sealed class Abkuehlvorrat(Loesung leer, Random zufall, bool wieMeinl, bool koppeln)
 {
     /// <summary>So viele Pläne bleiben im Vorrat.</summary>
     private const int Groesse = 8;
@@ -22,6 +24,23 @@ internal sealed class Abkuehlvorrat(Loesung leer, Random zufall)
 
     /// <summary>Temperatur am Anfang von einem leeren Plan aus, in Tagen zu langer Pause.</summary>
     private const double Heiss = 7;
+
+    /// <summary>Dasselbe, wo es Koppeln gibt (29.12.2026): Mit 7 fror die Suche dort mit doppelt so vielen Verstößen gegen die Pflicht ein.</summary>
+    private const double HeissMitKoppeln = 30;
+
+    /// <summary>Dasselbe nach der Wertung des Meinl-Generators, wo die Verstöße viel mehr wiegen.</summary>
+    private const double HeissWieMeinl = 100;
+
+    /// <summary>So warm beginnt es nach der Wertung des Meinl-Generators höchstens von einem Plan aus, den nur der Löser findet.</summary>
+    private const double WarmWieMeinl = 400;
+
+    private readonly double heiss = (wieMeinl, koppeln) switch
+    {
+        _ when !Abkuehlsuche.IstNeu(wieMeinl) => Heiss,
+        (true, _) => HeissWieMeinl,
+        (_, true) => HeissMitKoppeln,
+        _ => Heiss,
+    };
 
     private readonly List<Eintrag> plaene = [];
     private long selbstErreicht = long.MaxValue;
@@ -45,13 +64,20 @@ internal sealed class Abkuehlvorrat(Loesung leer, Random zufall)
         bool nurLoeser = plaene.Count > 0 && Abkuehlkette.Vorrang(Bester) < selbstErreicht;
         if (plaene.Count == 0 || begonnen <= faeden || zufall.Next(nurLoeser && vonVornFertig >= 4 ? 5 : 2) == 0)
         {
-            return (leer, Heiss, 1, null);
+            return (leer, heiss, 1, null);
         }
 
         long vorrang = Abkuehlkette.Vorrang(Bester);
         Eintrag von = plaene.Where(p => Abkuehlkette.Vorrang(p.Wert) == vorrang).Select((p, i) => (Plan: p, Rang: i + p.Versuche + zufall.NextDouble())).MinBy(p => p.Rang).Plan;
         von.Versuche++;
-        return (von.Plan, 3.5 + (zufall.NextDouble() * 1.5), nurLoeser ? Streng : 1, von);
+        double warm = 3.5 + (zufall.NextDouble() * 1.5);
+        if (nurLoeser && wieMeinl && Abkuehlsuche.IstNeu(wieMeinl))
+        {
+            // Etwas erwärmt kommt sie von so einem Plan nicht weg; wie warm es sein muss, hängt von der Klasse ab.
+            warm *= Math.Pow(WarmWieMeinl / warm, zufall.NextDouble());
+        }
+
+        return (von.Plan, warm, nurLoeser ? Streng : 1, von);
     }
 
     /// <summary>Nimmt einen Plan auf, wenn er gut genug ist; ein ähnlicher schlechterer fällt weg.</summary>
