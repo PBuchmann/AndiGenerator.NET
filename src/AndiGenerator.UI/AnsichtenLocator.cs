@@ -15,7 +15,6 @@ public sealed class AnsichtenLocator : IDataTemplate
     /// <inheritdoc/>
     public Control? Build(object? param) => param switch
     {
-        KostenAnsichtViewModel => new KostenAnsicht(),
         TerminplanAnsichtViewModel => new TerminplanAnsicht(),
         QualitaetAnsichtViewModel => new QualitaetAnsicht(),
         OptionenAnsichtViewModel => new OptionenAnsicht(),
@@ -30,7 +29,7 @@ public sealed class AnsichtenLocator : IDataTemplate
     };
 
     /// <inheritdoc/>
-    public bool Match(object? data) => data is KostenAnsichtViewModel or TerminplanAnsichtViewModel or QualitaetAnsichtViewModel or OptionenAnsichtViewModel
+    public bool Match(object? data) => data is TerminplanAnsichtViewModel or QualitaetAnsichtViewModel or OptionenAnsichtViewModel
         or TerminwunschAnsichtViewModel or NachbarterminAnsichtViewModel or DiagrammAnsichtViewModel or MeldungenAnsichtViewModel or LeitstandAnsichtViewModel or VerlaufAnsichtViewModel
         or KompaktspieltageAnsichtViewModel;
 }

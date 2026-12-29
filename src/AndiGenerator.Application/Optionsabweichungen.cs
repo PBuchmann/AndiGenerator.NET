@@ -5,6 +5,7 @@
 using System.Globalization;
 using AndiGenerator.Domain.Optionen;
 using AndiGenerator.Domain.Stammdaten;
+using AndiGenerator.Engine.Referenz;
 
 namespace AndiGenerator.Application;
 
@@ -23,11 +24,11 @@ public static class Optionsabweichungen
         ArgumentNullException.ThrowIfNull(optionen);
         ArgumentNullException.ThrowIfNull(staffel);
         var ergebnis = new List<string>();
-        List<string> gewichte = Gewichte(optionen, staffel);
-        if (gewichte.Count > 0)
+        List<string> ausgelassen = [.. Enum.GetValues<MannschaftsKostenart>().Where(a => optionen.Fuer(a) == Gewichtung.NichtBeruecksichtigen).Select(a => "  " + Referenzbewertung.Kostenartnamen[(int)a])];
+        if (ausgelassen.Count > 0)
         {
-            ergebnis.Add("Gewichtung");
-            ergebnis.AddRange(gewichte);
+            ergebnis.Add("Zählt nicht");
+            ergebnis.AddRange(ausgelassen);
             ergebnis.Add(string.Empty);
         }
 
@@ -83,38 +84,5 @@ public static class Optionsabweichungen
         }
 
         return ergebnis;
-    }
-
-    private static List<string> Gewichte(Berechnungsoptionen o, Staffel staffel)
-    {
-        var zeilen = new List<string>();
-        void Pruefen(string name, Gewichtung wert)
-        {
-            if (wert != Gewichtung.Normal)
-            {
-                zeilen.Add("  " + name + ": " + Gewichtungsanzeige.Name(wert));
-            }
-        }
-
-        Pruefen("Überlappung der Spieltage", o.SpieltagUeberlappung);
-        Pruefen("Länge der Spieltage", o.Spieltag);
-        Pruefen("Vereinsinterne Spiele am Anfang", o.VereinsinterneSpieleAmAnfang);
-        Pruefen("Überlappung letzter Spieltag", o.LetzterSpieltagUeberlappung);
-        Pruefen("Länge letzter Spieltag", o.LetzterSpieltag);
-        foreach (MannschaftsKostenart art in Enum.GetValues<MannschaftsKostenart>())
-        {
-            Pruefen(Gewichtungsanzeige.Name(art), o.Fuer(art));
-        }
-
-        foreach (Mannschaft mannschaft in staffel.Mannschaften)
-        {
-            Pruefen(mannschaft.Name, new MannschaftsGewichtungsziel(mannschaft.Id, mannschaft.Name).Lesen(o));
-            foreach (MannschaftsKostenart art in Enum.GetValues<MannschaftsKostenart>())
-            {
-                Pruefen(mannschaft.Name + " " + Gewichtungsanzeige.Name(art), new MannschaftsKostenartGewichtungsziel(mannschaft.Id, mannschaft.Name, art).Lesen(o));
-            }
-        }
-
-        return zeilen;
     }
 }

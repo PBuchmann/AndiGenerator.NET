@@ -33,7 +33,7 @@ public sealed class DruckTests
         Assert.False(mit.Querformat);
         mit.Terminwuensche = false;
         mit.Nachbartermine = false;
-        mit.Kosten = false;
+        mit.Meldungen = false;
         mit.Spielplan = false;
         mit.Mannschaftsplaene = false;
         Assert.True(mit.IstGueltig);
@@ -46,7 +46,7 @@ public sealed class DruckTests
         Assert.False(mit.IstGueltig);
         mit.Querformat = true;
         Assert.True(mit.Querformat);
-        Assert.False(mit.Kosten || mit.Spielplan || mit.Mannschaftsplaene || mit.Terminwuensche || mit.Nachbartermine || mit.MannschaftsplaeneMitNachbarn);
+        Assert.False(mit.Spielplan || mit.Mannschaftsplaene || mit.Terminwuensche || mit.Nachbartermine || mit.MannschaftsplaeneMitNachbarn);
         Assert.True(mit.Diagramme);
     }
 
@@ -59,7 +59,7 @@ public sealed class DruckTests
         Assert.Same(PlanQuelle.Laufend, mit.Quelle);
         Assert.Equal("Bestes Gesamtpaket", mit.Planname);
         Assert.True(mit.Kompaktspieltage);
-        Assert.False(mit.Terminwuensche || mit.Nachbartermine || mit.Kosten || mit.Spielplan || mit.Mannschaftsplaene || mit.MannschaftsplaeneMitNachbarn || mit.Diagramme);
+        Assert.False(mit.Terminwuensche || mit.Nachbartermine || mit.Spielplan || mit.Mannschaftsplaene || mit.MannschaftsplaeneMitNachbarn || mit.Diagramme);
         Assert.False(mit.Querformat);
         Assert.True(mit.IstGueltig);
         Assert.EndsWith("gewählt ist: Bestes Gesamtpaket.", mit.Kompakthinweis, StringComparison.Ordinal);
@@ -72,7 +72,7 @@ public sealed class DruckTests
 
         var normal = new DruckauswahlViewModel([PlanQuelle.ClickTt]);
         Assert.False(normal.IstKompakt);
-        Assert.True(normal.Kosten);
+        Assert.True(normal.Spielplan);
         Assert.False(normal.Kompaktspieltage);
     }
 

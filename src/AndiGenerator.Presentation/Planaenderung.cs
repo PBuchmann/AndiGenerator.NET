@@ -11,7 +11,7 @@ using AndiGenerator.Engine.Referenz;
 namespace AndiGenerator.Presentation;
 
 /// <summary>Was eine Verbesserung des besten Plans bei einem Kriterium geändert hat.</summary>
-/// <param name="Text">Kriterium und Änderung, z. B. „Sperrtermine −1.234“ oder „A · Hallenbelegung 3 → 1“.</param>
+/// <param name="Text">Kriterium und Änderung, z. B. „A · Hallenbelegung 3 → 1“.</param>
 /// <param name="Besser">Das Kriterium ist besser geworden (sonst schlechter).</param>
 public sealed record Planaenderung(string Text, bool Besser)
 {
@@ -20,8 +20,8 @@ public sealed record Planaenderung(string Text, bool Besser)
     private static readonly CultureInfo Deutsch = CultureInfo.GetCultureInfo("de-DE");
 
     /// <summary>
-    /// Was sich zwischen zwei besten Plänen geändert hat: bei der Kostenoptimierung die größten Kostendifferenzen, im
-    /// Automodus die Änderungen der Verstöße, wichtigste Stufe zuerst. Leer, wenn die beiden nicht vergleichbar sind.
+    /// Was sich zwischen zwei besten Plänen geändert hat: die Änderungen der Verstöße, wichtigste
+    /// Stufe zuerst. Leer, wenn die beiden nicht vergleichbar sind.
     /// </summary>
     /// <param name="alt">Die Kriterien des vorigen besten Plans.</param>
     /// <param name="neu">Die Kriterien des jetzigen besten Plans.</param>
@@ -33,33 +33,24 @@ public sealed record Planaenderung(string Text, bool Besser)
             return [];
         }
 
-        bool automodus = neu[0].Stufe is not null;
         Dictionary<Kostenkriterium, double> vorige = alt.ToDictionary(k => k.Kriterium, k => k.Wert);
-        var unterschiede = neu
+        return neu
             .Select(k => (Neu: k, Alt: vorige.GetValueOrDefault(k.Kriterium)))
-            .Where(u => Math.Abs(u.Neu.Wert - u.Alt) >= (automodus ? 0.5 : 0.005));
-        unterschiede = automodus
-            ? unterschiede.OrderBy(u => u.Neu.Stufe).ThenByDescending(u => Math.Abs(u.Neu.Wert - u.Alt))
-            : unterschiede.OrderByDescending(u => Math.Abs(u.Neu.Wert - u.Alt));
-        return unterschiede.Take(AenderungenHoechstens).Select(u => Aenderung(u.Neu, u.Alt, automodus)).ToArray();
+            .Where(u => Math.Abs(u.Neu.Wert - u.Alt) >= 0.5)
+            .OrderBy(u => u.Neu.Stufe)
+            .ThenByDescending(u => Math.Abs(u.Neu.Wert - u.Alt))
+            .Take(AenderungenHoechstens)
+            .Select(u => Aenderung(u.Neu, u.Alt))
+            .ToArray();
     }
 
-    /// <summary>Gibt an, ob sich zwei beste Pläne vergleichen lassen (beide nach Kosten oder beide nach Verstößen).</summary>
+    /// <summary>Gibt an, ob sich zwei beste Pläne vergleichen lassen (beide nach Verstößen je Stufe).</summary>
     /// <param name="alt">Die Kriterien des vorigen besten Plans.</param>
     /// <param name="neu">Die Kriterien des jetzigen besten Plans.</param>
     /// <returns><c>true</c>, wenn sie vergleichbar sind.</returns>
     public static bool Vergleichbar([NotNullWhen(true)] IReadOnlyList<Kriterienwert>? alt, [NotNullWhen(true)] IReadOnlyList<Kriterienwert>? neu) =>
-        alt is { Count: > 0 } && neu is { Count: > 0 } && (alt[0].Stufe is null) == (neu[0].Stufe is null);
+        alt is { Count: > 0 } && neu is { Count: > 0 } && alt[0].Stufe is not null && neu[0].Stufe is not null;
 
-    private static Planaenderung Aenderung(Kriterienwert neu, double alt, bool automodus)
-    {
-        double differenz = neu.Wert - alt;
-        string name = Planqualitaet.Name(neu.Kriterium);
-        string text = automodus
-            ? string.Create(Deutsch, $"{neu.Stufe} · {name}  {alt:0} → {neu.Wert:0}")
-            : $"{name}  {Vorzeichen(differenz)}{Kostenanzeige.Kurz(Math.Abs(differenz))}";
-        return new Planaenderung(text, differenz < 0);
-    }
-
-    private static string Vorzeichen(double differenz) => differenz < 0 ? "−" : "+";
+    private static Planaenderung Aenderung(Kriterienwert neu, double alt) =>
+        new(string.Create(Deutsch, $"{neu.Stufe} · {Planqualitaet.Name(neu.Kriterium)}  {alt:0} → {neu.Wert:0}"), neu.Wert < alt);
 }

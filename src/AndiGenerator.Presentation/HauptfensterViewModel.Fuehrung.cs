@@ -9,7 +9,7 @@ namespace AndiGenerator.Presentation;
 
 /// <summary>
 /// Führung „Schritt für Schritt“: die Begleitleiste rechts, der Knopf links und in der Statuszeile der nächste Schritt der
-/// Führung, die zur Lage passt (Kompaktmodus, Automodus oder Kostenoptimierung).
+/// Führung, die zur Lage passt (Kompaktmodus oder Automodus).
 /// </summary>
 public sealed partial class HauptfensterViewModel
 {
@@ -59,12 +59,7 @@ public sealed partial class HauptfensterViewModel
     public bool HatFuehrungsHinweis => FuehrungsHinweis.Length > 0;
 
     /// <summary>Holt die Führung, die zur Lage passt.</summary>
-    public Fuehrungsart PassendeFuehrung => (KompaktAktiv, Automodus) switch
-    {
-        (true, _) => Fuehrungsart.Kompaktspieltage,
-        (_, true) => Fuehrungsart.Automodus,
-        _ => Fuehrungsart.Kostenoptimierung,
-    };
+    public Fuehrungsart PassendeFuehrung => KompaktAktiv ? Fuehrungsart.Kompaktspieltage : Fuehrungsart.Automodus;
 
     /// <summary>Holt einen Wert, der angibt, ob die Generierung einen Plan hat (laufend, pausiert oder gestoppt).</summary>
     internal bool HatLaufendenPlan => laufenderStand is not null;
@@ -79,9 +74,9 @@ public sealed partial class HauptfensterViewModel
         Fuehrung = new FuehrungViewModel(this, art, Einstieg(art));
         Fuehrung.Pruefen();
         FuehrungsHinweis = string.Empty;
-        if (Fuehrung.Aktuell.Schritt.Ziel is { } ziel)
+        if (Fuehrung.ZeigenCommand.CanExecute(null))
         {
-            ZielZeigen(ziel);
+            Fuehrung.ZeigenCommand.Execute(null);
         }
     }
 

@@ -75,7 +75,7 @@ public sealed class UeberViewModel
         "AndiGenerator.NET ist eine Portierung des AndiGenerators auf C#/.NET und Avalonia und ist 2026 in Zusammenarbeit mit dem KI-Assistenten Claude (Anthropic) "
         + "entstanden: Analyse des Delphi-Quelltexts, Migrationsplan, schrittweise Umsetzung in Phasen und Abgleich mit dem "
         + "Original durch Paritätstests (gleiche Kosten, gleiche Dateien). Die Oberfläche ist dabei neu gestaltet worden "
-        + "(Einrichtungsseite, Kostenmatrix mit direkter Gewichtung, Karten, Touch-Bedienung). Fehlerbehebungen gegenüber dem Original sind in "
+        + "(Einrichtungsseite, Karten, Touch-Bedienung). Fehlerbehebungen gegenüber dem Original sind in "
         + "Doku/MIGRATIONSPLAN.md dokumentiert, der Ablauf in Doku/ENTSTEHUNG.md.";
 
     /// <summary>Holt den Lizenz- und Gewährleistungshinweis (GPL-3.0, Abschnitt 5d).</summary>

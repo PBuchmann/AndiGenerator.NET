@@ -104,4 +104,31 @@ public sealed record Berechnungsoptionen(
     /// <param name="art">Kostenart.</param>
     /// <returns>Die Gewichtung dieser Kostenart.</returns>
     public Gewichtung Fuer(MannschaftsKostenart art) => JeKostenart[(int)art];
+
+    /// <summary>Lässt eine Kostenart bei allen Mannschaften zählen oder nicht.</summary>
+    /// <param name="art">Die Kostenart.</param>
+    /// <param name="zaehlt">Ob sie zählt.</param>
+    /// <returns>Die geänderten Optionen.</returns>
+    public Berechnungsoptionen MitKostenart(MannschaftsKostenart art, bool zaehlt)
+    {
+        Gewichtung[] neu = [.. JeKostenart];
+        neu[(int)art] = zaehlt ? Gewichtung.Normal : Gewichtung.NichtBeruecksichtigen;
+        return this with { JeKostenart = neu };
+    }
+
+    /// <summary>
+    /// Setzt alle Gewichtungen zurück (Peter, 29.12.2026: Die Kostenoptimierung ist entfallen, gespeicherte Gewichtungen wären nicht mehr
+    /// zu sehen und zu ändern). Was gar nicht zählen soll, bleibt weg: Das steht in der Qualitätsansicht.
+    /// </summary>
+    /// <returns>Die Optionen ohne Gewichtungen.</returns>
+    public Berechnungsoptionen OhneGewichtungen() => this with
+    {
+        Spieltag = Gewichtung.Normal,
+        SpieltagUeberlappung = Gewichtung.Normal,
+        LetzterSpieltag = Gewichtung.Normal,
+        LetzterSpieltagUeberlappung = Gewichtung.Normal,
+        VereinsinterneSpieleAmAnfang = Gewichtung.Normal,
+        JeKostenart = [.. JeKostenart.Select(g => g == Gewichtung.NichtBeruecksichtigen ? g : Gewichtung.Normal)],
+        Mannschaften = [],
+    };
 }

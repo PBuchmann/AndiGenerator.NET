@@ -8,39 +8,14 @@ using AndiGenerator.Engine.Inseln;
 
 namespace AndiGenerator.Presentation.Tests;
 
-/// <summary>Kostenkachel: prozentuale Verbesserung seit dem ersten gültigen Plan bzw. seit der letzten Kostenanpassung.</summary>
+/// <summary>Kachel mit dem Stand der Generierung und Verlauf der Suche.</summary>
 public sealed class GenerierungsanzeigeTests
 {
     [Fact]
-    public void Verbesserung_bezieht_sich_nach_einer_Kostenanpassung_auf_den_ersten_Plan_danach()
+    public void Die_Kachel_zeigt_Phase_Verstoesse_und_Kriterien()
     {
         var anzeige = new Generierungsanzeige();
-
-        anzeige.Uebernehmen(Stand(30_000_000_000));
-        Assert.Equal("Plan hat noch harte Fehler", anzeige.KostenHinweis);
-
-        anzeige.Uebernehmen(Stand(1000));
-        Assert.Equal("seit dem ersten gültigen Plan unverändert", anzeige.KostenHinweis);
-
-        anzeige.Uebernehmen(Stand(500));
-        Assert.Equal("−50 % seit dem ersten gültigen Plan", anzeige.KostenHinweis);
-
-        anzeige.KostenAngepasst();
-        anzeige.Uebernehmen(Stand(2000));
-        Assert.Equal("seit der letzten Kostenanpassung unverändert", anzeige.KostenHinweis);
-
-        anzeige.Uebernehmen(Stand(1500));
-        Assert.Equal("−25 % seit der letzten Kostenanpassung", anzeige.KostenHinweis);
-    }
-
-    [Fact]
-    public void Eine_Kachel_zeigt_je_nach_Verfahren_Kosten_oder_Verstoesse()
-    {
-        var anzeige = new Generierungsanzeige();
-        Assert.Equal("Gesamtkosten (bester Plan)", anzeige.Titel);
-        anzeige.Uebernehmen(Stand(1000));
-        Assert.False(anzeige.ZeigtVerstoesse);
-        Assert.Equal("Kostenoptimierung · Gesamtkosten", anzeige.Titel);
+        Assert.Equal("Bester Plan", anzeige.Titel);
 
         var lenkung = new Lenkungsstand(
             new Stufenwert(0, 14, 14, 0, 290, 1_253_211),
@@ -55,7 +30,6 @@ public sealed class GenerierungsanzeigeTests
             [Kostenkriterium.Spielverteilung]);
         anzeige.Uebernehmen(Stand(1000) with { Lenkung = lenkung });
 
-        Assert.True(anzeige.ZeigtVerstoesse);
         Assert.Equal("Optimierung Stufe C", anzeige.Titel);
         Assert.Equal(Planqualitaet.Name(Kostenkriterium.Spielverteilung), anzeige.Phase);
 
@@ -66,11 +40,10 @@ public sealed class GenerierungsanzeigeTests
         Assert.Equal("14 →", anzeige.BasisA);
         Assert.Equal("14 →", anzeige.BasisB);
         Assert.Equal("290 →", anzeige.BasisC);
-        Assert.Equal("erster Plan wird bewertet …", anzeige.KostenHinweis);
+        Assert.Equal("erster Plan wird bewertet …", anzeige.Hinweis);
 
         anzeige.Uebernehmen(Stand(900));
-        Assert.False(anzeige.ZeigtVerstoesse);
-        Assert.Equal("Kostenoptimierung · Gesamtkosten", anzeige.Titel);
+        Assert.Equal("Bester Plan", anzeige.Titel);
         Assert.Equal("–", anzeige.VerstossA);
         Assert.Equal(string.Empty, anzeige.Phase);
         Assert.Equal(string.Empty, anzeige.BasisA);
@@ -80,18 +53,18 @@ public sealed class GenerierungsanzeigeTests
     public void Verlauf_sammelt_nur_waehrend_gerechnet_wird_und_verdichtet_sich()
     {
         var verlauf = new Suchverlauf();
-        verlauf.Hinzufuegen(Stand(1000));
+        verlauf.Hinzufuegen(Stand(1000) with { PlaeneProSekunde = 1 });
         verlauf.Hinzufuegen(Stand(900) with { Pausiert = true });
         Assert.Single(verlauf.Punkte);
 
         for (int i = 0; i < Suchverlauf.HoechstePunkte; i++)
         {
-            verlauf.Hinzufuegen(Stand(800 - i));
+            verlauf.Hinzufuegen(Stand(800) with { PlaeneProSekunde = 2 + i });
         }
 
         Assert.True(verlauf.Punkte.Count <= Suchverlauf.HoechstePunkte);
-        Assert.Equal(1000, verlauf.Punkte[0].Kosten);
-        Assert.Equal(800 - Suchverlauf.HoechstePunkte + 1, verlauf.Punkte[^1].Kosten);
+        Assert.Equal(1, verlauf.Punkte[0].PlaeneProSekunde);
+        Assert.Equal(Suchverlauf.HoechstePunkte + 1, verlauf.Punkte[^1].PlaeneProSekunde);
         Assert.True(verlauf.Punkte.Zip(verlauf.Punkte.Skip(1)).All(p => p.First.Sekunden <= p.Second.Sekunden));
     }
 

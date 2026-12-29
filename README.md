@@ -17,7 +17,7 @@ AndiGenerator.NET ist die C#/.NET-Portierung des **AndiGenerators** von **Andrea
 
 - click-TT-Export (XML) öffnen; Änderungen an den Daten bleiben getrennt davon in einer `.modifications`-Datei erhalten – kompatibel mit dem Original
 - Einrichtung nach dem Öffnen: alle Rückfragen (Spiellokale, Koppeltermine, Setzliste, Pflichtspieltage …) auf einer Seite
-- Generierung auf allen Kernen, laufend übernommene Gewichtungen, Pläne merken und vergleichen
+- Generierung auf allen Kernen, laufend übernommene Einteilung der Kriterien, Pläne merken und vergleichen
 - Ansichten: Kostenmatrix, Qualität (Pflichtregeln), Meldungen, Terminplan, Diagramme, Terminwünsche, Nachbarmannschaften
 - Ausgabe: CSV für click-TT, Ausdruck als PDF
 - Vor- und Rückrunde, Halbrunde, Doppelrunde, einzelne Runden

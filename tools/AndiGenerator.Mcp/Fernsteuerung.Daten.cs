@@ -9,52 +9,12 @@ using AndiGenerator.Presentation;
 
 namespace AndiGenerator.Mcp;
 
-/// <summary>Gewichtungen, Spielplandaten und Drucken.</summary>
+/// <summary>Spielplandaten und Drucken.</summary>
 internal sealed partial class Fernsteuerung
 {
     private static readonly CultureInfo Deutsch = CultureInfo.GetCultureInfo("de-DE");
     private static readonly string[] Datumsformate = ["d.M.yyyy", "dd.MM.yyyy", "yyyy-MM-dd"];
     private static readonly string[] Zeitformate = ["H:mm", "HH:mm", "H.mm", "H"];
-
-    /// <summary>Holt die Gewichtungen.</summary>
-    /// <param name="nurGeaenderte">Nur die, die nicht „normal“ sind.</param>
-    /// <returns>Die Gewichtungen (leer ohne Staffel).</returns>
-    public Task<IReadOnlyList<Gewichtungsstand>> GewichtungenAsync(bool nurGeaenderte) => faden.Ausfuehren<IReadOnlyList<Gewichtungsstand>>(() =>
-        hf.Gewichtungen()
-            .Where(g => !nurGeaenderte || g.Wert != Gewichtung.Normal)
-            .Select(g => new Gewichtungsstand(g.Ebene, g.Kostenart, g.Mannschaft, g.Stufe))
-            .ToList());
-
-    /// <summary>Ändert eine Gewichtung (gilt sofort, auch für die laufende Generierung).</summary>
-    /// <param name="kostenart">Name der Kostenart oder leer.</param>
-    /// <param name="mannschaft">Name der Mannschaft oder leer.</param>
-    /// <param name="stufe">Die Stufe, z. B. „hoch“.</param>
-    /// <returns>Das Ergebnis.</returns>
-    public Task<Aktionsergebnis> GewichtungSetzenAsync(string kostenart, string mannschaft, string stufe) => faden.Ausfuehren(() =>
-    {
-        if (!BereitFuerAnsichten(out string grund))
-        {
-            return Ergebnis(false, grund);
-        }
-
-        Gewichtung? wert = Gewichtungsanzeige.AlleStufen.Select(g => (Gewichtung?)g)
-            .FirstOrDefault(g => Gleich(Gewichtungsanzeige.Name(g!.Value), stufe) || (g == Gewichtung.NichtBeruecksichtigen && Gleich(stufe, "aus")));
-        if (wert is not Gewichtung neu)
-        {
-            return Ergebnis(false, $"Keine Stufe „{stufe}“. Möglich: {string.Join(", ", Gewichtungsanzeige.AlleStufen.Select(Gewichtungsanzeige.Name))}.");
-        }
-
-        if (hf.GewichtungszielSuchen(kostenart, mannschaft) is not { } ziel)
-        {
-            return Ergebnis(false, $"Keine Gewichtung für Kostenart „{kostenart}“ und Mannschaft „{mannschaft}“ (Namen siehe „gewichtungen“).");
-        }
-
-        string vorher = hf.Gewichtungen().FirstOrDefault(g => g.Ziel == ziel)?.Stufe ?? "normal";
-        hf.GewichtungAendern(ziel, neu);
-        string wo = string.Join(" · ", new[] { kostenart.Trim(), mannschaft.Trim() }.Where(t => t.Length > 0));
-        string hinweis = hf.Automodus ? " Im Automodus lenkt die Suche die Gewichte selbst; die Gewichtung gilt dort als Ausgangspunkt." : string.Empty;
-        return Ergebnis(true, $"{wo}: {Gewichtungsanzeige.Name(neu)} (vorher {vorher}).{hinweis}");
-    });
 
     /// <summary>Holt die Spielplandaten im Überblick.</summary>
     /// <returns>Die Daten oder <c>null</c> ohne Staffel.</returns>
@@ -385,19 +345,19 @@ internal sealed partial class Fernsteuerung
         if (abschnitte.Count > 0)
         {
             var namen = abschnitte.Select(n => n.Trim().ToLowerInvariant()).ToHashSet();
-            string[] bekannt = ["spielplan", "mannschaftsplaene", "mannschaftsplaene_mit_nachbarn", "terminwuensche", "nachbartermine", "kosten", "diagramme", "kompaktspieltage"];
+            string[] bekannt = ["spielplan", "mannschaftsplaene", "mannschaftsplaene_mit_nachbarn", "terminwuensche", "nachbartermine", "meldungen", "diagramme", "kompaktspieltage"];
             if (namen.FirstOrDefault(n => !bekannt.Contains(n)) is string unbekannt)
             {
                 fehler = $"Keinen Abschnitt „{unbekannt}“. Möglich: {string.Join(", ", bekannt)}.";
                 return false;
             }
 
+            a.Meldungen = namen.Contains("meldungen");
             a.Spielplan = namen.Contains("spielplan");
             a.Mannschaftsplaene = namen.Contains("mannschaftsplaene") || namen.Contains("mannschaftsplaene_mit_nachbarn");
             a.MannschaftsplaeneMitNachbarn = namen.Contains("mannschaftsplaene_mit_nachbarn");
             a.Terminwuensche = namen.Contains("terminwuensche");
             a.Nachbartermine = namen.Contains("nachbartermine");
-            a.Kosten = namen.Contains("kosten");
             a.Diagramme = namen.Contains("diagramme");
             a.Kompaktspieltage = namen.Contains("kompaktspieltage");
         }

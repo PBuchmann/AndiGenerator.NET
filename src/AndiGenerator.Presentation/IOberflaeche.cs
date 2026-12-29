@@ -65,14 +65,6 @@ public interface IOberflaeche
     /// <returns>Der eingegebene Text oder <c>null</c> bei Abbruch.</returns>
     Task<string?> TextEingebenAsync(string titel, string frage, string vorgabe);
 
-    /// <summary>Lässt eine Gewichtung wählen (Original <c>TDialogForSingleGewichtungsOptions</c>).</summary>
-    /// <param name="titel">Titel des Dialogs.</param>
-    /// <param name="beschriftung">Was gewichtet wird, z. B. der Name der Kostenart.</param>
-    /// <param name="aktuell">Aktuelle Gewichtung.</param>
-    /// <param name="meldungen">Meldungen zur Anzeige im Dialog; leer = ohne Meldungsbereich.</param>
-    /// <returns>Die gewählte Gewichtung oder <c>null</c> bei Abbruch.</returns>
-    Task<Gewichtung?> GewichtungWaehlenAsync(string titel, string beschriftung, Gewichtung aktuell, IReadOnlyList<string> meldungen);
-
     /// <summary>Zeigt den Dialog „Spielplandaten bearbeiten“ modal.</summary>
     /// <param name="dialog">Der Dialog.</param>
     /// <returns><c>true</c> bei OK (dann ist <see cref="DatenDialogViewModel.Bestaetigen"/> erfüllt).</returns>

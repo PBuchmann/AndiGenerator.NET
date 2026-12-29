@@ -9,7 +9,7 @@ namespace AndiGenerator.Presentation;
 
 /// <summary>
 /// Druckauswahl (Original <c>TFormPrintSelection</c>): welche Teile gedruckt werden, das Format und – anders als im
-/// Original, das immer den angezeigten Plan druckt – der Plan, aus dem Kosten, Spielplan und Mannschaftspläne stammen.
+/// Original, das immer den angezeigten Plan druckt – der Plan, aus dem Spielplan und Mannschaftspläne stammen.
 /// Im Kompaktmodus gibt es nichts zu wählen (Peter, 14.10.2026): Gedruckt wird nur die Übersicht für die Vereine, im
 /// Hochformat, mit dem in der Ansicht „Kompaktspieltage“ gewählten Plan – die übrigen Teile sind dort doppelt
 /// (Terminwünsche, Spielplan, Mannschaftspläne) oder ohne Bedeutung (Nachbarmannschaften, Diagramme).
@@ -19,7 +19,7 @@ public sealed class DruckauswahlViewModel : ObservableObject
     private PlanQuelle? quelle;
     private bool terminwuensche = true;
     private bool nachbartermine = true;
-    private bool kosten = true;
+    private bool meldungen = true;
     private bool spielplan = true;
     private bool mannschaftsplaene = true;
     private bool mannschaftsplaeneMitNachbarn = true;
@@ -53,7 +53,7 @@ public sealed class DruckauswahlViewModel : ObservableObject
     /// <summary>Holt einen Wert, der angibt, ob ein Plan gedruckt werden kann.</summary>
     public bool HatPlan => Quellen.Count > 0;
 
-    /// <summary>Holt oder setzt den Plan, aus dem Kosten, Spielplan und Mannschaftspläne stammen.</summary>
+    /// <summary>Holt oder setzt den Plan, aus dem Spielplan und Mannschaftspläne stammen.</summary>
     public PlanQuelle? Quelle
     {
         get => quelle;
@@ -80,11 +80,11 @@ public sealed class DruckauswahlViewModel : ObservableObject
         set => Setzen(ref nachbartermine, value);
     }
 
-    /// <summary>Holt oder setzt einen Wert, der angibt, ob die Kosten gedruckt werden.</summary>
-    public bool Kosten
+    /// <summary>Holt oder setzt einen Wert, der angibt, ob die Meldungen je Mannschaft gedruckt werden.</summary>
+    public bool Meldungen
     {
-        get => kosten;
-        set => Setzen(ref kosten, value);
+        get => meldungen;
+        set => Setzen(ref meldungen, value);
     }
 
     /// <summary>Holt oder setzt einen Wert, der angibt, ob der Spielplan gedruckt wird.</summary>
@@ -131,7 +131,7 @@ public sealed class DruckauswahlViewModel : ObservableObject
 
     /// <summary>Holt einen Wert, der angibt, ob mindestens ein druckbarer Teil gewählt ist.</summary>
     public bool IstGueltig =>
-        Terminwuensche || Nachbartermine || (Quelle is not null && (Kosten || Kompaktspieltage || Spielplan || Mannschaftsplaene || MannschaftsplaeneMitNachbarn || Diagramme));
+        Terminwuensche || Nachbartermine || (Quelle is not null && (Meldungen || Kompaktspieltage || Spielplan || Mannschaftsplaene || MannschaftsplaeneMitNachbarn || Diagramme));
 
     /// <summary>Erzeugt die Auswahl im Kompaktmodus: nur die Übersicht der Kompaktspieltage für die Vereine, im Hochformat.</summary>
     /// <param name="quelle">Die Quelle des in der Ansicht gewählten Plans oder <c>null</c>, solange es keinen gibt.</param>
@@ -143,7 +143,7 @@ public sealed class DruckauswahlViewModel : ObservableObject
         var auswahl = new DruckauswahlViewModel(quelle is null ? [] : [quelle]) { IstKompakt = true, Planname = planname };
         auswahl.terminwuensche = false;
         auswahl.nachbartermine = false;
-        auswahl.kosten = false;
+        auswahl.meldungen = false;
         auswahl.spielplan = false;
         auswahl.mannschaftsplaene = false;
         auswahl.mannschaftsplaeneMitNachbarn = false;

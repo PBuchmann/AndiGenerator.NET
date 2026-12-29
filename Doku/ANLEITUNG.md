@@ -12,7 +12,7 @@ AndiGenerator.NET ist die Weiterentwicklung des **AndiGenerators** von Andreas H
 4. [Das Hauptfenster](#4-das-hauptfenster)
 5. [Normale Runden optimieren](#5-normale-runden-optimieren)
    - [Der Weg zum Plan](#51-der-weg-zum-plan) · [Die Kacheln](#52-die-kacheln) · [Die Generierung steuern](#53-die-generierung-steuern) · [Der Automodus](#54-der-automodus) · [Der Leitstand](#55-der-leitstand) · [Der Verlauf](#56-der-verlauf)
-   - [Kosten](#57-kosten) · [Qualität](#58-qualität) · [Meldungen](#59-meldungen) · [Gewichtungen anpassen](#510-gewichtungen-anpassen) · [Pläne merken und vergleichen](#511-pläne-merken-und-vergleichen)
+   - [Qualität](#58-qualität) · [Meldungen](#59-meldungen) · [Einstellungen der Staffel](#510-einstellungen-der-staffel) · [Pläne merken und vergleichen](#511-pläne-merken-und-vergleichen)
    - [Runden](#512-runden) · [Bewertung der Pläne (Kosten)](#513-bewertung-der-pläne-kosten)
 6. [Kompaktspieltage planen](#6-kompaktspieltage-planen)
    - [Was sind Kompaktspieltage?](#61-was-sind-kompaktspieltage) · [Der Weg zum Plan](#62-der-weg-zum-plan) · [Der Kompaktmodus](#63-der-kompaktmodus) · [Meldungen und Daten aus click-TT](#64-meldungen-und-daten-aus-click-tt)
@@ -46,7 +46,7 @@ Für alle, die bisher mit dem AndiGenerator von Andreas Hofmann geplant haben �
 
 **Gleich geblieben**
 
-- Die **Kostenoptimierung** sucht und bewertet die Pläne wie das Original: dieselben Kostenarten, dieselben Gewichtungen, dieselben Dateien (click-TT-XML, `.modifications`, CSV für den Import in click-TT).
+- Die Dateien sind dieselben wie beim Original (click-TT-XML, `.modifications`, CSV für den Import in click-TT). Die Kostenoptimierung des Originals ist entfallen; der Automodus arbeitet nach Regeln und Wünschen statt nach Gewichtungen.
 - Einstellungen und gemerkte Pläne des Originals werden beim ersten Öffnen als Kopie übernommen; beide Programme lassen sich nebeneinander verwenden.
 
 **Neu**
@@ -168,7 +168,7 @@ click-TT überträgt nicht alles, was für einen guten Plan nötig ist, und die 
 | **Wünsche der Vereine** | Nur, wenn etwas auffällt: was an den gemeldeten Wünschen **nicht lösbar** oder **schwierig** ist, mit den betroffenen Mannschaften. Zum Lesen – Sie müssen nichts ändern. Das Programm plant mit allen Wünschen und erfüllt so viele wie möglich; so wissen Sie vorab, warum im Plan etwas offen bleibt und wo eine Rückfrage beim Verein lohnt. |
 | **Verbandsprofil** | Bei jedem Öffnen: Wählen Sie in der Liste den Verband, nach dessen Regeln geplant wird (RTTVR, BTTV, BaTTV, DTTB, HTTV oder TTVWH); vorgewählt ist der zuletzt gewählte. Darunter steht sofort, was damit gilt: Abstände, Mindestspiele und Pflichtspieltage, Kriterien. **Guter Plan** ist überall vorausgewählt: erst Pflicht und Wünsche der Vereine, vor allem die Koppeln, dann wenige enge Spiele, lange Serien und Spiele zur selben Zeit wie eine Nachbarmannschaft. Mit **Zum Vergleich: werten wie der Meinl-Generator** zählt nach der Pflicht jeder Verstoß so viel wie dort, damit sich die Pläne vergleichen lassen; beim RTTVR, den er nicht kennt, gibt es diese Wahl nicht. Wechseln Sie das Profil, nennt die Seite auch, was vom vorigen gelöscht wird. Überspringen lässt sich der Punkt nicht, **Abschließen** übernimmt die Wahl. Haben Sie in der Ansicht **Qualität** eine eigene Einteilung der Kriterien gespeichert, wählen Sie hier zwischen ihr und der des Verbands; ein Wechsel des Profils löscht sie. |
 | **Daten aus click-TT ergänzen** | Weitere Exporte aus click-TT, die nicht in der XML-Datei stehen (siehe unten). Jeder ist freiwillig – außer bei Klassen mit Kompaktspieltagen, für die der Bericht *Terminwünsche* Pflicht ist. Erledigt ist der Punkt erst, wenn Mannschaftsmeldung **und** Terminwünsche übernommen sind – das darf auch in verschiedenen Sitzungen geschehen; die Seite nennt bei jeder Datei, wann sie übernommen wurde. |
-| **Gespeicherte Einstellungen** | Nur im Expertenmodus: Sie haben die Staffel schon einmal bearbeitet und dabei Gewichtungen geändert. Wählen Sie, ob Sie diese weiterverwenden oder für diese Sitzung mit den Standardeinstellungen rechnen wollen (die gespeicherten bleiben erhalten). |
+| **Gespeicherte Einstellungen** | Nur im Expertenmodus: Sie haben die Staffel schon einmal bearbeitet und dabei Einstellungen geändert. Wählen Sie, ob Sie diese weiterverwenden oder für diese Sitzung mit den Standardeinstellungen rechnen wollen (die gespeicherten bleiben erhalten). |
 | **Rundenplanung** | Ist die Runde kürzer als sechs Monate, schlägt das Programm eine Halbrunde vor. Beginnt die Rückrunde in weniger als 60 Tagen (oder hat sie vor weniger als 60 Tagen begonnen), schlägt es vor, nur die Rückrunde zu planen; die Frage nennt dazu den Beginn der Rückrunde. Enthält der Klassenname „(HR)“ (Hinrunde bzw. Herbstrunde) oder „(FR)“ (Finalrunde bzw. Frühlingsrunde), spielt die Klasse nur eine Halbrunde: Dann wird ohne Frage nur die Hinrunde bzw. nur die Rückrunde geplant; in den Einstellungen ist die Rundenplanung dann fest. |
 | **Klasse mit Kompaktspieltagen** | Nur bei einer Halbrunde, deren Spieltage überwiegend am Wochenende liegen: Erklärung der Kompaktspieltage und die Wahl, ob die Staffel so geplant wird. Siehe Abschnitt [6.3](#63-der-kompaktmodus). |
 | **Spiellokale** | Dieser und die folgenden Punkte sind freiwillig: Sie stehen zum Nachsehen da und zählen nicht zum Fortschritt. click-TT überträgt keine Nummern der Spiellokale, wohl aber die Namen der Hallen. Das Programm vergleicht die Hallenbelegung deshalb nach dem Hallennamen: Ein Heimspiel einer Nachbarmannschaft in einer anderen Halle belegt die eigene Halle nicht. Fehlt bei einem Heimspiel der Hallenname, gilt die Halle, in der die Mannschaft sonst zu Hause spielt (bei mehreren die häufigste). Die Nummern (1, 2, 3) brauchen Sie für den Export nach click-TT und für von Hand angelegte Termine ohne Hallennamen. Haben alle Vereine nur eine Halle, können Sie den Punkt überspringen. |
@@ -205,8 +205,8 @@ Nach der Einrichtung plant das Programm die Staffel auf eine von zwei Arten. Wel
 |---|---|---|
 | **Für** | jede Staffel: Vor- und Rückrunde, Halbrunde, Doppelrunde | Halbrunden mit Spieltagen überwiegend am Wochenende, z. B. Jugend-Verbandsoberliga |
 | **Spiele** | jedes Spiel an einem eigenen Termin der Heimmannschaft | drei oder vier Mannschaften treffen sich an einem Tag in einer Halle |
-| **Rechnen** | lange Suche, die den Plan immer weiter verbessert (Kostenoptimierung oder Automodus) | gezielte Berechnung mit dem Löser HiGHS; nach kurzer Zeit liegen mehrere fertige Varianten vor |
-| **Bewertung** | Kosten mit Ihren Gewichtungen, Verstöße nach Stufen A, B und C | Punkte für Verstöße, fehlende Heimspieltage, Fahrten, Stand und weitere Ziele |
+| **Rechnen** | lange Suche, die den Plan immer weiter verbessert (Automodus) | gezielte Berechnung mit dem Löser HiGHS; nach kurzer Zeit liegen mehrere fertige Varianten vor |
+| **Bewertung** | Verstöße nach Stufen A, B und C | Punkte für Verstöße, fehlende Heimspieltage, Fahrten, Stand und weitere Ziele |
 | **Hauptansichten** | Kosten, Qualität, Meldungen, Leitstand, Verlauf | Kompaktspieltage: Pläne, Raster, Karte, Spieltage |
 | **Beschrieben in** | Kapitel [5](#5-normale-runden-optimieren) | Kapitel [6](#6-kompaktspieltage-planen) |
 
@@ -273,13 +273,13 @@ Der Reiter **Terminplan** zeigt den Plan wie im Expertenmodus, der Reiter **Diag
 - **Staffel:** Öffnen, Neu, Spielplandaten, Einstellungen
 - **Ansichten:** Kosten, Qualität, Meldungen, Terminplan, Diagramme, Terminwünsche, Nachbarmannschaften, bei Halbrunden Kompaktspieltage
 - **Ausgabe:** Für click-TT exportieren (farblich hervorgehoben), Drucken (PDF)
-- **Schritt für Schritt** (auch **F1**): öffnet rechts die Begleitleiste, die Schritt für Schritt durch die Optimierung führt – Kostenoptimierung, Automodus oder Kompaktspieltage, je nachdem, womit Sie gerade arbeiten (Abschnitt [5.1](#51-der-weg-zum-plan) bzw. [6.2](#62-der-weg-zum-plan))
+- **Schritt für Schritt** (auch **F1**): öffnet rechts die Begleitleiste, die Schritt für Schritt durch die Optimierung führt – Automodus oder Kompaktspieltage, je nachdem, womit Sie gerade arbeiten (Abschnitt [5.1](#51-der-weg-zum-plan) bzw. [6.2](#62-der-weg-zum-plan))
 - **Anleitung:** öffnet diese Anleitung als PDF
 - **Über:** Version, Urheber und Lizenzen
 
 Die Abschnitte *Staffel*, *Ansichten* und *Ausgabe* lassen sich mit einem Klick auf ihre Überschrift zu- und wieder aufklappen; so bleibt die Leiste auch auf kleinen Bildschirmen übersichtlich.
 
-**Oben** stehen links der Name der Staffel und die Datei, rechts die Steuerung: **Plan merken**, **Verfahren** (Kostenoptimierung oder Automodus), **▶ Start** bzw. **⏸ Pausieren** und daneben **✕ Staffel schließen** (führt zur Startseite zurück) bzw. während der Generierung **■ Stopp**. Alle Ansichten und die Kacheln zeigen den aktuell angezeigten Plan – mit Kosten und Qualität –, ohne dass eine Optimierung startet und ihn verändert.
+**Oben** stehen links der Name der Staffel und die Datei, rechts die Steuerung: **Plan merken**, **▶ Start** bzw. **⏸ Pausieren** und daneben **✕ Staffel schließen** (führt zur Startseite zurück) bzw. während der Generierung **■ Stopp**. Alle Ansichten und die Kacheln zeigen den aktuell angezeigten Plan – mit Kosten und Qualität –, ohne dass eine Optimierung startet und ihn verändert.
 
 Darunter stehen **Kacheln** mit dem Stand der Generierung (Abschnitt [5.2](#52-die-kacheln)).
 
@@ -291,52 +291,33 @@ Ganz unten zeigt die **Statuszeile** den Stand in einer Zeile.
 
 ## 5. Normale Runden optimieren
 
-Für normale Runden sucht das Programm den Plan, der die Wünsche der Vereine am besten erfüllt. Es bewertet jeden Plan mit **Kosten** und verbessert ihn durch Millionen kleiner Tauschaktionen – so lange, bis Sie zufrieden sind. Dieses Kapitel beschreibt den Ablauf, die Steuerung der Suche, die Ansichten zur Beurteilung und die Gewichtungen.
+Für normale Runden sucht das Programm den Plan, der die Wünsche der Vereine am besten erfüllt. Es zählt bei jedem Plan die Verstöße und verbessert ihn durch Millionen kleiner Tauschaktionen – so lange, bis Sie zufrieden sind. Dieses Kapitel beschreibt den Ablauf, die Steuerung der Suche, und die Ansichten zur Beurteilung.
 
 ### 5.1 Der Weg zum Plan
 
 Ist die Staffel eingerichtet und sind die Terminwünsche kontrolliert (Kapitel [3](#3-erste-schritte)), geht es so weiter:
 
-**Generierung starten und beobachten.** Oben rechts wählen Sie zuerst unter **Verfahren** eines der beiden Verfahren (zwei Optionsfelder nebeneinander, genau eines ist gewählt und hervorgehoben; der Tooltip sagt, was es tut). Mit dem blauen Knopf **▶** (Start) daneben beginnt die Suche.
+**Generierung starten und beobachten.** Mit dem blauen Knopf **▶** (Start) oben rechts beginnt der **Automodus**: Erst drängt er die Verstöße der Stufen A und B heraus, dann glättet er die übrigen Kriterien, ohne A und B wieder zu verschlechtern. Wie er arbeitet, steht in Abschnitt [5.4](#54-der-automodus). Beim Start öffnet das Programm die Ansicht **Qualität**.
 
-- **Kostenoptimierung** – wie im Original: Die Suche senkt die Gesamtkosten mit Ihren Gewichtungen.
-- **Automodus** – die Suche lenkt sich selbst über die Gewichte, so wie man es von Hand an den Reglern tun würde: Erst drängt sie die Verstöße der Stufen A und B heraus (Hallenbelegung, parallele Spiele, Pflichtspieltage, Koppel-, Sperr- und Ausweichtermine), dann glättet sie die übrigen Kriterien, ohne A und B wieder zu verschlechtern. Wie er arbeitet und wann er sich lohnt, steht in Abschnitt [5.4](#54-der-automodus).
-
-Beim Start des Automodus (und beim Wechsel zu ihm) springt das Programm in die Ansicht **Qualität**, beim Start der Kostenoptimierung (und beim Wechsel zu ihr) in die Ansicht **Kosten**; fehlt die Ansicht, wird sie geöffnet.
-
-Vor dem Start wählt *Verfahren* nur, gestartet wird erst mit **▶**. Die Knöpfe zeigen nur Symbole (der Tooltip nennt sie): Vor dem Start stehen **▶ Start** und rechts daneben **✕ Staffel schließen**; während der Generierung wird ▶ zu **⏸ Pausieren** (in der Pause **▮▶ Fortsetzen** – ein Strich wie bei Pause und das Play-Dreieck, damit man es vom Start unterscheidet) und ✕ zu **■ Stopp**. Auch während der Generierung – laufend oder pausiert – wechselt ein Klick unter *Verfahren* zum anderen Verfahren; die Suche setzt beim bisher besten Plan fort.
+Die Knöpfe zeigen nur Symbole (der Tooltip nennt sie): Vor dem Start stehen **▶ Start** und rechts daneben **✕ Staffel schließen**; während der Generierung wird ▶ zu **⏸ Pausieren** (in der Pause **▮▶ Fortsetzen**) und ✕ zu **■ Stopp**.
 
 Das Programm rechnet mit allen Prozessorkernen bis auf einen, damit der Rechner bedienbar bleibt, und zeigt laufend den besten bisher gefundenen Plan. Solange es rechnet (nicht in der Pause), geht der Rechner nicht in den Energiesparmodus – der Bildschirm darf trotzdem ausgehen. Die Einstellungen von Windows bleiben dabei unverändert; beim Zuklappen eines Laptops schläft er trotzdem ein.
 
 Schon nach wenigen Sekunden steht ein erster Plan. Nach einigen hunderttausend berechneten Plänen ist meist etwas Brauchbares dabei; nach einigen Millionen findet das Programm oft nur noch kleine Verbesserungen. Wie schnell das geht, hängt stark vom Prozessor ab – die Anzeige **Berechnete Pläne** nennt die aktuelle Geschwindigkeit.
 
-**Plan beurteilen, nachsteuern und exportieren.** Während die Generierung läuft, beurteilen Sie den Plan in den Ansichten **Kosten**, **Qualität** und **Diagramme** und steuern über die Gewichtungen nach (Abschnitt [5.10](#510-gewichtungen-anpassen)). Die Generierung muss dafür nicht angehalten werden. In der Regel reichen Kosten, Qualität und Diagramme, um einen Plan zu beurteilen; die einzelnen Termine müssen Sie meist nicht durchsehen.
+**Plan beurteilen, nachsteuern und exportieren.** Während die Generierung läuft, beurteilen Sie den Plan in den Ansichten **Qualität** und **Diagramme** und steuern über die Einteilung der Kriterien nach (Abschnitt [5.8](#58-qualität)). Die Generierung muss dafür nicht angehalten werden. In der Regel reichen Qualität und Diagramme, um einen Plan zu beurteilen; die einzelnen Termine müssen Sie meist nicht durchsehen.
 
 Passt der Plan, **pausieren** Sie und exportieren ihn mit **Für click-TT exportieren** als CSV-Datei (Abschnitt [8.1](#81-für-click-tt-exportieren)). Die CSV-Datei importieren Sie in click-TT als Spielplan.
 
-#### Schritt für Schritt: Kostenoptimierung
-
-1. **Verfahren wählen** – Wählen Sie oben rechts unter „Verfahren“ die Kostenoptimierung. Gestartet wird immer mit einem leeren Plan, wie im Original. (Abschnitt 5.1)
-2. **Generierung starten** – Der blaue Knopf ▶ startet die Suche. Sie rechnet mit allen Kernen bis auf einen und zeigt laufend den besten Plan; nach wenigen Sekunden steht ein erster Plan. (Abschnitt 5.3)
-3. **Kacheln lesen** – Die Kacheln zeigen die Gesamtkosten des besten Plans, ob die Pflichtregeln (Stufe A) eingehalten sind und wie oft der Plan besser wurde. Solange Verbesserungen schnell kommen: einfach rechnen lassen. (Abschnitt 5.2)
-4. **Teuerste Kosten finden** – In der Ansicht „Kosten“ stehen die teuersten Mannschaften und Kostenarten links oben; je röter eine Zelle, desto mehr kostet sie. Ein Klick auf eine Zelle zeigt rechts, was genau verletzt ist. (Abschnitt 5.7)
-5. **Verstöße nachlesen** – Die Ansicht „Meldungen“ listet je Mannschaft jeden Verstoß mit Datum – so sehen Sie, ob ein Verstoß wirklich stört. (Abschnitt 5.9)
-6. **Gewichtung anpassen** – Stört ein Verstoß, heben Sie seine Gewichtung an: in der Kostenansicht im Detailfeld rechts (Kostenart, Mannschaft oder eine Zelle) oder in den Einstellungen. Ändern Sie immer nur eine Gewichtung; die laufende Suche übernimmt sie sofort. (Abschnitt 5.10)
-7. **Fortschritt beobachten** – Die Kachel „Verbesserungen“ öffnet den Verlauf, „Berechnete Pläne“ den Leitstand. Wird die Kurve flach und kommen kaum noch Verbesserungen, bringt längeres Rechnen wenig. (Abschnitt 5.6)
-8. **Qualität und Diagramme prüfen** – Die Ansicht „Qualität“ zeigt, ob die Pflichtregeln eingehalten sind und wie viele Verstöße je Kriterium bleiben; die Diagramme zeigen Spieltage, Wechsel Heim/Auswärts und Spielverteilung auf einen Blick. (Abschnitt 5.8)
-9. **Anhalten und Plan merken** – Passt der Plan, halten Sie mit ⏸ an und merken ihn unter einem Namen. Gemerkte Pläne lassen sich später vergleichen und wieder anzeigen. (Abschnitt 5.11)
-10. **Exportieren und drucken** – „Für click-TT exportieren“ schreibt den Plan als CSV-Datei für den Import in click-TT; „Drucken“ erzeugt ein PDF. (Abschnitt 8.1)
-
 #### Schritt für Schritt: Automodus
 
-1. **Automodus wählen** – Wählen Sie oben rechts unter „Verfahren“ den Automodus. Er lenkt die Gewichte selbst: erst die Pflichtstufe A, dann B, danach glättet er C. (Abschnitt 5.4)
-2. **Einteilung prüfen** – In der Ansicht „Qualität“ legen Sie fest, welche Kriterien in A (muss), B (soll) und C (wird geglättet) stehen: mit den Knöpfen A, B, C und den Pfeilen oder durch Ziehen am Griff links. Die Standard-Einteilung passt für die meisten Staffeln. (Abschnitt 5.8)
-3. **Generierung starten** – Der blaue Knopf ▶ startet den Automodus. Er läuft ohne Zeitgrenze, bis Sie anhalten oder stoppen. (Abschnitt 5.3)
-4. **Phasen verfolgen** – Die Ergebniskachel zeigt die Phase (Basisoptimierung, Stufe A, B, C) und die Verstöße je Stufe; rechts rechnet HiGHS mit. Warten Sie, bis die Basisoptimierung vorbei ist. (Abschnitt 5.4)
-5. **Bestmöglich ablesen** – In der Qualität steht je Kriterium, wie viele Verstöße jeder Plan mindestens hat. Ein grüner Haken heißt: besser geht es nicht; „Optimum erreicht“ über einer Stufe heißt, weiteres Rechnen bringt dort nichts mehr. (Abschnitt 5.8)
-6. **C glätten lassen** – Nun glättet der Automodus die übrigen Kriterien. Verlauf und Leitstand (Kacheln) zeigen, ob noch etwas vorangeht; werden die Verbesserungen selten, ist der Plan fertig. (Abschnitt 5.6)
-7. **Stoppen und Plan merken** – Mit ■ beenden Sie den Automodus; der beste Plan bleibt erhalten. Merken Sie ihn unter einem Namen, um ihn später zu vergleichen. (Abschnitt 5.11)
-8. **Exportieren und drucken** – „Für click-TT exportieren“ schreibt den Plan als CSV-Datei für den Import in click-TT; „Drucken“ erzeugt ein PDF. (Abschnitt 8.1)
+1. **Einteilung prüfen** – In der Ansicht „Qualität“ legen Sie fest, welche Kriterien in A (muss), B (soll) und C (wird geglättet) stehen: mit den Knöpfen A, B, C und den Pfeilen oder durch Ziehen am Griff links. Die Standard-Einteilung passt für die meisten Staffeln. (Abschnitt 5.8)
+2. **Generierung starten** – Der blaue Knopf ▶ startet den Automodus. Er läuft ohne Zeitgrenze, bis Sie anhalten oder stoppen. (Abschnitt 5.3)
+3. **Phasen verfolgen** – Die Ergebniskachel zeigt die Phase (Basisoptimierung, Stufe A, B, C) und die Verstöße je Stufe; rechts rechnet HiGHS mit. Warten Sie, bis die Basisoptimierung vorbei ist. (Abschnitt 5.4)
+4. **Bestmöglich ablesen** – In der Qualität steht je Kriterium, wie viele Verstöße jeder Plan mindestens hat. Ein grüner Haken heißt: besser geht es nicht; „Optimum erreicht“ über einer Stufe heißt, weiteres Rechnen bringt dort nichts mehr. (Abschnitt 5.8)
+5. **C glätten lassen** – Nun glättet der Automodus die übrigen Kriterien. Verlauf und Leitstand (Kacheln) zeigen, ob noch etwas vorangeht; werden die Verbesserungen selten, ist der Plan fertig. (Abschnitt 5.6)
+6. **Stoppen und Plan merken** – Mit ■ beenden Sie den Automodus; der beste Plan bleibt erhalten. Merken Sie ihn unter einem Namen, um ihn später zu vergleichen. (Abschnitt 5.11)
+7. **Exportieren und drucken** – „Für click-TT exportieren“ schreibt den Plan als CSV-Datei für den Import in click-TT; „Drucken“ erzeugt ein PDF. (Abschnitt 8.1)
 
 Dieselben Schritte zeigt das Programm in der Begleitleiste **Schritt für Schritt** (links unten oder **F1**): rechts erscheinen die Schritte, der aktuelle mit Text; **Zeigen** öffnet bei Bedarf die Ansicht und hebt die Stelle in der Oberfläche kurz hervor, **Weiter** geht zum nächsten Schritt. Schritte wie „Generierung starten“ hakt die Führung selbst ab, sobald es so weit ist. Die Statuszeile unten rechts nennt jederzeit den nächsten Schritt; ein Klick darauf öffnet die Leiste an dieser Stelle.
 
@@ -348,12 +329,11 @@ Unter der Steuerung zeigen vier **Kacheln** den Stand der Generierung:
 
 | Kachel | Bedeutung |
 |---|---|
-| **Gesamtkosten (bester Plan)** | Die Kosten des besten bisher gefundenen Plans; darunter, wie stark sie seit Beginn gesunken sind. Nach einer Änderung der Gewichtung gilt der Vergleich ab dieser Änderung, weil die Kosten davor anders berechnet wurden. **Details ›** öffnet die Kostenansicht. |
-| **Pflichtregeln (Stufe A)** | Ob der beste Plan die wichtigsten Regeln einhält (siehe [Qualität](#58-qualität)). **Details ›** öffnet die Qualitätsansicht. |
+| **Bester Plan** | Oben die Phase der Suche (z. B. „Optimierung Stufe A“), darunter die Verstöße der Stufen A und B und die Punkte der Stufen C und D. **Details ›** öffnet die Qualitätsansicht. |
 | **Verbesserungen** | Wie oft der beste Plan besser wurde, und wann zuletzt (im Automodus nach der Basisoptimierung zählt nur ein besserer Plan nach A, B und C; reine Kostensenkungen dazwischen nicht). Dieselbe Zahl zeigt der Leitstand: Zu jeder Verbesserung wandert dort ein grüner Punkt, und der Kasten unter dem besten Plan nennt ihre Nummer. Rechts daneben ein kleiner Verlauf (Kosten bzw. im Automodus die Verstöße der wichtigsten Stufe, die noch welche hat). **Details ›** öffnet die Ansicht **Verlauf** (Abschnitt [5.6](#56-der-verlauf)). |
 | **Berechnete Pläne** | Anzahl der geprüften Pläne und die aktuelle Geschwindigkeit. Darunter der ganze Prozessor mit seiner Auslastung: blau die Suche, orange HiGHS, grau andere Programme, hell frei. **Details ›** öffnet den **Leitstand** (Abschnitt [5.5](#55-der-leitstand)). |
 
-Im Automodus entfällt die Kachel *Pflichtregeln*; dafür wird *Berechnete Pläne* breiter und zeigt rechts, woran **HiGHS** gerade rechnet, und die übrigen Kacheln werden schmaler. Die Ergebniskachel zeigt oben die Phase (z. B. „Optimierung Stufe A“) und unten unter **In Arbeit** alle Kriterien, an denen gerade gearbeitet wird (in Stufe A und B die zuletzt angehobenen, in C das, das geglättet wird) und vor jeder Verstoßzahl klein den Stand am Ende der Basisoptimierung (z. B. „A 14 → 3“). Der HiGHS-Teil nennt, was gerade läuft: erst die **Untergrenze** mit ihrem Schritt (z. B. „Summe B“), darunter ein Balken mit der Zeit des Schritts. Jeder Schritt rechnet **mindestens 20 s** („12 s · noch mindestens 8 s“; ist er früher bewiesen, geht es sofort weiter) und danach weiter, **solange HiGHS vorankommt** – also in den letzten 15 s einen besseren Plan gefunden oder die Untergrenze angehoben hat –, höchstens 3 Minuten („34 s · weiter, solange es vorangeht“). Steht HiGHS still, ist sofort Schluss: Bei schweren Modellen (etwa mit Setzliste oder Abstand Heim/Auswärts in B) bringt mehr Zeit meist nichts. Besteht ein Schritt aus mehreren Rechnungen, steht dort „mehrere Rechnungen nacheinander“. Stufe C und Feinschliff behalten ihre feste Zeit. Die Punkte unten stehen für die Schritte A1, Stufe A, Stufe B, A+B, Stufe C und Teilneuplanung: gefüllt fertig, mit Ring der laufende, hell die kommenden; daneben steht der nächste („dann A+B“). Ist die Untergrenze fertig, folgt dauerhaft die **Teilneuplanung** mit ihrem Zustand (z. B. „plant neu (3 von 6 gleichzeitig)“) und wie viele Ausschnitte besser waren. Solange HiGHS rechnet, steht vor der Überschrift ein orangefarbener Punkt, und sie ist orange; wartet HiGHS, ist sie grau.
+*Berechnete Pläne* zeigt rechts, woran **HiGHS** gerade rechnet. Die Ergebniskachel zeigt oben die Phase (z. B. „Optimierung Stufe A“) und unten unter **In Arbeit** alle Kriterien, an denen gerade gearbeitet wird (in Stufe A und B die zuletzt angehobenen, in C das, das geglättet wird) und vor jeder Verstoßzahl klein den Stand am Ende der Basisoptimierung (z. B. „A 14 → 3“). Der HiGHS-Teil nennt, was gerade läuft: erst die **Untergrenze** mit ihrem Schritt (z. B. „Summe B“), darunter ein Balken mit der Zeit des Schritts. Jeder Schritt rechnet **mindestens 20 s** („12 s · noch mindestens 8 s“; ist er früher bewiesen, geht es sofort weiter) und danach weiter, **solange HiGHS vorankommt** – also in den letzten 15 s einen besseren Plan gefunden oder die Untergrenze angehoben hat –, höchstens 3 Minuten („34 s · weiter, solange es vorangeht“). Steht HiGHS still, ist sofort Schluss: Bei schweren Modellen (etwa mit Setzliste oder Abstand Heim/Auswärts in B) bringt mehr Zeit meist nichts. Besteht ein Schritt aus mehreren Rechnungen, steht dort „mehrere Rechnungen nacheinander“. Stufe C und Feinschliff behalten ihre feste Zeit. Die Punkte unten stehen für die Schritte A1, Stufe A, Stufe B, A+B, Stufe C und Teilneuplanung: gefüllt fertig, mit Ring der laufende, hell die kommenden; daneben steht der nächste („dann A+B“). Ist die Untergrenze fertig, folgt dauerhaft die **Teilneuplanung** mit ihrem Zustand (z. B. „plant neu (3 von 6 gleichzeitig)“) und wie viele Ausschnitte besser waren. Solange HiGHS rechnet, steht vor der Überschrift ein orangefarbener Punkt, und sie ist orange; wartet HiGHS, ist sie grau.
 
 ![Ergebniskachel im Automodus](Anleitung/Bilder/18-automodus.png)
 
@@ -380,11 +360,11 @@ Eine Generierung startet immer mit einem leeren Plan. Eine laufende oder pausier
 
 ### 5.4 Der Automodus
 
-Bei der **Kostenoptimierung** sucht das Programm den Plan mit den niedrigsten Gesamtkosten; was dabei wie viel zählt, bestimmen Sie über die Gewichtungen (Abschnitt [5.10](#510-gewichtungen-anpassen)). Oft dreht man dann von Hand nach: Ein Kriterium hat noch Verstöße, also Gewicht hoch, abwarten, nächstes Kriterium. Genau das übernimmt der **Automodus**. Er verändert die Gewichte selbst und richtet sich dabei nach der Einteilung der Kriterien in die Stufen A, B und C, die Sie in der Ansicht **Qualität** festlegen (Abschnitt [5.8](#58-qualität)). Ihre eigenen Gewichtungen bleiben dabei unverändert.
+Der **Automodus** richtet sich nach der Einteilung der Kriterien in Stufen, die Sie in der Ansicht **Qualität** festlegen (Abschnitt [5.8](#58-qualität)).
 
 Der Automodus arbeitet in **Phasen**; die laufende steht oben in der Ergebniskachel:
 
-1. **Basisoptimierung** – eine gewöhnliche Kostenoptimierung mit Ihren Gewichtungen, bis sie nicht mehr deutlich vorankommt: Gezählt werden nur Verbesserungen um mindestens 1 % der Kosten; bleiben sie mindestens 10 Sekunden und 500.000 berechnete Pläne lang aus, geht es weiter (ein langsamer Rechner sucht dafür entsprechend länger). Spätestens nach 3 Minuten beginnt in jedem Fall Stufe A. Ihr bester Plan ist der Maßstab für alles Weitere (in der Kachel die kleine Zahl vor dem Pfeil, z. B. „A 14 → 3“).
+1. **Basisoptimierung** – eine erste Suche, bis sie nicht mehr deutlich vorankommt: Gezählt werden nur Verbesserungen um mindestens 1 % der Kosten; bleiben sie mindestens 10 Sekunden und 500.000 berechnete Pläne lang aus, geht es weiter (ein langsamer Rechner sucht dafür entsprechend länger). Spätestens nach 3 Minuten beginnt in jedem Fall Stufe A. Ihr bester Plan ist der Maßstab für alles Weitere (in der Kachel die kleine Zahl vor dem Pfeil, z. B. „A 14 → 3“).
 2. **Optimierung Stufe A** – direkt nach der Basisoptimierung hebt der Automodus ein erstes Mal an. Danach beobachtet er die Verstöße der Stufe A. Ändern sie sich mindestens 10 Sekunden und 500.000 berechnete Pläne lang nicht mehr, hebt er das Gewicht genau der Mannschaften und Kriterien um eine Stufe an, die noch Verstöße haben. Das wiederholt er, bis keine Verstöße mehr übrig sind, nichts mehr anzuheben ist oder es dreimal hintereinander nicht besser wird.
 3. **Optimierung Stufe B** – geht bei A nichts mehr, schützt der Automodus A (Gewichte „extrem hoch“) und sucht B nicht mit angehobenen Gewichten, sondern zählend: Die Inseln vergleichen Pläne wie der Automodus – erst Spiele ohne gültigen Termin, dann A, dann B, dann C – und machen A und B nie schlechter als im besten Plan. Mit angehobenen B-Gewichten liefen sie sonst vom besten Plan weg, bis zu Plänen mit Spielen ohne Termin.
 4. **Optimierung Stufe C** – nun glättet er die übrigen Kriterien der Reihe nach, wie sie in der Einteilung stehen, ausgehend vom besten Plan. Zuerst nimmt er sich Ausreißer vor: Mannschaften, die bei einem Kriterium mehr als zwei Verstöße mehr haben als nach der Basisoptimierung – ein, zwei mehr sind in Ordnung, viele bei einer Mannschaft wären unfair. Steigen dabei die Verstöße in A oder B wieder, nimmt er die letzte Anhebung zurück und macht beim nächsten Kriterium weiter. Sind alle Kriterien der Stufe C durch, beginnt er wieder mit dem Herausdrängen.
@@ -404,20 +384,18 @@ So nähern sich beide von zwei Seiten: HiGHS sagt, wo unten Schluss ist; die Suc
 
 Der Automodus hat keine Zeitgrenze; er läuft, bis Sie **Pausieren** oder **Stopp** wählen. Unter **In Arbeit** zeigt die Ergebniskachel, an welchen Kriterien er gerade arbeitet (Abschnitt [5.2](#52-die-kacheln)).
 
-**Welcher Plan ist der beste?** Der Automodus vergleicht Pläne nicht nach den Gesamtkosten, sondern der Reihe nach: harte Fehler, Verstöße der Stufe A, Verstöße der Stufe B, Verstöße in C, dann Ausreißer in C und erst zuletzt die Kosten mit Ihren Gewichtungen. Bei gleichem A und B hat ein besserer Plan also nie mehr Verstöße in C – egal, ob er von einer Insel oder von HiGHS kommt: Beide werden vor der Übernahme gleich bewertet, mit der vollständigen Bewertung (nicht mit der Näherung, mit der HiGHS rechnet). Ein Plan mit weniger Verstößen in A gewinnt also immer, auch wenn er teurer ist.
+**Welcher Plan ist der beste?** Der Automodus vergleicht Pläne nicht nach den Gesamtkosten, sondern der Reihe nach: harte Fehler, Verstöße der Stufe A, Verstöße der Stufe B, Verstöße in C, dann Ausreißer in C und erst zuletzt die Kosten. Bei gleichem A und B hat ein besserer Plan also nie mehr Verstöße in C – egal, ob er von einer Insel oder von HiGHS kommt: Beide werden vor der Übernahme gleich bewertet, mit der vollständigen Bewertung (nicht mit der Näherung, mit der HiGHS rechnet). Ein Plan mit weniger Verstößen in A gewinnt also immer, auch wenn er teurer ist.
 
 **Eingreifen während der Generierung:**
 
 - **Einteilung ändern** – verschieben Sie in der Ansicht **Qualität** ein Kriterium, gilt das sofort, ohne neue Basisoptimierung. Rückt etwa ein Kriterium von B1 nach A2, drängt der Automodus zuerst genau dieses Kriterium heraus und danach wieder die ganze Stufe A. Das verschobene Kriterium steht danach einige Sekunden vorn unter **In Arbeit** – auch wenn der Automodus schon weiter ist, weil es dort gerade nichts zu verbessern gab.
-- **Verfahren wechseln** – unter **Verfahren**, auch in der Pause. Beim Wechsel von der Kostenoptimierung in den Automodus entfällt die Basisoptimierung: Der bisher beste Plan ist schon optimiert und gilt als Basis, der Automodus beginnt sofort mit Stufe A. Ein bewährter Weg ist deshalb, mit der Kostenoptimierung zu beginnen und, wenn sie kaum noch Fortschritte macht, in den Automodus zu wechseln.
 
-**Wann welches Verfahren?** Der Automodus lohnt sich, wenn Pflichtregeln und Terminwünsche der Vereine Vorrang haben und Sie nicht selbst an den Gewichten drehen wollen. Die Kostenoptimierung ist die richtige Wahl, wenn Sie die Gewichtungen gezielt einsetzen oder Ergebnisse mit dem alten AndiGenerator vergleichen wollen – sie rechnet wie das Original.
 
 ### 5.5 Der Leitstand
 
 Der Leitstand zeigt, was beim Rechnen geschieht. Sie öffnen ihn mit **Details ›** in der Kachel *Berechnete Pläne*. Für die Planung selbst brauchen Sie ihn nicht; er hilft aber zu verstehen, warum es gerade vorangeht oder nicht. Das Bild bleibt ruhig und bewegt sich nur, wenn etwas geschieht.
 
-![Leitstand bei der Kostenoptimierung](Anleitung/Bilder/20-leitstand-kosten.png)
+![Leitstand](Anleitung/Bilder/19-leitstand.png)
 
 Von oben nach unten:
 
@@ -451,30 +429,15 @@ Die Ansicht **Verlauf** öffnen Sie mit **Details ›** in der Kachel *Verbesser
 
 Am Verlauf sehen Sie, ob sich weiteres Rechnen noch lohnt: Wird die Kurve flach, findet das Programm nur noch selten etwas Besseres.
 
-### 5.7 Kosten
+### 5.7 Kosten (entfallen)
 
-![Kostenansicht](Anleitung/Bilder/04-kostenansicht.png)
-
-Die Kostenansicht ist das wichtigste Werkzeug während der Generierung. Das Programm bewertet jeden Plan mit **Kosten** (Strafpunkten): Jeder verletzte Wunsch, jede ungünstige Konstellation kostet etwas. Gesucht wird der Plan mit den geringsten Gesamtkosten. Was die einzelnen Kostenarten bedeuten, steht in Abschnitt [5.13](#513-bewertung-der-pläne-kosten).
-
-Wie alle Ansichten, die einen Plan zeigen, wählt die Kostenansicht oben unter **Plan**, welchen: den besten Plan der laufenden Generierung, den in click-TT vorhandenen Plan oder einen gemerkten Plan. So lassen sich Pläne nebeneinander vergleichen – etwa zwei Kostenansichten mit verschiedenen Plänen.
-
-- **Kennzahlen:** Unter der Leiste stehen die Kosten, die den ganzen Plan betreffen (Überlappung und Länge der Spieltage, Überlappung und Länge des letzten Spieltags, vereinsinterne Spiele am Anfang). Die Gesamtkosten erscheinen hier nur, wenn Sie einen anderen Plan als die laufende Generierung gewählt haben – die laufende steht ja schon oben in der Kachel.
-- **Kostenmatrix:** Zeilen sind die Mannschaften, Spalten die Kostenarten. Beide sind nach Kosten sortiert; die teuersten stehen links oben. Je röter eine Zelle, desto größer ihr Anteil an den Gesamtkosten – dort lohnt es sich zuerst hinzuschauen. Rechts steht die Summe je Mannschaft.
-- **Kosten / Verstöße:** Der Umschalter links oben in der Matrix wechselt zwischen den Kostenpunkten und der Zahl der Verstöße. `2/178` heißt: 2 von 178 möglichen Fällen verletzt, zum Beispiel 2 der 178 gemeldeten Sperrtermine belegt. `·` heißt eingehalten; `–` heißt, diese Kostenart zählt keine Verstöße, nur Kostenpunkte (zum Beispiel die Spielverteilung). T steht für Tausend, Mio für Millionen.
-- **Leere Kostenarten:** Kostenarten ohne Kosten sind ausgeblendet. Die schmale blaue Spalte **+ n ohne Kosten** blendet sie ein (als schmale graue Spalten) und wieder aus.
-- **Wo stecken die Kosten?** Die Karte neben der Matrix zeigt den Anteil jeder Kostenart an den Mannschaftskosten als Balken und Liste.
-- **Marken:** Blaue Marken wie **+1** bis **+3** (wichtiger), **−1**, **−2** (weniger wichtig) oder **X** (nicht berücksichtigt) zeigen eine geänderte Gewichtung. Ein blauer Punkt in einer Zelle bedeutet, dass genau diese Zelle eine eigene Gewichtung hat.
-
-**Klicken zeigt Details:** Ein Klick auf eine Zelle, eine Kostenart (Spaltenkopf), eine Mannschaft (Name) oder eine Kennzahl öffnet rechts ein Detailfeld. Es zeigt Verstöße, Kosten und Anteil, die Meldungen dazu (was genau verletzt ist) und die **Gewichtung**, die Sie dort direkt ändern können (Abschnitt [5.10](#510-gewichtungen-anpassen)). Mit **×** schließen Sie das Detailfeld wieder.
-
-Die aufklappbare Hilfe **So funktioniert die Tabelle** unter der Matrix fasst das alles kurz zusammen.
+Die Kostenoptimierung des Originals, die Ansicht *Kosten* und die Gewichtungen gibt es nicht mehr. Der Automodus und der normale Modus rechnen nach Regeln und Wünschen; welche Verstöße ein Plan hat, zeigen **Qualität** (Abschnitt [5.8](#58-qualität)) und **Meldungen** (Abschnitt [5.9](#59-meldungen)). Gewichtungen, die Sie früher gespeichert haben, wirken nicht mehr; nur was gar nicht zählen sollte, bleibt ausgeschaltet und lässt sich in der Qualitätsansicht wieder einschalten.
 
 ### 5.8 Qualität
 
 ![Qualitätsansicht](Anleitung/Bilder/05-qualitaet.png)
 
-Die Kosten sagen, wie gut ein Plan *insgesamt* ist. Die Qualitätsansicht beantwortet eine andere Frage: **Welche Regeln verletzt der Plan, und wie oft?** Die Kriterien sind nach Wichtigkeit in drei Stufen geordnet. Voreingestellt ist:
+Die Qualitätsansicht beantwortet die Frage: **Welche Regeln verletzt der Plan, und wie oft?** Die Kriterien sind nach Wichtigkeit in drei Stufen geordnet. Voreingestellt ist:
 
 | Stufe | Kriterien | Ziel |
 |---|---|---|
@@ -503,7 +466,7 @@ Die Zusammenfassung meldet entsprechend **Pflichtstufe A: Optimum erreicht** bzw
 
 **Was kostet es, ein B-Kriterium bestmöglich zu machen?** Klicken Sie ein B-Kriterium an, steht rechts unter seinen Verstößen **Wenn das Kriterium Vorrang hat**: wie viele Verstöße es in der Variante **Vorrang …** von HiGHS hätte (bzw. im Plan für die Summe in B, wenn es dort schon so gut ist), etwa „Mit „Vorrang Ausweichtermine (bestmöglich)“: 0 statt 8 Verstöße – dafür:“, darunter je anderem A- und B-Kriterium die Änderung (rot mehr, grün weniger) und C vor dem Glätten. Hat der Plan dort schon so wenige Verstöße, entfällt der Hinweis.
 
-Die Spalte **Kosten** erscheint nur bei der Kostenoptimierung. Rot markiert sind verletzte Pflichten der Stufe A. Die Kachel **Pflichtregeln (Stufe A)** im Kopf zeigt denselben Stand für die laufende Generierung.
+Rot markiert sind verletzte Pflichten der Stufe A.
 
 ### 5.9 Meldungen
 
@@ -511,36 +474,13 @@ Die Meldungen nennen für jede Mannschaft im Klartext, was im Plan nicht passt �
 
 ![Meldungen](Anleitung/Bilder/16-meldungen.png)
 
-### 5.10 Gewichtungen anpassen
-
-Die Gewichtungen legen fest, wie wichtig Ihnen die einzelnen Kostenarten sind. Es kommt nicht auf die Höhe der Kosten an, sondern auf ihr **Verhältnis** zueinander: Ist ein belegter Sperrtermin schlimmer als ein paralleles Spiel? Sind überlappende Spieltage wichtiger als ein Wechsel von Heim- und Auswärtsspielen? Die Standardgewichtung ist ein erprobter Mittelweg; jede Staffel ist aber anders.
-
-Es gibt sieben Stufen: **Nicht berücksichtigen, sehr wenig, wenig, normal, hoch, sehr hoch, extrem hoch.**
-
-Gewichten lässt sich auf drei Ebenen, die sich addieren:
-
-1. **eine Kostenart für alle Mannschaften** – z. B. Sperrtermine *hoch*;
-2. **alle Kosten einer Mannschaft** – z. B. eine Mannschaft, deren Wünsche besonders wichtig sind;
-3. **eine Kostenart bei einer einzelnen Mannschaft** – z. B. die Sperrtermine nur dieser einen Mannschaft.
-
-*Nicht berücksichtigen* auf irgendeiner Ebene schaltet die Kosten ganz ab.
-
-**In der Kostenansicht:** Klicken Sie auf einen Spaltenkopf (Ebene 1), einen Mannschaftsnamen (Ebene 2) oder eine Zelle (Ebene 3). Im Detailfeld rechts wählen Sie die Stufe (*Nicht berücksichtigen* heißt dort kurz **aus**); die Änderung gilt sofort und wird gespeichert. Aus einer Zelle heraus springen **Kostenart für alle …** und **Ganze Mannschaft …** zur übergeordneten Ebene.
-
-![Gewichtung im Detailfeld](Anleitung/Bilder/09-gewichtung.png)
+### 5.10 Einstellungen der Staffel
 
 **Verbandsprofil:** Nach welchem Verband geplant wird (RTTVR, BTTV, BaTTV, DTTB, HTTV oder TTVWH), wählen Sie bei jedem Öffnen in der [Einrichtung](#33-die-staffel-einrichten) oder hier; vorgewählt ist beim nächsten Mal das zuletzt gewählte. Das Profil bestimmt die Einteilung der Kriterien in A, B und C, die Abstände und die Mindestspiele (sie stehen dann bei den Pflichtspieltagen). Ein Wechsel gilt sofort und entfernt alles vom vorigen Profil: seine Mindestspiele, Abstände und Einteilung, auch eine eigene Einteilung und eigene Abstände. Pflichtspieltage aus click-TT und selbst eingetragene bleiben.
 
-**In den Einstellungen** (links unter *Staffel*) finden Sie alle Gewichtungen auf einer Seite: die allgemeinen Plankosten, die Mannschaftskosten und die Gewichtung je Mannschaft. Unter den Mannschaftskosten stehen außerdem die Freitagsregel für die 60-km-Regel und die Regel für den Pflichtspieltag bei ungerader Mannschaftszahl (siehe [Pflichtspieltage](#pflichtspieltage)). Im Bereich *Art des Plans* wählen Sie, ob parallele und zu enge Spiele vermieden werden oder die Pläne mit dem Meinl-Generator vergleichbar sein sollen. Auch hier gilt jede Änderung sofort. **Standard wiederherstellen …** setzt alles auf die Ausgangswerte zurück.
+**In den Einstellungen** (links unter *Staffel*) stehen außerdem die Abstände zwischen zwei Spielen, die Rundenplanung, die Freitagsregel für die 60-km-Regel und die Regel für den Pflichtspieltag bei ungerader Mannschaftszahl. Änderungen gelten sofort, auch für eine laufende Generierung.
 
 ![Einstellungen](Anleitung/Bilder/10-einstellungen.png)
-
-**So gehen Sie am besten vor**
-
-- Ändern Sie immer nur **eine** Gewichtung und geben Sie dem Programm dann etwas Zeit, einen Plan für die neue Gewichtung zu finden.
-- Jede Erhöhung hat ihren Preis: Was wichtiger wird, drängt alles andere zurück.
-- Koppeltermine verschlechtern fast immer die übrigen Kriterien. Sollen möglichst viele erfüllt werden, müssen **Heimkoppel** und **Auswärtskoppel** meist höher gewichtet werden.
-- Nach einer Änderung vergleicht die Kachel *Gesamtkosten* die Verbesserung ab dieser Änderung – die Kosten davor sind mit anderen Gewichten gerechnet und nicht vergleichbar.
 
 ### 5.11 Pläne merken und vergleichen
 
@@ -569,7 +509,7 @@ Die Art der Runde stellen Sie in den **Einstellungen** unter **Runden** ein. Bei
 
 ### 5.13 Bewertung der Pläne (Kosten)
 
-Das Programm vergibt für ungünstige Konstellationen **Kosten**, etwa für einen belegten Sperrtermin. Gesucht wird der Plan mit den geringsten Gesamtkosten. Die absolute Höhe spielt keine Rolle, nur das Verhältnis der Kostenarten zueinander – und das bestimmen Sie über die Gewichtungen (Abschnitt [5.10](#510-gewichtungen-anpassen)).
+Das Programm vergibt für ungünstige Konstellationen **Kosten**, etwa für einen belegten Sperrtermin. Gesucht wird der Plan mit den geringsten Gesamtkosten. Die absolute Höhe spielt keine Rolle, nur das Verhältnis der Kostenarten zueinander.
 
 Damit die Nachteile halbwegs gerecht verteilt werden, steigen die Kosten je Mannschaft in der Regel **quadratisch** mit der Zahl der Verstöße: Kostet ein Verstoß 100 Punkte, kosten zwei bei derselben Mannschaft 400. Zwei Verstöße bei einer Mannschaft wiegen also schwerer als je einer bei zwei Mannschaften.
 
@@ -702,8 +642,8 @@ Ob eine Klasse in Kompaktspieltagen geplant werden kann, erkennt das Programm be
 Die Ansicht **Kompaktspieltage** steht links oben unter *Ansichten* – nur bei Klassen, die dafür in Frage kommen. Sind die Kompaktspieltage eingeschaltet, arbeitet das Hauptfenster im **Kompaktmodus**:
 
 - Die Ansicht *Kompaktspieltage* ist die Hauptansicht. Sie zeigt die Pläne, das Raster „Meldungen und Plan“, die Karte, die Spieltage und die Hinweise.
-- **▶** berechnet die Pläne der Kompaktspieltage statt einer Kostenoptimierung.
-- *Kosten*, *Qualität* und *Meldungen* sowie die Wahl des Verfahrens entfallen; Kosten und Gewichtungen spielen keine Rolle.
+- **▶** berechnet die Pläne der Kompaktspieltage.
+- *Qualität* und *Meldungen* entfallen.
 - Terminplan, Diagramme, Terminwünsche, Nachbarmannschaften, Einstellungen, Druck und Export bleiben.
 
 ### 6.4 Meldungen und Daten aus click-TT
@@ -886,7 +826,7 @@ Im Kompaktmodus exportiert das Programm den in der Ansicht *Kompaktspieltage* ge
 **Drucken (PDF)** erzeugt einen Ausdruck als PDF-Datei und öffnet ihn anschließend zum Ansehen und Drucken. Im Dialog wählen Sie:
 
 - **welcher Plan** gedruckt wird,
-- **was** gedruckt wird: Terminwünsche, Termine der Nachbarmannschaften, Kosten, Spielplan, Mannschaftspläne, Mannschaftspläne mit Nachbarmannschaften, Diagramme,
+- **was** gedruckt wird: Terminwünsche, Termine der Nachbarmannschaften, Meldungen je Mannschaft, Spielplan, Mannschaftspläne, Mannschaftspläne mit Nachbarmannschaften, Diagramme,
 - **Hoch- oder Querformat**.
 
 Jeder Abschnitt beginnt auf einer neuen Seite; zu breite Tabellen und Diagramme werden passend verkleinert. Solange es noch keinen Plan gibt, lassen sich nur Terminwünsche und Termine der Nachbarmannschaften drucken.
@@ -1048,8 +988,8 @@ Zu beachten:
 ### 10.1 Was die KI kann
 
 - **Staffel:** öffnen (auch die [Beispiele](#32-staffel-öffnen)), Punkte der Einrichtung lesen und entscheiden, schließen.
-- **Rechnen:** Kostenoptimierung oder Automodus wählen, starten, pausieren, stoppen und den Fortschritt verfolgen (Kacheln, Phasen, HiGHS).
-- **Bewerten:** Qualität mit Stufen und Verstößen je Mannschaft, Kriterien einstufen; Kosten und Gewichtungen lesen und ändern.
+- **Rechnen:** starten, pausieren, stoppen und den Fortschritt verfolgen (Kacheln, Phasen, HiGHS).
+- **Bewerten:** Qualität mit Stufen und Verstößen je Mannschaft, Kriterien einstufen.
 - **Spielplandaten:** Termine, Sperren, spielfreie Tage, Setzliste, 60-km-Regel, festgelegte Begegnungen, Pflichtspieltage, Mannschaften, Spiellokale, Heim- und Auswärtskoppeln, Nachbarmannschaften mit ihren Spielen und das Heimrecht – Änderungen gelten sofort, auch für eine laufende Generierung.
 - **Ansehen:** den Terminplan Woche für Woche (auch nur einer Mannschaft) und jedes Diagramm als Bild mit den Verstößen je Mannschaft.
 - **Kompaktspieltage:** Meldungen setzen, Pläne berechnen, vergleichen und wählen.

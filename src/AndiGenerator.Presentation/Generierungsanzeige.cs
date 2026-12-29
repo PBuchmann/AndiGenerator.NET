@@ -12,7 +12,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace AndiGenerator.Presentation;
 
-/// <summary>Kacheln mit dem Stand der Generierung im Kopf des Hauptfensters: Kosten, Verbesserungen, Tempo, Pflichtregeln.</summary>
+/// <summary>Kacheln mit dem Stand der Generierung im Kopf des Hauptfensters: Verstöße je Stufe, Verbesserungen, Tempo.</summary>
 public sealed class Generierungsanzeige : ObservableObject
 {
     /// <summary>So lange reicht der Verlauf der Prozessorlast im Leitstand zurück.</summary>
@@ -20,30 +20,16 @@ public sealed class Generierungsanzeige : ObservableObject
 
     private const string Leer = "–";
 
-    private const string SeitStart = "seit dem ersten gültigen Plan";
-
-    private const string SeitAnpassung = "seit der letzten Kostenanpassung";
-
-    private const string TitelKosten = "Gesamtkosten (bester Plan)";
-
-    /// <summary>Ab diesen Kosten hat ein Plan mindestens einen harten Fehler (Original: 10 × <c>cMaxKostenNoHardError</c>).</summary>
-    private const double HarteFehler = 10.0 * 1_000_000_000.0;
+    private const string TitelLeer = "Bester Plan";
 
     private static readonly CultureInfo Deutsch = CultureInfo.GetCultureInfo("de-DE");
 
-    private double? startkosten;
-    private string bezug = SeitStart;
-    private string kosten = Leer;
-    private string kostenHinweis = "Generierung noch nicht gestartet";
+    private string hinweistext = "Generierung noch nicht gestartet";
     private string verbesserungen = Leer;
     private string letzteVerbesserung = string.Empty;
     private string plaene = Leer;
     private string tempo = string.Empty;
-    private string pflicht = Leer;
-    private string pflichtHinweis = string.Empty;
-    private bool pflichtErfuellt = true;
-    private bool zeigtVerstoesse;
-    private string titel = TitelKosten;
+    private string titel = TitelLeer;
     private string verstossA = Leer;
     private string verstossB = Leer;
     private string verstossC = Leer;
@@ -58,21 +44,11 @@ public sealed class Generierungsanzeige : ObservableObject
     private IReadOnlyList<Lastpunkt> lastverlauf = [];
     private Highsanzeige? highs;
 
-    /// <summary>Wird ausgelöst, wenn zwischen Kosten und Verstößen umgeschaltet wird (Ziel des Klicks auf die Kachel).</summary>
-    public event EventHandler? ZeigtVerstoesseGeaendert;
-
-    /// <summary>Holt die Kosten des besten Plans.</summary>
-    public string Kosten
+    /// <summary>Holt den Zustand der Generierung bzw. des besten Plans, z. B. „angehalten“.</summary>
+    public string Hinweis
     {
-        get => kosten;
-        private set => SetProperty(ref kosten, value);
-    }
-
-    /// <summary>Holt die Veränderung seit dem Start bzw. den Zustand der Generierung.</summary>
-    public string KostenHinweis
-    {
-        get => kostenHinweis;
-        private set => SetProperty(ref kostenHinweis, value);
+        get => hinweistext;
+        private set => SetProperty(ref hinweistext, value);
     }
 
     /// <summary>Holt die Anzahl der Verbesserungen.</summary>
@@ -103,45 +79,11 @@ public sealed class Generierungsanzeige : ObservableObject
         private set => SetProperty(ref tempo, value);
     }
 
-    /// <summary>Holt den Zustand der Pflichtregeln (Stufe A) des besten Plans.</summary>
-    public string Pflicht
-    {
-        get => pflicht;
-        private set => SetProperty(ref pflicht, value);
-    }
-
-    /// <summary>Holt die Zahl der übrigen Kriterien mit Verstößen.</summary>
-    public string PflichtHinweis
-    {
-        get => pflichtHinweis;
-        private set => SetProperty(ref pflichtHinweis, value);
-    }
-
-    /// <summary>Holt einen Wert, der angibt, ob alle Pflichtregeln erfüllt sind.</summary>
-    public bool PflichtErfuellt
-    {
-        get => pflichtErfuellt;
-        private set => SetProperty(ref pflichtErfuellt, value);
-    }
-
-    /// <summary>Holt die Überschrift der Kachel: Verfahren und was gezeigt wird.</summary>
+    /// <summary>Holt die Überschrift der Kachel: die Phase der Suche.</summary>
     public string Titel
     {
         get => titel;
         private set => SetProperty(ref titel, value);
-    }
-
-    /// <summary>Holt einen Wert, der angibt, ob statt der Kosten die Verstöße A, B und C gezeigt werden (Automodus).</summary>
-    public bool ZeigtVerstoesse
-    {
-        get => zeigtVerstoesse;
-        private set
-        {
-            if (SetProperty(ref zeigtVerstoesse, value))
-            {
-                ZeigtVerstoesseGeaendert?.Invoke(this, EventArgs.Empty);
-            }
-        }
     }
 
     /// <summary>Holt die Zahl der Verstöße der Stufe A des besten Plans.</summary>
@@ -204,7 +146,7 @@ public sealed class Generierungsanzeige : ObservableObject
 
     /// <summary>
     /// Holt die Kriterien, an denen der Automodus gerade arbeitet, alle mit Namen, z. B. <c>Hallenbelegung, Pflichtspieltage</c>
-    /// oder <c>Spielverteilung</c> (unten in der Kachel); leer in der Basisoptimierung und bei der Kostenoptimierung.
+    /// oder <c>Spielverteilung</c> (unten in der Kachel); leer in der Basisoptimierung.
     /// </summary>
     public string Phase
     {
@@ -287,16 +229,6 @@ public sealed class Generierungsanzeige : ObservableObject
         return zahl == "1,0" ? zahl + " Kern" : zahl + " Kerne";
     }
 
-    /// <summary>
-    /// Merkt sich, dass sich die Kostenfunktion geändert hat (Gewichte, Optionen oder Spielplandaten): Die alten Kosten
-    /// sind nicht mehr vergleichbar, Bezug der prozentualen Verbesserung ist ab jetzt der erste gültige Plan danach.
-    /// </summary>
-    public void KostenAngepasst()
-    {
-        startkosten = null;
-        bezug = SeitAnpassung;
-    }
-
     /// <summary>Übernimmt den Stand der Generierung (im Takt der Statusabfrage).</summary>
     /// <param name="stand">Der Stand.</param>
     public void Uebernehmen(Optimierungsstand stand)
@@ -305,31 +237,22 @@ public sealed class Generierungsanzeige : ObservableObject
         LastZeigen(stand);
         Plaene = Kostenanzeige.Kurz(stand.Durchlaeufe);
         Tempo = stand.PlaeneProSekunde.ToString("N0", Deutsch) + " Pläne/s";
-        ZeigtVerstoesse = stand.Lenkung is not null;
-        Titel = stand.Lenkung is { } lenkung ? lenkung.Bezeichnung : "Kostenoptimierung · Gesamtkosten";
+        Titel = stand.Lenkung?.Bezeichnung ?? TitelLeer;
         LenkungZeigen(stand.Lenkung);
         if (stand.Kosten < 0)
         {
-            KostenHinweis = stand.Pausiert ? "angehalten" : "erster Plan wird gesucht …";
+            Hinweis = stand.Pausiert ? "angehalten" : "erster Plan wird gesucht …";
             return;
         }
 
-        // Die ersten Pläne haben oft noch harte Fehler (je 10 Mrd.); gegen sie gerechnet stünde dort immer „−100 %“.
-        // Bezug ist deshalb der erste Plan ohne harte Fehler (nach einer Kostenanpassung der erste danach).
-        if (stand.Kosten < HarteFehler)
-        {
-            startkosten ??= stand.Kosten;
-        }
-
-        Kosten = Kostenanzeige.Kurz(stand.Kosten);
         Verbesserungen = stand.Verbesserungen.ToString(Deutsch);
         LetzteVerbesserung = string.Create(Deutsch, $"letzte vor {stand.SeitLetzterVerbesserung:hh\\:mm\\:ss}");
-        string veraenderung = ZeigtVerstoesse ? VerstossVeraenderung() : Veraenderung(stand.Kosten);
-        KostenHinweis = (stand.Pausiert, veraenderung.Length) switch
+        string zustand = Zustand();
+        Hinweis = (stand.Pausiert, zustand.Length) switch
         {
-            (false, _) => veraenderung,
+            (false, _) => zustand,
             (true, 0) => "angehalten",
-            _ => "angehalten · " + veraenderung,
+            _ => "angehalten · " + zustand,
         };
     }
 
@@ -338,22 +261,15 @@ public sealed class Generierungsanzeige : ObservableObject
     internal void HighsZeigen(Highsanzeige? anzeige) => Highs = anzeige;
 
     /// <summary>Setzt die Anzeige für eine neue Generierung oder Staffel zurück.</summary>
-    /// <param name="hinweis">Text unter den Kosten.</param>
+    /// <param name="hinweis">Text unter den Verstößen.</param>
     internal void Zuruecksetzen(string hinweis)
     {
-        startkosten = null;
-        bezug = SeitStart;
-        Kosten = Leer;
-        KostenHinweis = hinweis;
+        Hinweis = hinweis;
         Verbesserungen = Leer;
         LetzteVerbesserung = string.Empty;
         Plaene = Leer;
         Tempo = string.Empty;
-        Pflicht = Leer;
-        PflichtHinweis = string.Empty;
-        PflichtErfuellt = true;
-        ZeigtVerstoesse = false;
-        Titel = TitelKosten;
+        Titel = TitelLeer;
         verstoesse = null;
         VerstossA = Leer;
         VerstossB = Leer;
@@ -373,17 +289,12 @@ public sealed class Generierungsanzeige : ObservableObject
         Highs = Highs is { } h ? h with { Zeit = "Generierung beendet", Anteil = null, Rechnet = false } : null;
     }
 
-    /// <summary>Übernimmt die Pflichtregeln des besten Plans.</summary>
+    /// <summary>Übernimmt die Verstöße des besten Plans.</summary>
     /// <param name="bewertung">Die Bewertung des besten Plans.</param>
     /// <param name="einteilung">Einteilung der Kriterien durch den Staffelleiter.</param>
     internal void Uebernehmen(Planbewertung bewertung, Stufeneinteilung einteilung)
     {
         IReadOnlyList<Qualitaetskriterium> kriterien = Planqualitaet.Kriterien(bewertung, einteilung);
-        int verletzt = kriterien.Count(k => k.IstPflicht && !k.Erfuellt);
-        int weitere = kriterien.Count(k => !k.IstPflicht && !k.Erfuellt);
-        PflichtErfuellt = verletzt == 0;
-        Pflicht = verletzt == 0 ? "alle erfüllt" : string.Create(Deutsch, $"{verletzt} verletzt");
-        PflichtHinweis = weitere == 1 ? "1 weiteres Kriterium mit Verstößen" : string.Create(Deutsch, $"{weitere} weitere Kriterien mit Verstößen");
 
         // Verstöße nach Stufen (wie im Automodus); Vergleich mit dem Stand nach der Basisoptimierung (Lenkungsstand).
         Stufenwert wert = einteilung.Zaehlen(bewertung);
@@ -410,31 +321,13 @@ public sealed class Generierungsanzeige : ObservableObject
     }
 
     /// <summary>Untere Zeile im Automodus: nur Hinweise auf den Zustand (Bewertung ausstehend, harte Fehler), sonst leer.</summary>
-    private string VerstossVeraenderung() => verstoesse switch
+    private string Zustand() => verstoesse switch
     {
         null => "erster Plan wird bewertet …",
         { OhneTermin: > 0 } jetzt => string.Create(Deutsch, $"Plan hat noch {jetzt.OhneTermin} {(jetzt.OhneTermin == 1 ? "Spiel" : "Spiele")} ohne gültigen Termin"),
         { Ueber: > 0 } jetzt => string.Create(Deutsch, $"Plan hat noch {jetzt.Ueber} {(jetzt.Ueber == 1 ? "Verstoß" : "Verstöße")} über harten Grenzen"),
         _ => string.Empty,
     };
-
-    private string Veraenderung(double jetzt)
-    {
-        if (jetzt >= HarteFehler)
-        {
-            return "Plan hat noch harte Fehler";
-        }
-
-        if (startkosten is not double start || start <= 0 || jetzt >= start)
-        {
-            return bezug + " unverändert";
-        }
-
-        double prozent = Math.Round((1 - (jetzt / start)) * 100);
-        return prozent < 1
-            ? "−< 1 % " + bezug
-            : string.Create(Deutsch, $"−{prozent:0} % {bezug}");
-    }
 
     /// <summary>Übernimmt die Aufteilung des Prozessors und ergänzt den Verlauf.</summary>
     /// <param name="stand">Der Stand.</param>

@@ -82,10 +82,6 @@ public sealed class AvaloniaOberflaeche(Window fenster) : IOberflaeche
     }
 
     /// <inheritdoc/>
-    public Task<Gewichtung?> GewichtungWaehlenAsync(string titel, string beschriftung, Gewichtung aktuell, IReadOnlyList<string> meldungen) =>
-        Zeigen<Gewichtung?>(new Gewichtungsdialog(titel, beschriftung, aktuell, meldungen));
-
-    /// <inheritdoc/>
     public Task<bool> DatenBearbeitenAsync(DatenDialogViewModel dialog) =>
         Zeigen<bool>(new Datendialog(dialog));
 

@@ -26,11 +26,9 @@ public class OptionsabweichungenTests
                 new Mannschaft("TTC Test", string.Empty, "4711", "1", 1, string.Empty, -1, [], [], [], [], [], []),
             ],
         };
-        Berechnungsoptionen optionen = new KostenartGewichtungsziel(MannschaftsKostenart.Sperrtermine).Setzen(Berechnungsoptionen.Standard, Gewichtung.Hoch);
-        optionen = new MannschaftsKostenartGewichtungsziel("4711", "TTC Test", MannschaftsKostenart.DreiTageAbstand).Setzen(optionen, Gewichtung.Wenig);
+        Berechnungsoptionen optionen = Berechnungsoptionen.Standard.MitKostenart(MannschaftsKostenart.Sperrtermine, zaehlt: false);
         optionen = optionen with
         {
-            Spieltag = Gewichtung.SehrHoch,
             FreitagZaehltZumWochenende = false,
             Rundenplanung = Rundenplanung.Halbrunde,
             Doppelrunde = true,
@@ -40,10 +38,8 @@ public class OptionsabweichungenTests
 
         string[] erwartet =
             [
-                "Gewichtung",
-                "  Länge der Spieltage: sehr hoch",
-                "  Sperrtermine: hoch",
-                "  TTC Test 3-Tage-Abstand: wenig",
+                "Zählt nicht",
+                "  Sperrtermine",
                 string.Empty,
                 "Freitag ist bei der 60km-Regel nicht erlaubt",
                 string.Empty,

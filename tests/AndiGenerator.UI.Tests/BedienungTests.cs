@@ -259,17 +259,8 @@ public sealed class BedienungTests : IDisposable
                 o.Abarbeiten();
             }
 
-            // Kostenoptimierung: Leitstand mit Spezial-Insel, Verlauf mit Kosten.
-            modell.KostenoptimierungCommand.Execute(null);
+            // Leitstand mit den Suchen, Verlauf mit Verstößen und Phasen.
             await modell.GenerierungCommand.ExecuteAsync(null);
-            await WartenAsync(o, fenster, TimeSpan.FromSeconds(4), () => false);
-            Zeigen<LeitstandAnsicht>(fenster, o, modell.LeitstandCommand);
-            await WartenAsync(o, fenster, TimeSpan.FromSeconds(2), () => false);
-            Zeigen<VerlaufAnsicht>(fenster, o, modell.VerlaufCommand);
-            Ueberfahren<Verlaufsdiagramm>(fenster);
-
-            // Automodus: Leitstand mit Gewichten, Verlauf mit Verstößen, Phasen und davor den Kosten.
-            modell.AutomodusCommand.Execute(null);
             await WartenAsync(o, fenster, TimeSpan.FromSeconds(20), () => modell.Anzeige.Phase.Length > 0);
             await WartenAsync(o, fenster, TimeSpan.FromSeconds(2), () => false);
             Zeigen<LeitstandAnsicht>(fenster, o, modell.LeitstandCommand);

@@ -65,60 +65,33 @@
     <Style Selector="Window.niedrig TextBlock.titel">
       <Setter Property="FontSize" Value="15" />
     </Style>
-    <!-- Kacheln auf 24 Spalten: Ergebnis, Pflichtregeln, Verbesserungen, berechnete Pläne je sechs. Im Automodus entfällt die
-         Kachel der Pflichtregeln (die Verstöße stehen in der Ergebniskachel): Ergebnis sechs, Verbesserungen fünf, berechnete
-         Pläne mit HiGHS dreizehn. Im engen Fenster zwei Zeilen. -->
+    <!-- Kacheln auf 24 Spalten: Ergebnis sechs, Verbesserungen fünf, berechnete Pläne mit HiGHS dreizehn. Im engen Fenster zwei
+         Zeilen. -->
     <Style Selector="Grid.kacheln > Button.ergebnis">
       <Setter Property="Grid.Column" Value="0" />
       <Setter Property="Grid.ColumnSpan" Value="6" />
     </Style>
-    <Style Selector="Grid.kacheln > Button.pflichtkachel">
-      <Setter Property="Grid.Column" Value="6" />
-      <Setter Property="Grid.ColumnSpan" Value="6" />
-    </Style>
     <Style Selector="Grid.kacheln > Button.verbesserungen">
-      <Setter Property="Grid.Column" Value="12" />
-      <Setter Property="Grid.ColumnSpan" Value="6" />
-    </Style>
-    <Style Selector="Grid.kacheln > Button.plaene">
-      <Setter Property="Grid.Column" Value="18" />
-      <Setter Property="Grid.ColumnSpan" Value="6" />
-    </Style>
-    <Style Selector="Grid.kacheln.automodus > Button.verbesserungen">
       <Setter Property="Grid.Column" Value="6" />
       <Setter Property="Grid.ColumnSpan" Value="5" />
     </Style>
-    <Style Selector="Grid.kacheln.automodus > Button.plaene">
+    <Style Selector="Grid.kacheln > Button.plaene">
       <Setter Property="Grid.Column" Value="11" />
       <Setter Property="Grid.ColumnSpan" Value="13" />
     </Style>
     <Style Selector="Window.eng Grid.kacheln > Button.ergebnis">
       <Setter Property="Grid.ColumnSpan" Value="12" />
     </Style>
-    <Style Selector="Window.eng Grid.kacheln > Button.pflichtkachel">
-      <Setter Property="Grid.Column" Value="12" />
-      <Setter Property="Grid.ColumnSpan" Value="12" />
-    </Style>
     <Style Selector="Window.eng Grid.kacheln > Button.verbesserungen">
-      <Setter Property="Grid.Row" Value="1" />
-      <Setter Property="Grid.Column" Value="0" />
+      <Setter Property="Grid.Column" Value="12" />
       <Setter Property="Grid.ColumnSpan" Value="12" />
     </Style>
     <Style Selector="Window.eng Grid.kacheln > Button.plaene">
       <Setter Property="Grid.Row" Value="1" />
-      <Setter Property="Grid.Column" Value="12" />
-      <Setter Property="Grid.ColumnSpan" Value="12" />
-    </Style>
-    <Style Selector="Window.eng Grid.kacheln.automodus > Button.verbesserungen">
-      <Setter Property="Grid.Row" Value="0" />
-      <Setter Property="Grid.Column" Value="12" />
-      <Setter Property="Grid.ColumnSpan" Value="12" />
-    </Style>
-    <Style Selector="Window.eng Grid.kacheln.automodus > Button.plaene">
       <Setter Property="Grid.Column" Value="0" />
       <Setter Property="Grid.ColumnSpan" Value="24" />
     </Style>
-    <!-- Ohne HiGHS (Kostenoptimierung) nimmt der Teil „Berechnete Pläne“ die ganze Kachel ein -->
+    <!-- Ohne HiGHS nimmt der Teil „Berechnete Pläne“ die ganze Kachel ein -->
     <Style Selector="Grid.plaeneinhalt:not(.mithighs) > StackPanel.plaenelinks">
       <Setter Property="Grid.ColumnSpan" Value="3" />
     </Style>
@@ -270,9 +243,6 @@
               <Button Classes="nav" Classes.aktiv="{Binding AktiveAnsicht, Converter={x:Static ui:Konverter.Gleich}, ConverterParameter=Kompakt}" Command="{Binding KompaktspieltageCommand}" ui:Fuehrungsmarke.Ziel="NavKompakt" IsVisible="{Binding ZeigtKompaktspieltage}" ToolTip.Tip="Kompaktspieltage: Meldungen, Plan und Karte der Spielorte">
                 <StackPanel Orientation="Horizontal" Spacing="10"><ui:Symbol Daten="{StaticResource SymbolKarte}" /><TextBlock Classes="navtext" Text="Kompaktspieltage" VerticalAlignment="Center" /></StackPanel>
               </Button>
-              <Button Classes="nav" Classes.aktiv="{Binding AktiveAnsicht, Converter={x:Static ui:Konverter.Gleich}, ConverterParameter=Kosten}" IsVisible="{Binding ZeigtGenerierung}" Command="{Binding KostenansichtCommand}" ui:Fuehrungsmarke.Ziel="NavKosten" ToolTip.Tip="Kosten">
-                <StackPanel Orientation="Horizontal" Spacing="10"><ui:Symbol Daten="{StaticResource SymbolKosten}" /><TextBlock Classes="navtext" Text="Kosten" VerticalAlignment="Center" /></StackPanel>
-              </Button>
               <Button Classes="nav" Classes.aktiv="{Binding AktiveAnsicht, Converter={x:Static ui:Konverter.Gleich}, ConverterParameter=Qualitaet}" IsVisible="{Binding ZeigtGenerierung}" Command="{Binding QualitaetsansichtCommand}" ToolTip.Tip="Qualität" ui:Fuehrungsmarke.Ziel="NavQualitaet">
                 <StackPanel Orientation="Horizontal" Spacing="10"><ui:Symbol Daten="{StaticResource SymbolQualitaet}" /><TextBlock Classes="navtext" Text="Qualität" VerticalAlignment="Center" /></StackPanel>
               </Button>
@@ -348,16 +318,6 @@
                 <StackPanel Orientation="Horizontal" Spacing="10"><ui:Symbol Daten="{StaticResource SymbolLoeschen}" Groesse="16" /><TextBlock Text="Plan löschen" VerticalAlignment="Center" /></StackPanel>
               </Button>
             </Panel>
-            <!-- Verfahren: zwei Optionsfelder nebeneinander, gestaltet wie die Umschalter der Ansichten (genau eines ist gewählt); vor dem Start wählen sie, während der Generierung wechseln sie -->
-            <StackPanel Spacing="4" Margin="0,0,12,0" VerticalAlignment="Bottom" IsVisible="{Binding ZeigtGenerierung}">
-              <TextBlock Text="Verfahren" Classes="klein" FontSize="11" />
-              <Border Background="#ECEAE4" CornerRadius="8" Padding="3" ToolTip.Tip="{Binding VerfahrenErklaerung}" ui:Fuehrungsmarke.Ziel="Verfahren">
-                <StackPanel Orientation="Horizontal" Spacing="4">
-                  <RadioButton Classes="segment" GroupName="Verfahren" Content="Kostenoptimierung" IsChecked="{Binding KostenoptimierungGewaehlt}" IsEnabled="{Binding IstGeoeffnet}" />
-                  <RadioButton Classes="segment" GroupName="Verfahren" Content="Automodus" IsChecked="{Binding AutomodusGewaehlt}" IsEnabled="{Binding IstGeoeffnet}" />
-                </StackPanel>
-              </Border>
-            </StackPanel>
             <!-- Hauptknopf: Play vor dem Start, Pause während der Generierung, in der Pause „Fortsetzen“ (Strich und Play); rechts daneben vor dem Start
                  „Staffel schließen“ (✕), während der Generierung „Stopp“ (■) -->
             <Button Classes="gross primaer" Command="{Binding GenerierungCommand}" ui:Fuehrungsmarke.Ziel="Start" Width="40" Padding="0" HorizontalContentAlignment="Center" VerticalAlignment="Bottom"
@@ -384,18 +344,17 @@
 
       <!-- Kacheln: Stand der Generierung (im Kompaktmodus ausgeblendet; die Kennzahlen stehen dort in der Ansicht) -->
       <Panel Grid.Row="1" IsVisible="{Binding ZeigtArbeitsbereich}">
-      <Grid Classes="kacheln" ui:Fuehrungsmarke.Ziel="Kacheln" Classes.automodus="{Binding Anzeige.ZeigtVerstoesse}" IsVisible="{Binding ZeigtGenerierung}" Margin="12,8,12,0"
+      <Grid Classes="kacheln" ui:Fuehrungsmarke.Ziel="Kacheln" IsVisible="{Binding ZeigtGenerierung}" Margin="12,8,12,0"
             ColumnDefinitions="*,*,*,*,*,*,*,*,*,*,*,*,*,*,*,*,*,*,*,*,*,*,*,*" RowDefinitions="Auto,Auto">
-        <Button Classes="kartenknopf ergebnis" ui:Fuehrungsmarke.Ziel="KachelErgebnis" Margin="6" Command="{Binding ErgebnisCommand}" ToolTip.Tip="{Binding ErgebnisHinweis}">
+        <Button Classes="kartenknopf ergebnis" ui:Fuehrungsmarke.Ziel="KachelErgebnis" Margin="6" Command="{Binding QualitaetsansichtCommand}" ToolTip.Tip="Qualitätsansicht öffnen: welche Kriterien verletzt sind">
           <StackPanel Spacing="2">
             <Grid ColumnDefinitions="*,Auto">
               <TextBlock Text="{Binding Anzeige.Titel}" Classes="klein" TextTrimming="CharacterEllipsis" />
               <TextBlock Grid.Column="1" Text="Details ›" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Akzent}" Margin="8,0,0,0" />
             </Grid>
-            <!-- Kostenoptimierung: Gesamtkosten; Automodus: Verstöße der Stufen A, B und C (klein davor: am Ende der Basisoptimierung) -->
-            <TextBlock Text="{Binding Anzeige.Kosten}" Classes="ziffer wert" IsVisible="{Binding !Anzeige.ZeigtVerstoesse}" />
+            <!-- Verstöße der Stufen A, B und C (klein davor: am Ende der Basisoptimierung) -->
             <!-- Passt die Zeile nicht in die Kachel (schmales Fenster, dreistellige Zahlen), wird sie kleiner statt abgeschnitten -->
-            <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left" IsVisible="{Binding Anzeige.ZeigtVerstoesse}">
+            <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left">
               <StackPanel Orientation="Horizontal" Spacing="28">
                 <StackPanel Spacing="0">
                   <StackPanel Orientation="Horizontal" Spacing="6">
@@ -424,9 +383,9 @@
                 </StackPanel>
               </StackPanel>
             </Viewbox>
-            <TextBlock Text="{Binding Anzeige.KostenHinweis}" Classes="klein hinweis" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
-                       IsVisible="{Binding Anzeige.KostenHinweis, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-            <!-- Automodus: die Kriterien, deren Gewichte gerade angehoben werden (alle mit Namen) -->
+            <TextBlock Text="{Binding Anzeige.Hinweis}" Classes="klein hinweis" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
+                       IsVisible="{Binding Anzeige.Hinweis, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            <!-- Die Kriterien, deren Gewichte gerade angehoben werden (alle mit Namen) -->
             <TextBlock Classes="klein" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
                        IsVisible="{Binding Anzeige.Phase, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
               <Run Text="In Arbeit: " />
@@ -434,28 +393,13 @@
             </TextBlock>
           </StackPanel>
         </Button>
-        <Button Classes="kartenknopf pflichtkachel" Margin="6" Command="{Binding QualitaetsansichtCommand}" IsVisible="{Binding !Anzeige.ZeigtVerstoesse}" ToolTip.Tip="Qualitätsansicht öffnen: welche Kriterien verletzt sind">
-          <StackPanel Spacing="2">
-            <Grid ColumnDefinitions="*,Auto">
-              <TextBlock Text="Pflichtregeln (Stufe A)" Classes="klein" TextTrimming="CharacterEllipsis" />
-              <TextBlock Grid.Column="1" Text="Details ›" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Akzent}" Margin="8,0,0,0" />
-            </Grid>
-            <StackPanel Orientation="Horizontal" Spacing="8" MinHeight="30">
-              <ui:Symbol Daten="{StaticResource SymbolHaken}" Farbe="{StaticResource Gut}" Groesse="20" VerticalAlignment="Center" IsVisible="{Binding Anzeige.PflichtErfuellt}" />
-              <ui:Symbol Daten="{StaticResource SymbolWarnung}" Farbe="{StaticResource Schlecht}" Groesse="20" VerticalAlignment="Center" IsVisible="{Binding !Anzeige.PflichtErfuellt}" />
-              <TextBlock Text="{Binding Anzeige.Pflicht}" Classes="pflicht" FontWeight="SemiBold" VerticalAlignment="Center"
-                         Classes.gut="{Binding Anzeige.PflichtErfuellt}" Classes.schlecht="{Binding !Anzeige.PflichtErfuellt}" />
-            </StackPanel>
-            <TextBlock Text="{Binding Anzeige.PflichtHinweis}" Classes="klein hinweis" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
-          </StackPanel>
-        </Button>
-        <Button Classes="kartenknopf verbesserungen" ui:Fuehrungsmarke.Ziel="KachelVerlauf" Margin="6" Command="{Binding VerlaufCommand}" ToolTip.Tip="Verlauf der Suche öffnen: Kosten bzw. Verstöße seit dem Start">
+        <Button Classes="kartenknopf verbesserungen" ui:Fuehrungsmarke.Ziel="KachelVerlauf" Margin="6" Command="{Binding VerlaufCommand}" ToolTip.Tip="Verlauf der Suche öffnen: Verstöße seit dem Start">
           <StackPanel Spacing="2">
             <Grid ColumnDefinitions="*,Auto">
               <TextBlock Text="Verbesserungen" Classes="klein" TextTrimming="CharacterEllipsis" />
               <TextBlock Grid.Column="1" Text="Details ›" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Akzent}" Margin="8,0,0,0" />
             </Grid>
-            <!-- Rechts neben der Zahl der kleine Verlauf: Kosten bzw. Verstöße der wichtigsten Stufe, die noch welche hat -->
+            <!-- Rechts neben der Zahl der kleine Verlauf: Verstöße der wichtigsten Stufe, die noch welche hat -->
             <Grid ColumnDefinitions="Auto,*">
               <TextBlock Text="{Binding Anzeige.Verbesserungen}" Classes="ziffer wert" />
               <ui:Verlaufsdiagramm Grid.Column="1" Kompakt="True" Verlauf="{Binding Verlauf}" Version="{Binding Verlauf.Version}"
@@ -465,7 +409,7 @@
           </StackPanel>
         </Button>
         <Button Classes="kartenknopf plaene" ui:Fuehrungsmarke.Ziel="KachelLeitstand" Margin="6" Command="{Binding LeitstandCommand}" ToolTip.Tip="Leitstand öffnen: was die Rechenkerne, Inseln und HiGHS gerade tun">
-          <!-- Links die berechneten Pläne und der Prozessor; im Automodus rechts daneben, woran HiGHS rechnet (Untergrenze bzw.
+          <!-- Links die berechneten Pläne und der Prozessor; rechts daneben, woran HiGHS rechnet (Untergrenze bzw.
                Teilneuplanung) -->
           <Grid ColumnDefinitions="5*,Auto,9*" Classes="plaeneinhalt" Classes.mithighs="{Binding Anzeige.ZeigtHighs}">
             <StackPanel Classes="plaenelinks" Spacing="2">

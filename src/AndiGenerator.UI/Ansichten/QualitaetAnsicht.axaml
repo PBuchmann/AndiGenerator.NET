@@ -135,7 +135,7 @@
       <Border Classes="zeile" Classes.gezogen="{Binding IstGezogen}" Classes.gewaehlt="{Binding IstGewaehlt}" BorderBrush="{StaticResource Linie}" BorderThickness="0,0,0,1" MinHeight="30">
         <Grid ColumnDefinitions="Auto,56,40,210,90,Auto,Auto,Auto,Auto,Auto">
           <!-- Griff zum Ziehen (nur im Automodus, nicht bei den harten Fehlern) -->
-          <Border Grid.Column="0" Width="30" IsVisible="{Binding $parent[UserControl].((p:QualitaetAnsichtViewModel)DataContext).Bearbeitbar}">
+          <Border Grid.Column="0" Width="30">
             <Border Classes="griff" IsVisible="{Binding IstEinstufbar}"
                     ToolTip.Tip="Ziehen: an die gewünschte Stelle legen – Stufe und Nummer ergeben sich aus der Stelle">
               <TextBlock Text="⋮⋮" FontSize="14" FontWeight="Bold" Foreground="{StaticResource Tinte2}" HorizontalAlignment="Center" VerticalAlignment="Center" />
@@ -168,14 +168,14 @@
           </Border>
           <!-- Grenze des Staffelleiters (Automodus): höchstens so viele Verstöße, wenn möglich -->
           <Border Grid.Column="7" Width="86" Margin="12,0,0,0" VerticalAlignment="Center"
-                  IsVisible="{Binding $parent[UserControl].((p:QualitaetAnsichtViewModel)DataContext).Bearbeitbar}">
+                 >
             <TextBox Classes="grenze" Classes.ueber="{Binding UeberGrenze}" IsVisible="{Binding HatGrenze}" Width="64" HorizontalAlignment="Left"
                      Text="{Binding Grenze, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" FontSize="12"
                      ToolTip.Tip="Grenze: höchstens so viele Verstöße, wenn möglich. Jeder Verstoß darüber zählt im Automodus wie ein harter Fehler – die Suche drängt ihn zuerst heraus, auch die Inseln. Eine Zahl eingeben und Enter drücken (oder das Feld verlassen); leer löscht die Grenze. Rot: Der Plan liegt darüber." />
           </Border>
           <!-- Punkte je Verstoß (Stufen C und D; bei „Wie Meinl“ nur zur Ansicht) -->
           <Border Grid.Column="5" Width="104" Margin="12,0,0,0" VerticalAlignment="Center"
-                  IsVisible="{Binding $parent[UserControl].((p:QualitaetAnsichtViewModel)DataContext).Bearbeitbar}">
+                 >
             <StackPanel Orientation="Horizontal" Spacing="6">
               <TextBox Classes="grenze" IsVisible="{Binding HatPunktfeld}" Width="50" Text="{Binding Punkte, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" FontSize="12"
                        ToolTip.Tip="Punkte je Verstoß, 1 bis 100. Sie zählen nur innerhalb der Stufe: Eine höhere Stufe geht immer vor. Zahl eingeben und Enter drücken." />
@@ -183,10 +183,8 @@
               <TextBlock Text="{Binding PunkteHinweis}" FontSize="11" Foreground="{StaticResource Tinte2}" VerticalAlignment="Center" ToolTip.Tip="So viele Punkte kommen für jeden weiteren Verstoß derselben Mannschaft dazu." />
             </StackPanel>
           </Border>
-          <TextBlock Grid.Column="9" Text="{Binding Kosten}" Width="90" Classes="ziffer" FontSize="12" TextAlignment="Right" VerticalAlignment="Center"
-                     IsVisible="{Binding $parent[UserControl].((p:QualitaetAnsichtViewModel)DataContext).ZeigtKosten}" />
           <!-- Einstufen (nach unten an den Anfang, nach oben ans Ende der neuen Stufe) und Reihenfolge; am Stufenrand führen die Pfeile in die Nachbarstufe -->
-          <Border Grid.Column="8" Classes="einstufung" IsVisible="{Binding $parent[UserControl].((p:QualitaetAnsichtViewModel)DataContext).Bearbeitbar}">
+          <Border Grid.Column="8" Classes="einstufung">
           <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
             <StackPanel Orientation="Horizontal" IsVisible="{Binding IstEinstufbar}">
               <Button Classes="stufe" Classes.gewaehlt="{Binding IstA}" CornerRadius="8,0,0,8" Content="A" Command="{Binding EinstufenACommand}" ToolTip.Tip="{Binding ErklaerungA}" />
@@ -221,7 +219,7 @@
       </StackPanel>
     </Border>
     <!-- Startbelegung: füllt die Einteilung, danach frei änderbar -->
-    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="2,0,0,10" IsVisible="{Binding Bearbeitbar}">
+    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="2,0,0,10">
       <TextBlock Text="Startbelegung:" FontSize="12" VerticalAlignment="Center" />
       <ComboBox ItemsSource="{Binding Belegungen}" SelectedItem="{Binding Belegung, Mode=TwoWay}" MinWidth="240" VerticalAlignment="Center"
                 ToolTip.Tip="Füllt Stufen und Punkte. Danach kannst du jedes Kriterium umstufen und jede Punktzahl ändern; die Suche rechnet vom besten Plan aus weiter." />
@@ -243,7 +241,7 @@
       </ItemsControl>
     </StackPanel>
     <!-- Automodus: die Wechselregel (Peter, 14.12.2026) – streng 1:1 oder im Fenster, automatisch nach der Klasse -->
-    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="2,0,0,10" IsVisible="{Binding Bearbeitbar}">
+    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="2,0,0,10">
       <TextBlock Text="Heim-/Auswärtswechsel:" FontSize="12" VerticalAlignment="Center" />
       <ComboBox SelectedIndex="{Binding WechselregelIndex}" MinWidth="160" VerticalAlignment="Center"
                 ToolTip.Tip="Streng: Heim und Auswärts wechseln 1:1. Im Fenster: höchstens ein Termin mehr von einer Art in fünf Wochen – für Klassen mit vielen Koppelterminen. Automatisch wählt nach der Klasse.">
@@ -266,17 +264,16 @@
         <DockPanel>
           <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Linie}" BorderThickness="0,0,0,1" Padding="0,6,0,8">
             <Grid ColumnDefinitions="Auto,56,40,210,90,Auto,Auto,Auto,Auto,Auto">
-              <Border Grid.Column="0" Width="30" IsVisible="{Binding Bearbeitbar}" />
+              <Border Grid.Column="0" Width="30" />
               <TextBlock Grid.Column="1" Text="STUFE" Classes="klein" FontSize="11" FontWeight="SemiBold" />
               <TextBlock Grid.Column="3" Text="KRITERIUM" Classes="klein" FontSize="11" FontWeight="SemiBold" />
               <TextBlock Grid.Column="4" Text="VERSTÖSSE" Classes="klein" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Right" />
               <TextBlock Grid.Column="6" Text="UNTERGRENZE" Width="170" Margin="16,0,0,0" Classes="klein" FontSize="11" FontWeight="SemiBold" TextAlignment="Right" IsVisible="{Binding ZeigtSchranke}" />
-              <TextBlock Grid.Column="7" Text="HÖCHSTENS" Width="86" Margin="12,0,0,0" Classes="klein" FontSize="11" FontWeight="SemiBold" IsVisible="{Binding Bearbeitbar}"
+              <TextBlock Grid.Column="7" Text="HÖCHSTENS" Width="86" Margin="12,0,0,0" Classes="klein" FontSize="11" FontWeight="SemiBold"
                          ToolTip.Tip="Grenze je Kriterium: höchstens so viele Verstöße, wenn möglich (Automodus)" />
-              <TextBlock Grid.Column="5" Text="PUNKTE" Width="104" Margin="12,0,0,0" Classes="klein" FontSize="11" FontWeight="SemiBold" IsVisible="{Binding Bearbeitbar}"
+              <TextBlock Grid.Column="5" Text="PUNKTE" Width="104" Margin="12,0,0,0" Classes="klein" FontSize="11" FontWeight="SemiBold"
                          ToolTip.Tip="Punkte je Verstoß in den Stufen C und D" />
-              <TextBlock Grid.Column="9" Text="KOSTEN" Width="90" Classes="klein" FontSize="11" FontWeight="SemiBold" TextAlignment="Right" IsVisible="{Binding ZeigtKosten}" />
-              <Border Grid.Column="8" Classes="einstufung" IsVisible="{Binding Bearbeitbar}">
+              <Border Grid.Column="8" Classes="einstufung">
                 <TextBlock Text="EINSTUFUNG" Classes="klein" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" />
               </Border>
             </Grid>

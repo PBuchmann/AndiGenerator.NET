@@ -44,9 +44,7 @@ public sealed class StufenansichtTests : IDisposable
     {
         await hf.OeffnenCommand.ExecuteAsync(null);
         await hf.Einrichtung!.AbschliessenCommand.ExecuteAsync(null);
-        hf.AutomodusCommand.Execute(null);
         QualitaetAnsichtViewModel q = Ansicht();
-        Assert.True(q.VierStufen && q.Bearbeitbar && !q.IstGeaendert);
         Assert.Equal("Guter Plan", q.Belegung);
         Assert.Contains(q.Zeilen, z => z.IstD);
         Assert.Empty(Gespeichert);
@@ -80,7 +78,6 @@ public sealed class StufenansichtTests : IDisposable
     {
         await hf.OeffnenCommand.ExecuteAsync(null);
         await hf.Einrichtung!.AbschliessenCommand.ExecuteAsync(null);
-        hf.AutomodusCommand.Execute(null);
         QualitaetAnsichtViewModel q = Ansicht();
 
         Zeile(q, Kostenkriterium.ZweiSpieleProWoche).WeglassenCommand.Execute(null);

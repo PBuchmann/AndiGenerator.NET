@@ -12,8 +12,8 @@ namespace AndiGenerator.Presentation;
 
 /// <summary>
 /// Vergleich des aktuellen Plans mit dem gesicherten, bevor der aktuelle durch einen Neustart oder das Schließen verloren
-/// ginge: Verstöße je Stufe (A mit den harten Fehlern), die Kosten und die Kriterien, bei denen sich die beiden
-/// unterscheiden. Die Güte ordnet wie der Automodus: erst A, dann B, dann C, zuletzt die Kosten. Im Kompaktmodus
+/// ginge: Verstöße je Stufe (A mit den harten Fehlern), die Kriterien, bei denen sich die beiden
+/// unterscheiden. Die Güte ordnet wie der Automodus: erst A, dann B, dann C. Im Kompaktmodus
 /// vergleicht er stattdessen die Kennzahlen der Kompaktspieltage (<see cref="Kompakt"/>).
 /// </summary>
 public sealed class Planvergleich
@@ -49,12 +49,6 @@ public sealed class Planvergleich
             Zahlzeile("Stufe A (Pflicht, mit harten Fehlern)", summeNeu.A, summeAlt.A),
             Zahlzeile("Stufe B", summeNeu.B, summeAlt.B),
             Zahlzeile("Stufe C", summeNeu.C, summeAlt.C),
-            new Vergleichszeile(
-                "Kosten",
-                Kostenanzeige.Kurz(aktuell.Gesamtkosten),
-                Kostenanzeige.Kurz(gesichert.Gesamtkosten),
-                aktuell.Gesamtkosten < gesichert.Gesamtkosten,
-                aktuell.Gesamtkosten > gesichert.Gesamtkosten),
         ];
         Dictionary<string, Qualitaetskriterium> vorige = alt.Where(k => k.Anzahl is not null).GroupBy(Schluessel).ToDictionary(g => g.Key, g => g.First());
         Unterschiede = neu
@@ -62,12 +56,12 @@ public sealed class Planvergleich
             .Take(UnterschiedeHoechstens)
             .Select(k => Zahlzeile($"{k.Stufe} · {k.Name}", k.Anzahl.GetValueOrDefault(), vorige[Schluessel(k)].Anzahl.GetValueOrDefault()))
             .ToArray();
-        int vergleich = (summeNeu.A, summeNeu.B, summeNeu.C, aktuell.Gesamtkosten).CompareTo((summeAlt.A, summeAlt.B, summeAlt.C, gesichert.Gesamtkosten));
+        int vergleich = summeNeu.CompareTo(summeAlt);
         AktuellBesser = vergleich < 0;
         GesichertBesser = vergleich > 0;
         Empfehlung = EmpfehlungFuer(vergleich);
         Frage = FrageFuer(anlass, gesichertAm);
-        Bewertungshinweis = "Bewertet wie im Automodus: erst die Verstöße der Stufe A, dann B, dann C, zuletzt die Kosten.";
+        Bewertungshinweis = "Bewertet wie im Automodus: erst die Verstöße der Stufe A, dann B, dann C.";
     }
 
     private Planvergleich(string frage, IReadOnlyList<Vergleichszeile> zeilen, int vergleich, string bewertungshinweis)
@@ -84,7 +78,7 @@ public sealed class Planvergleich
     /// <summary>Holt die Frage mit dem Anlass.</summary>
     public string Frage { get; }
 
-    /// <summary>Holt die Verstöße je Stufe und die Kosten beider Pläne.</summary>
+    /// <summary>Holt die Verstöße je Stufe beider Pläne.</summary>
     public IReadOnlyList<Vergleichszeile> Zeilen { get; }
 
     /// <summary>Holt die Kriterien, bei denen sich die Zahl der Verstöße unterscheidet (wichtigste Stufe zuerst).</summary>

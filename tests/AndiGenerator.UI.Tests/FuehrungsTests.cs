@@ -77,18 +77,13 @@ public sealed class FuehrungsTests : IDisposable
             Assert.Null(fenster.Licht.Bereich);
 
             // Normale Runden: jedes Ziel (B-Varianten nur, wenn HiGHS welche hat; Kompaktspieltage unten).
-            modell.KostenansichtCommand.Execute(null);
-            o.Abarbeiten();
-            Oberflaeche.Zeichnen(fenster);
-            ((AnsichtViewModel)fenster.GetVisualDescendants().OfType<KostenAnsicht>().Single().DataContext!).Quelle = PlanQuelle.ClickTt;
-            Pruefen(fenster, o, Fuehrungsziel.KostenMatrix);
             modell.QualitaetsansichtCommand.Execute(null);
             o.Abarbeiten();
             Oberflaeche.Zeichnen(fenster);
             ((AnsichtViewModel)fenster.GetVisualDescendants().OfType<QualitaetAnsicht>().Single().DataContext!).Quelle = PlanQuelle.ClickTt;
             Pruefen(fenster, o, Fuehrungsziel.QualitaetTabelle);
-            foreach (string ziel in Fuehrungsziel.Alle.Where(z => !z.Contains("Kompakt", StringComparison.Ordinal) && z is not Fuehrungsziel.KostenMatrix
-                and not Fuehrungsziel.QualitaetTabelle and not Fuehrungsziel.Stopp))
+            foreach (string ziel in Fuehrungsziel.Alle.Where(z => !z.Contains("Kompakt", StringComparison.Ordinal) && z is not Fuehrungsziel.QualitaetTabelle
+                and not Fuehrungsziel.Stopp))
             {
                 Pruefen(fenster, o, ziel);
             }

@@ -19,10 +19,10 @@ internal sealed class Werkzeuge
     /// <summary>Anleitung für die KI (wird beim Verbinden übermittelt).</summary>
     internal const string Anleitung =
         "AndiGenerator.NET plant Spielpläne für Tischtennis-Staffeln aus click-TT. Ablauf: staffel_oeffnen (XML-Export aus click-TT; zum Ausprobieren beispiel_oeffnen) → "
-        + "einrichtung (offene Punkte ansehen, mit einrichtung_waehlen entscheiden) → einrichtung_abschliessen → verfahren_waehlen "
-        + "(automodus empfohlen; bei Kompaktspieltagen entfällt das) → starten → warten (wiederholt) und qualitaet bzw. kompakt lesen → "
-        + "bei Bedarf einstufen → stoppen → plan_merken → csv_exportieren bzw. drucken. Bei der Kostenoptimierung "
-        + "steuert gewichtung_setzen, was wie viel zählt (immer nur eine Gewichtung ändern und rechnen lassen). Spielplandaten (Termine, "
+        + "einrichtung (offene Punkte ansehen, mit einrichtung_waehlen entscheiden) → einrichtung_abschliessen → "
+        + "starten → warten (wiederholt) und qualitaet bzw. kompakt lesen → "
+        + "bei Bedarf einstufen → stoppen → plan_merken → csv_exportieren bzw. drucken. "
+        + "Spielplandaten (Termine, "
         + "Sperren, spielfreie Tage, Setzliste, 60-km-Regel, festgelegte Begegnungen, Pflichtspieltage) lesen spielplandaten und mannschaft; "
         + "Mannschaften, Spiellokale, Koppeln, Nachbarmannschaften und Heimrecht ändern die Werkzeuge mit diesen Namen. Den Plan zeigen "
         + "terminplan (Wochen mit allen Spielen) und diagramm (Bild mit Kennzahlen). Änderungen gelten sofort, auch für die laufende Generierung. „schritt_fuer_schritt“ nennt den "
@@ -81,14 +81,6 @@ internal sealed class Werkzeuge
     [McpServerTool(Name = "einrichtung_abschliessen")]
     [Description("Schließt die Einrichtung ab: gewählte bzw. vorgewählte Optionen gelten, übrige Punkte bleiben unverändert.")]
     public Task<Aktionsergebnis> EinrichtungAbschliessen() => s.EinrichtungAbschliessenAsync();
-
-    /// <summary>Verfahren wählen.</summary>
-    /// <param name="verfahren">„automodus“ oder „kostenoptimierung“.</param>
-    /// <returns>Das Ergebnis.</returns>
-    [McpServerTool(Name = "verfahren_waehlen")]
-    [Description("Wählt das Verfahren für normale Runden: „automodus“ (lenkt sich selbst nach den Stufen A, B, C; empfohlen) oder „kostenoptimierung“ (nach Gewichtungen). Während der Generierung wird gewechselt.")]
-    public Task<Aktionsergebnis> VerfahrenWaehlen([Description("„automodus“ oder „kostenoptimierung“.")] string verfahren) =>
-        s.VerfahrenAsync(verfahren.Trim().StartsWith("auto", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Starten.</summary>
     /// <returns>Das Ergebnis.</returns>
@@ -179,26 +171,6 @@ internal sealed class Werkzeuge
     [McpServerTool(Name = "schritt_fuer_schritt", ReadOnly = true)]
     [Description("Die Führung „Schritt für Schritt“ der Oberfläche für die aktuelle Lage: alle Schritte und der nächste.")]
     public Task<Schrittfolge> SchrittFuerSchritt() => s.SchritteAsync();
-
-    /// <summary>Gewichtungen.</summary>
-    /// <param name="nurGeaenderte">Nur geänderte.</param>
-    /// <returns>Die Gewichtungen.</returns>
-    [McpServerTool(Name = "gewichtungen", ReadOnly = true)]
-    [Description("Die Gewichtungen der Kostenoptimierung: je Plan-Kostenart, je Mannschafts-Kostenart, je Mannschaft und abweichende Kostenarten einzelner Mannschaften (Stufen: Nicht berücksichtigen, sehr wenig, wenig, normal, hoch, sehr hoch, extrem hoch).")]
-    public Task<IReadOnlyList<Gewichtungsstand>> Gewichtungen([Description("Nur Gewichtungen, die nicht „normal“ sind.")] bool nurGeaenderte = false) =>
-        s.GewichtungenAsync(nurGeaenderte);
-
-    /// <summary>Gewichtung setzen.</summary>
-    /// <param name="stufe">Stufe.</param>
-    /// <param name="kostenart">Kostenart.</param>
-    /// <param name="mannschaft">Mannschaft.</param>
-    /// <returns>Das Ergebnis.</returns>
-    [McpServerTool(Name = "gewichtung_setzen")]
-    [Description("Ändert eine Gewichtung (vor allem für die Kostenoptimierung): nur Kostenart = für alle Mannschaften, nur Mannschaft = alle Kosten dieser Mannschaft, beides = diese Kostenart bei dieser Mannschaft. Gilt sofort, auch für die laufende Generierung. Immer nur eine Gewichtung ändern und dann rechnen lassen. Vorher den Anwender fragen.")]
-    public Task<Aktionsergebnis> GewichtungSetzen(
-        [Description("Stufe: Nicht berücksichtigen (oder „aus“), sehr wenig, wenig, normal, hoch, sehr hoch, extrem hoch.")] string stufe,
-        [Description("Name der Kostenart wie in „gewichtungen“, z. B. Sperrtermine; leer für die ganze Mannschaft.")] string kostenart = "",
-        [Description("Name der Mannschaft; leer für alle.")] string mannschaft = "") => s.GewichtungSetzenAsync(kostenart, mannschaft, stufe);
 
     /// <summary>Spielplandaten.</summary>
     /// <returns>Der Überblick.</returns>
@@ -494,6 +466,6 @@ internal sealed class Werkzeuge
     public Task<Aktionsergebnis> Drucken(
         [Description("Vollständiger Pfad der PDF-Datei.")] string pfad,
         [Description("Plan wie unter „Startplaene“ (z. B. Laufende Generierung, in click-TT vorhandener Plan, gemerkter Plan); leer = Vorgabe.")] string plan = "",
-        [Description("Abschnitte: spielplan, mannschaftsplaene, mannschaftsplaene_mit_nachbarn, terminwuensche, nachbartermine, kosten, diagramme, kompaktspieltage; leer = Vorgabe.")] string[]? abschnitte = null,
+        [Description("Abschnitte: spielplan, mannschaftsplaene, mannschaftsplaene_mit_nachbarn, terminwuensche, nachbartermine, meldungen, diagramme, kompaktspieltage; leer = Vorgabe.")] string[]? abschnitte = null,
         [Description("Querformat (sonst Vorgabe).")] bool? querformat = null) => s.DruckenAsync(pfad, plan, abschnitte ?? [], querformat);
 }

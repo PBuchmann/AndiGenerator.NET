@@ -28,8 +28,6 @@ public sealed class QualitaetAnsichtViewModel : AnsichtViewModel
     private IReadOnlyList<Qualitaetszeile> zeilen = [];
     private string zusammenfassung = string.Empty;
     private bool pflichtErfuellt = true;
-    private bool zeigtKosten = true;
-    private bool bearbeitbar;
     private bool zeigtSchranke;
     private string schrankeHinweis = string.Empty;
     private Planstand? letzter;
@@ -130,20 +128,6 @@ public sealed class QualitaetAnsichtViewModel : AnsichtViewModel
     {
         get => pflichtErfuellt;
         private set => SetProperty(ref pflichtErfuellt, value);
-    }
-
-    /// <summary>Holt einen Wert, der angibt, ob die Kosten gezeigt werden (nur bei der Kostenoptimierung).</summary>
-    public bool ZeigtKosten
-    {
-        get => zeigtKosten;
-        private set => SetProperty(ref zeigtKosten, value);
-    }
-
-    /// <summary>Holt einen Wert, der angibt, ob die Einteilung bearbeitet werden kann (nur im Automodus).</summary>
-    public bool Bearbeitbar
-    {
-        get => bearbeitbar;
-        private set => SetProperty(ref bearbeitbar, value);
     }
 
     /// <summary>Holt einen Wert, der angibt, ob die Spalte „Bestmöglich“ gezeigt wird (im Automodus, wenn HiGHS rechnen kann).</summary>
@@ -279,7 +263,7 @@ public sealed class QualitaetAnsichtViewModel : AnsichtViewModel
     public bool ZiehenBeginnen(Qualitaetszeile zeile)
     {
         ArgumentNullException.ThrowIfNull(zeile);
-        if (!Bearbeitbar || zeile.Kriterium is not Kostenkriterium k)
+        if (zeile.Kriterium is not Kostenkriterium k)
         {
             return false;
         }
@@ -343,24 +327,24 @@ public sealed class QualitaetAnsichtViewModel : AnsichtViewModel
         Neu();
     }
 
+    /// <summary>
+    /// Zeigt den Plan neu (z. B. Untergrenzen oder Vorschau geändert); die Zeilen entstehen nur neu, wenn sie sich ändern.
+    /// </summary>
+    internal void Neu() => Anzeigen(letzter);
+
     /// <summary>HiGHS meldet Fortschritt: nur den Hinweis erneuern.</summary>
     internal void FortschrittZeigen()
     {
-        if (Hauptfenster.Automodus && Hauptfenster.SchrankeFortschritt.Length > 0)
+        if (Hauptfenster.SchrankeFortschritt.Length > 0)
         {
             SchrankeHinweis = $"{Hauptfenster.Loesername} rechnet: {Hauptfenster.SchrankeFortschritt} …";
         }
     }
 
-    /// <summary>Das Verfahren hat gewechselt: Kosten und Bearbeitung zeigen oder ausblenden.</summary>
-    internal void VerfahrenGeaendert() => Neu();
-
     /// <inheritdoc/>
     protected override void Anzeigen(Planstand? stand)
     {
         letzter = stand;
-        ZeigtKosten = !Hauptfenster.Automodus;
-        Bearbeitbar = Hauptfenster.Automodus;
         OnPropertyChanged(nameof(WechselregelIndex));
         OnPropertyChanged(nameof(WechselregelText));
         VierStufen = (vorschau ?? Hauptfenster.Einteilung).VierStufen;
@@ -408,9 +392,7 @@ public sealed class QualitaetAnsichtViewModel : AnsichtViewModel
         };
         bool verstoesseB = kriterien.Any(k => k.Stufe[0] == 'B' && !k.Erfuellt);
         string b = bestB && verstoesseB ? " · Stufe B: Optimum erreicht" : string.Empty;
-        Zusammenfassung = ZeigtKosten
-            ? $"{a}{b} · {uebrige} weitere Kriterien mit Verstößen · Gesamtkosten {Kostenanzeige.Kurz(stand.Bewertung.Gesamtkosten)}"
-            : $"{a}{b} · {uebrige} weitere Kriterien mit Verstößen";
+        Zusammenfassung = $"{a}{b} · {uebrige} weitere Kriterien mit Verstößen";
     }
 
     /// <summary>Text und Erreicht-Marke der Schranke für ein Kriterium.</summary>
@@ -454,7 +436,6 @@ public sealed class QualitaetAnsichtViewModel : AnsichtViewModel
             int anzahl when k.Gesamtzahl is int von => $"{anzahl} von {von}",
             int anzahl => anzahl.ToString(CultureInfo.InvariantCulture),
         };
-        zeile.Kosten = Kostenanzeige.Kurz(k.Kosten);
         zeile.Zustand = (k.Erfuellt, k.IstPflicht) switch
         {
             (true, _) => Qualitaetszustand.Erfuellt,
@@ -469,11 +450,11 @@ public sealed class QualitaetAnsichtViewModel : AnsichtViewModel
     /// </summary>
     private (bool A, bool B) SchrankeZeigen(IReadOnlyList<Qualitaetskriterium> kriterien)
     {
-        Schrankenbericht? bericht = Hauptfenster.Automodus ? Hauptfenster.SchrankeHolen() : null;
-        IReadOnlyList<Schrankenstufe>? schranke = Hauptfenster.Automodus ? bericht?.Stufen : [];
+        Schrankenbericht? bericht = Hauptfenster.SchrankeHolen();
+        IReadOnlyList<Schrankenstufe>? schranke = bericht?.Stufen;
         ZeigtSchranke = schranke is not { Count: 0 };
         SchrankeHinweis = bericht is { Stufen.Count: 0, Hinweise.Count: > 0 } ? "Bestmöglich nicht berechnet: " + string.Join(" ", bericht.Hinweise) : string.Empty;
-        if (Hauptfenster.Automodus && schranke is null)
+        if (schranke is null)
         {
             SchrankeHinweis = Hauptfenster.SchrankeFortschritt.Length > 0 ? $"{Hauptfenster.Loesername} rechnet: {Hauptfenster.SchrankeFortschritt} …" : $"{Hauptfenster.Loesername} rechnet …";
         }
@@ -606,8 +587,8 @@ public sealed class QualitaetAnsichtViewModel : AnsichtViewModel
             return new Stufenkopf(titel, planText, grenze, text, Spielraumzustand.Offen, anteil);
         }
 
-        // Nur im Automodus und wenn HiGHS rechnen kann (sonst gibt es keine Grenzen).
-        bool zeigen = Hauptfenster.Automodus && ZeigtSchranke;
+        // Nur wenn HiGHS rechnen kann (sonst gibt es keine Grenzen).
+        bool zeigen = ZeigtSchranke;
         char? vorige = null;
         foreach ((Qualitaetszeile zeile, Qualitaetskriterium k) in Zeilen.Zip(kriterien))
         {
@@ -657,7 +638,7 @@ public sealed class QualitaetAnsichtViewModel : AnsichtViewModel
     {
         (string titel, IReadOnlyList<Unterschied> liste) = (string.Empty, []);
         IReadOnlyList<(Planalternative Alternative, Planbewertung Bewertung)> varianten =
-            Hauptfenster.Automodus ? Hauptfenster.AlternativenHolen() : [];
+            Hauptfenster.AlternativenHolen();
         if (zeile is { Kriterium: Kostenkriterium kriterium } && zeile.Stufe.StartsWith('B') && letzter is { } plan
             && varianten
                 .Where(v => v.Alternative.Kriterium == kriterium)
@@ -741,22 +722,17 @@ public sealed class QualitaetAnsichtViewModel : AnsichtViewModel
         }
     }
 
-    /// <summary>
-    /// Zeigt den Plan neu (Verfahren, Bearbeitbarkeit oder Vorschau geändert); die Zeilen entstehen nur neu, wenn sie sich ändern.
-    /// </summary>
-    private void Neu() => Anzeigen(letzter);
-
     /// <summary>Gibt an, ob eine bestehende Zeile so bleiben kann (dieselbe Bearbeitung, wie <see cref="NeueZeile"/> sie anlegte).</summary>
     private bool Gleich(Qualitaetszeile zeile, Qualitaetskriterium k)
     {
-        bool einstufbar = Bearbeitbar && k.Kriterium is not null;
+        bool einstufbar = k.Kriterium is not null;
         string nurC = einstufbar ? Hauptfenster.NurCGrund(k.Kriterium!.Value) : string.Empty;
         return zeile.IstEinstufbar == einstufbar && zeile.NurCGrund == nurC && zeile.IstGezogen == (einstufbar && k.Kriterium == gezogen) && zeile.VierStufen == (einstufbar && VierStufen);
     }
 
     private Qualitaetszeile NeueZeile(Qualitaetskriterium k, Kostenkriterium? oben, Kostenkriterium? unten)
     {
-        if (k.Kriterium is not Kostenkriterium kriterium || !Bearbeitbar)
+        if (k.Kriterium is not Kostenkriterium kriterium)
         {
             return new Qualitaetszeile(k.Stufe, k.Name, k.Kriterium);
         }

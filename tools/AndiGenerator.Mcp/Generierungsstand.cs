@@ -6,7 +6,6 @@ namespace AndiGenerator.Mcp;
 
 /// <summary>Die Kacheln der Generierung.</summary>
 /// <param name="Titel">Phase bzw. Verfahren, z. B. „Optimierung Stufe C“.</param>
-/// <param name="Kosten">Gesamtkosten des besten Plans.</param>
 /// <param name="VerstoesseA">Verstöße Stufe A (Automodus).</param>
 /// <param name="VerstoesseB">Verstöße Stufe B (Automodus).</param>
 /// <param name="VerstoesseC">Verstöße Stufe C (Automodus).</param>
@@ -17,7 +16,6 @@ namespace AndiGenerator.Mcp;
 /// <param name="Highs">Woran HiGHS rechnet (Automodus), sonst leer.</param>
 public sealed record Generierungsstand(
     string Titel,
-    string Kosten,
     string VerstoesseA,
     string VerstoesseB,
     string VerstoesseC,

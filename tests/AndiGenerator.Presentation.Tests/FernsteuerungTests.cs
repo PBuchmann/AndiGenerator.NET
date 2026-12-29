@@ -96,7 +96,6 @@ public sealed class FernsteuerungTests : IDisposable
         Assert.False(falsch.Erfolg);
         Assert.Contains("keine vorhandene XML-Datei", falsch.Text, StringComparison.Ordinal);
         Assert.False((await w.Starten()).Erfolg);
-        Assert.Contains("keine Staffel", (await w.VerfahrenWaehlen("automodus")).Text, StringComparison.Ordinal);
         Assert.Null(await w.Qualitaet());
         Assert.Null(await w.Kompakt());
         Assert.Empty(await w.Einrichtung());
@@ -126,9 +125,9 @@ public sealed class FernsteuerungTests : IDisposable
         Assert.True((await w.EinrichtungAbschliessen()).Erfolg);
         Assert.True((await w.EinrichtungAbschliessen()).Erfolg);
 
-        Aktionsergebnis verfahren = await w.VerfahrenWaehlen("kostenoptimierung");
-        Assert.Equal("Kostenoptimierung", verfahren.Stand.Verfahren);
-        Assert.StartsWith("Schritt für Schritt: Kostenoptimierung", verfahren.Stand.NaechsterSchritt, StringComparison.Ordinal);
+        Stand bereit = await w.Status();
+        Assert.Equal("Automodus", bereit.Verfahren);
+        Assert.StartsWith("Schritt für Schritt: Automodus", bereit.NaechsterSchritt, StringComparison.Ordinal);
 
         Assert.True((await w.Starten()).Erfolg);
         Assert.False((await w.Starten()).Erfolg);
@@ -162,7 +161,6 @@ public sealed class FernsteuerungTests : IDisposable
 
         // Einstufen geht nur im Automodus.
         Assert.False((await w.Einstufen("Sperrtermine", "A")).Erfolg);
-        Assert.True((await w.VerfahrenWaehlen("automodus")).Erfolg);
         Assert.False((await w.Einstufen("Sperrtermine", "X")).Erfolg);
         Aktionsergebnis eingestuft = await w.Einstufen("Sperrtermine", "B"); // Standard A seit 15.12.2026
         Assert.True(eingestuft.Erfolg, eingestuft.Text);
@@ -182,35 +180,6 @@ public sealed class FernsteuerungTests : IDisposable
 
         Assert.True((await w.StaffelSchliessen()).Erfolg);
         Assert.Equal(string.Empty, (await w.Status()).Staffel);
-    }
-
-    [Fact]
-    public async Task Gewichtungen_lesen_und_aendern()
-    {
-        await NormaleRundeOeffnenAsync();
-        IReadOnlyList<Gewichtungsstand> alle = await w.Gewichtungen();
-        Assert.Contains(alle, g => g.Ebene == "Kostenart" && g.Kostenart == "Sperrtermine" && g.Stufe == "normal");
-        Assert.Contains(alle, g => g.Ebene == "Plan");
-        Assert.Contains(alle, g => g.Ebene == "Mannschaft" && g.Mannschaft == Namen.WsvWorms);
-
-        Aktionsergebnis hoch = await w.GewichtungSetzen("hoch", kostenart: "sperrtermine");
-        Assert.True(hoch.Erfolg, hoch.Text);
-        Assert.Equal("sperrtermine: hoch (vorher normal).", hoch.Text);
-        Assert.True((await w.GewichtungSetzen("aus", mannschaft: Namen.WsvWorms)).Erfolg);
-        Assert.True((await w.GewichtungSetzen("sehr hoch", "Sperrtermine", Namen.WsvWorms)).Erfolg);
-        IReadOnlyList<Gewichtungsstand> geaendert = await w.Gewichtungen(nurGeaenderte: true);
-        Assert.Equal(3, geaendert.Count);
-        Assert.Contains(geaendert, g => g.Ebene == "Mannschaft und Kostenart" && g.Stufe == "sehr hoch");
-        Assert.Contains(geaendert, g => g.Ebene == "Mannschaft" && g.Stufe == "Nicht berücksichtigen");
-
-        Assert.False((await w.GewichtungSetzen("riesig", "Sperrtermine")).Erfolg);
-        Assert.False((await w.GewichtungSetzen("hoch", "gibt es nicht")).Erfolg);
-        Assert.False((await w.GewichtungSetzen("hoch")).Erfolg);
-
-        // Gespeichert wie in der Oberfläche: Nach erneutem Öffnen gelten sie weiter.
-        await w.StaffelSchliessen();
-        await NormaleRundeOeffnenAsync(kopieren: false);
-        Assert.Equal(3, (await w.Gewichtungen(nurGeaenderte: true)).Count);
     }
 
     [Fact]
@@ -449,7 +418,6 @@ public sealed class FernsteuerungTests : IDisposable
         Assert.True((await w.StaffelOeffnen(Kompaktklasse.Vorbereiten(ordner))).Erfolg);
         await w.EinrichtungAbschliessen();
         Assert.Equal("Kompaktspieltage", (await w.Status()).Verfahren);
-        Assert.False((await w.VerfahrenWaehlen("automodus")).Erfolg);
 
         Kompaktstand vorher = Assert.IsType<Kompaktstand>(await w.Kompakt());
         string team = (await w.Spielplandaten())!.Mannschaften[0].Split(':')[0];

@@ -11,22 +11,7 @@ namespace AndiGenerator.Presentation.Tests;
 public sealed class PlanaenderungTests
 {
     [Fact]
-    public void Bei_der_Kostenoptimierung_stehen_die_groessten_Kostendifferenzen()
-    {
-        Kriterienwert[] alt = [new(Kostenkriterium.Sperrtermine, 1000), new(Kostenkriterium.Spielverteilung, 200), new(Kostenkriterium.Hallenbelegung, 50)];
-        Kriterienwert[] neu = [new(Kostenkriterium.Sperrtermine, 400), new(Kostenkriterium.Spielverteilung, 300), new(Kostenkriterium.Hallenbelegung, 50)];
-
-        IReadOnlyList<Planaenderung> aenderungen = Planaenderung.Vergleichen(alt, neu);
-
-        Assert.Equal(2, aenderungen.Count);
-        Assert.True(aenderungen[0].Besser);
-        Assert.EndsWith("−600", aenderungen[0].Text, StringComparison.Ordinal);
-        Assert.False(aenderungen[1].Besser);
-        Assert.EndsWith("+100", aenderungen[1].Text, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void Im_Automodus_steht_die_wichtigste_Stufe_zuerst()
+    public void Es_steht_die_wichtigste_Stufe_zuerst()
     {
         Kriterienwert[] alt = [new(Kostenkriterium.Sperrtermine, 3, Stufe.C), new(Kostenkriterium.Hallenbelegung, 2, Stufe.A)];
         Kriterienwert[] neu = [new(Kostenkriterium.Sperrtermine, 9, Stufe.C), new(Kostenkriterium.Hallenbelegung, 1, Stufe.A)];
@@ -42,7 +27,7 @@ public sealed class PlanaenderungTests
     }
 
     [Fact]
-    public void Kosten_und_Verstoesse_werden_nicht_verglichen()
+    public void Ohne_Stufen_wird_nicht_verglichen()
     {
         Kriterienwert[] kosten = [new(Kostenkriterium.Sperrtermine, 1000)];
         Kriterienwert[] verstoesse = [new(Kostenkriterium.Sperrtermine, 3, Stufe.A)];

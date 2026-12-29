@@ -12,7 +12,7 @@ namespace AndiGenerator.Presentation;
 
 /// <summary>
 /// Kompaktspieltage (nicht im Original): Ansicht, Schalter, Punkt der Einrichtung und der Kompaktmodus des Hauptfensters
-/// (Planer statt Generierung, eigene Kacheln, ohne Kosten-, Qualitäts- und Meldungsansicht).
+/// (Planer statt Generierung, eigene Kacheln, ohne Qualitäts- und Meldungsansicht).
 /// </summary>
 public sealed partial class HauptfensterViewModel
 {
@@ -48,7 +48,7 @@ public sealed partial class HauptfensterViewModel
     /// <summary>Holt einen Wert, der angibt, ob die Staffel mit Kompaktspieltagen geplant wird (Kompaktmodus).</summary>
     public bool KompaktAktiv => ZeigtKompaktspieltage && KompaktEingeschaltet;
 
-    /// <summary>Holt einen Wert, der angibt, ob Generierung, Verfahren und ihre Ansichten angeboten werden (nicht im Kompaktmodus).</summary>
+    /// <summary>Holt einen Wert, der angibt, ob Generierung und ihre Ansichten angeboten werden (nicht im Kompaktmodus).</summary>
     public bool ZeigtGenerierung => !KompaktAktiv;
 
     /// <summary>Holt die Kacheln oben im Kompaktmodus.</summary>
@@ -537,20 +537,20 @@ public sealed partial class HauptfensterViewModel
         kompaktVariante = null;
     }
 
-    /// <summary>Kompaktmodus: die Ansicht „Kompaktspieltage“ ist die Hauptansicht, Kosten, Qualität und Meldungen entfallen; sonst wieder die Kosten.</summary>
+    /// <summary>Kompaktmodus: die Ansicht „Kompaktspieltage“ ist die Hauptansicht, Terminplan, Qualität und Meldungen entfallen; sonst wieder der Terminplan.</summary>
     private void AnsichtenFuerModus(bool aktiv)
     {
         if (aktiv)
         {
             KompaktspieltageOeffnen();
-            foreach (AnsichtViewModel ansicht in ansichten.Where(a => a is KostenAnsichtViewModel or QualitaetAnsichtViewModel or MeldungenAnsichtViewModel).ToList())
+            foreach (AnsichtViewModel ansicht in ansichten.Where(a => a is TerminplanAnsichtViewModel or QualitaetAnsichtViewModel or MeldungenAnsichtViewModel).ToList())
             {
                 fabrik.CloseDockable(ansicht);
             }
         }
-        else if (sitzung is not null && !ansichten.OfType<KostenAnsichtViewModel>().Any())
+        else if (sitzung is not null && !ansichten.OfType<TerminplanAnsichtViewModel>().Any())
         {
-            AnsichtOeffnen(new KostenAnsichtViewModel(this, NaechsteId()));
+            AnsichtOeffnen(new TerminplanAnsichtViewModel(this, NaechsteId()));
         }
     }
 

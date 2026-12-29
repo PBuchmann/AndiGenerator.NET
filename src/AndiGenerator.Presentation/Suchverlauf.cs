@@ -10,7 +10,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 namespace AndiGenerator.Presentation;
 
 /// <summary>
-/// Verlauf der Suche seit dem Start, im Takt der Statusabfrage: Kosten bzw. Verstöße A, B und C, die Grenzen aus HiGHS, Pläne
+/// Verlauf der Suche seit dem Start, im Takt der Statusabfrage: Verstöße A, B und C, die Grenzen aus HiGHS, Pläne
 /// je Sekunde, die Aufteilung des Prozessors und die Phase des Automodus; dazu jede Verbesserung mit Herkunft und Änderungen
 /// und die Meilensteine (Basisoptimierung fertig, A bzw. B bestmöglich, Festlegung). Damit auch eine stundenlange Suche in das
 /// Diagramm passt, werden die Punkte ab <see cref="HoechstePunkte"/> auf die halbe Auflösung verdichtet.
@@ -95,10 +95,9 @@ public sealed class Suchverlauf : ObservableObject
     }
 
     /// <summary>
-    /// Verstöße je Stufe des besten Plans: im Automodus nach der Basisoptimierung die Bewertung nach Stufen, in der
-    /// Basisoptimierung die Verstöße des besten Plans nach Kosten; bei der Kostenoptimierung keine. Hat der Plan Spiele ohne
-    /// gültigen Termin, zählen sie extra (<see cref="Verlaufspunkt.Harte"/>): Früher fiel er dann ganz weg, und blieben harte
-    /// Fehler den ganzen Lauf (Peter, 12.11.2026), zeigte der Verlauf die Kosten statt der Stufen.
+    /// Verstöße je Stufe des besten Plans: nach der Basisoptimierung die Bewertung nach Stufen, in der
+    /// Basisoptimierung die Verstöße des besten Plans nach Kosten. Hat der Plan Spiele ohne
+    /// gültigen Termin, zählen sie extra (<see cref="Verlaufspunkt.Harte"/>): Früher fiel er dann ganz weg (Peter, 12.11.2026).
     /// </summary>
     private static (int? A, int? B, int? C) Stufen(Optimierungsstand stand)
     {
@@ -138,7 +137,6 @@ public sealed class Suchverlauf : ObservableObject
         Prozessorlast? last = stand.Last;
         var punkt = new Verlaufspunkt(
             sekunden,
-            stand.Kosten,
             a,
             b,
             c,
@@ -176,7 +174,6 @@ public sealed class Suchverlauf : ObservableObject
                 punkt.A,
                 punkt.B,
                 punkt.C,
-                stand.Kosten,
                 Planaenderung.Vergleichen(kriterienVorher, kriterien)));
             if (verbesserungen.Count > HoechsteVerbesserungen)
             {

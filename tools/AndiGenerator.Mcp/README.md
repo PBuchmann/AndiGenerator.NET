@@ -2,7 +2,7 @@
 
 `andigen-mcp` ist ein Server für das **Model Context Protocol** (MCP). Eine KI-Anwendung wie Claude Desktop startet ihn als
 Unterprozess und kann damit eine Staffel planen – mit **derselben Ablauflogik wie die Oberfläche**: Einrichtung,
-Kostenoptimierung, Automodus mit HiGHS (Schranke, B-Varianten, Teilneuplanung), Kompaktspieltage, Merken und Export. Der
+Automodus mit HiGHS (Schranke, B-Varianten, Teilneuplanung), Kompaktspieltage, Merken und Export. Der
 Server erzeugt dafür das Hauptfenster-Modell ohne Fenster; Optimiert wird vom Programm, die KI entscheidet und erklärt.
 
 - **Lokal:** Verbindung über stdio, kein Netzwerkport, keine API-Schlüssel im AndiGenerator.
@@ -53,12 +53,10 @@ die verbleibenden Sperrtermin-Verstöße.“
 | `staffel_oeffnen`, `staffel_schliessen` | XML-Export aus click-TT öffnen bzw. schließen |
 | `beispiel_oeffnen` | Eine der beiliegenden Beispielstaffeln öffnen (Kopie im Datenordner); ohne Namen die Liste |
 | `einrichtung`, `einrichtung_waehlen`, `einrichtung_abschliessen` | Punkte der Einrichtung ansehen, entscheiden, abschließen |
-| `verfahren_waehlen` | Automodus oder Kostenoptimierung |
 | `starten`, `anhalten`, `fortsetzen`, `stoppen`, `warten` | Generierung bzw. Berechnung steuern und verfolgen |
 | `qualitaet`, `verstoesse` | Qualitätsansicht: Stufen, Verstöße, bestmöglich (HiGHS); Verstöße je Mannschaft |
 | `einstufen` | Kriterium in A, B oder C einstufen (Automodus) |
 | `plan_merken`, `csv_exportieren`, `drucken` | Plan merken; CSV für den Import in click-TT; Ausdruck als PDF (Plan, Abschnitte, Format wählbar) |
-| `gewichtungen`, `gewichtung_setzen` | Gewichtungen der Kostenoptimierung lesen und ändern (Kostenart, Mannschaft oder beides) |
 | `spielplandaten`, `mannschaft` | Spielplandaten im Überblick bzw. einer Mannschaft (Termine, Sperren, 60-km-Regel, Bemerkung) |
 | `termin_setzen`, `spielfreie_tage`, `setzliste_setzen`, `nur_wochenende`, `begegnung_festlegen`, `begegnung_loeschen`, `pflichtspielzeit`, `kompakt_meldung` | Spielplandaten ändern; gilt sofort, auch für die laufende Generierung |
 | `mannschaft_speichern`, `mannschaft_loeschen` | Mannschaft anlegen, ändern (Name, Nummer, IDs aus click-TT, Spiellokal) oder löschen |

@@ -10,7 +10,7 @@ using Dock.Model.Core;
 namespace AndiGenerator.Mcp;
 
 /// <summary>
-/// Steuert das Hauptfenster-Modell ohne Fenster – dieselbe Ablauflogik wie die Oberfläche (Einrichtung, Kostenoptimierung,
+/// Steuert das Hauptfenster-Modell ohne Fenster – dieselbe Ablauflogik wie die Oberfläche (Einrichtung,
 /// Automodus mit HiGHS, Kompaktspieltage, Merken, Export). Jede Methode läuft auf dem <see cref="Bedienfaden"/>; die Werkzeuge
 /// des MCP-Servers rufen nur sie auf.
 /// </summary>
@@ -157,25 +157,6 @@ internal sealed partial class Fernsteuerung : IDisposable
 
         await e.AbschliessenCommand.ExecuteAsync(null);
         return Ergebnis(!hf.ZeigtEinrichtung, hf.ZeigtEinrichtung ? "Die Einrichtung ist noch offen." : "Einrichtung abgeschlossen.");
-    });
-
-    /// <summary>Wählt das Verfahren für normale Runden.</summary>
-    /// <param name="automodus"><c>true</c> für den Automodus, sonst Kostenoptimierung.</param>
-    /// <returns>Das Ergebnis.</returns>
-    public Task<Aktionsergebnis> VerfahrenAsync(bool automodus) => faden.Ausfuehren(() =>
-    {
-        if (!BereitFuerAnsichten(out string grund))
-        {
-            return Ergebnis(false, grund);
-        }
-
-        if (hf.KompaktAktiv)
-        {
-            return Ergebnis(false, "Die Staffel wird mit Kompaktspieltagen geplant; dort gibt es keine Wahl des Verfahrens.");
-        }
-
-        (automodus ? hf.AutomodusCommand : hf.KostenoptimierungCommand).Execute(null);
-        return Ergebnis(true, automodus ? "Automodus gewählt." : "Kostenoptimierung gewählt.");
     });
 
     /// <summary>Startet die Generierung bzw. im Kompaktmodus die Berechnung der Pläne; läuft im Hintergrund weiter.</summary>
@@ -538,18 +519,12 @@ internal sealed partial class Fernsteuerung : IDisposable
 
     private Stand StandBilden()
     {
-        string verfahren = (hf.KompaktAktiv, hf.Automodus) switch
-        {
-            (true, _) => "Kompaktspieltage",
-            (_, true) => "Automodus",
-            _ => "Kostenoptimierung",
-        };
+        string verfahren = hf.KompaktAktiv ? "Kompaktspieltage" : "Automodus";
         Generierungsanzeige a = hf.Anzeige;
         string highs = a.Highs is { } h ? $"{h.Titel} · {h.Schritt} · {h.Danach}".Trim(' ', '·') : string.Empty;
         Generierungsstand? ergebnis = hf.HatPlan && !hf.KompaktAktiv && (hf.Laeuft || a.Verbesserungen.Length > 0)
             ? new Generierungsstand(
                 a.Titel,
-                a.Kosten,
                 a.VerstossA,
                 a.VerstossB,
                 a.VerstossC,

@@ -152,26 +152,6 @@ public sealed partial class HauptfensterViewModel
         return true;
     }
 
-    /// <summary>
-    /// Startet den Automodus für den normalen Modus – ohne Rückfrage zum Sichern: Den besten Plan behält der normale Modus
-    /// selbst („Bester Plan (normaler Modus)“).
-    /// </summary>
-    internal void NormalStarten()
-    {
-        if (Laeuft || sitzung is null || KompaktAktiv)
-        {
-            return;
-        }
-
-        if (!Automodus)
-        {
-            VerfahrenWaehlen(true);
-        }
-
-        SicherungErledigt();
-        Starten();
-    }
-
     /// <summary>Beendet die Generierung für den normalen Modus; der Plan gilt als gesichert (der normale Modus behält den besten).</summary>
     internal void NormalBeenden()
     {

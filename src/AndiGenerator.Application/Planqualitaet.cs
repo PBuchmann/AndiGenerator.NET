@@ -77,7 +77,7 @@ public static class Planqualitaet
         Kostenkriterium.HeimkoppelWennMoeglich => "Heimkoppel wenn möglich",
         Kostenkriterium.SperrtermineViele => "Sperrtermine (viele)",
         Kostenkriterium.WechselSerie => "Lange Heim-/Auswärtsserien",
-        _ => Gewichtungsanzeige.Name((MannschaftsKostenart)(int)k),
+        _ => Referenzbewertung.Kostenartnamen[(int)k],
     };
 
     /// <summary>Was Verstöße nach dem ersten einer Mannschaft zusätzlich wiegen (<see cref="Stufeneinteilung.Wiederholungsgewicht"/>).</summary>

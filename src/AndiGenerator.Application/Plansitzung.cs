@@ -55,7 +55,7 @@ public sealed class Plansitzung
         }
 
         string optionsdatei = Path.Combine(Staffelordner, OptionenDatei.Dateiname);
-        Optionen = MitHalbrunde(!nurImSpeicher && File.Exists(optionsdatei) ? OptionenDatei.Laden(optionsdatei) : Berechnungsoptionen.Standard);
+        Optionen = MitHalbrunde(!nurImSpeicher && File.Exists(optionsdatei) ? OptionenDatei.Laden(optionsdatei).OhneGewichtungen() : Berechnungsoptionen.Standard);
     }
 
     /// <summary>Pfad der geöffneten Datei.</summary>
@@ -630,15 +630,6 @@ public sealed class Plansitzung
     /// <returns>Je Mannschaft ihre Meldungen.</returns>
     public IReadOnlyList<Mannschaftsmeldungen> MeldungenJeMannschaft(IReadOnlyList<Spiel> spiele, MannschaftsKostenart art) =>
         Referenzbewertung.MeldungenJeMannschaft(Staffel with { BestehenderSpielplan = spiele }, Optionen, art);
-
-    /// <summary>Ändert eine Gewichtung und speichert die Optionen im Staffelordner (wie das Original nach dem Gewichtungsdialog).</summary>
-    /// <param name="ziel">Die Gewichtung.</param>
-    /// <param name="wert">Der neue Wert.</param>
-    public void GewichtungAendern(Gewichtungsziel ziel, Gewichtung wert)
-    {
-        ArgumentNullException.ThrowIfNull(ziel);
-        OptionenSpeichern(ziel.Setzen(Optionen, wert));
-    }
 
     /// <summary>Verstöße gegen „vereinsinterne Spiele am Anfang“ je Mannschaft (für die Qualitätsansicht).</summary>
     /// <param name="spiele">Spiele des Plans.</param>

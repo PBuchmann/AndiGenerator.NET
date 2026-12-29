@@ -35,7 +35,6 @@ internal sealed class Verlaufszeichnung
     private readonly IReadOnlyList<Meilenstein> meilensteine;
     private readonly Rect flaeche;
     private readonly double ende;
-    private readonly bool automodus;
     private readonly double kopfBreite;
     private readonly double zaehlerBreite;
     private readonly IBrush tinte = Pinsel.Farbe("Tinte");
@@ -62,15 +61,9 @@ internal sealed class Verlaufszeichnung
         this.flaeche = flaeche;
         ende = Math.Max(1, punkte[^1].Sekunden);
 
-        // Im Automodus auch dann die Stufen, wenn noch keine Verstöße bekannt sind (Peter, 12.11.2026: sonst sprang die Ansicht zu
-        // den Kosten, solange der Plan Spiele ohne gültigen Termin hatte).
-        automodus = punkte.Any(p => p.A is not null || p.Phase.Length > 0);
         kopfBreite = flaeche.Width < 760 ? 112 : 150;
         zaehlerBreite = flaeche.Width < 900 ? 0 : 150;
     }
-
-    /// <summary>Holt einen Wert, der angibt, ob die Zeichnung die Stufen des Automodus zeigt (sonst die Kosten).</summary>
-    public bool ZeigtStufen => automodus;
 
     private double PlotLinks => flaeche.Left + kopfBreite + Skala;
 
@@ -86,19 +79,17 @@ internal sealed class Verlaufszeichnung
     /// <param name="zeiger">Die Mausposition.</param>
     public void Zeichnen(double? zeiger)
     {
-        Spur[] spuren = automodus
-            ? [new Spur("A · muss", p => p.A, p => p.SchrankeA, v => v.A, Ganz), new Spur("B · soll", p => p.B, p => p.SchrankeB, v => v.B, Ganz), new Spur("C · wird geglättet", p => p.C, _ => null, v => v.C, Ganz)]
-            : [new Spur("Kosten", p => p.Kosten is >= 0 and < 1e10 ? p.Kosten : null, _ => null, v => v.Kosten is >= 0 and < 1e10 ? v.Kosten : null, Kostenanzeige.Kurz)];
+        Spur[] spuren = [new Spur("A · muss", p => p.A, p => p.SchrankeA, v => v.A, Ganz), new Spur("B · soll", p => p.B, p => p.SchrankeB, v => v.B, Ganz), new Spur("C · wird geglättet", p => p.C, _ => null, v => v.C, Ganz)];
 
         // Spiele ohne gültigen Termin als eigene Spur vorn, solange es sie im Lauf gab: Mit ihnen hat der Plan weniger Spiele mit
         // Termin und deshalb oft weniger Verstöße – die Spur erklärt, warum A, B und C dann steigen.
         // Verstöße über harten Grenzen zählen wie harte Fehler, sind aber keine Spiele ohne Termin: eigene Spur (Peter, 17.11.2026).
-        if (automodus && punkte.Any(p => p.Ueber > 0))
+        if (punkte.Any(p => p.Ueber > 0))
         {
             spuren = [new Spur("über harter Grenze", p => p.A is null && p.Ueber == 0 ? null : p.Ueber, _ => null, _ => null, Ganz), .. spuren];
         }
 
-        if (automodus && punkte.Any(p => p.Harte > 0))
+        if (punkte.Any(p => p.Harte > 0))
         {
             spuren = [new Spur("ohne gültigen Termin", p => p.A is null && p.Harte == 0 ? null : p.Harte, _ => null, _ => null, Ganz), .. spuren];
         }
@@ -316,7 +307,7 @@ internal sealed class Verlaufszeichnung
             context.DrawRectangle(Pinsel.Mit(grund, 0.85), null, new Rect(bereich.Right - f.Width - 8, ty - 1, f.Width + 6, f.Height + 2), 3, 3);
             context.DrawText(f, new Point(bereich.Right - f.Width - 5, ty));
         }
-        else if (automodus && spur.Titel[0] == 'C')
+        else if (spur.Titel[0] == 'C')
         {
             Text("Grenze für C erst, wenn A und B bestmöglich sind", new Point(bereich.Right - 4, bereich.Top + 2), grau, 10, rechtsbuendig: true);
         }
@@ -557,9 +548,7 @@ internal sealed class Verlaufszeichnung
             zeilen.Add(Formatiert(string.Create(Deutsch, $"{Zeit(v.Sekunden)} · Verbesserung {v.Nummer}"), tinte, 11, fett: true));
             zeilen.Add(Formatiert(v.Herkunft, Herkunftsfarbe(v.Herkunft), 10.5));
             zeilen.AddRange(v.Aenderungen.Select(a => Formatiert(a.Text, a.Besser ? gut : schlecht, 10.5, ziffern: true)));
-            string werte = automodus
-                ? string.Create(Deutsch, $"A {v.A} · B {v.B} · C {v.C}")
-                : Kostenanzeige.Kurz(v.Kosten);
+            string werte = string.Create(Deutsch, $"A {v.A} · B {v.B} · C {v.C}");
             zeilen.Add(Formatiert(werte, tinte2, 10.5, ziffern: true));
         }
         else

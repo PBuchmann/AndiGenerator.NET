@@ -28,7 +28,7 @@ public sealed class FuehrungTests : IDisposable
         hf.ZielHervorheben += (_, ziel) => gezeigt.Add(ziel);
     }
 
-    public static TheoryData<Fuehrungsart> Arten { get; } = [Fuehrungsart.Kostenoptimierung, Fuehrungsart.Automodus, Fuehrungsart.Kompaktspieltage];
+    public static TheoryData<Fuehrungsart> Arten { get; } = [Fuehrungsart.Automodus, Fuehrungsart.Kompaktspieltage];
 
     public void Dispose()
     {
@@ -51,7 +51,7 @@ public sealed class FuehrungTests : IDisposable
         string anleitung = File.ReadAllText(Path.Combine(Testdaten.Referenz, "..", "..", "Doku", "ANLEITUNG.md")).ReplaceLineEndings("\n");
         IReadOnlyList<Fuehrungsschritt> schritte = Fuehrungen.Schritte(art);
 
-        Assert.InRange(schritte.Count, 8, 12);
+        Assert.InRange(schritte.Count, 7, 12);
         Assert.All(schritte, s => Assert.Contains(s.Ziel!, Fuehrungsziel.Alle));
         Assert.All(schritte, s => Assert.Matches(new Regex("^### " + Regex.Escape(s.Abschnitt) + " ", RegexOptions.Multiline), anleitung));
 
@@ -66,41 +66,40 @@ public sealed class FuehrungTests : IDisposable
     }
 
     [Fact]
-    public async Task Kostenoptimierung_Schritt_fuer_Schritt()
+    public async Task Automodus_Schritt_fuer_Schritt()
     {
         Assert.False(hf.FuehrungCommand.CanExecute(null));
         await OeffnenAsync();
         Assert.True(hf.FuehrungCommand.CanExecute(null));
-        Assert.Equal("Schritt für Schritt: Kostenoptimierung – nächster Schritt 1: Verfahren wählen", hf.FuehrungsHinweis);
+        Assert.Equal("Schritt für Schritt: Automodus – nächster Schritt 1: Einteilung prüfen", hf.FuehrungsHinweis);
 
         hf.FuehrungCommand.Execute(null);
         FuehrungViewModel f = Assert.IsType<FuehrungViewModel>(hf.Fuehrung);
         Assert.True(hf.ZeigtFuehrung);
         Assert.False(hf.HatFuehrungsHinweis);
-        Assert.Equal(Fuehrungsart.Kostenoptimierung, f.Art);
-        Assert.Equal("Schritt für Schritt: Kostenoptimierung", f.Titel);
-        Assert.Equal("Schritt 1 von 10", f.FortschrittText);
-        Assert.Equal([Fuehrungsziel.Verfahren], gezeigt);
+        Assert.Equal(Fuehrungsart.Automodus, f.Art);
+        Assert.Equal("Schritt für Schritt: Automodus", f.Titel);
+        Assert.Equal("Schritt 1 von 7", f.FortschrittText);
+        Assert.Equal([Fuehrungsziel.QualitaetTabelle], gezeigt);
         Assert.False(f.ZurueckCommand.CanExecute(null));
-        Assert.Equal("Mehr dazu: Anleitung, Abschnitt 5.1", f.Aktuell.Verweis);
+        Assert.Equal("Mehr dazu: Anleitung, Abschnitt 5.8", f.Aktuell.Verweis);
 
         f.WeiterCommand.Execute(null);
         Assert.Equal("Generierung starten", f.Aktuell.Titel);
         Assert.Equal("✓", f.Schritte[0].Marke);
         Assert.Equal("2", f.Aktuell.Marke);
 
-        // Starten hakt den Schritt selbst ab; die Führung zeigt dann die Kacheln.
-        gezeigt.Clear();
+        // Starten hakt den Schritt selbst ab. Mindestens „Phasen verfolgen“: Ist der Automodus schnell, steht die Führung schon weiter.
         await PlanErrechnenAsync();
-        Assert.Equal("Kacheln lesen", f.Aktuell.Titel);
         Assert.True(f.Schritte[1].IstErledigt);
-        Assert.Contains(Fuehrungsziel.Kacheln, gezeigt);
+        int phasen = f.Schritte.ToList().FindIndex(z => z.Titel == "Phasen verfolgen");
+        Assert.True(phasen >= 0 && f.Schritte.ToList().IndexOf(f.Aktuell) >= phasen, f.Aktuell.Titel);
 
         // Zeigen öffnet die Ansicht, in der das Ziel steht.
-        f.WeiterCommand.Execute(null);
-        Assert.Equal("Teuerste Kosten finden", f.Aktuell.Titel);
-        Assert.Equal("Kosten", hf.AktiveAnsicht);
-        Assert.Equal(Fuehrungsziel.KostenMatrix, gezeigt[^1]);
+        f.Schritte[3].WaehlenCommand.Execute(null);
+        Assert.Equal("Bestmöglich ablesen", f.Aktuell.Titel);
+        Assert.Equal("Qualitaet", hf.AktiveAnsicht);
+        Assert.Equal(Fuehrungsziel.QualitaetTabelle, gezeigt[^1]);
 
         // Zurück bleibt stehen, auch wenn die Bedingung des Schritts schon gilt.
         f.ZurueckCommand.Execute(null);
@@ -118,7 +117,7 @@ public sealed class FuehrungTests : IDisposable
         Assert.Null(hf.Fuehrung);
 
         // Der Hinweis nennt nun den Schritt, an dem die Führung zuletzt stand; F1 öffnet sie dort wieder.
-        Assert.EndsWith("nächster Schritt 10: Exportieren und drucken", hf.FuehrungsHinweis, StringComparison.Ordinal);
+        Assert.EndsWith("nächster Schritt 7: Exportieren und drucken", hf.FuehrungsHinweis, StringComparison.Ordinal);
         hf.FuehrungCommand.Execute(null);
         Assert.Equal("Exportieren und drucken", hf.Fuehrung!.Aktuell.Titel);
         hf.FuehrungCommand.Execute(null);
@@ -130,40 +129,6 @@ public sealed class FuehrungTests : IDisposable
         await hf.SchliessenCommand.ExecuteAsync(null);
         Assert.Null(hf.Fuehrung);
         Assert.False(hf.HatFuehrungsHinweis);
-    }
-
-    [Fact]
-    public async Task Automodus_beginnt_nach_der_Wahl_des_Verfahrens()
-    {
-        await OeffnenAsync();
-        hf.AutomodusCommand.Execute(null);
-        Assert.Equal(Fuehrungsart.Automodus, hf.PassendeFuehrung);
-        Assert.EndsWith("nächster Schritt 2: Einteilung prüfen", hf.FuehrungsHinweis, StringComparison.Ordinal);
-
-        hf.FuehrungCommand.Execute(null);
-        FuehrungViewModel f = Assert.IsType<FuehrungViewModel>(hf.Fuehrung);
-        Assert.Equal(Fuehrungsart.Automodus, f.Art);
-        Assert.True(f.Schritte[0].IstErledigt);
-        Assert.Equal("Einteilung prüfen", f.Aktuell.Titel);
-        f.ZeigenCommand.Execute(null);
-        Assert.Equal("Qualitaet", hf.AktiveAnsicht);
-        Assert.Equal(Fuehrungsziel.QualitaetTabelle, gezeigt[^1]);
-
-        f.WeiterCommand.Execute(null);
-        Assert.Equal("Generierung starten", f.Aktuell.Titel);
-        try
-        {
-            await PlanErrechnenAsync();
-            Assert.True(f.Schritte[2].IstErledigt);
-
-            // Mindestens „Phasen verfolgen“: Ist der Automodus schnell, steht die Führung schon einen Schritt weiter.
-            int phasen = f.Schritte.ToList().FindIndex(z => z.Titel == "Phasen verfolgen");
-            Assert.True(phasen >= 0 && f.Schritte.ToList().IndexOf(f.Aktuell) >= phasen, f.Aktuell.Titel);
-        }
-        finally
-        {
-            hf.StoppenCommand.Execute(null);
-        }
     }
 
     [Fact]

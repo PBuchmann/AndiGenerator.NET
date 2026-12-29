@@ -69,7 +69,6 @@ public sealed class HauptfensterTests : IDisposable
             o.Abarbeiten();
             Oberflaeche.Zeichnen(fenster);
 
-            Zeigen<KostenAnsicht>(fenster, o, modell.KostenansichtCommand);
             Zeigen<QualitaetAnsicht>(fenster, o, modell.QualitaetsansichtCommand);
             Zeigen<MeldungenAnsicht>(fenster, o, modell.MeldungsansichtCommand);
             Zeigen<TerminplanAnsicht>(fenster, o, modell.TerminplanansichtCommand);

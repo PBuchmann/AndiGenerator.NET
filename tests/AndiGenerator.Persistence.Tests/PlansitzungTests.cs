@@ -97,15 +97,14 @@ public sealed class PlansitzungTests : IDisposable
         const MannschaftsKostenart Parallel = MannschaftsKostenart.ParalleleSpiele;
         const MannschaftsKostenart Koppel = MannschaftsKostenart.Auswaertskoppel;
         Plansitzung sitzung = Oeffnen(mitAenderungen: true);
-        sitzung.GewichtungAendern(new KostenartGewichtungsziel(Koppel), Gewichtung.Hoch);
         sitzung.KostenartenWeglassenFuerDieseSitzung([Parallel, Koppel]);
 
-        // Eine eigene Gewichtung bleibt; gespeichert wird das Weglassen nicht, auch nicht mit einer anderen Änderung.
-        Assert.Equal((Gewichtung.NichtBeruecksichtigen, Gewichtung.Hoch), (sitzung.Optionen.Fuer(Parallel), sitzung.Optionen.Fuer(Koppel)));
-        sitzung.GewichtungAendern(new KostenartGewichtungsziel(MannschaftsKostenart.Sperrtermine), Gewichtung.ExtremHoch);
+        // Gespeichert wird das Weglassen nicht, auch nicht mit einer anderen Änderung.
+        Assert.Equal((Gewichtung.NichtBeruecksichtigen, Gewichtung.NichtBeruecksichtigen), (sitzung.Optionen.Fuer(Parallel), sitzung.Optionen.Fuer(Koppel)));
+        sitzung.OptionenSpeichern(sitzung.Optionen.MitKostenart(MannschaftsKostenart.Sperrtermine, zaehlt: false));
         Assert.Equal(Gewichtung.NichtBeruecksichtigen, sitzung.Optionen.Fuer(Parallel));
         Berechnungsoptionen datei = Oeffnen(mitAenderungen: true).Optionen;
-        Assert.Equal((Gewichtung.Normal, Gewichtung.ExtremHoch), (datei.Fuer(Parallel), datei.Fuer(MannschaftsKostenart.Sperrtermine)));
+        Assert.Equal((Gewichtung.Normal, Gewichtung.NichtBeruecksichtigen), (datei.Fuer(Parallel), datei.Fuer(MannschaftsKostenart.Sperrtermine)));
 
         // Ein anderer Verband prüft sie wieder.
         sitzung.KostenartenWeglassenFuerDieseSitzung([]);
@@ -189,13 +188,18 @@ public sealed class PlansitzungTests : IDisposable
     }
 
     [Fact]
-    public void Gewichtung_aendern_speichert_die_Optionen()
+    public void Gespeicherte_Gewichtungen_gelten_beim_Oeffnen_nicht_mehr()
     {
         Plansitzung sitzung = Oeffnen(mitAenderungen: true);
-        sitzung.GewichtungAendern(new KostenartGewichtungsziel(MannschaftsKostenart.Sperrtermine), Gewichtung.ExtremHoch);
+        Gewichtung[] je = [.. sitzung.Optionen.JeKostenart];
+        je[(int)MannschaftsKostenart.Sperrtermine] = Gewichtung.ExtremHoch;
+        je[(int)MannschaftsKostenart.Hallenbelegung] = Gewichtung.NichtBeruecksichtigen;
+        sitzung.OptionenSpeichern(sitzung.Optionen with { JeKostenart = je, Spieltag = Gewichtung.Hoch });
 
-        Assert.Equal(Gewichtung.ExtremHoch, sitzung.Optionen.Fuer(MannschaftsKostenart.Sperrtermine));
-        Assert.Equal(Gewichtung.ExtremHoch, Oeffnen(mitAenderungen: true).Optionen.Fuer(MannschaftsKostenart.Sperrtermine));
+        Berechnungsoptionen neu = Oeffnen(mitAenderungen: true).Optionen;
+
+        Assert.Equal((Gewichtung.Normal, Gewichtung.Normal), (neu.Fuer(MannschaftsKostenart.Sperrtermine), neu.Spieltag));
+        Assert.Equal(Gewichtung.NichtBeruecksichtigen, neu.Fuer(MannschaftsKostenart.Hallenbelegung));
     }
 
     [Fact]

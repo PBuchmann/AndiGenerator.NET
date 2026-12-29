@@ -315,8 +315,8 @@ public sealed class HauptfensterTests : IDisposable
     public async Task Nach_dem_Start_zeigen_die_Ansichten_des_Ausgangsplans_die_laufende_Generierung()
     {
         await OeffnenAsync();
-        KostenAnsichtViewModel kosten = Assert.Single(Ansichten<KostenAnsichtViewModel>());
-        Assert.Equal(PlanQuelle.ClickTt, kosten.Quelle);
+        TerminplanAnsichtViewModel plan = Assert.Single(Ansichten<TerminplanAnsichtViewModel>());
+        Assert.Equal(PlanQuelle.ClickTt, plan.Quelle);
         hf.QualitaetsansichtCommand.Execute(null);
         QualitaetAnsichtViewModel qualitaet = Assert.Single(Ansichten<QualitaetAnsichtViewModel>());
 
@@ -325,7 +325,7 @@ public sealed class HauptfensterTests : IDisposable
         await hf.StartenCommand.ExecuteAsync(null);
         try
         {
-            Assert.Equal(PlanQuelle.Laufend, kosten.Quelle);
+            Assert.Equal(PlanQuelle.Laufend, plan.Quelle);
             Assert.Equal(PlanQuelle.Laufend, qualitaet.Quelle);
         }
         finally
@@ -339,7 +339,7 @@ public sealed class HauptfensterTests : IDisposable
     {
         await hf.OeffnenCommand.ExecuteAsync(null);
         EinrichtungViewModel einrichtung = hf.Einrichtung!;
-        Assert.False(hf.KostenansichtCommand.CanExecute(null));
+        Assert.False(hf.QualitaetsansichtCommand.CanExecute(null));
         Assert.False(hf.DatenCommand.CanExecute(null));
         Assert.False(hf.DruckenCommand.CanExecute(null));
         Assert.Equal(string.Empty, hf.AktiveAnsicht);
@@ -435,28 +435,18 @@ public sealed class HauptfensterTests : IDisposable
     public async Task Ansichten_zeigen_den_click_TT_Plan()
     {
         Assert.False(hf.HatPlan);
-        Assert.False(hf.KostenansichtCommand.CanExecute(null));
+        Assert.False(hf.QualitaetsansichtCommand.CanExecute(null));
         Assert.False(hf.TerminwunschansichtCommand.CanExecute(null));
         Assert.Equal(string.Empty, hf.AktiveAnsicht);
         await OeffnenAsync();
         Assert.True(hf.HatPlan);
-        Assert.True(hf.KostenansichtCommand.CanExecute(null));
+        Assert.True(hf.QualitaetsansichtCommand.CanExecute(null));
         Assert.True(hf.TerminwunschansichtCommand.CanExecute(null));
 
-        // Nach dem Öffnen liegen die Terminwünsche vorn, die Kostenansicht dahinter.
+        // Nach dem Öffnen liegen die Terminwünsche vorn, der Terminplan dahinter.
         Assert.Equal("Terminwuensche", hf.AktiveAnsicht);
-        Assert.Single(Ansichten<KostenAnsichtViewModel>());
-        Assert.Empty(Ansichten<TerminplanAnsichtViewModel>());
+        Assert.Single(Ansichten<TerminplanAnsichtViewModel>());
         Assert.Empty(Ansichten<QualitaetAnsichtViewModel>());
-
-        KostenAnsichtViewModel kosten = Ansichten<KostenAnsichtViewModel>()[0];
-        kosten.Quelle = PlanQuelle.ClickTt;
-        Assert.InRange(kosten.Kennzahlen.Count, 5, 9);
-        Assert.Equal("Gesamtkosten", kosten.Kennzahlen[0].Name);
-        Assert.Contains(kosten.Kennzahlen, k => k.Name == "Länge letzter Spieltag");
-        string[] nurMitKosten = ["Spiele nicht terminiert", "Ungültige Spiele", "Spiele an spielfreien Tagen", "Vereinsinterne Spiele am Anfang"];
-        Assert.All(kosten.Kennzahlen.Where(k => nurMitKosten.Contains(k.Name)), k => Assert.True(k.Wert.Anteil > 0));
-        Assert.Equal(7, kosten.Tabelle.Zeilen.Count);
 
         hf.TerminplanansichtCommand.Execute(null);
         TerminplanAnsichtViewModel plan = Assert.Single(Ansichten<TerminplanAnsichtViewModel>());
@@ -551,103 +541,28 @@ public sealed class HauptfensterTests : IDisposable
         Assert.All(nachbarn.Karten, k => Assert.Contains(" an ", k.Bilanz, StringComparison.Ordinal));
 
         // Ein weiterer Klick holt die offene Ansicht nach vorn, statt eine zweite zu öffnen.
-        hf.KostenansichtCommand.Execute(null);
         hf.TerminplanansichtCommand.Execute(null);
         hf.QualitaetsansichtCommand.Execute(null);
-        Assert.Single(Ansichten<KostenAnsichtViewModel>());
         Assert.Single(Ansichten<TerminplanAnsichtViewModel>());
         Assert.Single(Ansichten<QualitaetAnsichtViewModel>());
         Assert.Equal("Qualitaet", hf.AktiveAnsicht);
     }
 
     [Fact]
-    public async Task Kostenmatrix_Details_und_Gewichtung_ohne_Dialog()
+    public async Task Einstellungen_werden_gespeichert()
     {
         await OeffnenAsync();
-        KostenAnsichtViewModel kosten = Ansichten<KostenAnsichtViewModel>()[0];
-        kosten.Quelle = PlanQuelle.ClickTt;
-        Kostenmatrix matrix = kosten.Matrix;
-        Assert.True(kosten.HatMatrix);
-        Assert.Equal(7, matrix.Zeilen.Count);
-        Assert.All(matrix.Spalten, s => Assert.True(s.HatKosten));
-        Assert.Equal(matrix.Zeilen.OrderByDescending(z => z.Balken).Select(z => z.Name), matrix.Zeilen.Select(z => z.Name));
-        Assert.NotEmpty(matrix.Verteilung);
-        Assert.True(kosten.OhneDetail);
-        Assert.Null(kosten.Detail);
-
-        kosten.LeereUmschaltenCommand.Execute(null);
-        Assert.Equal(matrix.Spalten.Count + matrix.OhneKosten, kosten.Matrix.Spalten.Count);
-        kosten.LeereUmschaltenCommand.Execute(null);
-        kosten.ZeigtVerstoesse = true;
-        Assert.False(kosten.ZeigtKosten);
-        Assert.DoesNotContain(kosten.Matrix.Zeilen.SelectMany(z => z.Zellen), z => z.Text.Contains('(', StringComparison.Ordinal));
-        kosten.ZeigtKosten = true;
-
-        Matrixzelle zelle = kosten.Matrix.Zeilen.SelectMany(z => z.Zellen).OrderByDescending(z => z.Anteil).First();
-        kosten.ZelleWaehlenCommand.Execute(zelle);
-        Kostendetail detail = Assert.IsType<Kostendetail>(kosten.Detail);
-        Assert.True(detail.IstZelle);
-        Assert.Equal(zelle.Mannschaft, detail.Unterzeile);
-        Assert.Equal(7, detail.Stufen.Count);
-        Assert.Single(detail.Stufen, st => st.Aktiv);
-        Assert.Single(kosten.Matrix.Zeilen.SelectMany(z => z.Zellen), z => z.Gewaehlt);
-
-        kosten.StufeWaehlenCommand.Execute(detail.Stufen.First(st => st.Wert == Gewichtung.ExtremHoch));
-        Assert.Single(Optionsdateien());
-        Assert.DoesNotContain(o.Aufrufe, a => a.StartsWith("Gewichtung", StringComparison.Ordinal));
-        detail = Assert.IsType<Kostendetail>(kosten.Detail);
-        Assert.Equal(Gewichtung.ExtremHoch, Assert.Single(detail.Stufen, st => st.Aktiv).Wert);
-        Assert.Contains(kosten.Matrix.Zeilen.SelectMany(z => z.Zellen), z => z.Gewaehlt && z.Geaendert);
-
-        kosten.ZurKostenartCommand.Execute(null);
-        Assert.Equal("KOSTENART", kosten.Detail?.Art);
-        Assert.Single(kosten.Matrix.Spalten, s => s.Gewaehlt);
-        kosten.ZeileWaehlenCommand.Execute(kosten.Matrix.Zeilen[0]);
-        Assert.Equal("MANNSCHAFT", kosten.Detail?.Art);
-        kosten.AnteilWaehlenCommand.Execute(kosten.Matrix.Verteilung[0]);
-        Assert.Equal(kosten.Matrix.Verteilung[0].Name, kosten.Detail?.Titel);
-        Kennzahl kennzahl = kosten.Kennzahlen.First(k => k.Wert.Ziel is not null);
-        kosten.KennzahlWaehlenCommand.Execute(kennzahl);
-        Assert.Equal(kennzahl.Name, kosten.Detail?.Titel);
-        Assert.True(kosten.Detail?.HatGewichtung);
-
-        kosten.DetailSchliessenCommand.Execute(null);
-        Assert.False(kosten.HatDetail);
-        kosten.LeereUmschaltenCommand.Execute(null);
-        Assert.True(kosten.LeereZeigen);
-    }
-
-    [Fact]
-    public async Task Gewichtung_und_Einstellungen_werden_gespeichert()
-    {
-        await OeffnenAsync();
-        KostenAnsichtViewModel kosten = Ansichten<KostenAnsichtViewModel>()[0];
-        kosten.Quelle = PlanQuelle.ClickTt;
-        Kostenfeld feld = kosten.Tabelle.Zeilen.SelectMany(z => z.Zellen).First(z => z.Ziel is not null);
-
-        await kosten.GewichtungAendernCommand.ExecuteAsync(feld);
-        Assert.Empty(Optionsdateien());
-
-        o.GewaehlteGewichtung = Gewichtung.NichtBeruecksichtigen;
-        await kosten.GewichtungAendernCommand.ExecuteAsync(feld);
-        Assert.Single(Optionsdateien());
-        Assert.Contains(o.Aufrufe, a => a.StartsWith("Gewichtung der Mannschaft", StringComparison.Ordinal));
-
         hf.EinstellungenCommand.Execute(null);
         OptionenAnsichtViewModel optionen = Assert.Single(Ansichten<OptionenAnsichtViewModel>());
         Assert.False(optionen.Doppelrunde);
+        Assert.Empty(Optionsdateien());
         optionen.Doppelrunde = true;
+        Assert.Single(Optionsdateien());
         Assert.True(optionen.Doppelrunde);
         Assert.False(optionen.MittenBearbeitbar);
         optionen.AutomatischeMitte = false;
         Assert.True(optionen.MittenBearbeitbar);
         Assert.NotNull(optionen.Mitte1);
-        optionen.PlanGewichte[0].Stufe = 0;
-        optionen.KostenartGewichte[0].Stufe = 1;
-        optionen.MannschaftsGewichte[0].Stufe = 2;
-        Assert.Equal(2, optionen.MannschaftsGewichte[0].Stufe);
-        Assert.NotEmpty(optionen.MannschaftsGewichte[0].Name);
-        Assert.NotEmpty(GewichtungsEintrag.Stufen);
         optionen.FreitagZaehltZumWochenende = !optionen.FreitagZaehltZumWochenende;
         optionen.Mitte1 = optionen.Mitte1.Value.AddDays(7);
         optionen.Mitte2 = optionen.Mitte2!.Value.AddDays(7);
@@ -669,40 +584,20 @@ public sealed class HauptfensterTests : IDisposable
     }
 
     [Fact]
-    public async Task Verfahren_wird_vor_dem_Start_gewaehlt_und_laesst_sich_waehrend_der_Generierung_wechseln()
+    public async Task Start_zeigt_die_Qualitaet_und_haelt_den_Rechner_wach()
     {
-        Assert.False(hf.AutomodusCommand.CanExecute(null));
         await OeffnenAsync();
         Assert.Equal("Start", hf.GenerierungText);
-
-        // Der Umschalter wählt nur; gestartet wird mit dem Startknopf.
-        hf.AutomodusCommand.Execute(null);
-        Assert.False(hf.Laeuft);
-        Assert.True(hf.Automodus);
-        Assert.Equal("Start", hf.GenerierungText);
-        Assert.True(hf.AutomodusGewaehlt);
-        Assert.False(hf.KostenoptimierungGewaehlt);
-
-        // Ein Klick auf das schon gewählte Verfahren lässt es gewählt.
-        hf.AutomodusGewaehlt = false;
-        Assert.True(hf.Automodus);
-        Assert.StartsWith("Senkt eine Stufe", hf.VerfahrenErklaerung, StringComparison.Ordinal);
 
         await hf.GenerierungCommand.ExecuteAsync(null);
         Assert.True(hf.Laeuft);
         Assert.Single(Ansichten<QualitaetAnsichtViewModel>());
         Assert.Equal("Qualitaet", hf.AktiveAnsicht);
         Assert.Equal("Pausieren", hf.GenerierungText);
-        Assert.StartsWith("Wechsel jederzeit", hf.VerfahrenErklaerung, StringComparison.Ordinal);
 
         hf.PauseCommand.Execute(null);
         Assert.True(hf.Pausiert);
-        hf.KostenoptimierungCommand.Execute(null);
-        Assert.True(hf.Laeuft);
-        Assert.False(hf.Pausiert);
-        Assert.False(hf.Automodus);
-        Assert.Equal("Kosten", hf.AktiveAnsicht);
-
+        hf.PauseCommand.Execute(null);
         hf.StoppenCommand.Execute(null);
         Assert.Equal("Start", hf.GenerierungText);
 
@@ -732,7 +627,7 @@ public sealed class HauptfensterTests : IDisposable
         Assert.False(hf.Laeuft);
         Assert.Contains("Plan sichern", o.Aufrufe);
         Assert.NotNull(o.Vergleich);
-        Assert.Equal(4, o.Vergleich.Zeilen.Count);
+        Assert.Equal(3, o.Vergleich.Zeilen.Count);
         Assert.NotEmpty(o.Vergleich.Empfehlung);
 
         // „Gesicherten Plan behalten“: Der Neustart verwirft den aktuellen Plan, ohne nochmals zu fragen.
@@ -800,7 +695,7 @@ public sealed class HauptfensterTests : IDisposable
         Assert.False(hf.PlanMerkenCommand.CanExecute(null));
         Assert.Equal("Start", hf.GenerierungText);
         Assert.True(hf.ZeigtStart);
-        Assert.Equal("–", hf.Anzeige.Kosten);
+        Assert.Equal("–", hf.Anzeige.VerstossA);
         Assert.True(hf.CsvExportierenCommand.CanExecute(null));
         Assert.Contains(PlanQuelle.ClickTt.Name, hf.CsvHinweis, StringComparison.Ordinal);
 
@@ -818,8 +713,7 @@ public sealed class HauptfensterTests : IDisposable
         }
 
         Assert.True(hf.PlanMerkenCommand.CanExecute(null));
-        Assert.NotEqual("–", hf.Anzeige.Pflicht);
-        Assert.NotEmpty(hf.Anzeige.PflichtHinweis);
+        Assert.NotEqual("–", hf.Anzeige.VerstossA);
         hf.PauseCommand.Execute(null);
         Assert.True(hf.Pausiert);
         Assert.Equal("Fortsetzen", hf.GenerierungText);
@@ -838,14 +732,14 @@ public sealed class HauptfensterTests : IDisposable
         o.DateiZumSpeichern = csv;
         o.Antwort = true;
 
-        // Exportiert wird der angezeigte Plan: hier der Stand der Generierung in der Kostenansicht.
+        // Exportiert wird der angezeigte Plan: hier der Stand der Generierung in der Qualitätsansicht.
         Assert.True(hf.CsvExportierenCommand.CanExecute(null));
         Assert.EndsWith(PlanQuelle.Laufend.Name, hf.CsvHinweis, StringComparison.Ordinal);
         await hf.CsvExportierenCommand.ExecuteAsync(null);
         Assert.True(File.Exists(csv));
 
         // Zeigt die Ansicht den gemerkten Plan, wird dieser exportiert.
-        KostenAnsichtViewModel angezeigt = Ansichten<KostenAnsichtViewModel>()[0];
+        QualitaetAnsichtViewModel angezeigt = Ansichten<QualitaetAnsichtViewModel>()[0];
         angezeigt.Quelle = gemerkt;
         Assert.EndsWith(gemerkt.Name, hf.CsvHinweis, StringComparison.Ordinal);
         string gemerktCsv = Path.Combine(ordner, "gemerkt.csv");
@@ -863,9 +757,9 @@ public sealed class HauptfensterTests : IDisposable
         Assert.True(hf.Laeuft);
         hf.StoppenCommand.Execute(null);
 
-        KostenAnsichtViewModel kosten = Ansichten<KostenAnsichtViewModel>()[0];
-        kosten.Quelle = gemerkt;
-        Assert.NotEmpty(kosten.Tabelle.Zeilen);
+        TerminplanAnsichtViewModel plan = Ansichten<TerminplanAnsichtViewModel>()[0];
+        plan.Quelle = gemerkt;
+        Assert.NotEmpty(plan.Zeilen);
 
         // Gelöscht wird oben am Platz von „Plan merken“, wenn der angezeigte Plan ein gemerkter ist – das ist er bei
         // einem frisch geöffneten Staffel (ohne laufende Generierung) als jüngster gemerkter Plan.
@@ -894,7 +788,7 @@ public sealed class HauptfensterTests : IDisposable
         Assert.NotNull(gezeigt);
         Assert.Equal(PlanQuelle.ClickTt, Assert.Single(gezeigt.Quellen));
         Druckdokument d = Assert.IsType<Druckdokument>(o.Ausdruck);
-        string[] titel = ["Terminwünsche", "Termine der Nachbarmannschaften", "Kosten", "Spielplan", "Mannschaftspläne", "Mannschaftspläne mit Nachbarmannschaften", "Diagramme"];
+        string[] titel = ["Terminwünsche", "Termine der Nachbarmannschaften", "Meldungen", "Spielplan", "Mannschaftspläne", "Mannschaftspläne mit Nachbarmannschaften", "Diagramme"];
         Assert.Equal(titel, d.Abschnitte.Select(a => a.Titel));
         Assert.Equal(PlanQuelle.ClickTt.Name, d.Plan);
         Assert.Contains("4. Kreisklasse Gruppe A", d.Staffel, StringComparison.Ordinal);
@@ -906,19 +800,9 @@ public sealed class HauptfensterTests : IDisposable
         Assert.Contains(wuensche, t => t.Fett && t.Einzug < 1 && t.Text.EndsWith(':'));
         Assert.Contains(wuensche, t => !t.Fett && t.Einzug > 31);
 
-        Grafik kennzahlen = Assert.IsType<Grafik>(d.Abschnitte[2].Bausteine[0]);
-        var kacheln = new Messflaeche();
-        kennzahlen.Zeichnung(kacheln);
-        Assert.Contains("Gesamtkosten", kacheln.Texte);
-        Tabelle kosten = Assert.IsType<Tabelle>(d.Abschnitte[2].Bausteine[2]);
-        Assert.True(kosten.Matrix);
-        Assert.Equal("Mannschaft", kosten.Kopf![0]);
-        Assert.Equal("Gesamt", kosten.Kopf[^1]);
-        Assert.Equal(8, kosten.Zeilen.Count);
-        Assert.True(kosten.Zeilen[^1].Fett);
-        Assert.Equal("Summe", kosten.Zeilen[^1].Zellen[0].Text);
-        Assert.All(kosten.Zeilen, z => Assert.Equal(kosten.Kopf.Count, z.Zellen.Count));
-        Assert.Contains(kosten.Zeilen.SelectMany(z => z.Zellen), z => z.Hintergrund is Farbe h && h.R > h.G && z.Farbe is not null);
+        List<Textzeile> meldungen = d.Abschnitte[2].Bausteine.Cast<Textzeile>().ToList();
+        Assert.Contains(meldungen, t => t.Fett);
+        Assert.Contains(meldungen, t => !t.Fett && t.Einzug > 0);
 
         Tabelle spielplan = Assert.IsType<Tabelle>(Assert.Single(d.Abschnitte[3].Bausteine));
         Assert.True(spielplan.LetzteSpalteUmbrechen);
@@ -946,7 +830,6 @@ public sealed class HauptfensterTests : IDisposable
         Assert.Contains("Wechsel Heim/Auswärts", flaeche.Texte);
         Assert.Contains("Spiele pro Woche", flaeche.Texte);
         Assert.Contains("frei (Sperrtermin)", flaeche.Texte);
-        Assert.Contains(flaeche.Punkte, p => p.Art == "Senkrecht");
         Assert.Contains(flaeche.Punkte, p => p.Art == "Kreis");
         Assert.StartsWith("Seite ", flaeche.Texte[^1], StringComparison.Ordinal);
     }
@@ -1216,7 +1099,7 @@ public sealed class HauptfensterTests : IDisposable
         Assert.Equal(string.Empty, hf.AktiveAnsicht);
         Assert.False(hf.SchliessenCommand.CanExecute(null));
         Assert.False(hf.GenerierungCommand.CanExecute(null));
-        Assert.Single(Ansichten<KostenAnsichtViewModel>());
+        Assert.Single(Ansichten<TerminplanAnsichtViewModel>());
         Assert.Empty(Ansichten<OptionenAnsichtViewModel>());
         Assert.DoesNotContain("Staffel schließen", o.Aufrufe);
 

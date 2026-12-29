@@ -160,7 +160,7 @@ public sealed partial class HauptfensterViewModel
     /// </summary>
     private void HighsEinspielen()
     {
-        if (!Laeuft || !dienst.Automodus || SchrankeHolen() is not { Stufen.Count: > 0 } bericht)
+        if (!Laeuft || SchrankeHolen() is not { Stufen.Count: > 0 } bericht)
         {
             return;
         }
@@ -185,7 +185,7 @@ public sealed partial class HauptfensterViewModel
         andererPlanAbbruch?.Cancel();
         andererPlanAbbruch?.Dispose();
         andererPlanAbbruch = null;
-        if (Laeuft && dienst.Automodus && Optimierungsdienst.WieNormalmodus(Einteilung))
+        if (Laeuft && Optimierungsdienst.WieNormalmodus(Einteilung))
         {
             // Der Löser rechnet bis zum Ende mit; die Abkühlsuche beginnt ohnehin mit anderen Plänen.
             schrankeFuer = (null, null, string.Empty);
@@ -193,7 +193,7 @@ public sealed partial class HauptfensterViewModel
             return;
         }
 
-        if (!Laeuft || !dienst.Automodus || sitzung is not Plansitzung s || schrankeFortschritt.Length > 0
+        if (!Laeuft || sitzung is not Plansitzung s || schrankeFortschritt.Length > 0
             || SchrankeHolen() is not { Stufen.Count: > 0, SummeA.Gefunden: int a, SummeB.Gefunden: int b } bericht)
         {
             HighsEinspielen();
@@ -211,7 +211,7 @@ public sealed partial class HauptfensterViewModel
     {
         void Anbieten(IReadOnlyList<Spiel> plan, bool fertig) => oberflaeche.AufOberflaeche(() =>
         {
-            if (!abbruch.IsCancellationRequested && Laeuft && dienst.Automodus && ReferenceEquals(schrankeFuer.Staffel, schluessel.Staffel)
+            if (!abbruch.IsCancellationRequested && Laeuft && ReferenceEquals(schrankeFuer.Staffel, schluessel.Staffel)
                 && ReferenceEquals(schrankeFuer.Optionen, schluessel.Optionen) && schrankeFuer.Einteilung == schluessel.Einteilung)
             {
                 dienst.PlanAnbieten(plan, fertig ? "Anderer Plan aus HiGHS (Neustart)" : "Anderer Plan aus HiGHS (Zwischenstand)", inselnNachziehen: fertig);
@@ -257,14 +257,14 @@ public sealed partial class HauptfensterViewModel
                 HighsEinspielen();
                 foreach (QualitaetAnsichtViewModel qualitaet in ansichten.OfType<QualitaetAnsichtViewModel>())
                 {
-                    qualitaet.VerfahrenGeaendert();
+                    qualitaet.Neu();
                 }
             }
 
             // Ein besserer Plan mitten in einem Schritt: nur anbieten.
             if (f.NurPlan)
             {
-                if (f.Plan is { Count: > 0 } neu && Laeuft && dienst.Automodus)
+                if (f.Plan is { Count: > 0 } neu && Laeuft)
                 {
                     dienst.PlanAnbieten(neu, $"HiGHS ({f.Text})", inselnNachziehen: false);
                 }
@@ -279,12 +279,12 @@ public sealed partial class HauptfensterViewModel
             }
 
             // Stufe A bewiesen: Der Automodus hört sofort auf, A zu drängen (nicht erst nach Stufe B).
-            if (f.SchrankeA is int a && Laeuft && dienst.Automodus)
+            if (f.SchrankeA is int a && Laeuft)
             {
                 dienst.HighsEinspielen([], a, null);
             }
 
-            if (f.Plan is { Count: > 0 } plan && Laeuft && dienst.Automodus)
+            if (f.Plan is { Count: > 0 } plan && Laeuft)
             {
                 dienst.PlanAnbieten(plan, $"Zwischenplan aus HiGHS (vor {f.Text})");
             }
@@ -365,7 +365,7 @@ public sealed partial class HauptfensterViewModel
                     modellUnbekannt = (schluessel.Staffel, schluessel.Optionen, unbekannt);
                     foreach (QualitaetAnsichtViewModel qualitaet in ansichten.OfType<QualitaetAnsichtViewModel>())
                     {
-                        qualitaet.VerfahrenGeaendert();
+                        qualitaet.Neu();
                     }
                 });
             }
@@ -374,7 +374,7 @@ public sealed partial class HauptfensterViewModel
             dienst.HighsVorrang = true;
 
             // Neben der Generierung mit Abkühlsuche senkt der Löser auch C und D, wie im normalen Modus.
-            bool mitrechnen = dienst.Laeuft && dienst.Automodus && Optimierungsdienst.WieNormalmodus(einteilung);
+            bool mitrechnen = dienst.Laeuft && Optimierungsdienst.WieNormalmodus(einteilung);
             loesername = mitrechnen && Cpsatbruecke.Verfuegbar ? "CP-SAT" : "HiGHS";
             Schrankenvorrat? vorrat = SzenarienVersuchen() ? schrankenvorrat : null;
             ergebnis = await Task.Run(
@@ -407,7 +407,7 @@ public sealed partial class HauptfensterViewModel
             HighsEinspielen();
             foreach (QualitaetAnsichtViewModel qualitaet in ansichten.OfType<QualitaetAnsichtViewModel>())
             {
-                qualitaet.VerfahrenGeaendert();
+                qualitaet.Neu();
             }
         });
     }

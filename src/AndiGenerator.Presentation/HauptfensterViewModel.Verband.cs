@@ -106,7 +106,7 @@ public sealed partial class HauptfensterViewModel
             // Eine eigene Gewichtung „nicht berücksichtigen“ geht dabei verloren.
             if (beachten == true && s.Optionen.Fuer(MannschaftsKostenart.ParalleleSpiele) == Gewichtung.NichtBeruecksichtigen)
             {
-                s.OptionenSpeichern(new KostenartGewichtungsziel(MannschaftsKostenart.ParalleleSpiele).Setzen(s.Optionen, Gewichtung.Normal));
+                s.OptionenSpeichern(s.Optionen.MitKostenart(MannschaftsKostenart.ParalleleSpiele, zaehlt: true));
             }
 
             s.ParalleleSpeichern(beachten == Verbandsprofil.GuterPlan(AktiverVerband, null) ? null : beachten);

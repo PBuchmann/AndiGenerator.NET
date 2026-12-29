@@ -104,10 +104,6 @@ internal sealed class Fernoberflaeche : IOberflaeche
     }
 
     /// <inheritdoc/>
-    public Task<Gewichtung?> GewichtungWaehlenAsync(string titel, string beschriftung, Gewichtung aktuell, IReadOnlyList<string> meldungen) =>
-        Task.FromResult<Gewichtung?>(null);
-
-    /// <inheritdoc/>
     public Task<bool> DatenBearbeitenAsync(DatenDialogViewModel dialog) => Task.FromResult(false);
 
     /// <inheritdoc/>

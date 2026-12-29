@@ -19,7 +19,6 @@ public sealed class Qualitaetszeile : ObservableObject
 {
     private readonly Zeilenbearbeitung? bearbeitung;
     private string verstoesse = string.Empty;
-    private string kosten = string.Empty;
     private Qualitaetszustand zustand;
     private bool istGewaehlt;
     private string bestmoeglich = string.Empty;
@@ -176,13 +175,6 @@ public sealed class Qualitaetszeile : ObservableObject
     {
         get => verstoesse;
         internal set => SetProperty(ref verstoesse, value);
-    }
-
-    /// <summary>Holt die Kosten.</summary>
-    public string Kosten
-    {
-        get => kosten;
-        internal set => SetProperty(ref kosten, value);
     }
 
     /// <summary>

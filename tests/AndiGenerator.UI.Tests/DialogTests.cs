@@ -45,7 +45,6 @@ public sealed class DialogTests
         Anzeigen(new Dialogfenster("Frage", "Wirklich?", null, mitAbbrechen: true));
         Anzeigen(new Dialogfenster("Name", "Name des Plans:", "Plan 1", mitAbbrechen: true));
         Anzeigen(new Dialogfenster("Entscheidung", "Was tun?", ["Erster Punkt", "Zweiter Punkt"], "Ja", "Nein"));
-        Anzeigen(new Gewichtungsdialog("Gewichtung", "Wunschtermine", Gewichtung.Normal, ["Ein Hinweis"]));
         oberflaeche.KeineFehler(ausgabe);
         return Task.CompletedTask;
     });

@@ -99,14 +99,14 @@ public sealed class ZoomTests
         var o = new TestOberflaeche();
         string basis = Path.Combine(Path.GetTempPath(), "andigen-zoom-" + Guid.NewGuid().ToString("N"));
         using var hf = new HauptfensterViewModel(o, () => throw new InvalidOperationException("Keine Fenster im Test"), basis, null);
-        IZoombar kosten = new KostenAnsichtViewModel(hf, "k");
+        IZoombar qualitaet = new QualitaetAnsichtViewModel(hf, "k");
         IZoombar plan = new TerminplanAnsichtViewModel(hf, "t");
         IZoombar wuensche = new TerminwunschAnsichtViewModel(hf);
         IZoombar nachbarn = new NachbarterminAnsichtViewModel(hf);
 
-        kosten.Zoom.Groesser();
+        qualitaet.Zoom.Groesser();
 
-        Assert.Equal(110, kosten.Zoom.Prozent);
+        Assert.Equal(110, qualitaet.Zoom.Prozent);
         Assert.All(new[] { plan, wuensche, nachbarn }, a => Assert.Equal(100, a.Zoom.Prozent));
     }
 

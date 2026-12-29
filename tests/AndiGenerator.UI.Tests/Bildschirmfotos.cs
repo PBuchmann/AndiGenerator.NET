@@ -87,7 +87,7 @@ public sealed class Bildschirmfotos : IDisposable
         string datei = StaffelKopieren("daten", mitAenderungen: true);
         SetzlisteEinschalten(datei);
         await HauptfensterAsync(ziel, datei);
-        Dialoge(ziel, datei);
+        Dialoge(ziel);
         await DatenseitenAsync(ziel);
         await KompaktEinrichtungAsync(ziel, KompaktklasseRoh());
         await KompaktAsync(ziel, Kompaktklasse.Vorbereiten(ordner));
@@ -299,7 +299,7 @@ public sealed class Bildschirmfotos : IDisposable
         return text.ToString();
     }
 
-    /// <summary>Hauptfenster mit Kostenoptimierung und Automodus, alle Ansichten, Spielplandaten.</summary>
+    /// <summary>Hauptfenster im Expertenmodus, alle Ansichten, Spielplandaten.</summary>
     private static async Task HauptfensterAsync(string ziel, string datei)
     {
         string basis = Path.Combine(Path.GetDirectoryName(datei)!, "..", "basis");
@@ -318,23 +318,15 @@ public sealed class Bildschirmfotos : IDisposable
                 o.Abarbeiten();
             }
 
-            // Kostenoptimierung ab leerem Plan, kurz rechnen lassen und anhalten.
-            modell.KostenoptimierungCommand.Execute(null);
+            // Ab leerem Plan kurz rechnen lassen und anhalten.
             await modell.GenerierungCommand.ExecuteAsync(null);
             await WartenAsync(o, TimeSpan.FromSeconds(8), () => false);
-
-            // Leitstand der Kostenoptimierung (mit Spezial-Insel), solange gerechnet wird; danach wieder die Kosten vorn.
-            Zeigen(modell.LeitstandCommand, o);
-            await WartenAsync(o, TimeSpan.FromSeconds(2), () => false);
-            Foto(ziel, "20-leitstand-kosten", Ansichten(fenster), o);
-            Zeigen(modell.KostenansichtCommand, o);
             modell.PauseCommand.Execute(null);
 
-            // Erste Sicherung: Noch gibt es keinen gesicherten Plan, der Plan der Kostenoptimierung wird still gesichert.
+            // Erste Sicherung: Noch gibt es keinen gesicherten Plan, der Plan wird still gesichert.
             Assert.True(await modell.BeendenErlaubtAsync());
             o.Abarbeiten();
             Foto(ziel, "03-hauptfenster", fenster, o);
-            Foto(ziel, "04-kostenansicht", Ansichten(fenster), o);
 
             Zeigen(modell.MeldungsansichtCommand, o);
             Foto(ziel, "16-meldungen", Ansichten(fenster), o);
@@ -369,8 +361,8 @@ public sealed class Bildschirmfotos : IDisposable
             Zeigen(modell.EinstellungenCommand, o);
             Foto(ziel, "10-einstellungen", Ansichten(fenster), o);
 
-            // Wechsel in den Automodus: ohne Basisoptimierung gleich Stufe A; rechnen, bis er an Kriterien arbeitet.
-            modell.AutomodusCommand.Execute(null);
+            // Weiterrechnen, bis an Kriterien gearbeitet wird.
+            modell.PauseCommand.Execute(null);
             await WartenAsync(o, TimeSpan.FromSeconds(45), () => modell.Anzeige.Phase.Length > 0);
             await WartenAsync(o, TimeSpan.FromSeconds(3), () => false);
 
@@ -382,7 +374,7 @@ public sealed class Bildschirmfotos : IDisposable
             modell.PauseCommand.Execute(null);
             Foto(ziel, "18-automodus", Kacheln(fenster), o);
 
-            // Verlauf von Kostenoptimierung und Automodus.
+            // Verlauf der Suche.
             Zeigen(modell.VerlaufCommand, o);
             Foto(ziel, "21-verlauf", Ansichten(fenster), o);
 
@@ -529,21 +521,10 @@ public sealed class Bildschirmfotos : IDisposable
         druck.Close();
     }
 
-    /// <summary>Gewichtung einer Kostenart, Druckauswahl und Wunschtermin.</summary>
-    private static void Dialoge(string ziel, string datei)
+    /// <summary>Druckauswahl und Wunschtermin.</summary>
+    private static void Dialoge(string ziel)
     {
         var o = new TestOberflaeche();
-        Plansitzung sitzung = Plansitzung.Oeffnen(datei, Path.Combine(Path.GetDirectoryName(datei)!, "..", "basis"));
-        var art = MannschaftsKostenart.Sperrtermine;
-        (string name, IReadOnlyList<string> meldungen) = sitzung.Staffel.Mannschaften
-            .Select(m => (m.Name, sitzung.Meldungen(sitzung.Staffel.BestehenderSpielplan, m.Name, art)))
-            .OrderByDescending(x => x.Item2.Count)
-            .First();
-        var gewichtung = new Gewichtungsdialog($"Gewichtung der Mannschaft {name} ändern", Gewichtungsanzeige.Name(art), Gewichtung.Normal, meldungen);
-        gewichtung.Show();
-        Foto(ziel, "09-gewichtung", gewichtung, o);
-        gewichtung.Close();
-
         var druck = new Druckauswahldialog(new DruckauswahlViewModel([PlanQuelle.Laufend, PlanQuelle.ClickTt]));
         druck.Show();
         Foto(ziel, "11-druckauswahl", druck, o);

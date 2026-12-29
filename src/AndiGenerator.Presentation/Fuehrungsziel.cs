@@ -10,9 +10,6 @@ namespace AndiGenerator.Presentation;
 /// </summary>
 public static class Fuehrungsziel
 {
-    /// <summary>Die Wahl des Verfahrens (Kostenoptimierung oder Automodus).</summary>
-    public const string Verfahren = "Verfahren";
-
     /// <summary>Der Hauptknopf (Start, Pause, Fortsetzen).</summary>
     public const string Start = "Start";
 
@@ -25,7 +22,7 @@ public static class Fuehrungsziel
     /// <summary>Die Kacheln mit dem Stand der Generierung.</summary>
     public const string Kacheln = "Kacheln";
 
-    /// <summary>Die Ergebniskachel (Kosten bzw. Verstöße und Phase des Automodus).</summary>
+    /// <summary>Die Ergebniskachel (Verstöße und Phase des Automodus).</summary>
     public const string KachelErgebnis = "KachelErgebnis";
 
     /// <summary>Die Kachel „Verbesserungen“ mit dem Verlauf.</summary>
@@ -34,7 +31,7 @@ public static class Fuehrungsziel
     /// <summary>Die Kachel „Berechnete Pläne“ (öffnet den Leitstand).</summary>
     public const string KachelLeitstand = "KachelLeitstand";
 
-    /// <summary>Links: Einstellungen (Gewichtungen).</summary>
+    /// <summary>Links: Einstellungen.</summary>
     public const string NavEinstellungen = "NavEinstellungen";
 
     /// <summary>Links: Spielplandaten.</summary>
@@ -42,9 +39,6 @@ public static class Fuehrungsziel
 
     /// <summary>Links: Ansicht Kompaktspieltage.</summary>
     public const string NavKompakt = "NavKompakt";
-
-    /// <summary>Links: Ansicht Kosten.</summary>
-    public const string NavKosten = "NavKosten";
 
     /// <summary>Links: Ansicht Qualität.</summary>
     public const string NavQualitaet = "NavQualitaet";
@@ -60,9 +54,6 @@ public static class Fuehrungsziel
 
     /// <summary>Links: Drucken.</summary>
     public const string NavDrucken = "NavDrucken";
-
-    /// <summary>Die Kostenmatrix der Ansicht Kosten.</summary>
-    public const string KostenMatrix = "KostenMatrix";
 
     /// <summary>Die Tabelle der Ansicht Qualität (Einteilung, Verstöße, Bestmöglich).</summary>
     public const string QualitaetTabelle = "QualitaetTabelle";
@@ -85,8 +76,8 @@ public static class Fuehrungsziel
     /// <summary>Holt alle Ziele (für den Test, dass es jedes in der Oberfläche gibt).</summary>
     public static IReadOnlyList<string> Alle { get; } =
     [
-        Verfahren, Start, Stopp, PlanMerken, Kacheln, KachelErgebnis, KachelVerlauf, KachelLeitstand,
-        NavEinstellungen, NavDaten, NavKompakt, NavKosten, NavQualitaet, NavMeldungen, NavDiagramme, NavExport, NavDrucken,
-        KostenMatrix, QualitaetTabelle, KompaktPlaene, KompaktRaster, KompaktBearbeiten, KompaktKarte, KompaktSpieltage,
+        Start, Stopp, PlanMerken, Kacheln, KachelErgebnis, KachelVerlauf, KachelLeitstand,
+        NavEinstellungen, NavDaten, NavKompakt, NavQualitaet, NavMeldungen, NavDiagramme, NavExport, NavDrucken,
+        QualitaetTabelle, KompaktPlaene, KompaktRaster, KompaktBearbeiten, KompaktKarte, KompaktSpieltage,
     ];
 }

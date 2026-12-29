@@ -41,19 +41,17 @@ public sealed class VerlaufTests
     });
 
     [Fact]
-    public Task Verlauf_mit_harten_Fehlern_zeigt_im_Automodus_die_Stufen() => oberflaeche.Ausfuehren(() =>
+    public Task Verlauf_mit_harten_Fehlern_wird_gezeichnet() => oberflaeche.Ausfuehren(() =>
     {
-        // Peter, 12.11.2026: Hatte der beste Plan den ganzen Lauf Spiele ohne gültigen Termin, zeigte der Verlauf die Kosten.
+        // Peter, 12.11.2026: Hatte der beste Plan den ganzen Lauf Spiele ohne gültigen Termin, fehlten sie im Verlauf.
         var verlauf = new Suchverlauf();
         verlauf.Hinzufuegen(Stand("Optimierung Stufe A", harte: 3), 3);
         verlauf.Hinzufuegen(Stand("Optimierung Stufe A", harte: 3), 5);
 
         using var bild = new RenderTargetBitmap(new PixelSize(900, 500));
         using var context = bild.CreateDrawingContext();
-        var zeichnung = new Verlaufszeichnung(context, verlauf, new Rect(0, 0, 900, 500));
-        zeichnung.Zeichnen(450);
+        new Verlaufszeichnung(context, verlauf, new Rect(0, 0, 900, 500)).Zeichnen(450);
 
-        Assert.True(zeichnung.ZeigtStufen);
         Assert.All(verlauf.Punkte, p => Assert.Equal(3, p.Harte));
         return Task.CompletedTask;
     });

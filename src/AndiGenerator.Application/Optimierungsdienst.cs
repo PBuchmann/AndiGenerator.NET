@@ -39,8 +39,6 @@ public sealed class Optimierungsdienst : IDisposable
     private double letzteKosten = -1;
     private int letzteVerbesserungen = -1;
     private bool pausiert;
-    private bool automodus;
-    private bool laufenderAutomodus;
     private volatile bool highsVorrang;
     private Teilneuplaner? teilneuplaner;
     private Abkuehlsuche? abkuehlsuche;
@@ -101,29 +99,6 @@ public sealed class Optimierungsdienst : IDisposable
                 {
                     kuehlzeit.Start();
                 }
-            }
-        }
-    }
-
-    /// <summary>
-    /// Mit Automodus (MIGRATIONSPLAN Abschnitt 11): Die Suche lenkt sich selbst über die Gewichte, um Verstöße der
-    /// Stufen A und B herauszudrängen und danach C zu glätten. Gilt ab dem nächsten <see cref="Starten"/>.
-    /// </summary>
-    public bool Automodus
-    {
-        get
-        {
-            lock (sperre)
-            {
-                return automodus;
-            }
-        }
-
-        set
-        {
-            lock (sperre)
-            {
-                automodus = value;
             }
         }
     }
@@ -226,9 +201,7 @@ public sealed class Optimierungsdienst : IDisposable
                 },
                 CancellationToken.None);
 
-            // Wechsel von der Kostenoptimierung in den Automodus: Der Plan ist schon optimiert, keine neue Basisoptimierung.
-            bool wechselZumAutomodus = automodus && !laufenderAutomodus && bisher.Spiele.Count > 0;
-            NeuStarten(staffel with { BestehenderSpielplan = Vorrunde.Festhalten(staffel, optionen, bisher.Spiele) }, optionen, ausgangsplanMelden: true, ohneGrundlauf: wechselZumAutomodus);
+            NeuStarten(staffel with { BestehenderSpielplan = Vorrunde.Festhalten(staffel, optionen, bisher.Spiele) }, optionen, ausgangsplanMelden: true);
         }
     }
 
@@ -263,7 +236,7 @@ public sealed class Optimierungsdienst : IDisposable
         Inseloptimierer? o;
         lock (sperre)
         {
-            o = laufenderAutomodus ? optimierer : null;
+            o = optimierer;
         }
 
         o?.PlanEinspielen(plan, herkunft, inselnNachziehen);
@@ -271,7 +244,7 @@ public sealed class Optimierungsdienst : IDisposable
 
     /// <summary>
     /// Übernimmt geänderte Grenzen des Staffelleiters je Kriterium in den laufenden Automodus (ohne Neustart): Jeder Verstoß
-    /// darüber zählt wie ein harter Fehler. Bei der Kostenoptimierung ändert sich nichts.
+    /// darüber zählt wie ein harter Fehler.
     /// </summary>
     /// <param name="grenzen">Je Kriterium die Grenze (leer: keine).</param>
     public void GrenzenSetzen(IReadOnlyDictionary<Kostenkriterium, int> grenzen)
@@ -279,21 +252,18 @@ public sealed class Optimierungsdienst : IDisposable
         ArgumentNullException.ThrowIfNull(grenzen);
         lock (sperre)
         {
-            if (laufenderAutomodus)
+            optimierer?.GrenzenSetzen(abkuehleinteilung is { } e ? Loesergruppen.MitSperrterminenZuerst(e, grenzen) : grenzen);
+            if (laufend is { } l)
             {
-                optimierer?.GrenzenSetzen(abkuehleinteilung is { } e ? Loesergruppen.MitSperrterminenZuerst(e, grenzen) : grenzen);
-                if (laufend is { } l)
-                {
-                    laufend = (l.Staffel with { Kriteriengrenzen = Kriteriengrenzen.Text(grenzen) }, l.Optionen);
-                    AbkuehlenStarten();
-                }
+                laufend = (l.Staffel with { Kriteriengrenzen = Kriteriengrenzen.Text(grenzen) }, l.Optionen);
+                AbkuehlenStarten();
             }
         }
     }
 
     /// <summary>
     /// Übernimmt eine geänderte Einteilung der Kriterien in den laufenden Automodus: keine neue Basisoptimierung, er macht
-    /// beim wichtigsten geänderten Kriterium weiter. Bei der Kostenoptimierung ändert sich nichts.
+    /// beim wichtigsten geänderten Kriterium weiter.
     /// </summary>
     /// <param name="neu">Die neue Einteilung.</param>
     public void EinteilungAendern(Stufeneinteilung neu)
@@ -319,7 +289,7 @@ public sealed class Optimierungsdienst : IDisposable
     {
         lock (sperre)
         {
-            return laufenderAutomodus ? optimierer?.BesterGelenkt()?.Plan : null;
+            return optimierer?.BesterGelenkt()?.Plan;
         }
     }
 
@@ -403,17 +373,17 @@ public sealed class Optimierungsdienst : IDisposable
         };
     }
 
-    private void NeuStarten(Staffel staffel, Berechnungsoptionen optionen, bool ausgangsplanMelden, bool ohneGrundlauf = false)
+    private void NeuStarten(Staffel staffel, Berechnungsoptionen optionen, bool ausgangsplanMelden)
     {
         // Der Automodus lenkt nach der Einteilung der Kriterien, die der Staffelleiter in der Qualitätsansicht gewählt hat.
         // Vier Stufen und die Wertung wie Meinl rechnet er wie der normale Modus: mit Abkühlsuche und ohne Basisoptimierung.
         Stufeneinteilung einteilung = Stufeneinteilung.FuerStaffel(staffel);
-        abkuehleinteilung = automodus && WieNormalmodus(einteilung) ? Schwerpunkte.Einteilung(Schwerpunkt.Wuensche, einteilung) : null;
+        abkuehleinteilung = WieNormalmodus(einteilung) ? Schwerpunkte.Einteilung(Schwerpunkt.Wuensche, einteilung) : null;
         Optimierungseinstellungen e = einstellungen with
         {
-            Automodus = automodus,
+            Automodus = true,
             AutoStufen = abkuehleinteilung ?? einteilung,
-            AutoOhneGrundlauf = ohneGrundlauf || abkuehleinteilung is not null,
+            AutoOhneGrundlauf = abkuehleinteilung is not null,
             Fadenstart = Rechenfaeden.SucheBeginnt,
         };
         Rechenfaeden.SucheVergessen();
@@ -421,16 +391,12 @@ public sealed class Optimierungsdienst : IDisposable
 
         staffel = abkuehleinteilung is { } a ? staffel with { Kriterienstufen = a.Text() } : staffel;
         optimierer = new Inseloptimierer(staffel, optionen, e);
-        laufenderAutomodus = automodus;
         optimierer.Pausiert = pausiert;
-        if (automodus)
+        IReadOnlyDictionary<Kostenkriterium, int> grenzen = Kriteriengrenzen.Lesen(staffel.Kriteriengrenzen);
+        optimierer.GrenzenSetzen(abkuehleinteilung is null ? grenzen : Loesergruppen.MitSperrterminenZuerst(abkuehleinteilung, grenzen));
+        if (abkuehleinteilung is not null && Schwerpunkte.Vorgaben(Schwerpunkt.Wuensche, abkuehleinteilung) is { Count: > 0 } vorgaben)
         {
-            IReadOnlyDictionary<Kostenkriterium, int> grenzen = Kriteriengrenzen.Lesen(staffel.Kriteriengrenzen);
-            optimierer.GrenzenSetzen(abkuehleinteilung is null ? grenzen : Loesergruppen.MitSperrterminenZuerst(abkuehleinteilung, grenzen));
-            if (abkuehleinteilung is not null && Schwerpunkte.Vorgaben(Schwerpunkt.Wuensche, abkuehleinteilung) is { Count: > 0 } vorgaben)
-            {
-                optimierer.WeicheGrenzenSetzen(vorgaben, vorgaben.Keys);
-            }
+            optimierer.WeicheGrenzenSetzen(vorgaben, vorgaben.Keys);
         }
 
         optimierer.Starten();
@@ -460,7 +426,7 @@ public sealed class Optimierungsdienst : IDisposable
             _ = Task.Run(alt.Dispose, CancellationToken.None);
         }
 
-        if (optimierer is null || !laufenderAutomodus || laufend is not { } l || !Stufenschranke.Verfuegbar)
+        if (optimierer is null || laufend is not { } l || !Stufenschranke.Verfuegbar)
         {
             return;
         }
@@ -532,7 +498,7 @@ public sealed class Optimierungsdienst : IDisposable
 
                 // Vorrang für HiGHS (Automodus): So viele Rechen-Threads der Inseln ruhen, wie HiGHS gerade Rechnungen laufen hat
                 // (je Rechnung ein Kern; mindestens ein Thread sucht weiter).
-                optimierer.Ruhend = laufenderAutomodus ? Highsauslastung.Laufend : 0;
+                optimierer.Ruhend = Highsauslastung.Laufend;
 
                 // Gemeldet wird jede Verbesserung des geltenden besten Plans (im Automodus nach Verstößen, dort kann er auch teurer
                 // werden) – dieselbe Zahl, die Kachel, Verlauf und Leitstand zeigen.

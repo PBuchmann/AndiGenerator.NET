@@ -8,7 +8,7 @@ namespace AndiGenerator.Mcp;
 /// <param name="Staffel">Name der Staffel (leer ohne geöffnete Staffel).</param>
 /// <param name="Info">Kurzinfo zur Staffel.</param>
 /// <param name="Einrichtung">Die Einrichtung ist noch offen (erst „einrichtung_abschliessen“).</param>
-/// <param name="Verfahren">Kostenoptimierung, Automodus oder Kompaktspieltage.</param>
+/// <param name="Verfahren">Automodus oder Kompaktspieltage.</param>
 /// <param name="Laeuft">Die Generierung bzw. Berechnung läuft (auch angehalten).</param>
 /// <param name="Angehalten">Sie ist angehalten.</param>
 /// <param name="Ergebnis">Stand der Generierung (normale Runden) oder <c>null</c>.</param>

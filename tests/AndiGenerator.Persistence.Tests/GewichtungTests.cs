@@ -11,62 +11,36 @@ namespace AndiGenerator.Persistence.Tests;
 
 public class GewichtungTests
 {
-    [Theory]
-    [InlineData(PlanKostenart.UeberlappungSpieltage)]
-    [InlineData(PlanKostenart.LaengeSpieltage)]
-    [InlineData(PlanKostenart.UeberlappungLetzterSpieltag)]
-    [InlineData(PlanKostenart.LaengeLetzterSpieltag)]
-    [InlineData(PlanKostenart.VereinsinterneSpieleAmAnfang)]
-    public void Plan_Kostenart_wird_einzeln_gesetzt(PlanKostenart art)
-    {
-        var ziel = new PlanGewichtungsziel(art);
-        Berechnungsoptionen neu = ziel.Setzen(Berechnungsoptionen.Standard, Gewichtung.SehrHoch);
-
-        Assert.Equal(Gewichtung.SehrHoch, ziel.Lesen(neu));
-        int geaendert = Enum.GetValues<PlanKostenart>().Count(a => new PlanGewichtungsziel(a).Lesen(neu) != Gewichtung.Normal);
-        Assert.Equal(1, geaendert);
-    }
-
     [Fact]
-    public void Kostenart_fuer_alle_Mannschaften()
+    public void Kostenart_zaehlt_oder_zaehlt_nicht()
     {
-        var ziel = new KostenartGewichtungsziel(MannschaftsKostenart.Sperrtermine);
-        Berechnungsoptionen neu = ziel.Setzen(Berechnungsoptionen.Standard, Gewichtung.Wenig);
+        Berechnungsoptionen ohne = Berechnungsoptionen.Standard.MitKostenart(MannschaftsKostenart.Sperrtermine, zaehlt: false);
 
-        Assert.Equal(Gewichtung.Wenig, neu.Fuer(MannschaftsKostenart.Sperrtermine));
-        Assert.Equal(Berechnungsoptionen.AnzahlKostenarten - 1, neu.JeKostenart.Count(g => g == Gewichtung.Normal));
+        Assert.Equal(Gewichtung.NichtBeruecksichtigen, ohne.Fuer(MannschaftsKostenart.Sperrtermine));
+        Assert.Equal(Berechnungsoptionen.AnzahlKostenarten - 1, ohne.JeKostenart.Count(g => g == Gewichtung.Normal));
         Assert.All(Berechnungsoptionen.Standard.JeKostenart, g => Assert.Equal(Gewichtung.Normal, g));
-        Assert.Equal("Sperrtermine", ziel.Beschriftung);
+        Assert.Equal(Gewichtung.Normal, ohne.MitKostenart(MannschaftsKostenart.Sperrtermine, zaehlt: true).Fuer(MannschaftsKostenart.Sperrtermine));
     }
 
     [Fact]
-    public void Mannschaft_wird_bei_Bedarf_angelegt_und_danach_geaendert()
+    public void Ohne_Gewichtungen_bleibt_nur_was_nicht_zaehlen_soll()
     {
-        var gesamt = new MannschaftsGewichtungsziel("4711", "TTC Test");
-        var detail = new MannschaftsKostenartGewichtungsziel("4711", "TTC Test", MannschaftsKostenart.DreiTageAbstand);
-        Assert.Equal(Gewichtung.Normal, gesamt.Lesen(Berechnungsoptionen.Standard));
-        Assert.Equal(Gewichtung.Normal, detail.Lesen(Berechnungsoptionen.Standard));
+        Gewichtung[] je = [.. Berechnungsoptionen.Standard.JeKostenart];
+        je[(int)MannschaftsKostenart.Sperrtermine] = Gewichtung.ExtremHoch;
+        je[(int)MannschaftsKostenart.ParalleleSpiele] = Gewichtung.NichtBeruecksichtigen;
+        Berechnungsoptionen alt = Berechnungsoptionen.Standard with
+        {
+            Spieltag = Gewichtung.SehrHoch,
+            JeKostenart = je,
+            Mannschaften = [new("4711", Gewichtung.Hoch, Berechnungsoptionen.Standard.JeKostenart)],
+            Doppelrunde = true,
+        };
 
-        Berechnungsoptionen neu = detail.Setzen(Berechnungsoptionen.Standard, Gewichtung.ExtremHoch);
-        neu = gesamt.Setzen(neu, Gewichtung.NichtBeruecksichtigen);
+        Berechnungsoptionen neu = alt.OhneGewichtungen();
 
-        MannschaftsGewichtung eintrag = Assert.Single(neu.Mannschaften);
-        Assert.Equal("4711", eintrag.MannschaftsId);
-        Assert.Equal(Gewichtung.NichtBeruecksichtigen, eintrag.Gesamt);
-        Assert.Equal(Gewichtung.ExtremHoch, eintrag.JeKostenart[(int)MannschaftsKostenart.DreiTageAbstand]);
-        Assert.Equal(Berechnungsoptionen.AnzahlKostenarten - 1, eintrag.JeKostenart.Count(g => g == Gewichtung.Normal));
-        Assert.Equal(Gewichtung.ExtremHoch, detail.Lesen(neu));
-    }
-
-    [Theory]
-    [InlineData(new[] { Gewichtung.Normal, Gewichtung.Normal, Gewichtung.Normal }, 0, "")]
-    [InlineData(new[] { Gewichtung.Hoch, Gewichtung.SehrWenig, Gewichtung.Normal }, -1, "-1")]
-    [InlineData(new[] { Gewichtung.ExtremHoch, Gewichtung.SehrHoch }, 5, "+5")]
-    [InlineData(new[] { Gewichtung.ExtremHoch, Gewichtung.NichtBeruecksichtigen, Gewichtung.Hoch }, Gewichtungsanzeige.Ignoriert, "X")]
-    public void Anzeige_summiert_wie_das_Original(Gewichtung[] stufen, int wert, string markierung)
-    {
-        Assert.Equal(wert, Gewichtungsanzeige.Wert(stufen));
-        Assert.Equal(markierung, Gewichtungsanzeige.Markierung(Gewichtungsanzeige.Wert(stufen)));
+        Assert.Equal((Gewichtung.Normal, Gewichtung.Normal, Gewichtung.NichtBeruecksichtigen), (neu.Spieltag, neu.Fuer(MannschaftsKostenart.Sperrtermine), neu.Fuer(MannschaftsKostenart.ParalleleSpiele)));
+        Assert.Empty(neu.Mannschaften);
+        Assert.True(neu.Doppelrunde);
     }
 
     /// <summary>

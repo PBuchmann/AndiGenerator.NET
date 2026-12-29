@@ -16,7 +16,7 @@
       <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
   </Window.Styles>
-  <!-- Aktueller und gesicherter Plan im Vergleich: Verstöße je Stufe, Kosten, dann die einzelnen Kriterien mit Unterschieden
+  <!-- Aktueller und gesicherter Plan im Vergleich: Verstöße je Stufe, dann die einzelnen Kriterien mit Unterschieden
        (im Kompaktmodus die Kennzahlen der Kompaktspieltage); der jeweils bessere Wert ist grün. -->
   <StackPanel Margin="16" Spacing="12" Width="600">
     <TextBlock Text="{Binding Frage}" TextWrapping="Wrap" />

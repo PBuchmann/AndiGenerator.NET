@@ -46,9 +46,6 @@ internal sealed class TestOberflaeche : IOberflaeche
     /// <summary>Holt oder setzt die Texteingabe (z. B. Name eines gemerkten Plans).</summary>
     public string? Texteingabe { get; set; }
 
-    /// <summary>Holt oder setzt die gewählte Gewichtung.</summary>
-    public Gewichtung? GewaehlteGewichtung { get; set; }
-
     /// <summary>Holt die Meldungen (Titel und Text).</summary>
     public List<string> Meldungen { get; } = [];
 
@@ -141,9 +138,6 @@ internal sealed class TestOberflaeche : IOberflaeche
     public Task<bool> EntscheidenAsync(string titel, string text, IReadOnlyList<string> details, string ja, string nein) => Merken(titel, Antwort);
 
     public Task<string?> TextEingebenAsync(string titel, string frage, string vorgabe) => Merken(titel, Texteingabe);
-
-    public Task<Gewichtung?> GewichtungWaehlenAsync(string titel, string beschriftung, Gewichtung aktuell, IReadOnlyList<string> meldungen) =>
-        Merken(titel, GewaehlteGewichtung);
 
     public Task<bool> DatenBearbeitenAsync(DatenDialogViewModel dialog)
     {

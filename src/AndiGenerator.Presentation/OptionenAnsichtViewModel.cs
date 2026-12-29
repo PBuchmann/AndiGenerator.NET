@@ -31,9 +31,6 @@ public sealed class OptionenAnsichtViewModel : Document
     private bool automatischeMitte;
     private DateTime? mitte1;
     private DateTime? mitte2;
-    private IReadOnlyList<GewichtungsEintrag> planGewichte = [];
-    private IReadOnlyList<GewichtungsEintrag> kostenartGewichte = [];
-    private IReadOnlyList<GewichtungsEintrag> mannschaftsGewichte = [];
 
     /// <summary>Initialisiert die Einstellungen.</summary>
     /// <param name="hauptfenster">Hauptfenster.</param>
@@ -269,27 +266,6 @@ public sealed class OptionenAnsichtViewModel : Document
         }
     }
 
-    /// <summary>Holt die Gewichtungen der Plan-Kostenarten.</summary>
-    public IReadOnlyList<GewichtungsEintrag> PlanGewichte
-    {
-        get => planGewichte;
-        private set => SetProperty(ref planGewichte, value);
-    }
-
-    /// <summary>Holt die Gewichtungen der Kostenarten für alle Mannschaften.</summary>
-    public IReadOnlyList<GewichtungsEintrag> KostenartGewichte
-    {
-        get => kostenartGewichte;
-        private set => SetProperty(ref kostenartGewichte, value);
-    }
-
-    /// <summary>Holt die Gewichtungen aller Kosten je Mannschaft.</summary>
-    public IReadOnlyList<GewichtungsEintrag> MannschaftsGewichte
-    {
-        get => mannschaftsGewichte;
-        private set => SetProperty(ref mannschaftsGewichte, value);
-    }
-
     /// <summary>Holt den Befehl „Standard wiederherstellen“.</summary>
     public IAsyncRelayCommand StandardCommand { get; }
 
@@ -324,18 +300,12 @@ public sealed class OptionenAnsichtViewModel : Document
             DateOnly? m2 = o.AutomatischeMitte ? auto2 : o.Mitte2 ?? auto2;
             Mitte1 = m1?.ToDateTime(TimeOnly.MinValue);
             Mitte2 = m2?.ToDateTime(TimeOnly.MinValue);
-            PlanGewichte = Enum.GetValues<PlanKostenart>().Select(a => Eintrag(new PlanGewichtungsziel(a), o)).ToList();
-            KostenartGewichte = Enum.GetValues<MannschaftsKostenart>().Select(a => Eintrag(new KostenartGewichtungsziel(a), o)).ToList();
-            MannschaftsGewichte = staffel.Mannschaften.Select(m => Eintrag(new MannschaftsGewichtungsziel(m.Id, m.Name), o)).ToList();
         }
         finally
         {
             laden = false;
         }
     }
-
-    private GewichtungsEintrag Eintrag(Gewichtungsziel ziel, Berechnungsoptionen o) =>
-        new(ziel, ziel.Lesen(o), (z, wert) => Aendern(opt => z.Setzen(opt, wert)));
 
     private void Aendern(Func<Berechnungsoptionen, Berechnungsoptionen> aenderung)
     {
@@ -360,7 +330,7 @@ public sealed class OptionenAnsichtViewModel : Document
     private async Task StandardAsync()
     {
         if (hauptfenster.Optionen is null
-            || !await hauptfenster.Oberflaeche.FragenAsync("Standard wiederherstellen", "Alle Einstellungen und Gewichtungen dieser Staffel auf den Standard zurücksetzen?"))
+            || !await hauptfenster.Oberflaeche.FragenAsync("Standard wiederherstellen", "Alle Einstellungen dieser Staffel auf den Standard zurücksetzen?"))
         {
             return;
         }

@@ -10,82 +10,8 @@ namespace AndiGenerator.Presentation;
 /// </summary>
 public static class Fuehrungen
 {
-    private static IReadOnlyList<Fuehrungsschritt> Kosten { get; } =
-    [
-        new(
-            "Verfahren wählen",
-            "Wählen Sie oben rechts unter „Verfahren“ die Kostenoptimierung. Gestartet wird immer mit einem leeren Plan, wie im Original.",
-            Fuehrungsziel.Verfahren,
-            "5.1")
-        {
-            Erledigt = h => !h.Automodus && h.HatLaufendenPlan,
-        },
-        new(
-            "Generierung starten",
-            "Der blaue Knopf ▶ startet die Suche. Sie rechnet mit allen Kernen bis auf einen und zeigt laufend den besten Plan; nach wenigen Sekunden steht ein erster Plan.",
-            Fuehrungsziel.Start,
-            "5.3")
-        {
-            Erledigt = h => !h.Automodus && h.HatLaufendenPlan,
-        },
-        new(
-            "Kacheln lesen",
-            "Die Kacheln zeigen die Gesamtkosten des besten Plans, ob die Pflichtregeln (Stufe A) eingehalten sind und wie oft der Plan besser wurde. Solange Verbesserungen schnell kommen: einfach rechnen lassen.",
-            Fuehrungsziel.Kacheln,
-            "5.2"),
-        new(
-            "Teuerste Kosten finden",
-            "In der Ansicht „Kosten“ stehen die teuersten Mannschaften und Kostenarten links oben; je röter eine Zelle, desto mehr kostet sie. Ein Klick auf eine Zelle zeigt rechts, was genau verletzt ist.",
-            Fuehrungsziel.KostenMatrix,
-            "5.7")
-        {
-            Vorbereiten = h => Ausfuehren(h.KostenansichtCommand),
-        },
-        new(
-            "Verstöße nachlesen",
-            "Die Ansicht „Meldungen“ listet je Mannschaft jeden Verstoß mit Datum – so sehen Sie, ob ein Verstoß wirklich stört.",
-            Fuehrungsziel.NavMeldungen,
-            "5.9"),
-        new(
-            "Gewichtung anpassen",
-            "Stört ein Verstoß, heben Sie seine Gewichtung an: in der Kostenansicht im Detailfeld rechts (Kostenart, Mannschaft oder eine Zelle) oder in den Einstellungen. Ändern Sie immer nur eine Gewichtung; die laufende Suche übernimmt sie sofort.",
-            Fuehrungsziel.KostenMatrix,
-            "5.10")
-        {
-            Vorbereiten = h => Ausfuehren(h.KostenansichtCommand),
-        },
-        new(
-            "Fortschritt beobachten",
-            "Die Kachel „Verbesserungen“ öffnet den Verlauf, „Berechnete Pläne“ den Leitstand. Wird die Kurve flach und kommen kaum noch Verbesserungen, bringt längeres Rechnen wenig.",
-            Fuehrungsziel.KachelVerlauf,
-            "5.6"),
-        new(
-            "Qualität und Diagramme prüfen",
-            "Die Ansicht „Qualität“ zeigt, ob die Pflichtregeln eingehalten sind und wie viele Verstöße je Kriterium bleiben; die Diagramme zeigen Spieltage, Wechsel Heim/Auswärts und Spielverteilung auf einen Blick.",
-            Fuehrungsziel.NavQualitaet,
-            "5.8"),
-        new(
-            "Anhalten und Plan merken",
-            "Passt der Plan, halten Sie mit ⏸ an und merken ihn unter einem Namen. Gemerkte Pläne lassen sich später vergleichen und wieder anzeigen.",
-            Fuehrungsziel.PlanMerken,
-            "5.11"),
-        new(
-            "Exportieren und drucken",
-            "„Für click-TT exportieren“ schreibt den Plan als CSV-Datei für den Import in click-TT; „Drucken“ erzeugt ein PDF.",
-            Fuehrungsziel.NavExport,
-            "8.1"),
-    ];
-
     private static IReadOnlyList<Fuehrungsschritt> Auto { get; } =
     [
-        new(
-            "Automodus wählen",
-            "Wählen Sie oben rechts unter „Verfahren“ den Automodus. Er lenkt die Gewichte selbst: erst die Pflichtstufe A, dann B, danach glättet er C.",
-            Fuehrungsziel.Verfahren,
-            "5.4")
-        {
-            Erledigt = h => h.Automodus,
-        },
         new(
             "Einteilung prüfen",
             "In der Ansicht „Qualität“ legen Sie fest, welche Kriterien in A (muss), B (soll) und C (wird geglättet) stehen: mit den Knöpfen A, B, C und den Pfeilen oder durch Ziehen am Griff links. Die Standard-Einteilung passt für die meisten Staffeln.",
@@ -100,7 +26,7 @@ public static class Fuehrungen
             Fuehrungsziel.Start,
             "5.3")
         {
-            Erledigt = h => h.Automodus && h.HatLaufendenPlan,
+            Erledigt = h => h.HatLaufendenPlan,
         },
         new(
             "Phasen verfolgen",
@@ -108,7 +34,7 @@ public static class Fuehrungen
             Fuehrungsziel.KachelErgebnis,
             "5.4")
         {
-            Erledigt = h => h.Automodus && h.Anzeige.Titel.Contains("Stufe", StringComparison.Ordinal),
+            Erledigt = h => h.Anzeige.Titel.Contains("Stufe", StringComparison.Ordinal),
         },
         new(
             "Bestmöglich ablesen",
@@ -117,7 +43,7 @@ public static class Fuehrungen
             "5.8")
         {
             Vorbereiten = h => Ausfuehren(h.QualitaetsansichtCommand),
-            Erledigt = h => h.Automodus && h.Anzeige.Titel.Contains("Stufe C", StringComparison.Ordinal),
+            Erledigt = h => h.Anzeige.Titel.Contains("Stufe C", StringComparison.Ordinal),
         },
         new(
             "C glätten lassen",
@@ -211,7 +137,6 @@ public static class Fuehrungen
     /// <returns>Der Titel.</returns>
     public static string Titel(Fuehrungsart art) => "Schritt für Schritt: " + art switch
     {
-        Fuehrungsart.Kostenoptimierung => "Kostenoptimierung",
         Fuehrungsart.Automodus => "Automodus",
         _ => "Kompaktspieltage",
     };
@@ -221,7 +146,6 @@ public static class Fuehrungen
     /// <returns>Die Schritte in ihrer Reihenfolge.</returns>
     public static IReadOnlyList<Fuehrungsschritt> Schritte(Fuehrungsart art) => art switch
     {
-        Fuehrungsart.Kostenoptimierung => Kosten,
         Fuehrungsart.Automodus => Auto,
         _ => Kompakt,
     };

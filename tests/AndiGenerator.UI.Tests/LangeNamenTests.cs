@@ -69,7 +69,6 @@ public sealed class LangeNamenTests : IDisposable
         try
         {
             await OeffnenAsync(modell, o);
-            Ansicht(fenster, o, modell.KostenansichtCommand, "kosten", klickTt: true);
             Ansicht(fenster, o, modell.QualitaetsansichtCommand, "qualitaet", klickTt: true);
             Ansicht(fenster, o, modell.TerminplanansichtCommand, "terminplan", klickTt: true);
             TerminplanAnsichtViewModel plan = (TerminplanAnsichtViewModel)fenster.GetVisualDescendants().OfType<TerminplanAnsicht>().Single().DataContext!;

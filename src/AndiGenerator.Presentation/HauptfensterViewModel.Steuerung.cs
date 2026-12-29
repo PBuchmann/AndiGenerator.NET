@@ -8,82 +8,11 @@ using AndiGenerator.Domain.Optionen;
 namespace AndiGenerator.Presentation;
 
 /// <summary>
-/// Steuerung von außen (MCP-Server): Gewichtungen lesen und ändern, Spielplandaten lesen und ändern – mit derselben
+/// Steuerung von außen (MCP-Server): Spielplandaten lesen und ändern – mit derselben
 /// Übernahme wie die Oberfläche (speichern, laufende Generierung mit den neuen Daten fortsetzen, Ansichten neu bewerten).
 /// </summary>
 public sealed partial class HauptfensterViewModel
 {
-    /// <summary>
-    /// Holt die Gewichtungen: alle Plan-Kostenarten, alle Mannschafts-Kostenarten, je Mannschaft ihre Gewichtung und die
-    /// abweichenden Gewichtungen einzelner Kostenarten bei einer Mannschaft.
-    /// </summary>
-    /// <returns>Die Gewichtungen (leer ohne Staffel).</returns>
-    public IReadOnlyList<Gewichtungsangabe> Gewichtungen()
-    {
-        if (sitzung is not Plansitzung s)
-        {
-            return [];
-        }
-
-        Berechnungsoptionen o = s.Optionen;
-        var liste = new List<Gewichtungsangabe>();
-        liste.AddRange(Enum.GetValues<PlanKostenart>().Select(a => Eintrag("Plan", Gewichtungsanzeige.Name(a), string.Empty, new PlanGewichtungsziel(a), o)));
-        liste.AddRange(Enum.GetValues<MannschaftsKostenart>().Select(a => Eintrag("Kostenart", Gewichtungsanzeige.Name(a), string.Empty, new KostenartGewichtungsziel(a), o)));
-        foreach (var m in s.Staffel.Mannschaften.GroupBy(m => m.Name, StringComparer.Ordinal).Select(g => g.First()))
-        {
-            liste.Add(Eintrag("Mannschaft", string.Empty, m.Name, new MannschaftsGewichtungsziel(m.Id, m.Name), o));
-            liste.AddRange(Enum.GetValues<MannschaftsKostenart>()
-                .Select(a => Eintrag("Mannschaft und Kostenart", Gewichtungsanzeige.Name(a), m.Name, new MannschaftsKostenartGewichtungsziel(m.Id, m.Name, a), o))
-                .Where(e => e.Wert != Gewichtung.Normal));
-        }
-
-        return liste;
-    }
-
-    /// <summary>
-    /// Sucht das Ziel einer Gewichtung nach Namen: Kostenart allein (Plan- oder Mannschafts-Kostenart), Mannschaft allein, oder
-    /// Kostenart bei einer Mannschaft.
-    /// </summary>
-    /// <param name="kostenart">Name der Kostenart oder leer.</param>
-    /// <param name="mannschaft">Name der Mannschaft oder leer.</param>
-    /// <returns>Das Ziel oder <c>null</c>, wenn es die Kostenart bzw. Mannschaft nicht gibt.</returns>
-    public Gewichtungsziel? GewichtungszielSuchen(string kostenart, string mannschaft)
-    {
-        if (sitzung is not Plansitzung s)
-        {
-            return null;
-        }
-
-        static bool Gleich(string a, string b) => string.Equals(a.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);
-        var team = s.Staffel.Mannschaften.FirstOrDefault(m => Gleich(m.Name, mannschaft));
-        MannschaftsKostenart? art = Enum.GetValues<MannschaftsKostenart>().Select(a => (MannschaftsKostenart?)a).FirstOrDefault(a => Gleich(Gewichtungsanzeige.Name(a!.Value), kostenart));
-        PlanKostenart? planart = Enum.GetValues<PlanKostenart>().Select(a => (PlanKostenart?)a).FirstOrDefault(a => Gleich(Gewichtungsanzeige.Name(a!.Value), kostenart));
-        return (kostenart.Trim().Length > 0, mannschaft.Trim().Length > 0) switch
-        {
-            (true, false) when art is { } a => new KostenartGewichtungsziel(a),
-            (true, false) when planart is { } p => new PlanGewichtungsziel(p),
-            (false, true) when team is not null => new MannschaftsGewichtungsziel(team.Id, team.Name),
-            (true, true) when team is not null && art is { } a => new MannschaftsKostenartGewichtungsziel(team.Id, team.Name, a),
-            _ => null,
-        };
-    }
-
-    /// <summary>Ändert eine Gewichtung wie im Detailfeld der Kostenansicht (gilt sofort, auch für die laufende Generierung).</summary>
-    /// <param name="ziel">Die Gewichtung.</param>
-    /// <param name="wert">Die neue Stufe.</param>
-    /// <returns><c>true</c>, wenn eine Staffel offen ist.</returns>
-    public bool GewichtungAendern(Gewichtungsziel ziel, Gewichtung wert)
-    {
-        ArgumentNullException.ThrowIfNull(ziel);
-        if (sitzung is null)
-        {
-            return false;
-        }
-
-        GewichtungSetzen(ziel, wert);
-        return true;
-    }
-
     /// <summary>Liest aus den Spielplandaten (Arbeitskopie der aktuellen Daten).</summary>
     /// <typeparam name="T">Art des Ergebnisses.</typeparam>
     /// <param name="lesen">Was gelesen wird.</param>
@@ -134,7 +63,4 @@ public sealed partial class HauptfensterViewModel
             return null;
         }
     }
-
-    private static Gewichtungsangabe Eintrag(string ebene, string kostenart, string mannschaft, Gewichtungsziel ziel, Berechnungsoptionen o) =>
-        new(ebene, kostenart, mannschaft, ziel.Lesen(o), ziel);
 }
