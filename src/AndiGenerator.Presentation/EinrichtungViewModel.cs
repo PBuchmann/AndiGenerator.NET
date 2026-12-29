@@ -70,6 +70,9 @@ public sealed class EinrichtungViewModel : ObservableObject
     /// <summary>Holt die Punkte.</summary>
     public IReadOnlyList<Einrichtungsschritt> Schritte { get; }
 
+    /// <summary>Holt den Punkt „Verbandsprofil“, oder <c>null</c>, wenn es ihn nicht gibt.</summary>
+    public Einrichtungsschritt? Profil => Schritte.FirstOrDefault(s => s.HatVerbaende);
+
     /// <summary>Holt oder setzt den gezeigten Punkt.</summary>
     public Einrichtungsschritt Aktiv
     {

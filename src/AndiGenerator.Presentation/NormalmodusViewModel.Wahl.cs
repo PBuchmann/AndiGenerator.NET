@@ -134,6 +134,9 @@ public sealed partial class NormalmodusViewModel
     /// <summary>Holt einen Wert, der angibt, ob es <see cref="Meinltext"/> gibt.</summary>
     public bool HatMeinltext => Meinltext.Length > 0;
 
+    /// <summary>Holt, wonach gerechnet wird; sonst hält man die Meinl-Punkte eines guten Plans für das Ziel (Peter, 29.12.2026).</summary>
+    public string Zielname => basisEinteilung.WieMeinl ? "gerechnet nach der Wertung des Meinl-Generators" : "gerechnet als „Guter Plan“";
+
     /// <summary>Holt den Stand in einer Zeile, z. B. „Rechnet seit 3:20 – voraussichtlich noch mindestens 2 Minuten“.</summary>
     public string WahlStatus
     {
@@ -283,6 +286,7 @@ public sealed partial class NormalmodusViewModel
         ausweichgrenze = null;
         WahlStatus = "Das Programm rechnet den Plan …";
         basisEinteilung = eigeneEinteilung ?? Normaleinteilung(s.Staffel);
+        OnPropertyChanged(nameof(Zielname));
         Staffel staffel = s.Staffel with { Kriterienstufen = basisEinteilung.Text(), Kriteriengrenzen = Kriteriengrenzen.Text(eigeneGrenzen) };
         wahlWechselVorKoppeln = hauptfenster.WechselVorKoppeln;
         wahlsuche = Schwerpunktsuche.Starten(staffel, s.Optionen, Wahlzeiten, wechselVorKoppeln: wahlWechselVorKoppeln);
@@ -383,7 +387,8 @@ public sealed partial class NormalmodusViewModel
         string beschreibung = Schwerpunkte.Beschreibung(l.Schwerpunkt, basisEinteilung, optionen, Schwerpunkte.KoppelnZuerst(l.Schwerpunkt, koppeln, wahlWechselVorKoppeln));
         Planstand = laeuft || l.Merkmale is not null ? Kachel(l, laeuft, beschreibung, UrteilBilden(l, optionen)) : null;
         ZieleBilden(l, optionen, st.Zeit, laeuft);
-        Meinltext = Meinlpunkte(l) is { } m ? "Strafpunkte im Meinl-Generator: etwa " + m.Summe.ToString("N0", CultureInfo.GetCultureInfo("de-DE")) : string.Empty;
+        string vergleich = basisEinteilung.WieMeinl ? string.Empty : " (nur zum Vergleich, danach wird hier nicht gerechnet)";
+        Meinltext = Meinlpunkte(l) is { } m ? $"Strafpunkte im Meinl-Generator: etwa {m.Summe.ToString("N0", CultureInfo.GetCultureInfo("de-DE"))}{vergleich}" : string.Empty;
         Suchspurbild = laeuft && st.Bewegung is { } bewegung ? Suchspur.Bilden(bewegung, l.LoeserRechnet) : null;
         DiagrammBilden();
         WahlStatus = Statuszeile(st, laeuft, Wahlzeiten.Ruhe);

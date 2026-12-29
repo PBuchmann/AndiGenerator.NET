@@ -180,6 +180,7 @@ public static class Zielliste
             wieMeinl ? weniger : "als am Anfang")
         {
             Punkte = wieMeinl ? ganz : null,
+            Fein = Feinbild.Bilden(punkte, farben, wieMeinl, zeit),
             Unvermeidbar = unvermeidbar >= 0.5 ? string.Create(Deutsch, $"{unvermeidbar:0} % unvermeidbar") : string.Empty,
         };
     }

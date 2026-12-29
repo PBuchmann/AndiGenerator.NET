@@ -66,7 +66,7 @@ public sealed class Zielverlauf
 
         double ganz = punkte.Count > 0 ? punkte[0].Punkte.Summe : gewichtet.Summe;
         double offen = ohneTermin * AnteilOhneTermin * Math.Max(1, ganz);
-        var stand = new Summenpunkt(zeit, gewichtet, offen, gewichtet.Summe + offen);
+        var stand = new Summenpunkt(zeit, gewichtet, offen, gewichtet.Summe + offen) { Anzahl = merkmale.Anzahl };
         punkte.RemoveAll(p => p.Summe <= stand.Summe);
         punkte.Add(stand);
     }

@@ -154,11 +154,17 @@
               <TextBlock Text="{Binding Aktiv.Titel}" FontSize="17" FontWeight="Bold" />
               <TextBlock Text="{Binding Aktiv.Text}" FontSize="12" LineHeight="23" Foreground="{StaticResource Tinte2}" TextWrapping="Wrap" MaxWidth="900" HorizontalAlignment="Left" />
               <!-- Verbandsprofil (Peter, 26.12.2026): bei jedem Öffnen wählbar; die Aufzählung zeigt sofort, was gilt -->
-              <ComboBox IsVisible="{Binding Aktiv.HatVerbaende}" ItemsSource="{x:Static p:OptionenAnsichtViewModel.Verbaende}" SelectedItem="{Binding Aktiv.GewaehlterVerband}" MinWidth="420" HorizontalAlignment="Left" AutomationProperties.Name="Verbandsprofil" />
-              <StackPanel IsVisible="{Binding Aktiv.ParalleleWaehlbar}" Spacing="4">
-                <RadioButton GroupName="ArtDesPlans" IsChecked="{Binding Aktiv.ParalleleBeachten}" Content="Guter Plan: Wünsche der Vereine, wenige enge Spiele, lange Serien und parallele Spiele" />
-                <RadioButton GroupName="ArtDesPlans" IsChecked="{Binding !Aktiv.ParalleleBeachten}" Content="Zum Vergleich: werten wie der Meinl-Generator" />
-              </StackPanel>
+              <!-- An den Punkt selbst gebunden, nicht an „Aktiv“: Beim Blättern hingen die beiden Knöpfe kurz an verschiedenen Punkten, und der eine
+                   überschrieb die Wahl des anderen (Peter, 29.12.2026) -->
+              <Panel IsVisible="{Binding Aktiv.HatVerbaende}">
+                <StackPanel DataContext="{Binding Profil}" Spacing="12">
+                  <ComboBox ItemsSource="{x:Static p:OptionenAnsichtViewModel.Verbaende}" SelectedItem="{Binding GewaehlterVerband}" MinWidth="420" HorizontalAlignment="Left" AutomationProperties.Name="Verbandsprofil" />
+                  <StackPanel IsVisible="{Binding ParalleleWaehlbar}" Spacing="4">
+                    <RadioButton GroupName="ArtDesPlans" IsChecked="{Binding ParalleleBeachten}" Content="Guter Plan: Wünsche der Vereine, wenige enge Spiele, lange Serien und parallele Spiele" />
+                    <RadioButton GroupName="ArtDesPlans" IsChecked="{Binding !ParalleleBeachten}" Content="Zum Vergleich: werten wie der Meinl-Generator" />
+                  </StackPanel>
+                </StackPanel>
+              </Panel>
               <!-- Wünsche der Vereine (Peter, 26.12.2026): je Thema eine Karte, rot „nicht lösbar“, orange „schwierig“ -->
               <ItemsControl ItemsSource="{Binding Aktiv.Wunschbefunde}" MaxWidth="900" HorizontalAlignment="Left" IsVisible="{Binding Aktiv.IstHinweis}">
                 <ItemsControl.ItemTemplate>

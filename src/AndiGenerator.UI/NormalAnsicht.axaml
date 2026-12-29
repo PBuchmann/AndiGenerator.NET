@@ -954,7 +954,10 @@
         <StackPanel Margin="24,18,24,24" Spacing="14">
           <Grid ColumnDefinitions="*,Auto">
             <StackPanel Spacing="4">
-              <TextBlock Text="Ihr Plan" FontSize="22" FontWeight="Bold" />
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <TextBlock Text="Ihr Plan" FontSize="22" FontWeight="Bold" />
+                <TextBlock Text="{Binding Normal.Zielname}" FontSize="13.5" Foreground="{StaticResource Tinte2}" VerticalAlignment="Bottom" Margin="0,0,0,3" />
+              </StackPanel>
               <TextBlock Text="{Binding Normal.WahlStatus}" FontSize="13.5" Foreground="{StaticResource Tinte2}" TextWrapping="Wrap" />
             </StackPanel>
             <Button Grid.Column="1" Classes="gross" Height="40" VerticalAlignment="Top" Command="{Binding Normal.JetztWaehlenCommand}" IsVisible="{Binding Normal.Laeuft}"
@@ -1014,7 +1017,28 @@
                     </ItemsControl>
                   </StackPanel>
                 </StackPanel>
-                <ui:Summenkurve Bild="{Binding Normal.Summenbild}" MinHeight="230" />
+                <Grid ColumnDefinitions="2*,3*" RowDefinitions="Auto,*,Auto" MinHeight="230">
+                  <TextBlock Text="Der ganze Weg" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,2" IsVisible="{Binding Normal.Summenbild.HatFein, FallbackValue=False}" />
+                  <ui:Summenkurve Grid.Row="1" Grid.RowSpan="2" Grid.ColumnSpan="{Binding Normal.Summenbild.Spalten, FallbackValue=2}" Bild="{Binding Normal.Summenbild}" />
+                  <TextBlock Grid.Column="1" Text="{Binding Normal.Summenbild.Fein.Titel, FallbackValue=''}" FontSize="12" FontWeight="SemiBold" Margin="16,0,0,2" HorizontalAlignment="Left"
+                             IsVisible="{Binding Normal.Summenbild.HatFein, FallbackValue=False}" ToolTip.Tip="Der Ausschnitt nach dem steilen Anfang; die Skala beginnt hier nicht bei null. Jeder Punkt ist ein besserer Plan, mit der Maus darauf steht, was er geändert hat." />
+                  <ui:Feinkurve Grid.Row="1" Grid.Column="1" Bild="{Binding Normal.Summenbild}" IsVisible="{Binding Normal.Summenbild.HatFein, FallbackValue=False}" MinHeight="150" />
+                  <ItemsControl Grid.Row="2" Grid.Column="1" ItemsSource="{Binding Normal.Summenbild.Fein.Aenderungen}" IsVisible="{Binding Normal.Summenbild.HatFein, FallbackValue=False}" Margin="16,6,0,4">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="p:Feinaenderung">
+                        <StackPanel Orientation="Horizontal" Spacing="5" Margin="0,2,16,2">
+                          <Border Width="10" Height="10" CornerRadius="3" VerticalAlignment="Center" Background="{Binding Farbe, Converter={x:Static ui:Zielfarben.Farbe}}" />
+                          <TextBlock Text="{Binding Name}" FontSize="12" Foreground="{StaticResource Tinte2}" VerticalAlignment="Center" />
+                          <TextBlock Text="{Binding Text}" FontSize="12" FontWeight="Bold" Foreground="{StaticResource Gut}" IsVisible="{Binding Besser}" VerticalAlignment="Center" />
+                          <TextBlock Text="{Binding Text}" FontSize="12" FontWeight="Bold" IsVisible="{Binding !Besser}" VerticalAlignment="Center" />
+                        </StackPanel>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </Grid>
               </DockPanel>
             </Border>
 

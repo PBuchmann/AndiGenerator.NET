@@ -26,6 +26,20 @@ public sealed record Summenbild(IReadOnlyList<TimeSpan> Zeiten, TimeSpan Ende, I
     /// <summary>Holt, was die letzte Minute gebracht hat, z. B. „letzte Minute: −8 %“; leer am Anfang und nach dem Ende.</summary>
     public string Zuletzt { get; init; } = string.Empty;
 
+    /// <summary>Holt den späten Teil vergrößert, oder <c>null</c>, solange es nichts zu vergrößern gibt.</summary>
+    public Feinbild? Fein { get; init; }
+
+    /// <summary>Holt einen Wert, der angibt, ob es die Vergrößerung gibt.</summary>
+    public bool HatFein => Fein is not null;
+
+    /// <summary>Holt, über wie viele Spalten die ganze Kurve geht: Ohne Vergrößerung gehört ihr der ganze Platz.</summary>
+    public int Spalten => Fein is null ? 2 : 1;
+
+    /// <summary>Holt die Werte, an denen die Skala beschriftet ist: der Anfang, dann runde Zahlen.</summary>
+    public IReadOnlyList<double> Skala => Punkte is { } p
+        ? [1, .. new double[] { 5_000_000, 2_000_000, 1_000_000, 500_000, 100_000, 10_000 }.Select(w => w / p).Where(w => w is < 0.7 and > 0.008).Aggregate(new List<double>(), Abstand), 0]
+        : [1, 0.5, 0.1, 0.01, 0];
+
     /// <summary>Holt die Strafpunkte des ersten Plans, wenn die Kurve Punkte zeigt; <c>null</c> bei Prozent.</summary>
     public double? Punkte { get; init; }
 
@@ -105,6 +119,17 @@ public sealed record Summenbild(IReadOnlyList<TimeSpan> Zeiten, TimeSpan Ende, I
 
         zeilen.Add("jetzt: " + Anteil(s, Zeiten.Count - 1));
         return string.Join(Environment.NewLine, zeilen);
+    }
+
+    /// <summary>Nimmt einen Wert nur auf, wenn seine Schrift nicht in die vorige ragt.</summary>
+    private static List<double> Abstand(List<double> bisher, double wert)
+    {
+        if (Hoehe(bisher.Count > 0 ? bisher[^1] : 1) - Hoehe(wert) > 0.12 && Hoehe(wert) > 0.08)
+        {
+            bisher.Add(wert);
+        }
+
+        return bisher;
     }
 
     private string Anteil(Summenschicht s, int stand)

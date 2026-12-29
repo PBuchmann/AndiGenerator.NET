@@ -221,7 +221,7 @@ public sealed class HauptfensterTests : IDisposable
         Assert.True(hf.Einteilung.WieMeinl);
         Assert.False(Plansitzung.Oeffnen(datei, basis).Optionen.ParalleleBeachten);
 
-        // In den Einstellungen ebenso; andere Änderungen lassen die Wahl stehen, ein anderer Verband beginnt mit dem guten Plan.
+        // In den Einstellungen ebenso; andere Änderungen lassen die Wahl stehen, auch ein anderer Verband (Peter, 29.12.2026).
         hf.EinstellungenCommand.Execute(null);
         OptionenAnsichtViewModel optionen = Assert.Single(Ansichten<OptionenAnsichtViewModel>());
         Assert.True(optionen.ParalleleWaehlbar && !optionen.ParalleleBeachten);
@@ -232,8 +232,8 @@ public sealed class HauptfensterTests : IDisposable
         Assert.Null(Plansitzung.Oeffnen(datei, basis).Optionen.ParalleleBeachten);
         optionen.ParalleleBeachten = false;
         optionen.GewaehlterVerband = Verband.Finden("dttb");
-        Assert.True(optionen.ParalleleBeachten && Zaehlen());
-        Assert.Null(Plansitzung.Oeffnen(datei, basis).Optionen.ParalleleBeachten);
+        Assert.True(!optionen.ParalleleBeachten && hf.Einteilung.WieMeinl);
+        Assert.False(Plansitzung.Oeffnen(datei, basis).Optionen.ParalleleBeachten);
     }
 
     [Fact]

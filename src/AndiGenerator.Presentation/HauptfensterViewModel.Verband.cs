@@ -82,7 +82,7 @@ public sealed partial class HauptfensterViewModel
         ArgumentNullException.ThrowIfNull(verband);
         if (sitzung is Plansitzung s)
         {
-            return ProfilAnwendenAsync(s, verband, parallele: null);
+            return ProfilAnwendenAsync(s, verband, s.Optionen.ParalleleBeachten);
         }
 
         VerbandSpeichern(verband);
@@ -198,12 +198,9 @@ public sealed partial class HauptfensterViewModel
         };
         ParalleleZeigen(schritt);
         schritt.Vorwaehlen(0);
-        schritt.VerbandGeaendert += (_, _) =>
-        {
-            // Ein anderer Verband beginnt mit seinem Standard.
-            neu.ParalleleFuerDieseSitzung(null);
-            ProfilwahlZeigen(neu, schritt);
-        };
+
+        // Die gewählte Wertung bleibt, auch wenn man danach den Verband wechselt (Peter, 29.12.2026).
+        schritt.VerbandGeaendert += (_, _) => ProfilwahlZeigen(neu, schritt);
         schritt.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(Einrichtungsschritt.Auswahl))
