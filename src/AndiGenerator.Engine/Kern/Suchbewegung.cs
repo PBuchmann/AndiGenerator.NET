@@ -6,7 +6,6 @@ namespace AndiGenerator.Engine.Kern;
 
 /// <summary>Was die <see cref="Abkuehlsuche"/> gerade tut; ändert sich auch, solange kein besserer Plan kommt.</summary>
 /// <param name="Plaene">So viele Pläne hat sie geprüft.</param>
-/// <param name="Versuche">So viele Anläufe hat sie begonnen.</param>
-/// <param name="Bester">Was der beste Plan mit den Gewichten der Suche wiegt; 0, solange es keinen gibt.</param>
-/// <param name="Kerne">Je Rechenkern, was der Plan wiegt, an dem er gerade arbeitet; 0, solange er noch keinen hat.</param>
-public sealed record Suchbewegung(long Plaene, long Versuche, double Bester, IReadOnlyList<double> Kerne);
+/// <param name="Kerne">Je Rechenkern, wie weit sein Versuch ist (0 bis 1).</param>
+/// <param name="Versuche">Die beendeten Versuche der Reihe nach: ob einer unterwegs einen besseren Plan fand als alle vor ihm.</param>
+public sealed record Suchbewegung(long Plaene, IReadOnlyList<double> Kerne, IReadOnlyList<bool> Versuche);

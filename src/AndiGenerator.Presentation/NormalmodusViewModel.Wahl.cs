@@ -43,7 +43,6 @@ public sealed partial class NormalmodusViewModel
     private IReadOnlyList<Zielgruppe> ziele = [];
     private IReadOnlyList<Mannschaftskopf> mannschaftskoepfe = [];
     private Summenbild? summenbild;
-    private Suchspur suchspur = new();
     private Suchspurbild? suchspurbild;
     private IReadOnlyDictionary<Kostenkriterium, Zielfarbe> zielfarben = new Dictionary<Kostenkriterium, Zielfarbe>();
     private string meinltext = string.Empty;
@@ -264,7 +263,6 @@ public sealed partial class NormalmodusViewModel
         Mannschaftskoepfe = [];
         Summenbild = null;
         Suchspurbild = null;
-        suchspur = new Suchspur();
         Meinltext = string.Empty;
         zielverlauf = new Zielverlauf();
         zielstand = null;
@@ -386,7 +384,7 @@ public sealed partial class NormalmodusViewModel
         Planstand = laeuft || l.Merkmale is not null ? Kachel(l, laeuft, beschreibung, UrteilBilden(l, optionen)) : null;
         ZieleBilden(l, optionen, st.Zeit, laeuft);
         Meinltext = Meinlpunkte(l) is { } m ? "Strafpunkte im Meinl-Generator: etwa " + m.Summe.ToString("N0", CultureInfo.GetCultureInfo("de-DE")) : string.Empty;
-        Suchspurbild = laeuft && st.Bewegung is { } bewegung ? suchspur.Aufnehmen(st.Zeit, bewegung) : null;
+        Suchspurbild = laeuft && st.Bewegung is { } bewegung ? Suchspur.Bilden(bewegung, l.LoeserRechnet) : null;
         DiagrammBilden();
         WahlStatus = Statuszeile(st, laeuft, Wahlzeiten.Ruhe);
         NehmenCommand.NotifyCanExecuteChanged();

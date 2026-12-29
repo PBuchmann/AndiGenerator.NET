@@ -58,14 +58,11 @@ public sealed class Abkuehlsuche : IDisposable
     private readonly Lock sperre = new();
     private readonly Abkuehlvorrat vorrat;
     private readonly int kerne;
-    private readonly KernPlan messplan;
-    private readonly int[] arbeit;
+    private readonly double[] fortschritte;
+    private readonly List<bool> beendete = [];
     private IReadOnlyList<Spiel>? eingespielt;
     private long gemeldet = long.MaxValue;
     private long plaene;
-    private long versuche;
-    private volatile Loesung? bester;
-    private (Loesung? Plan, int Wert) gewogen;
     private volatile bool beendet;
 
     /// <summary>Beginnt die Suche.</summary>
@@ -89,8 +86,7 @@ public sealed class Abkuehlsuche : IDisposable
         gewichte = new Abkuehlgewichte(einteilung.Vervollstaendigt(), [.. vorgaben], optionen, zuerst);
         RefPlan vorlage = RefPlan.Laden(staffel with { BestehenderSpielplan = [] }, optionen);
         definition = new KernDefinition(vorlage);
-        messplan = new KernPlan(vorlage, definition);
-        arbeit = new int[this.kerne];
+        fortschritte = new double[this.kerne];
         var zufall = new Random();
         Abkuehlkette[] ketten = [.. Enumerable.Range(0, this.kerne).Select(_ => new Abkuehlkette(new KernPlan(vorlage, definition), gewichte, zufall.Next()))];
         vorrat = new Abkuehlvorrat(ketten[0].Bester.Kopie(), zufall);
@@ -206,18 +202,14 @@ public sealed class Abkuehlsuche : IDisposable
         return new Abkuehlkette(new KernPlan(RefPlan.Laden(staffel with { BestehenderSpielplan = plan }, optionen)), gewichte, 0).BesterWert % 1_000_000;
     }
 
-    /// <summary>Was die Suche gerade tut (Peter, 29.12.2026: Man soll sehen, dass gerechnet wird); für einen Aufrufer zur selben Zeit.</summary>
-    /// <returns>Zahlen und Arbeitsstände.</returns>
+    /// <summary>Was die Suche gerade tut (Peter, 29.12.2026: Man soll sehen, dass gerechnet wird).</summary>
+    /// <returns>Zahlen, der Fortschritt je Kern und die beendeten Versuche.</returns>
     public Suchbewegung Bewegung()
     {
-        if (bester is { } plan && !ReferenceEquals(plan, gewogen.Plan))
+        lock (beendete)
         {
-            var kette = new Abkuehlkette(messplan, gewichte, 0);
-            kette.Uebernehmen(plan);
-            gewogen = (plan, kette.Wert);
+            return new Suchbewegung(Plaene, [.. fortschritte.Select((_, i) => Volatile.Read(ref fortschritte[i]))], [.. beendete]);
         }
-
-        return new Suchbewegung(Plaene, Interlocked.Read(ref versuche), gewogen.Wert, [.. Enumerable.Range(0, arbeit.Length).Select(i => (double)Volatile.Read(ref arbeit[i]))]);
     }
 
     /// <summary>Gibt der Suche einen Plan von anderswo; ist er gut, beginnen die nächsten Ketten auch von ihm aus.</summary>
@@ -257,9 +249,13 @@ public sealed class Abkuehlsuche : IDisposable
             kette.Strenge(anfang.Strenge);
             kette.Uebernehmen(anfang.Start);
             kette.BestenVergessen();
-            Interlocked.Increment(ref versuche);
-            if (Abkuehlen(kette, anfang.Temperatur, nummer))
+            if (Abkuehlen(kette, anfang.Temperatur, nummer) is { } besser)
             {
+                lock (beendete)
+                {
+                    beendete.Add(besser);
+                }
+
                 lock (sperre)
                 {
                     vorrat.Aufnehmen(kette.Bester, kette.BesterWert, anfang.Von is null);
@@ -269,22 +265,23 @@ public sealed class Abkuehlsuche : IDisposable
     }
 
     /// <summary>Kühlt eine Kette von ihrer Temperatur bis <see cref="Kalt"/> ab und meldet unterwegs jeden besseren Plan.</summary>
-    /// <returns><c>false</c>, wenn sie vorher abbrach (beendet).</returns>
-    private bool Abkuehlen(Abkuehlkette kette, double heiss, int nummer)
+    /// <returns>Ob sie einen besseren Plan meldete als alle vorher, oder <c>null</c>, wenn sie vorher abbrach (beendet).</returns>
+    private bool? Abkuehlen(Abkuehlkette kette, double heiss, int nummer)
     {
         var uhr = Stopwatch.StartNew();
         long vorher = kette.Plaene;
         long gezaehlt = vorher;
         double anteil = 0;
+        bool besser = false;
         while (anteil < 1)
         {
             kette.Rechnen(heiss * Math.Pow(Kalt / heiss, anteil), Block);
             Interlocked.Add(ref plaene, kette.Plaene - gezaehlt);
             gezaehlt = kette.Plaene;
-            Volatile.Write(ref arbeit[nummer], kette.Wert);
+            Volatile.Write(ref fortschritte[nummer], anteil);
             if (kette.BesterWert < Interlocked.Read(ref gemeldet))
             {
-                Melden(kette);
+                besser |= Melden(kette);
             }
 
             if (!weiter.IsSet)
@@ -296,26 +293,28 @@ public sealed class Abkuehlsuche : IDisposable
 
             if (beendet)
             {
-                return false;
+                return null;
             }
 
             anteil = Math.Max((double)(gezaehlt - vorher) / JeKette, uhr.Elapsed / Hoechstens);
         }
 
-        return true;
+        return besser;
     }
 
-    private void Melden(Abkuehlkette kette)
+    private bool Melden(Abkuehlkette kette)
     {
         lock (sperre)
         {
             if (kette.BesterWert < gemeldet)
             {
                 gemeldet = kette.BesterWert;
-                bester = kette.Bester.Kopie();
                 melden(Plan(kette.Bester));
+                return true;
             }
         }
+
+        return false;
     }
 
     private void EinspielenPruefen()
@@ -336,11 +335,7 @@ public sealed class Abkuehlsuche : IDisposable
         lock (sperre)
         {
             vorrat.Aufnehmen(kette.Bester, kette.BesterWert, vonVorn: false);
-            if (kette.BesterWert < gemeldet)
-            {
-                gemeldet = kette.BesterWert;
-                bester = kette.Bester.Kopie();
-            }
+            gemeldet = Math.Min(gemeldet, kette.BesterWert);
         }
     }
 
