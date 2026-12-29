@@ -116,37 +116,39 @@ public static class Kriteriumserklaerung
     /// <param name="k">Das Kriterium.</param>
     /// <param name="n">Die Anzahl der Verstöße.</param>
     /// <returns>Der Text.</returns>
-    public static string Problem(Kostenkriterium k, int n)
+    public static string Problem(Kostenkriterium k, int n) =>
+        string.Create(System.Globalization.CultureInfo.GetCultureInfo("de-DE"), $"{n} × {(k == Kostenkriterium.Spielverteilung ? "zu lange Spielpause" : Gezaehlt(k))}");
+
+    /// <summary>Was die Zahl eines Kriteriums zählt, z. B. „zwei Spiele in einer Woche“ (ein Verstoß).</summary>
+    /// <param name="k">Das Kriterium.</param>
+    /// <returns>Der Text.</returns>
+    public static string Gezaehlt(Kostenkriterium k) => k switch
     {
-        string was = k switch
-        {
-            Kostenkriterium.Hallenbelegung => "Halle überbelegt",
-            Kostenkriterium.ParalleleSpiele => "Nachbarmannschaften eines Vereins am selben Tag",
-            Kostenkriterium.GleicheHeimtermine => "„zusammen/im Wechsel mit“ nicht erfüllt",
-            Kostenkriterium.Sperrtermine or Kostenkriterium.SperrtermineViele => "Spiel auf einem Sperrtermin",
-            Kostenkriterium.Ausweichtermine => "Heimspiel auf einem Ausweichtermin",
-            Kostenkriterium.SechzigKilometerRegel => "weite Fahrt (über 60 km) unter der Woche",
-            Kostenkriterium.DreiTageAbstand => "zwei Spiele unter dem Mindestabstand",
-            Kostenkriterium.ZweiSpieleProWoche => "zwei Spiele in einer Woche",
-            Kostenkriterium.Spielverteilung => "zu lange Spielpause",
-            Kostenkriterium.Heimkoppel => "gemeldetes Doppelheimspiel (unbedingt) nicht eingeplant",
-            Kostenkriterium.HeimkoppelWennMoeglich => "gewünschtes Doppelheimspiel (wenn möglich) nicht eingeplant",
-            Kostenkriterium.Auswaertskoppel => "gemeinsame Auswärtsfahrt nicht erfüllt",
-            Kostenkriterium.UngleichHeimAuswaerts => "ungleich viele Heimspiele in Vor- und Rückrunde",
-            Kostenkriterium.WechselHeimAuswaerts => "kein Wechsel von Heim- und Auswärtsspiel",
-            Kostenkriterium.WechselFenster => "Heim- oder Auswärtsspiel ohne Wechsel",
-            Kostenkriterium.WechselSerie => "lange Serie nur zu Hause oder nur auswärts",
-            Kostenkriterium.AbstandHeimAuswaerts => "Hin- und Rückspiel ungleich weit auseinander",
-            Kostenkriterium.Setzliste => "starke Mannschaften zu früh gegeneinander",
-            Kostenkriterium.Pflichtspieltage => "zu wenige Spiele in einem vorgeschriebenen Zeitraum",
-            Kostenkriterium.VereinsinterneSpieleAmAnfang => "vereinsinternes Spiel nicht am Rundenanfang",
-            Kostenkriterium.Spieltaglaenge => "Spieltag zieht sich zu lange hin",
-            Kostenkriterium.Spieltagueberlappung => "Spieltage überschneiden sich",
-            Kostenkriterium.LetzterSpieltagLaenge => "letzter Spieltag zieht sich zu lange hin",
-            _ => "letzter Spieltag überschneidet sich mit dem vorletzten",
-        };
-        return string.Create(System.Globalization.CultureInfo.GetCultureInfo("de-DE"), $"{n} × {was}");
-    }
+        Kostenkriterium.Hallenbelegung => "Halle überbelegt",
+        Kostenkriterium.ParalleleSpiele => "Nachbarmannschaften eines Vereins am selben Tag",
+        Kostenkriterium.GleicheHeimtermine => "„zusammen/im Wechsel mit“ nicht erfüllt",
+        Kostenkriterium.Sperrtermine or Kostenkriterium.SperrtermineViele => "Spiel auf einem Sperrtermin",
+        Kostenkriterium.Ausweichtermine => "Heimspiel auf einem Ausweichtermin",
+        Kostenkriterium.SechzigKilometerRegel => "weite Fahrt (über 60 km) unter der Woche",
+        Kostenkriterium.DreiTageAbstand => "zwei Spiele unter dem Mindestabstand",
+        Kostenkriterium.ZweiSpieleProWoche => "zwei Spiele in einer Woche",
+        Kostenkriterium.Spielverteilung => "Tage, um die Pausen zwischen zwei Spielen zu lang sind",
+        Kostenkriterium.Heimkoppel => "gemeldetes Doppelheimspiel (unbedingt) nicht eingeplant",
+        Kostenkriterium.HeimkoppelWennMoeglich => "gewünschtes Doppelheimspiel (wenn möglich) nicht eingeplant",
+        Kostenkriterium.Auswaertskoppel => "gemeinsame Auswärtsfahrt nicht erfüllt",
+        Kostenkriterium.UngleichHeimAuswaerts => "ungleich viele Heimspiele in Vor- und Rückrunde",
+        Kostenkriterium.WechselHeimAuswaerts => "kein Wechsel von Heim- und Auswärtsspiel",
+        Kostenkriterium.WechselFenster => "Heim- oder Auswärtsspiel ohne Wechsel",
+        Kostenkriterium.WechselSerie => "lange Serie nur zu Hause oder nur auswärts",
+        Kostenkriterium.AbstandHeimAuswaerts => "Hin- und Rückspiel ungleich weit auseinander",
+        Kostenkriterium.Setzliste => "starke Mannschaften zu früh gegeneinander",
+        Kostenkriterium.Pflichtspieltage => "zu wenige Spiele in einem vorgeschriebenen Zeitraum",
+        Kostenkriterium.VereinsinterneSpieleAmAnfang => "vereinsinternes Spiel nicht am Rundenanfang",
+        Kostenkriterium.Spieltaglaenge => "Spieltag zieht sich zu lange hin",
+        Kostenkriterium.Spieltagueberlappung => "Spieltage überschneiden sich",
+        Kostenkriterium.LetzterSpieltagLaenge => "letzter Spieltag zieht sich zu lange hin",
+        _ => "letzter Spieltag überschneidet sich mit dem vorletzten",
+    };
 
     /// <summary>Was gut gelöst ist, wenn das Kriterium keine Verstöße hat, z. B. „Alle Hallen passen“ (Peter, 17.11.2026).</summary>
     /// <param name="k">Das Kriterium.</param>

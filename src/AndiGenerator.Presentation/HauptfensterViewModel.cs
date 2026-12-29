@@ -1013,29 +1013,6 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
     private static string Sitzungstext(Stufeneinteilung einteilung) =>
         einteilung.Text() == Stufeneinteilung.Standard.Vervollstaendigt().Text() ? string.Empty : einteilung.Text();
 
-    /// <summary>Die Einteilung als Aufzählung für die Einrichtung: je Stufe eine Überschrift, darunter die Kriterien mit Nummer.</summary>
-    private static List<string> Einteilungszeilen(Stufeneinteilung einteilung, Berechnungsoptionen optionen)
-    {
-        Stufeneinteilung e = einteilung.Vervollstaendigt();
-        var zeilen = new List<string> { "Stufe A", "  A1 Harte Fehler (fest)" };
-        zeilen.AddRange(e.A.Select((k, i) => string.Create(Deutsch, $"  A{i + 2} {Planqualitaet.Name(k)}")));
-        zeilen.Add(string.Empty);
-        zeilen.Add("Stufe B");
-        zeilen.AddRange(e.B.Select((k, i) => string.Create(Deutsch, $"  B{i + 1} {Planqualitaet.Name(k)}")));
-        zeilen.Add(string.Empty);
-        zeilen.Add("Stufe C");
-        zeilen.AddRange(e.C.Where(k => Stufeneinteilung.Beruecksichtigt(k, optionen)).Select((k, i) => string.Create(Deutsch, $"  C{i + 1} {Planqualitaet.Name(k)}")));
-        List<string> ohne = [.. e.C.Where(k => !Stufeneinteilung.Beruecksichtigt(k, optionen)).Select(k => "  " + Planqualitaet.Name(k))];
-        if (ohne.Count > 0)
-        {
-            zeilen.Add(string.Empty);
-            zeilen.Add("Nicht berücksichtigt");
-            zeilen.AddRange(ohne);
-        }
-
-        return zeilen;
-    }
-
     private static string Anzahltext(int verstoesse, int meldungen) => (verstoesse, meldungen) switch
     {
         (1, _) => "1 Verstoß",

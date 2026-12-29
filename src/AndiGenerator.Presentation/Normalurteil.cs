@@ -209,7 +209,7 @@ public static class Normalurteil
     }
 
     /// <summary>Wie viele Verstöße bei einem Kriterium höchstens möglich sind (grob, für die Prozente der Tachos).</summary>
-    private static double Gelegenheiten(Kostenkriterium k, Planbewertung bewertung, int spiele)
+    internal static double Gelegenheiten(Kostenkriterium k, Planbewertung bewertung, int spiele)
     {
         int mannschaften = Math.Max(2, bewertung.Mannschaften.Count);
         bool sichtbar = (int)k >= (int)Kostenkriterium.VereinsinterneSpieleAmAnfang || k == Kostenkriterium.HeimkoppelWennMoeglich

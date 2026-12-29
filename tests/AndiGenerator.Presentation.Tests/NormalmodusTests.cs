@@ -347,9 +347,9 @@ public sealed class NormalmodusTests : IDisposable
         Assert.Equal(Normalseite.Wahl, n.Seite);
         Assert.True(n.Laeuft);
 
-        await WartenAsync(() => n.Kacheln.Any(k => k.HatPlan), 60);
-        Assert.True(Assert.Single(n.Kacheln).HatPlan);
-        Assert.Contains(n.Vergleich, z => z.Name == "Mindestabstand" && z.Werte.Count == n.Kacheln.Count);
+        await WartenAsync(() => n.Planstand is { HatPlan: true }, 60);
+        Assert.True(n.Planstand!.HatPlan);
+        Assert.Equal([Zielliste.Pflicht, Zielliste.Wuensche, Zielliste.Guete, Zielliste.Feinschliff], n.Ziele.Select(g => g.Name));
         Assert.NotEmpty(n.WahlStatus);
 
         // Nach der Rechenzeit fragt das Programm (oder alle sind schon fertig).
@@ -362,24 +362,18 @@ public sealed class NormalmodusTests : IDisposable
 
         Assert.False(n.Laeuft);
 
-        // Ein Klick auf eine Zahl zeigt das Kriterium nur für diesen Plan (Peter, 26.12.2026), hier mit seinem Diagramm.
-        Planvergleichswert wert = n.Vergleich.First(z => z.Name == "Mindestabstand").Werte.First(w => w.HatDiagramm);
-        n.DiagrammCommand.Execute(wert);
+        // Ein Klick auf ein Ziel zeigt, wen es trifft (Peter, 26.12.2026), hier mit seinem Diagramm; der Verlauf endet beim Wert.
+        Zielzeile ziel = n.Ziele.SelectMany(g => g.Offene).First(z => z.IstWaehlbar && Kriteriumserklaerung.Diagramm(z.Kriterien[0]) is not null);
+        Assert.Equal(ziel.Wert, ziel.Verlauf[^1].Wert);
+        n.DiagrammCommand.Execute(ziel);
         Assert.True(n.HatPlanbild);
-        Assert.Equal(Schwerpunkte.Name(wert.Schwerpunkt), n.Planbild!.Name);
-        Assert.Equal($"Mindestabstand: {wert.Text}", n.DiagrammTitel);
-        Assert.True(n.Planbild.HatDiagramm);
+        Assert.StartsWith(ziel.Name + ": ", n.DiagrammTitel, StringComparison.Ordinal);
+        Assert.True(n.Planbild!.HatDiagramm);
         Assert.Single(n.Planbild.Teile);
-
-        // Der nächste Klick tauscht den Inhalt; eine Summe zeigt, wen es trifft.
-        Planvergleichswert summe = n.Vergleich.First(z => z.Name == "Wünsche der Vereine offen").Werte[^1];
-        n.DiagrammCommand.Execute(summe);
-        Assert.Equal(Schwerpunkte.Name(summe.Schwerpunkt), n.Planbild.Name);
-        Assert.EndsWith($": {summe.Text}", n.DiagrammTitel, StringComparison.Ordinal);
         n.DiagrammSchliessenCommand.Execute(null);
         Assert.False(n.HatPlanbild);
 
-        Plankachel kachel = n.Kacheln.First(k => k.HatPlan);
+        Plankachel kachel = n.Planstand;
         Assert.True(kachel.HatUrteil);
         Assert.Equal(3, kachel.Urteil!.Gruende.Count);
         Assert.NotEmpty(kachel.Urteil.Besser);
@@ -395,7 +389,7 @@ public sealed class NormalmodusTests : IDisposable
 
         n.AuswahlCommand.Execute(null);
         Assert.Equal(Normalseite.Wahl, n.Seite);
-        Assert.NotEmpty(n.Kacheln);
+        Assert.NotNull(n.Planstand);
     }
 
     private async Task WartenAsync(Func<bool> bedingung, int sekunden)

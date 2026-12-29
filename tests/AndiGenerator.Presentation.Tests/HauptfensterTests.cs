@@ -139,43 +139,25 @@ public sealed class HauptfensterTests : IDisposable
     }
 
     [Fact]
-    public async Task Einrichtung_bietet_die_gespeicherte_Kriterienreihenfolge_an_und_Standard_gilt_nur_fuer_diese_Sitzung()
+    public async Task Einrichtung_nennt_die_Ziele_des_Profils_und_bietet_keine_eigene_Einteilung_mehr_an()
     {
+        // Eine früher gespeicherte eigene Einteilung gilt nicht mehr, bleibt aber in der Datei (Peter, 29.12.2026).
         string basis = Path.Combine(ordner, "basis");
         string eigene = Stufeneinteilung.Standard.Einstufen(Kostenkriterium.Hallenbelegung, Stufe.B).Text();
         Plansitzung.Oeffnen(datei, basis).KriterienstufenSpeichern(eigene);
-        string halle = Planqualitaet.Name(Kostenkriterium.Hallenbelegung);
-
         await hf.OeffnenCommand.ExecuteAsync(null);
-        EinrichtungViewModel einrichtung = hf.Einrichtung!;
-        Einrichtungsschritt stufen = einrichtung.Schritte.Single(s => s.Titel == "Verbandsprofil");
-        Assert.Contains(stufen.Details, d => d.Text == "B1 " + halle);
-        stufen.WaehlenCommand.Execute(null);
-        Assert.Same(stufen, einrichtung.Aktiv);
-        stufen.Auswahl = 1;
-        await einrichtung.UebernehmenCommand.ExecuteAsync(null);
-        Assert.Equal(Schrittzustand.Erledigt, stufen.Zustand);
-        await einrichtung.AbschliessenCommand.ExecuteAsync(null);
+        Einrichtungsschritt profil = hf.Einrichtung!.Schritte.Single(s => s.Titel == "Verbandsprofil");
+        Assert.Empty(profil.Optionen);
 
-        // In dieser Sitzung gilt der Standard (Hallenbelegung wieder A3 nach den vereinsinternen Spielen), gespeichert bleibt die
-        // eigene Einteilung.
-        hf.QualitaetsansichtCommand.Execute(null);
-        QualitaetAnsichtViewModel qualitaet = Assert.Single(Ansichten<QualitaetAnsichtViewModel>());
-        qualitaet.Quelle = PlanQuelle.ClickTt;
-        Assert.Equal(halle, qualitaet.Zeilen.First(z => z.Stufe == "A3").Name);
-        Assert.Equal(eigene, Plansitzung.Oeffnen(datei, basis).Staffel.Kriterienstufen);
-
-        // Beim nächsten Öffnen mit „Diese Reihenfolge verwenden“ gilt die eigene Einteilung.
-        await hf.OeffnenCommand.ExecuteAsync(null);
-        einrichtung = hf.Einrichtung!;
-        stufen = einrichtung.Schritte.Single(s => s.Titel == "Verbandsprofil");
-        stufen.WaehlenCommand.Execute(null);
-        await einrichtung.UebernehmenCommand.ExecuteAsync(null);
-        await einrichtung.AbschliessenCommand.ExecuteAsync(null);
-        hf.QualitaetsansichtCommand.Execute(null);
-        qualitaet = Assert.Single(Ansichten<QualitaetAnsichtViewModel>());
-        qualitaet.Quelle = PlanQuelle.ClickTt;
-        Assert.Equal(halle, qualitaet.Zeilen.First(z => z.Stufe == "B1").Name);
+        List<string> texte = [.. profil.Details.Select(d => d.Text)];
+        int pflicht = texte.IndexOf(Zielliste.Pflicht);
+        int wuensche = texte.IndexOf(Zielliste.Wuensche);
+        int halle = texte.IndexOf(Planqualitaet.Name(Kostenkriterium.Hallenbelegung));
+        Assert.True(pflicht >= 0 && pflicht < halle && halle < wuensche, string.Join(" | ", texte));
+        Assert.True(texte.IndexOf(Zielliste.Guete) < texte.IndexOf(Zielliste.Feinschliff));
+        await hf.Einrichtung.AbschliessenCommand.ExecuteAsync(null);
+        Assert.Equal(Stufe.A, hf.Einteilung.StufeVon(Kostenkriterium.Hallenbelegung));
+        Assert.Equal(eigene, Plansitzung.Oeffnen(datei, basis).GespeicherteKriterienstufen);
     }
 
     [Fact]

@@ -14,9 +14,9 @@ namespace AndiGenerator.Presentation;
 
 /// <summary>
 /// Die Seite „Ihr Plan“ (Peter, 28.12.2026, statt der „Pläne zur Wahl“): Die <see cref="Schwerpunktsuche"/> rechnet einen Plan mit allen
-/// Kernen, die Seite zeigt Fortschritt, Urteil und Kennzahlen; ein Klick auf eine Zahl zeigt das Diagramm dazu. Nach zehn Minuten hält die
-/// Suche an und fragt – mit einer ehrlichen Einschätzung, ob Weiterrechnen lohnt. „Diesen Plan nehmen“ zeigt das Ergebnis mit Terminplan,
-/// Diagrammen und Export. Die Tabelle kann mehrere Pläne nebeneinander zeigen (für Planalternativen im Expertenmodus).
+/// Kernen, die Seite zeigt links die Ziele mit ihrem Verlauf (<see cref="Zielliste"/>, 29.12.2026) und rechts Fortschritt und Urteil; ein
+/// Klick auf ein Ziel zeigt, wen es trifft und wann. Nach zehn Minuten hält die Suche an und fragt – mit einer ehrlichen Einschätzung, ob
+/// Weiterrechnen lohnt. „Diesen Plan nehmen“ zeigt das Ergebnis mit Terminplan, Diagrammen und Export.
 /// </summary>
 public sealed partial class NormalmodusViewModel
 {
@@ -36,8 +36,10 @@ public sealed partial class NormalmodusViewModel
     private Timer? wahltakt;
     private int imWahltakt;
     private int wahltakte;
-    private IReadOnlyList<Plankachel> kacheln = [];
-    private IReadOnlyList<Planvergleichszeile> vergleich = [];
+    private Zielverlauf zielverlauf = new();
+    private Plankachel? planstand;
+    private IReadOnlyList<Zielgruppe> ziele = [];
+    private string meinltext = string.Empty;
     private string wahlStatus = string.Empty;
     private string wahlFrage = string.Empty;
     private IAsyncRelayCommand<Plankachel?>? nehmenCommand;
@@ -57,19 +59,44 @@ public sealed partial class NormalmodusViewModel
     /// <summary>Holt einen Wert, der angibt, ob die Seite „Ihr Plan“ angezeigt wird.</summary>
     public bool ZeigtWahl => Seite == Normalseite.Wahl;
 
-    /// <summary>Holt die Pläne – die Spalten der Tabelle.</summary>
-    public IReadOnlyList<Plankachel> Kacheln
+    /// <summary>Holt Fortschritt, Urteil und Empfehlung zum Plan, oder <c>null</c>, solange nichts zu sagen ist.</summary>
+    public Plankachel? Planstand
     {
-        get => kacheln;
-        private set => SetProperty(ref kacheln, value);
+        get => planstand;
+        private set => SetProperty(ref planstand, value);
     }
 
-    /// <summary>Holt die Zeilen der Vergleichstabelle: je Kriterium der Wert jedes Plans.</summary>
-    public IReadOnlyList<Planvergleichszeile> Vergleich
+    /// <summary>Holt die Ziele in ihren Gruppen (leer, solange es keinen Plan gibt).</summary>
+    public IReadOnlyList<Zielgruppe> Ziele
     {
-        get => vergleich;
-        private set => SetProperty(ref vergleich, value);
+        get => ziele;
+        private set
+        {
+            if (SetProperty(ref ziele, value))
+            {
+                OnPropertyChanged(nameof(HatZiele));
+            }
+        }
     }
+
+    /// <summary>Holt einen Wert, der angibt, ob es Ziele zu zeigen gibt.</summary>
+    public bool HatZiele => Ziele.Count > 0;
+
+    /// <summary>Holt die Strafpunkte des Meinl-Generators für diesen Plan in einem Satz, oder leer.</summary>
+    public string Meinltext
+    {
+        get => meinltext;
+        private set
+        {
+            if (SetProperty(ref meinltext, value))
+            {
+                OnPropertyChanged(nameof(HatMeinltext));
+            }
+        }
+    }
+
+    /// <summary>Holt einen Wert, der angibt, ob es <see cref="Meinltext"/> gibt.</summary>
+    public bool HatMeinltext => Meinltext.Length > 0;
 
     /// <summary>Holt den Stand in einer Zeile, z. B. „Rechnet seit 3:20 – voraussichtlich noch mindestens 2 Minuten“.</summary>
     public string WahlStatus
@@ -97,7 +124,7 @@ public sealed partial class NormalmodusViewModel
     /// <summary>Holt einen Wert, der angibt, ob es zur Seite „Ihr Plan“ zurückgeht (nach dem Wählen auf der Ergebnisseite).</summary>
     public bool HatAuswahl => wahlstand is not null && Seite == Normalseite.Ergebnis;
 
-    /// <summary>Holt den Befehl „Diesen Plan nehmen“ einer Spalte: Suche beenden, Plan sichern, Ergebnis zeigen.</summary>
+    /// <summary>Holt den Befehl „Diesen Plan nehmen“: Suche beenden, Plan sichern, Ergebnis zeigen.</summary>
     public IAsyncRelayCommand<Plankachel?> NehmenCommand => nehmenCommand ??= new AsyncRelayCommand<Plankachel?>(NehmenAsync, k => k is { HatPlan: true });
 
     /// <summary>Holt den Befehl „Weiterrechnen“ nach der Rückfrage.</summary>
@@ -107,10 +134,10 @@ public sealed partial class NormalmodusViewModel
         WahlFrage = string.Empty;
     });
 
-    /// <summary>Holt den Befehl „Jetzt wählen“: Die Suche endet, die Kacheln bleiben.</summary>
+    /// <summary>Holt den Befehl „Jetzt wählen“: Die Suche endet, der Plan bleibt.</summary>
     public IRelayCommand JetztWaehlenCommand => jetztWaehlenCommand ??= new RelayCommand(WahlBeenden);
 
-    /// <summary>Holt den Befehl „Andere Pläne“ auf der Ergebnisseite: zurück zu den Kacheln.</summary>
+    /// <summary>Holt den Befehl „Zur Übersicht“ auf der Ergebnisseite: zurück zur Seite „Ihr Plan“.</summary>
     public IRelayCommand AuswahlCommand => auswahlCommand ??= new RelayCommand(() =>
     {
         if (wahlstand is not null)
@@ -119,96 +146,6 @@ public sealed partial class NormalmodusViewModel
             OnPropertyChanged(nameof(HatAuswahl));
         }
     });
-
-    /// <summary>
-    /// Die Vergleichstabelle (Peter, 17.12.2026: „die Vergleichsmöglichkeiten direkt auf der ersten Seite, am besten tabellarisch“,
-    /// mit den Namen der Kriterien wie im Programm): Pflicht, Wünsche der Vereine mit ihren Teilen, Heim-/Auswärtswechsel, lange
-    /// Serien, Mindestabstand, 2 Spiele pro Woche, Heim/Auswärts ausgeglichen – Teile und Seltenes nur, wenn ein Plan sie hat.
-    /// </summary>
-    /// <param name="plaene">Je Spalte der Plan und seine Kennzahlen, oder <c>null</c>, solange er keinen hat.</param>
-    /// <param name="einteilung">
-    /// Die Einteilung der Staffel (Peter, 21.12.2026: nach dem Verband): Pflicht ist Stufe A, die Wünsche der Vereine sind Stufe
-    /// B, und die Teile darunter sind genau die Kriterien von B – so stimmt die Summe.
-    /// </param>
-    private static List<Planvergleichszeile> Vergleichszeilen(IReadOnlyList<(Schwerpunkt Schwerpunkt, Planmerkmale? Merkmale)> plaene, Stufeneinteilung einteilung)
-    {
-        var zeilen = new List<Planvergleichszeile>();
-        if (plaene.All(p => p.Merkmale is null))
-        {
-            return zeilen;
-        }
-
-        void Zeile(string name, string erklaerung, Kostenkriterium? k, Func<Planmerkmale, int> wert, IReadOnlyList<Kostenkriterium> teile, bool unter = false, bool nurWennVorhanden = false)
-        {
-            int[] werte = [.. plaene.Select(p => p.Merkmale is null ? -1 : wert(p.Merkmale))];
-            if (nurWennVorhanden && werte.All(w => w <= 0))
-            {
-                return;
-            }
-
-            int[] da = [.. werte.Where(w => w >= 0)];
-            bool unterschiedlich = da.Distinct().Count() > 1;
-            int beste = da.Length > 0 ? da.Min() : -1;
-            zeilen.Add(new Planvergleichszeile(
-                name,
-                erklaerung,
-                unter,
-                [.. werte.Select((w, i) => new Planvergleichswert(w < 0 ? "–" : w.ToString(CultureInfo.GetCultureInfo("de-DE")), unterschiedlich && w == beste, plaene[i].Schwerpunkt, k) { HatDiagramm = w >= 0, Kriterien = teile, Zeile = name })],
-                k));
-        }
-
-        static int Je(Planmerkmale m, Kostenkriterium k) => m.Anzahl.GetValueOrDefault(k);
-        Kostenkriterium[] wechsel = [Kostenkriterium.WechselFenster, Kostenkriterium.WechselSerie];
-        Kostenkriterium[] pflicht = [.. einteilung.A.Except(wechsel).Where(Stufeneinteilung.HatAnzahl)];
-        Kostenkriterium[] wuensche = [.. einteilung.B.Except(wechsel).Where(Stufeneinteilung.HatAnzahl)];
-        Zeile("Pflicht verletzt", string.Join(", ", pflicht.Select(Planqualitaet.Name)) + " – das muss eingehalten werden. Dazu Spiele ohne gültigen Termin.", null, m => m.Pflicht, pflicht);
-        Zeile("Wünsche der Vereine offen", "Wünsche, die der Plan nicht erfüllt (Stufe B nach dem Verband; die Teile stehen darunter).", null, m => m.Wuensche, wuensche);
-        foreach (Kostenkriterium k in wuensche)
-        {
-            Zeile(Planqualitaet.Name(k), Kriteriumserklaerung.Text(k), k, m => Je(m, k), [k], unter: true, nurWennVorhanden: true);
-        }
-
-        // Die übrigen Zeilen nur, wenn sie nicht schon als Teil der Pflicht oder der Wünsche zählen.
-        bool Eigen(Kostenkriterium k) => !pflicht.Contains(k) && !wuensche.Contains(k);
-
-        if (Eigen(Kostenkriterium.WechselFenster))
-        {
-            Zeile(Planqualitaet.Name(Kostenkriterium.WechselFenster), Kriteriumserklaerung.Text(Kostenkriterium.WechselFenster), Kostenkriterium.WechselFenster, m => Je(m, Kostenkriterium.WechselFenster), [Kostenkriterium.WechselFenster]);
-        }
-
-        if (Eigen(Kostenkriterium.WechselSerie))
-        {
-            Zeile(Planqualitaet.Name(Kostenkriterium.WechselSerie), Kriteriumserklaerung.Text(Kostenkriterium.WechselSerie), Kostenkriterium.WechselSerie, m => Je(m, Kostenkriterium.WechselSerie), [Kostenkriterium.WechselSerie], nurWennVorhanden: true);
-        }
-
-        if (Eigen(Kostenkriterium.DreiTageAbstand))
-        {
-            Zeile(Planqualitaet.Name(Kostenkriterium.DreiTageAbstand), Kriteriumserklaerung.Text(Kostenkriterium.DreiTageAbstand), Kostenkriterium.DreiTageAbstand, m => Je(m, Kostenkriterium.DreiTageAbstand), [Kostenkriterium.DreiTageAbstand]);
-        }
-
-        if (Eigen(Kostenkriterium.ZweiSpieleProWoche))
-        {
-            Zeile(Planqualitaet.Name(Kostenkriterium.ZweiSpieleProWoche), Kriteriumserklaerung.Text(Kostenkriterium.ZweiSpieleProWoche), Kostenkriterium.ZweiSpieleProWoche, m => Je(m, Kostenkriterium.ZweiSpieleProWoche), [Kostenkriterium.ZweiSpieleProWoche]);
-        }
-
-        if (Eigen(Kostenkriterium.UngleichHeimAuswaerts))
-        {
-            Zeile(Planqualitaet.Name(Kostenkriterium.UngleichHeimAuswaerts), Kriteriumserklaerung.Text(Kostenkriterium.UngleichHeimAuswaerts), Kostenkriterium.UngleichHeimAuswaerts, m => Je(m, Kostenkriterium.UngleichHeimAuswaerts), [Kostenkriterium.UngleichHeimAuswaerts], nurWennVorhanden: true);
-        }
-
-        // Peter, 23.12.2026: Diese beiden zählt auch der Meinl-Generator, und in einfachen Klassen entscheiden sie.
-        if (Eigen(Kostenkriterium.Spielverteilung))
-        {
-            Zeile("Lange Spielpausen (Tage)", Kriteriumserklaerung.Text(Kostenkriterium.Spielverteilung), Kostenkriterium.Spielverteilung, m => Je(m, Kostenkriterium.Spielverteilung), [Kostenkriterium.Spielverteilung], nurWennVorhanden: true);
-        }
-
-        if (Eigen(Kostenkriterium.AbstandHeimAuswaerts))
-        {
-            Zeile("Abstand Hin-/Rückspiel", Kriteriumserklaerung.Text(Kostenkriterium.AbstandHeimAuswaerts), Kostenkriterium.AbstandHeimAuswaerts, m => Je(m, Kostenkriterium.AbstandHeimAuswaerts), [Kostenkriterium.AbstandHeimAuswaerts], nurWennVorhanden: true);
-        }
-
-        return zeilen;
-    }
 
     private static string Statuszeile(Schwerpunktstand st, bool laeuft, TimeSpan ruhe)
     {
@@ -238,14 +175,14 @@ public sealed partial class NormalmodusViewModel
     private string Planname(Schwerpunkt s) => basisEinteilung.WieMeinl ? "Wertung wie Meinl" : Schwerpunkte.Name(s);
 
     /// <summary>
-    /// Die Zeile mit den Strafpunkten, die der Meinl-Generator beim Bewerten des Plans ungefähr nennt (Peter, 28.12.2026: „eine Möglichkeit,
-    /// Pläne zu erzeugen, die man mit Meinl vergleichen kann“), auch beim guten Plan.
+    /// Die Strafpunkte, die der Meinl-Generator beim Bewerten des Plans ungefähr nennt (Peter, 28.12.2026: „eine Möglichkeit,
+    /// Pläne zu erzeugen, die man mit Meinl vergleichen kann“), auch beim guten Plan; leer, wo es nichts zu vergleichen gibt.
     /// </summary>
-    private IEnumerable<Planvergleichszeile> Meinlzeile(Schwerpunktlauf lauf)
+    private string MeinlBilden(Schwerpunktlauf lauf)
     {
         if (wahlSitzung is not { } s || hauptfenster.ZumVergleichMitMeinl is not { } einteilung || lauf is not { Plan: { Count: > 0 } plan })
         {
-            return [];
+            return string.Empty;
         }
 
         if (meinlpunkte is not { } alt || !ReferenceEquals(alt.Plan, plan))
@@ -254,15 +191,7 @@ public sealed partial class NormalmodusViewModel
             meinlpunkte = alt;
         }
 
-        return
-        [
-            new Planvergleichszeile(
-                "Strafpunkte in Meinl (etwa)",
-                "So viele Strafpunkte nennt der Meinl-Generator ungefähr, wenn er diesen Plan bewertet (vorhandenen Spielplan bewerten).",
-                false,
-                [new Planvergleichswert(alt.Punkte.ToString("N0", CultureInfo.GetCultureInfo("de-DE")), false, lauf.Schwerpunkt, null)],
-                null),
-        ];
+        return "Strafpunkte im Meinl-Generator: etwa " + alt.Punkte.ToString("N0", CultureInfo.GetCultureInfo("de-DE"));
     }
 
     private Plankachel Kachel(Schwerpunktlauf l, bool laeuft, string beschreibung, Planurteil? urteil)
@@ -288,8 +217,10 @@ public sealed partial class NormalmodusViewModel
         SternBeenden();
         wahlSitzung = s;
         wahlstand = null;
-        Kacheln = [];
-        Vergleich = [];
+        Planstand = null;
+        Ziele = [];
+        Meinltext = string.Empty;
+        zielverlauf = new Zielverlauf();
         WahlFrage = string.Empty;
         DiagrammSchliessen();
         wahlbewertung = null;
@@ -306,7 +237,7 @@ public sealed partial class NormalmodusViewModel
         LaufGeaendert();
     }
 
-    /// <summary>Beendet die Suche; der letzte Stand bleibt (die Kacheln zeigen die fertigen Pläne).</summary>
+    /// <summary>Beendet die Suche; der letzte Stand bleibt.</summary>
     private void WahlBeenden()
     {
         wahltakt?.Dispose();
@@ -324,13 +255,14 @@ public sealed partial class NormalmodusViewModel
         LaufGeaendert();
     }
 
-    /// <summary>Bricht die Suche ab und vergisst die Kacheln (neue Planung, andere Staffel).</summary>
+    /// <summary>Bricht die Suche ab und vergisst den Stand (neue Planung, andere Staffel).</summary>
     private void WahlAbbrechen()
     {
         WahlBeenden();
         wahlstand = null;
-        Kacheln = [];
-        Vergleich = [];
+        Planstand = null;
+        Ziele = [];
+        Meinltext = string.Empty;
         DiagrammSchliessen();
         OnPropertyChanged(nameof(HatAuswahl));
     }
@@ -355,7 +287,7 @@ public sealed partial class NormalmodusViewModel
                 return;
             }
 
-            // Die Zeit läuft jede Sekunde weiter, die Tabelle wird nur alle zwei Sekunden neu gebildet (Peter, 23.12.2026).
+            // Die Zeit läuft jede Sekunde weiter, die Zielliste wird nur alle zwei Sekunden neu gebildet (Peter, 23.12.2026).
             wahlstand = laufend.Stand();
             if (wahltakte++ % 8 != 0)
             {
@@ -382,7 +314,7 @@ public sealed partial class NormalmodusViewModel
         }
     }
 
-    /// <summary>Kachel, Kennzahlen und Status aus dem letzten Stand der Suche.</summary>
+    /// <summary>Fortschritt, Ziele und Status aus dem letzten Stand der Suche.</summary>
     private void KachelnBilden()
     {
         if (wahlstand is not { } st)
@@ -395,8 +327,9 @@ public sealed partial class NormalmodusViewModel
         bool koppeln = wahlSitzung is { } sitzung && Schwerpunkte.MitKoppeln(sitzung.Staffel, optionen);
         Schwerpunktlauf l = st.Lauf;
         string beschreibung = Schwerpunkte.Beschreibung(l.Schwerpunkt, basisEinteilung, optionen, Schwerpunkte.KoppelnZuerst(l.Schwerpunkt, koppeln, wahlWechselVorKoppeln));
-        Kacheln = laeuft || l.Merkmale is not null ? [Kachel(l, laeuft, beschreibung, UrteilBilden(l, optionen))] : [];
-        Vergleich = [.. Vergleichszeilen([(l.Schwerpunkt, l.Merkmale)], hauptfenster.Einteilung), .. Meinlzeile(l)];
+        Planstand = laeuft || l.Merkmale is not null ? Kachel(l, laeuft, beschreibung, UrteilBilden(l, optionen)) : null;
+        Ziele = ZieleBilden(l, optionen, st.Zeit, laeuft);
+        Meinltext = MeinlBilden(l);
         DiagrammBilden();
         WahlStatus = Statuszeile(st, laeuft, Wahlzeiten.Ruhe);
         NehmenCommand.NotifyCanExecuteChanged();
@@ -417,9 +350,34 @@ public sealed partial class NormalmodusViewModel
             wahlbewertung = alt;
         }
 
+        return Planurteil.Bilden(l, alt.Bewertung, hauptfenster.Einteilung, l.SchrankeA, ausweichgrenze.Value, Vorn(s, l, optionen).B);
+    }
+
+    /// <summary>Wie die Suche die Ziele einteilt (Stufe B: was sie gleich nach der Pflicht senkt) und was sie danach, vor dem Feinschliff, senkt.</summary>
+    private (IReadOnlyList<Kostenkriterium> B, IReadOnlyCollection<Kostenkriterium> Guete) Vorn(Plansitzung s, Schwerpunktlauf l, Berechnungsoptionen optionen)
+    {
         bool koppeln = Schwerpunkte.KoppelnZuerst(l.Schwerpunkt, Schwerpunkte.MitKoppeln(s.Staffel, optionen), wahlWechselVorKoppeln);
-        IReadOnlyList<Kostenkriterium> vorn = Schwerpunkte.Einteilung(l.Schwerpunkt, basisEinteilung, koppeln).B;
-        return Planurteil.Bilden(l, alt.Bewertung, hauptfenster.Einteilung, l.SchrankeA, ausweichgrenze.Value, vorn);
+        if (basisEinteilung.WieMeinl)
+        {
+            // Nach der Pflicht zählt alles zusammen; einen Feinschliff gibt es dort nicht.
+            return (Schwerpunkte.Einteilung(l.Schwerpunkt, basisEinteilung, koppeln).B, hauptfenster.Einteilung.C.ToHashSet());
+        }
+
+        return (Schwerpunkte.Einteilung(l.Schwerpunkt, basisEinteilung, koppeln).B, [.. Schwerpunkte.Vorgaben(l.Schwerpunkt, basisEinteilung, koppeln).Keys]);
+    }
+
+    /// <summary>Die Ziele zum Plan; der Verlauf wächst mit jedem neuen Plan (nach <see cref="UrteilBilden"/>, das ihn bewertet).</summary>
+    private IReadOnlyList<Zielgruppe> ZieleBilden(Schwerpunktlauf l, Berechnungsoptionen optionen, TimeSpan zeit, bool laeuft)
+    {
+        if (l.Merkmale is not { } merkmale || wahlSitzung is not { } s || wahlbewertung is not { } bewertet || !ReferenceEquals(bewertet.Plan, l.Plan))
+        {
+            return [];
+        }
+
+        Stufeneinteilung einteilung = hauptfenster.Einteilung;
+        zielverlauf.Aufnehmen(l.Plan, merkmale, einteilung.Zaehlen(bewertet.Bewertung).OhneTermin, laeuft ? zeit - l.SeitVerbesserung : zeit);
+        (IReadOnlyList<Kostenkriterium> vorn, IReadOnlyCollection<Kostenkriterium> guete) = Vorn(s, l, optionen);
+        return Zielliste.Bilden(l, bewertet.Bewertung, s.Staffel, optionen, einteilung, guete, vorn, ausweichgrenze ?? 0, zielverlauf, zeit, laeuft);
     }
 
     /// <summary>„Diesen Plan nehmen“: Suche beenden, Plan als besten sichern, Ergebnis zeigen.</summary>

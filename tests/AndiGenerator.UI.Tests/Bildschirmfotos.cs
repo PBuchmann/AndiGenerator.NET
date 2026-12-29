@@ -118,7 +118,7 @@ public sealed class Bildschirmfotos : IDisposable
             await WartenAsync(o, TimeSpan.FromSeconds(1), () => false);
             Foto(ziel, "60b-normal-einrichtung", fenster, o);
             await modell.Einrichtung!.AbschliessenCommand.ExecuteAsync(null);
-            await WartenAsync(o, TimeSpan.FromSeconds(90), () => n.Kacheln.Any(k => k.HatPlan));
+            await WartenAsync(o, TimeSpan.FromSeconds(90), () => n.Planstand is { HatPlan: true });
             await WartenAsync(o, TimeSpan.FromSeconds(6), () => false);
             Foto(ziel, "61-normal-wahl", fenster, o);
             await WartenAsync(o, TimeSpan.FromSeconds(120), () => !n.Laeuft || n.HatWahlFrage);
@@ -130,7 +130,7 @@ public sealed class Bildschirmfotos : IDisposable
 
             await WartenAsync(o, TimeSpan.FromSeconds(1), () => false);
             Foto(ziel, "62-normal-wahl-fertig", fenster, o);
-            if (n.Vergleich.FirstOrDefault(z => z.Name == "Mindestabstand")?.Werte.FirstOrDefault(w => w.HatDiagramm) is { } wert)
+            if (n.Ziele.SelectMany(g => g.Offene).FirstOrDefault(z => z.IstWaehlbar && Kriteriumserklaerung.Diagramm(z.Kriterien[0]) is not null) is { } wert)
             {
                 n.DiagrammCommand.Execute(wert);
                 var zahl = new Verstossfenster(n, fenster);
@@ -141,7 +141,7 @@ public sealed class Bildschirmfotos : IDisposable
                 n.DiagrammSchliessenCommand.Execute(null);
             }
 
-            if (n.Kacheln.FirstOrDefault(k => k.HatPlan) is { } kachel)
+            if (n.Planstand is { HatPlan: true } kachel)
             {
                 await n.NehmenCommand.ExecuteAsync(kachel);
             }

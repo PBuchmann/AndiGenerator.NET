@@ -13,7 +13,7 @@ using CommunityToolkit.Mvvm.Input;
 namespace AndiGenerator.Presentation;
 
 /// <summary>
-/// Der Klick auf eine Zahl der Tabelle auf der Seite „Ihr Plan“ (Peter, 17.12. und 26.12.2026): In einem eigenen Fenster steht, wen
+/// Der Klick auf ein Ziel der Seite „Ihr Plan“ (Peter, 17.12. und 26.12.2026): In einem eigenen Fenster steht, wen
 /// das Kriterium in diesem einen Plan trifft und wann – als Diagramm, wo es eins gibt, sonst als Aufstellung
 /// (<see cref="Verstossaufstellung"/>), bei Pflicht und Wünschen insgesamt dazu die Saison mit genau diesen Verstößen.
 /// </summary>
@@ -58,7 +58,7 @@ public sealed partial class NormalmodusViewModel
         private set => SetProperty(ref diagrammErklaerung, value);
     }
 
-    /// <summary>Holt den Befehl für einen Klick auf eine Zahl (<see cref="Planvergleichswert"/>).</summary>
+    /// <summary>Holt den Befehl für einen Klick auf ein Ziel oder eine Gruppe (<see cref="IZielauswahl"/>).</summary>
     public IRelayCommand<object?> DiagrammCommand => diagrammCommand ??= new RelayCommand<object?>(DiagrammZeigen);
 
     /// <summary>Holt den Befehl, der die Zahl wieder abwählt (das Fenster schließt sich).</summary>
@@ -86,13 +86,13 @@ public sealed partial class NormalmodusViewModel
 
     private void DiagrammZeigen(object? geklickt)
     {
-        if (geklickt is not Planvergleichswert { HatDiagramm: true } wert || wert.Kriterien.Count == 0)
+        if (geklickt is not IZielauswahl { Kriterien.Count: > 0 } wert)
         {
             return;
         }
 
         diagrammKriterien = wert.Kriterien;
-        diagrammZeile = wert.Zeile;
+        diagrammZeile = wert.Name;
         diagrammStand = null;
         DiagrammBilden();
     }

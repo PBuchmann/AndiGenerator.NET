@@ -273,7 +273,7 @@
       <Setter Property="Background" Value="#F3F7FC" />
       <Setter Property="BorderBrush" Value="#C9DAF0" />
     </Style>
-    <!-- Anklickbare Zellen der Tabelle auf der Seite „Ihr Plan“: ein Klick öffnet das Fenster dazu -->
+    <!-- Anklickbare Ziele auf der Seite „Ihr Plan“: ein Klick öffnet das Fenster dazu -->
     <Style Selector="Button.zelle">
       <Setter Property="Padding" Value="0" />
       <Setter Property="CornerRadius" Value="0" />
@@ -972,122 +972,103 @@
             </StackPanel>
           </Border>
 
-          <!-- Die Pläne nebeneinander als Tabelle (Peter, 17.12.2026): je Spalte ein Plan mit Fortschritt, je Zeile ein Kriterium -->
-          <Border Classes="normalkarte" Padding="0" HorizontalAlignment="Left">
-            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-              <StackPanel>
-                <StackPanel Orientation="Horizontal">
-                  <Border Width="290" />
-                  <ItemsControl ItemsSource="{Binding Normal.Kacheln}">
-                    <ItemsControl.ItemsPanel>
-                      <ItemsPanelTemplate>
-                        <StackPanel Orientation="Horizontal" />
-                      </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate x:DataType="p:Plankachel">
-                        <Border Width="230" Padding="12,12,12,10" BorderBrush="{StaticResource Linie}" BorderThickness="1,0,0,1" Background="Transparent" ToolTip.Tip="{Binding Einzelheiten}">
-                          <DockPanel>
-                          <Border DockPanel.Dock="Bottom" Classes="rat" Classes.moeglich="{Binding Fazit.IstMoeglich}"
-                                  Classes.nehmen="{Binding Fazit.IstZuNehmen}" IsVisible="{Binding Fazit.HatEmpfehlung}">
-                            <TextBlock Text="{Binding Fazit.Empfehlung}" FontSize="12.5" FontWeight="SemiBold" TextWrapping="Wrap" />
-                          </Border>
-                          <StackPanel Spacing="8">
-                            <Grid ColumnDefinitions="*,Auto">
-                              <TextBlock Text="{Binding Name}" FontSize="14.5" FontWeight="SemiBold" TextWrapping="Wrap" MinHeight="40" />
-                              <Ellipse Grid.Column="1" Classes="puls" Width="9" Height="9" Fill="{StaticResource Akzent}" IsVisible="{Binding Rechnet}" VerticalAlignment="Top" Margin="6,5,0,0" />
-                              <ui:Symbol Grid.Column="1" Daten="{StaticResource SymbolHaken}" Farbe="{StaticResource Gut}" Groesse="14" IsVisible="{Binding Fertig}" VerticalAlignment="Top" Margin="6,3,0,0" />
-                            </Grid>
-                            <!-- Nur drei Fragen (Peter, 26.12.2026): wie weit, wie gut, warten oder nehmen; der Rest im Hinweis -->
-                            <StackPanel Spacing="4">
-                              <TextBlock Text="Wie weit ist die Optimierung?" Classes="klein" />
-                              <ItemsControl ItemsSource="{Binding Fazit.Felder}">
-                                <ItemsControl.ItemsPanel>
-                                  <ItemsPanelTemplate>
-                                    <UniformGrid Rows="1" />
-                                  </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                                <ItemsControl.ItemTemplate>
-                                  <DataTemplate x:DataType="x:Boolean">
-                                    <Border Classes="feld" Classes.voll="{Binding}" />
-                                  </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                              </ItemsControl>
-                              <TextBlock Text="{Binding Fazit.Optimierung}" FontSize="12.5" TextWrapping="Wrap" />
-                            </StackPanel>
-                            <StackPanel Spacing="2" IsVisible="{Binding HatUrteil}">
-                              <TextBlock Text="Wie gut ist der Plan?" Classes="klein" />
-                              <TextBlock Text="{Binding Urteil.Text}" FontSize="15" FontWeight="Bold" TextWrapping="Wrap"
-                                         Foreground="{Binding Urteil.Gut, Converter={x:Static ui:Konverter.UrteilFarbe}}" />
-                              <TextBlock Text="Geht es theoretisch besser?" Classes="klein" Margin="0,4,0,0" />
-                              <TextBlock Text="{Binding Urteil.Besser}" FontSize="12.5" TextWrapping="Wrap" />
-                            </StackPanel>
+          <!-- Links die Ziele, rechts wie weit und wie gut (Peter, 29.12.2026: Optimierungsziele konkreter anzeigen) -->
+          <Grid ColumnDefinitions="*,320" ColumnSpacing="18" MaxWidth="1240" HorizontalAlignment="Left">
+            <Border Classes="normalkarte" Padding="0" ClipToBounds="True" VerticalAlignment="Top" IsVisible="{Binding Normal.HatZiele}">
+              <ItemsControl ItemsSource="{Binding Normal.Ziele}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="p:Zielgruppe">
+                    <Border BorderBrush="{StaticResource Linie}" BorderThickness="0,0,0,1" Padding="18,12,18,10">
+                      <StackPanel Spacing="4">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ToolTip.Tip="{Binding Erklaerung}" Background="Transparent">
+                          <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="Bold" VerticalAlignment="Center" />
+                          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="12,0,0,0" VerticalAlignment="Center">
+                            <ui:Symbol Daten="{StaticResource SymbolHaken}" Farbe="{StaticResource Gut}" Groesse="13" IsVisible="{Binding IstErreicht}" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding Stand}" FontSize="12.5" Foreground="{StaticResource Tinte2}" VerticalAlignment="Center" />
                           </StackPanel>
-                          </DockPanel>
-                        </Border>
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                </StackPanel>
+                          <Button Grid.Column="2" Classes="klein" Content="Alle zeigen" IsVisible="{Binding IstWaehlbar}" CommandParameter="{Binding}"
+                                  ToolTip.Tip="Wen es trifft und wann, alle offenen Ziele dieser Gruppe zusammen"
+                                  Command="{Binding $parent[ui:NormalAnsicht].((p:HauptfensterViewModel)DataContext).Normal.DiagrammCommand}" />
+                        </Grid>
+                        <ItemsControl ItemsSource="{Binding Offene}">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="p:Zielzeile">
+                              <Button Classes="zelle" Margin="-8,0" CornerRadius="8" IsHitTestVisible="{Binding IstWaehlbar}" CommandParameter="{Binding}" ToolTip.Tip="{Binding Erklaerung}"
+                                      Command="{Binding $parent[ui:NormalAnsicht].((p:HauptfensterViewModel)DataContext).Normal.DiagrammCommand}">
+                                <Grid ColumnDefinitions="64,*,110,190" Margin="8,5">
+                                  <TextBlock Text="{Binding Zahl}" FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,16,0" />
+                                  <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Name}" FontSize="13.5" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding Gezaehlt}" FontSize="12" Foreground="{StaticResource Tinte2}" TextWrapping="Wrap" />
+                                  </StackPanel>
+                                  <ui:Zielkurve Grid.Column="2" Width="96" Height="30" Punkte="{Binding Verlauf}" Ende="{Binding Ende}" VerticalAlignment="Center" />
+                                  <TextBlock Grid.Column="3" Text="{Binding Stand}" FontSize="12" Foreground="{StaticResource Tinte2}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="10,0,0,0" />
+                                </Grid>
+                              </Button>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Grid ColumnDefinitions="64,*" IsVisible="{Binding HatErreichte}" Margin="0,3,0,2">
+                          <ui:Symbol Daten="{StaticResource SymbolHaken}" Farbe="{StaticResource Gut}" Groesse="14" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,2,16,0" />
+                          <TextBlock Grid.Column="1" Text="{Binding ErreichteZeile}" FontSize="12.5" Foreground="{StaticResource Tinte2}" TextWrapping="Wrap" />
+                        </Grid>
+                      </StackPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </Border>
 
-                <ItemsControl ItemsSource="{Binding Normal.Vergleich}">
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="p:Planvergleichszeile">
-                      <Border BorderBrush="{StaticResource Linie}" BorderThickness="0,0,0,1">
-                        <StackPanel Orientation="Horizontal">
-                          <Panel Width="290" Background="Transparent" ToolTip.Tip="{Binding Erklaerung}">
-                            <Panel>
-                            <TextBlock Text="{Binding Name}" FontSize="13.5" FontWeight="SemiBold" Margin="16,8,8,8" TextWrapping="Wrap" IsVisible="{Binding !Unterzeile}" VerticalAlignment="Center" />
-                            <TextBlock Text="{Binding Name, StringFormat='davon {0}'}" FontSize="12.5" Foreground="{StaticResource Tinte2}" Margin="32,5,8,5" TextWrapping="Wrap" IsVisible="{Binding Unterzeile}" VerticalAlignment="Center" />
-                          </Panel>
-                          </Panel>
-                          <ItemsControl ItemsSource="{Binding Werte}">
-                            <ItemsControl.ItemsPanel>
-                              <ItemsPanelTemplate>
-                                <StackPanel Orientation="Horizontal" />
-                              </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                              <DataTemplate x:DataType="p:Planvergleichswert">
-                                <Border Width="230" BorderBrush="{StaticResource Linie}" BorderThickness="1,0,0,0" Background="{Binding Beste, Converter={x:Static ui:Konverter.BesterHintergrund}}">
-                                  <Button Classes="zelle" IsHitTestVisible="{Binding HatDiagramm}" CommandParameter="{Binding}" ToolTip.Tip="Klick: wen es in diesem Plan trifft und wann"
-                                          Command="{Binding $parent[ui:NormalAnsicht].((p:HauptfensterViewModel)DataContext).Normal.DiagrammCommand}">
-                                    <TextBlock Text="{Binding Text}" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,6"
-                                               FontWeight="{Binding Beste, Converter={x:Static ui:Konverter.Fett}}" />
-                                  </Button>
-                                </Border>
-                              </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                          </ItemsControl>
-                        </StackPanel>
+            <ContentControl Grid.Column="1" Content="{Binding Normal.Planstand}" VerticalAlignment="Top">
+              <ContentControl.ContentTemplate>
+                <DataTemplate x:DataType="p:Plankachel">
+                  <Border Classes="normalkarte" Padding="18,14" ToolTip.Tip="{Binding Einzelheiten}">
+                    <StackPanel Spacing="12">
+                      <!-- Nur drei Fragen (Peter, 26.12.2026): wie weit, wie gut, warten oder nehmen; der Rest im Hinweis -->
+                      <StackPanel Spacing="4">
+                        <Grid ColumnDefinitions="*,Auto">
+                          <TextBlock Text="Wie weit ist die Optimierung?" Classes="klein" />
+                          <Ellipse Grid.Column="1" Classes="puls" Width="9" Height="9" Fill="{StaticResource Akzent}" IsVisible="{Binding Rechnet}" VerticalAlignment="Center" />
+                          <ui:Symbol Grid.Column="1" Daten="{StaticResource SymbolHaken}" Farbe="{StaticResource Gut}" Groesse="14" IsVisible="{Binding Fertig}" VerticalAlignment="Center" />
+                        </Grid>
+                        <ItemsControl ItemsSource="{Binding Fazit.Felder}">
+                          <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                              <UniformGrid Rows="1" />
+                            </ItemsPanelTemplate>
+                          </ItemsControl.ItemsPanel>
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="x:Boolean">
+                              <Border Classes="feld" Classes.voll="{Binding}" />
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="{Binding Fazit.Optimierung}" FontSize="12.5" TextWrapping="Wrap" />
+                      </StackPanel>
+                      <StackPanel Spacing="2" IsVisible="{Binding HatUrteil}">
+                        <TextBlock Text="Wie gut ist der Plan?" Classes="klein" />
+                        <TextBlock Text="{Binding Urteil.Text}" FontSize="17" FontWeight="Bold" TextWrapping="Wrap"
+                                   Foreground="{Binding Urteil.Gut, Converter={x:Static ui:Konverter.UrteilFarbe}}" />
+                        <TextBlock Text="Geht es theoretisch besser?" Classes="klein" Margin="0,6,0,0" />
+                        <TextBlock Text="{Binding Urteil.Besser}" FontSize="12.5" TextWrapping="Wrap" />
+                      </StackPanel>
+                      <TextBlock Text="{Binding $parent[ui:NormalAnsicht].((p:HauptfensterViewModel)DataContext).Normal.Meinltext}" FontSize="12.5" TextWrapping="Wrap"
+                                 IsVisible="{Binding $parent[ui:NormalAnsicht].((p:HauptfensterViewModel)DataContext).Normal.HatMeinltext}"
+                                 ToolTip.Tip="So viele nennt der Meinl-Generator ungefähr, wenn er diesen Plan bewertet (vorhandenen Spielplan bewerten)." />
+                      <Border Classes="rat" Margin="0" Classes.moeglich="{Binding Fazit.IstMoeglich}" Classes.nehmen="{Binding Fazit.IstZuNehmen}" IsVisible="{Binding Fazit.HatEmpfehlung}">
+                        <TextBlock Text="{Binding Fazit.Empfehlung}" FontSize="12.5" FontWeight="SemiBold" TextWrapping="Wrap" />
                       </Border>
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
-
-                <StackPanel Orientation="Horizontal">
-                  <Panel Width="290"><TextBlock Text="Klick auf eine Zahl: wen es trifft und wann. Maus auf Zeile oder Plan: Erklärung." FontSize="12" Foreground="{StaticResource Tinte2}" Margin="16,12,8,12" VerticalAlignment="Center" TextWrapping="Wrap" /></Panel>
-                  <ItemsControl ItemsSource="{Binding Normal.Kacheln}">
-                    <ItemsControl.ItemsPanel>
-                      <ItemsPanelTemplate>
-                        <StackPanel Orientation="Horizontal" />
-                      </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate x:DataType="p:Plankachel">
-                        <Border Width="230" Padding="10" BorderBrush="{StaticResource Linie}" BorderThickness="1,0,0,0">
-                          <Button Classes="primaer" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Diesen Plan nehmen"
-                                  Command="{Binding $parent[ui:NormalAnsicht].((p:HauptfensterViewModel)DataContext).Normal.NehmenCommand}" CommandParameter="{Binding}"
-                                  ToolTip.Tip="Die Rechnung endet. Der Plan wird gespeichert und mit Terminplan und Diagrammen gezeigt; dort exportieren Sie ihn. „Zur Übersicht“ führt zurück." />
-                        </Border>
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                </StackPanel>
-              </StackPanel>
-            </ScrollViewer>
-          </Border>
-
+                      <Button Classes="gross primaer" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Diesen Plan nehmen" CommandParameter="{Binding}"
+                              Command="{Binding $parent[ui:NormalAnsicht].((p:HauptfensterViewModel)DataContext).Normal.NehmenCommand}"
+                              ToolTip.Tip="Die Rechnung endet. Der Plan wird gespeichert und mit Terminplan und Diagrammen gezeigt; dort exportieren Sie ihn. „Zur Übersicht“ führt zurück." />
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ContentControl.ContentTemplate>
+            </ContentControl>
+          </Grid>
+          <TextBlock Text="Klick auf ein Ziel: wen es trifft und wann. Die Kurve zeigt den Weg seit dem ersten Plan; unten auf der Linie ist das Ziel erreicht." FontSize="12"
+                     Foreground="{StaticResource Tinte2}" TextWrapping="Wrap" IsVisible="{Binding Normal.HatZiele}" />
         </StackPanel>
       </ScrollViewer>
 

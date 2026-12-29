@@ -82,7 +82,7 @@ public sealed partial class HauptfensterViewModel
         ArgumentNullException.ThrowIfNull(verband);
         if (sitzung is Plansitzung s)
         {
-            return ProfilAnwendenAsync(s, verband, eigeneEinteilung: false, parallele: null);
+            return ProfilAnwendenAsync(s, verband, parallele: null);
         }
 
         VerbandSpeichern(verband);
@@ -143,6 +143,19 @@ public sealed partial class HauptfensterViewModel
         string.Empty,
     ];
 
+    private static string Profiltext(Plansitzung s) =>
+        Verbandsprofil.NachVereinswuenschen(s.Staffel)
+            ? "Nach welchem Verbandsprofil wird geplant? In dieser Staffel gibt es die Wünsche „zusammen mit“ und „im Wechsel mit“. Dafür gibt es ein eigenes Verfahren für die ganze Staffel: Beide Wünsche sind Pflicht, Koppeln und parallele Spiele zählen nicht; alles Übrige zählt zusammen. Abstände und Mindestspiele sind dann immer die des HTTV."
+            : "Nach welchem Verbandsprofil wird geplant? Es bestimmt Abstände, Mindestspiele und Ziele: was Pflicht ist, was als Wunsch der Vereine zählt und was Güte und Feinschliff sind.";
+
+    private static IReadOnlyList<Einrichtungsoption> Profiloptionen(Plansitzung s) => Verbandsprofil.NachVereinswuenschen(s.Staffel)
+            ?
+            [
+                new Einrichtungsoption("Zusammen/im Wechsel planen", "für die ganze Staffel"),
+                new Einrichtungsoption("Normal planen", "nach dem Verbandsprofil, nur für diese Sitzung"),
+            ]
+            : [];
+
     /// <summary>
     /// Entfernt die gespeicherte Einteilung, wenn sie von einem anderen Profil stammt oder das Profil wechselt; die gewählte
     /// Wechselregel bleibt.
@@ -172,13 +185,13 @@ public sealed partial class HauptfensterViewModel
         sitzungsverband = bisher;
         normalTrotzVereinswuenschen = false;
         abstaendeVomProfil = Verbandsprofil.SindAbstaendeEinesProfils(neu.Optionen.Mindestabstand, neu.Optionen.WochenendeDazwischen, neu.Optionen.MindestpauseHeimAuswaerts);
-        ProfilFuerSitzung(neu, HatEigeneEinteilung(neu));
+        ProfilFuerSitzung(neu);
         var schritt = new Einrichtungsschritt(
             nummer,
             "Verbandsprofil",
-            Profiltext(neu, geaendert: false),
+            Profiltext(neu),
             Profildetails(neu, geaendert: false),
-            Profiloptionen(neu, geaendert: false))
+            Profiloptionen(neu))
         {
             Verbaende = Verband.Alle,
             GewaehlterVerband = bisher,
@@ -215,14 +228,13 @@ public sealed partial class HauptfensterViewModel
         }
 
         bool geaendert = verband != GewaehlterVerband;
-        bool eigene = HatEigeneEinteilung(s) && !geaendert;
         sitzungsverband = verband;
-        normalTrotzVereinswuenschen = !eigene && schritt.Auswahl == 1 && Verbandsprofil.NachVereinswuenschen(s.Staffel);
-        ProfilFuerSitzung(s, eigene && schritt.Auswahl == 0);
+        normalTrotzVereinswuenschen = schritt.Auswahl == 1 && Verbandsprofil.NachVereinswuenschen(s.Staffel);
+        ProfilFuerSitzung(s);
 
         // Auch nach dem Übernehmen lässt sich neu wählen; der Punkt ist dann wieder offen und gilt beim Abschließen.
         schritt.Zustand = Schrittzustand.Offen;
-        schritt.Neufassen(Profiltext(s, geaendert), Profildetails(s, geaendert), Profiloptionen(s, geaendert));
+        schritt.Neufassen(Profiltext(s), Profildetails(s, geaendert), Profiloptionen(s));
         ParalleleZeigen(schritt);
     }
 
@@ -240,9 +252,8 @@ public sealed partial class HauptfensterViewModel
             return false;
         }
 
-        bool eigene = HatEigeneEinteilung(s) && verband == GewaehlterVerband;
-        normalTrotzVereinswuenschen = !eigene && schritt.Auswahl == 1 && Verbandsprofil.NachVereinswuenschen(s.Staffel);
-        return await ProfilAnwendenAsync(s, verband, eigene && schritt.Auswahl == 0, s.Optionen.ParalleleBeachten).ConfigureAwait(true);
+        normalTrotzVereinswuenschen = schritt.Auswahl == 1 && Verbandsprofil.NachVereinswuenschen(s.Staffel);
+        return await ProfilAnwendenAsync(s, verband, s.Optionen.ParalleleBeachten).ConfigureAwait(true);
     }
 
     /// <summary>
@@ -250,7 +261,7 @@ public sealed partial class HauptfensterViewModel
     /// Einteilung der Kriterien, bei einem Wechsel auch eine eigene Einteilung und eigene Abstände –, dann gelten die des neuen.
     /// Zeiträume aus click-TT und selbst eingetragene bleiben.
     /// </summary>
-    private async Task<bool> ProfilAnwendenAsync(Plansitzung s, Verband verband, bool eigeneEinteilung, bool? parallele)
+    private async Task<bool> ProfilAnwendenAsync(Plansitzung s, Verband verband, bool? parallele)
     {
         bool geaendert = verband != GewaehlterVerband;
         VerbandSpeichern(verband);
@@ -272,7 +283,7 @@ public sealed partial class HauptfensterViewModel
             return false;
         }
 
-        ProfilFuerSitzung(s, eigeneEinteilung);
+        ProfilFuerSitzung(s);
         Datenbearbeitung bearbeitung = s.DatenBearbeiten();
         if (s.Staffel.Beginn is DateOnly beginn && s.Staffel.Ende is DateOnly ende
             && bearbeitung.MindestspieleAnwenden(WirksamerVerband(s.Staffel), beginn, ende)
@@ -286,15 +297,8 @@ public sealed partial class HauptfensterViewModel
         return true;
     }
 
-    /// <summary>Ob zur Staffel eine eigene Einteilung der Kriterien gespeichert ist (Expertenmodus) – nicht nur der Rest eines Profils.</summary>
-    private bool HatEigeneEinteilung(Plansitzung s) =>
-        IstExperte
-        && !string.IsNullOrWhiteSpace(s.GespeicherteKriterienstufen)
-        && Stufeneinteilung.Lesen(s.GespeicherteKriterienstufen) is Stufeneinteilung gespeichert
-        && !Verbandsprofil.IstEinteilungEinesProfils(gespeichert);
-
     /// <summary>Rechnet in dieser Sitzung mit dem gewählten Profil, ohne etwas zu speichern.</summary>
-    private void ProfilFuerSitzung(Plansitzung s, bool eigeneEinteilung)
+    private void ProfilFuerSitzung(Plansitzung s)
     {
         if (abstaendeVomProfil)
         {
@@ -302,7 +306,7 @@ public sealed partial class HauptfensterViewModel
         }
 
         s.KostenartenWeglassenFuerDieseSitzung(OhneKostenarten(s));
-        s.KriterienstufenFuerDieseSitzung(eigeneEinteilung ? Startbelegung.AusDreiStufen(Stufeneinteilung.AusText(s.GespeicherteKriterienstufen)).Text() : Sitzungstext(VerbandsEinteilung(s)));
+        s.KriterienstufenFuerDieseSitzung(Sitzungstext(VerbandsEinteilung(s)));
     }
 
     private void ProfilabstaendeSetzen(Plansitzung s)
@@ -311,36 +315,33 @@ public sealed partial class HauptfensterViewModel
         s.AbstaendeFuerDieseSitzung(tage, wochenende, pause);
     }
 
-    private string Profiltext(Plansitzung s, bool geaendert)
+    /// <summary>Die Ziele der Einrichtung, in denselben Gruppen und mit denselben Namen wie auf der Seite „Ihr Plan“.</summary>
+    private List<string> Zielzeilen(Plansitzung s)
     {
-        if (HatEigeneEinteilung(s) && !geaendert)
+        Stufeneinteilung e = Stufeneinteilung.FuerStaffel(s.Staffel).Vervollstaendigt();
+        HashSet<Kostenkriterium> guete = e switch
         {
-            return "Nach welchem Verbandsprofil wird geplant? Zu dieser Staffel ist außerdem eine eigene Einteilung der Kriterien gespeichert; ein Wechsel des Profils löscht sie.";
+            { WieMeinl: true } => [.. e.C],
+            { Guete: { } punkte } => [.. punkte.Kriterien],
+            _ => [.. Schwerpunkte.Vorgaben(Schwerpunkt.Wuensche, e, Schwerpunkte.KoppelnZuerst(Schwerpunkt.Wuensche, Schwerpunkte.MitKoppeln(s.Staffel, s.Optionen), WechselVorKoppeln)).Keys],
+        };
+        var zeilen = new List<string>();
+        void Gruppe(string name, IEnumerable<string> ziele)
+        {
+            string[] alle = [.. ziele];
+            if (alle.Length > 0)
+            {
+                zeilen.AddRange([.. zeilen.Count > 0 ? [string.Empty] : Array.Empty<string>(), name, .. alle.Select(z => "  " + z)]);
+            }
         }
 
-        return Verbandsprofil.NachVereinswuenschen(s.Staffel)
-            ? "Nach welchem Verbandsprofil wird geplant? In dieser Staffel gibt es die Wünsche „zusammen mit“ und „im Wechsel mit“. Dafür gibt es ein eigenes Verfahren für die ganze Staffel: Beide Wünsche sind Pflicht, Koppeln und parallele Spiele zählen nicht; B und C zählen zusammen. Abstände und Mindestspiele sind dann immer die des HTTV."
-            : "Nach welchem Verbandsprofil wird geplant? Es bestimmt Abstände, Mindestspiele und Kriterien: A muss eingehalten werden, B sind die Wünsche der Vereine, C der Feinschliff.";
-    }
-
-    private IReadOnlyList<Einrichtungsoption> Profiloptionen(Plansitzung s, bool geaendert)
-    {
-        if (HatEigeneEinteilung(s) && !geaendert)
-        {
-            return
-            [
-                new Einrichtungsoption("Eigene Einteilung verwenden", "Kriterien wie bei der letzten Verwendung"),
-                new Einrichtungsoption("Einteilung des Verbands verwenden", "nur für diese Sitzung; die eigene bleibt gespeichert"),
-            ];
-        }
-
-        return Verbandsprofil.NachVereinswuenschen(s.Staffel)
-            ?
-            [
-                new Einrichtungsoption("Zusammen/im Wechsel planen", "für die ganze Staffel"),
-                new Einrichtungsoption("Normal planen", "nach dem Verbandsprofil, nur für diese Sitzung"),
-            ]
-            : [];
+        bool Zaehlt(Kostenkriterium k) => Stufeneinteilung.Beruecksichtigt(k, s.Optionen);
+        Gruppe(Zielliste.Pflicht, e.A.Select(Planqualitaet.Name).Prepend("Gültige Termine"));
+        Gruppe(Zielliste.Wuensche, e.B.Select(Planqualitaet.Name));
+        Gruppe(Zielliste.Guete, e.C.Where(k => Zaehlt(k) && guete.Contains(k)).Select(Planqualitaet.Name));
+        Gruppe(Zielliste.Feinschliff, e.C.Where(k => Zaehlt(k) && !guete.Contains(k)).Select(Planqualitaet.Name));
+        Gruppe("Nicht berücksichtigt", e.C.Where(k => !Zaehlt(k)).Select(Planqualitaet.Name));
+        return zeilen;
     }
 
     private List<string> Profildetails(Plansitzung s, bool geaendert)
@@ -351,11 +352,6 @@ public sealed partial class HauptfensterViewModel
         {
             abstaende = Verbandsprofil.Abstaende(WirksamerVerband(s.Staffel));
             reste.Add("  Eigene Abstände");
-        }
-
-        if (geaendert && HatEigeneEinteilung(s))
-        {
-            reste.Add("  Eigene Einteilung der Kriterien");
         }
 
         Datenbearbeitung bearbeitung = s.DatenBearbeiten();
@@ -390,7 +386,7 @@ public sealed partial class HauptfensterViewModel
             zeilen.Add(string.Empty);
         }
 
-        zeilen.AddRange(Einteilungszeilen(Stufeneinteilung.FuerStaffel(s.Staffel), s.Optionen));
+        zeilen.AddRange(Zielzeilen(s));
         return zeilen;
     }
 
