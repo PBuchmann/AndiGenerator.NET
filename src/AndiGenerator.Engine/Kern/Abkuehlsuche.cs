@@ -89,7 +89,7 @@ public sealed class Abkuehlsuche : IDisposable
         fortschritte = new double[this.kerne];
         var zufall = new Random();
         Abkuehlkette[] ketten = [.. Enumerable.Range(0, this.kerne).Select(_ => new Abkuehlkette(new KernPlan(vorlage, definition), gewichte, zufall.Next()))];
-        vorrat = new Abkuehlvorrat(ketten[0].Bester.Kopie(), zufall, gewichte.WieMeinl, definition.HatKoppeltermine || definition.HatAuswaertsKoppeltermine);
+        vorrat = new Abkuehlvorrat(ketten[0].Bester.Kopie(), zufall);
         faeden = [.. ketten.Select((k, nummer) => new Thread(() =>
         {
             fadenstart?.Invoke();
@@ -100,9 +100,6 @@ public sealed class Abkuehlsuche : IDisposable
             f.Start();
         }
     }
-
-    /// <summary>Holt oder setzt das Verfahren neuer Suchen; ändert nur der Vergleich <c>andigen probelauf --vergleich verfahren</c>.</summary>
-    public static Suchverfahren Verfahren { get; set; }
 
     /// <summary>Holt, wie viele Pläne die Suche ungefähr bewertet hat.</summary>
     public long Plaene => Interlocked.Read(ref plaene);
@@ -237,11 +234,6 @@ public sealed class Abkuehlsuche : IDisposable
 
         weiter.Dispose();
     }
-
-    /// <summary>Ob das neue Verfahren gilt.</summary>
-    /// <param name="wieMeinl">Ob nach den Preisen des Meinl-Generators gewertet wird.</param>
-    /// <returns><c>true</c> für das neue.</returns>
-    internal static bool IstNeu(bool wieMeinl) => Verfahren == Suchverfahren.Neu || (Verfahren == Suchverfahren.Programm && wieMeinl);
 
     private void Rechnen(Abkuehlkette kette, int nummer)
     {

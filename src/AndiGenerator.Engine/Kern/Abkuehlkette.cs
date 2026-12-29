@@ -24,19 +24,11 @@ internal sealed class Abkuehlkette
     /// <summary>So viele Spiele darf ein Zug höchstens ändern.</summary>
     private const int Hoechstens = 40;
 
-    /// <summary>
-    /// Einer von so vielen Zügen legt beide Spiele einer Koppel zugleich (Peter, 29.12.2026): Einzeln verlegt, zählt ein Spiel erst als
-    /// Verstoß, bevor das andere dazukommt; in Klassen mit vielen Koppeln kam die Suche so nicht vom Fleck.
-    /// </summary>
-    private const int JederPaarzug = 5;
-
     private readonly KernPlan plan;
     private readonly KernDefinition d;
     private readonly Abkuehlgewichte gewichte;
     private readonly Random zufall;
     private readonly int[] beweglich;
-    private readonly (int Spiel, int Wunsch, int Zweites, int ZweiterWunsch)[] auswaertspaare;
-    private readonly (int Heim, int Wunsch, int ZweiterWunsch)[] heimpaare;
     private readonly int zeilen;
     private readonly int[] werte;
     private readonly int[] neue;
@@ -54,7 +46,6 @@ internal sealed class Abkuehlkette
     /// <summary>Verstöße je Rang (Pflicht, Wünsche, Vorgaben, Feinschliff mit Gewicht), dahinter die nicht erlaubten Spiele.</summary>
     private readonly long[] raenge = new long[5];
 
-    private int gehalten = -1;
     private int zurueckAnzahl;
     private int betroffenAnzahl;
     private int mitVereinAnzahl;
@@ -77,9 +68,6 @@ internal sealed class Abkuehlkette
         plan.VorgegebeneSpieleSetzen();
         beweglich = [.. Enumerable.Range(0, plan.AnzahlErlaubt).Where(s => !plan.Fest[s] && !plan.NichtNotwendig[s])];
         koppeln = d.HatKoppeltermine || d.HatAuswaertsKoppeltermine;
-        bool paare = koppeln && Abkuehlsuche.IstNeu(gewichte.WieMeinl);
-        auswaertspaare = paare ? Auswaertspaare() : [];
-        heimpaare = paare ? Heimpaare() : [];
         lasten = new int[d.N];
         neueLasten = new int[d.N];
         vereinsintern = gewichte.GewichtVereinsintern > 0 && d.GleicherVerein.Contains(true);
@@ -241,11 +229,6 @@ internal sealed class Abkuehlkette
 
     private bool Zug()
     {
-        if (auswaertspaare.Length + heimpaare.Length > 0 && zufall.Next(JederPaarzug) == 0)
-        {
-            return Paarzug();
-        }
-
         int s = beweglich[zufall.Next(beweglich.Length)];
         if (plan.Datum[s] != 0.0 && zufall.Next(4) == 0)
         {
@@ -261,117 +244,6 @@ internal sealed class Abkuehlkette
 
         int wunsch = d.WunschStart[heim] + zufall.Next(anzahl);
         return wunsch != plan.Wunsch[s] && d.WunschInPlanung[wunsch] && (plan.Datum[s] == 0.0 || d.WunschRunde[wunsch] == plan.Runde[s]) && Verlegen(s, wunsch, 2);
-    }
-
-    /// <summary>Die Terminpaare, an denen ein Gast seine Auswärtskoppel hat, mit den beiden Spielen.</summary>
-    private (int Spiel, int Wunsch, int Zweites, int ZweiterWunsch)[] Auswaertspaare()
-    {
-        var paare = new List<(int Spiel, int Wunsch, int Zweites, int ZweiterWunsch)>();
-        for (int gast = 0; gast < d.N; gast++)
-        {
-            foreach ((int a, int b, _) in d.Auswaertskoppeln[gast].Where(k => k.A >= 0 && k.B >= 0))
-            {
-                foreach (int s in d.Paarung[(a * d.N) + gast].Intersect(beweglich))
-                {
-                    foreach (int q in d.Paarung[(b * d.N) + gast].Intersect(beweglich))
-                    {
-                        paare.AddRange(Terminpaare(a, b, (v, w) => plan.GueltigesAuswaertsKoppelDatum(gast, d.WunschDatum[v], d.WunschDatum[w], a, b))
-                            .Select(p => (s, p.Wunsch, q, p.ZweiterWunsch)));
-                    }
-                }
-            }
-        }
-
-        // Der spätere Termin gilt oft nur, wenn der frühere schon belegt ist.
-        return [.. paare.Select(p => d.WunschDatum[p.Wunsch] <= d.WunschDatum[p.ZweiterWunsch] ? p : (p.Zweites, p.ZweiterWunsch, p.Spiel, p.Wunsch))];
-    }
-
-    /// <summary>Die Terminpaare, an denen ein Gastgeber zwei Heimspiele an einem Tag haben kann.</summary>
-    private (int Heim, int Wunsch, int ZweiterWunsch)[] Heimpaare() => [.. Enumerable.Range(0, d.N).SelectMany(t => Terminpaare(t, t, (v, w) =>
-        d.WunschTag[v] == d.WunschTag[w] && d.WunschDatum[w] - d.WunschDatum[v] >= DelphiDatum.MinGameDistance
-        && Terminoptionen.IstKoppel(d.WunschOptionen[v]) && Terminoptionen.IstKoppel(d.WunschOptionen[w])).Select(p => (t, p.Wunsch, p.ZweiterWunsch)))];
-
-    private IEnumerable<(int Wunsch, int ZweiterWunsch)> Terminpaare(int a, int b, Func<int, int, bool> passt) =>
-        from v in Enumerable.Range(d.WunschStart[a], d.WunschStart[a + 1] - d.WunschStart[a])
-        where d.WunschInPlanung[v]
-        from w in Enumerable.Range(d.WunschStart[b], d.WunschStart[b + 1] - d.WunschStart[b])
-        where v != w && d.WunschInPlanung[w] && d.WunschRunde[v] == d.WunschRunde[w] && passt(v, w)
-        select (v, w);
-
-    /// <summary>Legt beide Spiele einer Koppel auf ein Terminpaar.</summary>
-    private bool Paarzug()
-    {
-        int nummer = zufall.Next(auswaertspaare.Length + heimpaare.Length);
-        (int s, int wunsch, int q, int zweiter) = nummer < auswaertspaare.Length ? auswaertspaare[nummer] : Heimspiele(heimpaare[nummer - auswaertspaare.Length]);
-        if (s < 0 || q < 0 || s == q || (plan.Wunsch[s] == wunsch && plan.Wunsch[q] == zweiter) || !Hinlegen(s, wunsch))
-        {
-            return false;
-        }
-
-        gehalten = s;
-        bool gelungen = zurueckAnzahl <= Hoechstens / 2 && Hinlegen(q, zweiter);
-        gehalten = -1;
-        return gelungen;
-    }
-
-    /// <summary>Zwei Heimspiele für ein Terminpaar; was dort schon liegt, bleibt meist.</summary>
-    private (int Spiel, int Wunsch, int Zweites, int ZweiterWunsch) Heimspiele((int Heim, int Wunsch, int ZweiterWunsch) paar)
-    {
-        int Eines(int wunsch) => plan.WunschSpiel[wunsch] is >= 0 and int da && zufall.Next(4) != 0 ? da : Heimspiel(paar.Heim);
-        return (Eines(paar.Wunsch), paar.Wunsch, Eines(paar.ZweiterWunsch), paar.ZweiterWunsch);
-    }
-
-    /// <summary>Ein bewegliches Heimspiel einer Mannschaft, oder −1.</summary>
-    private int Heimspiel(int heim)
-    {
-        for (int i = 0; i < 4 * d.N; i++)
-        {
-            int s = beweglich[zufall.Next(beweglich.Length)];
-            if (plan.Heim[s] == heim)
-            {
-                return s;
-            }
-        }
-
-        return -1;
-    }
-
-    /// <summary>Legt ein Spiel auf einen Termin, auch in der anderen Runde; dann wechselt das Rückspiel mit.</summary>
-    private bool Hinlegen(int s, int wunsch)
-    {
-        if (plan.Wunsch[s] == wunsch)
-        {
-            return true;
-        }
-
-        int runde = plan.Runde[s];
-        if (plan.Fest[s] || plan.Datum[s] == 0.0 || runde == d.WunschRunde[wunsch])
-        {
-            return !plan.Fest[s] && Verlegen(s, wunsch, 1);
-        }
-
-        int tag = plan.Tag[s];
-        int[] gegen = d.Paarung[(plan.Gast[s] * d.N) + plan.Heim[s]];
-        if (gegen.Length == 0 || plan.Fest[gegen[0]] || gegen[0] == gehalten)
-        {
-            return false;
-        }
-
-        int q = gegen[0];
-        Setzen(q, -1);
-        Setzen(s, -1);
-        if (!Verlegen(s, wunsch, 1))
-        {
-            return false;
-        }
-
-        int frei = Nahe(q, runde, tag);
-        if (frei >= 0)
-        {
-            Setzen(q, frei);
-        }
-
-        return frei >= 0;
     }
 
     /// <summary>Hin- und Rückspiel tauschen das Heimrecht: Beide wechseln die Runde.</summary>
@@ -501,7 +373,7 @@ internal sealed class Abkuehlkette
             }
         }
 
-        if (anzahl == weg.Length || plan.Fest[q] || q == gehalten)
+        if (anzahl == weg.Length || plan.Fest[q])
         {
             return false;
         }

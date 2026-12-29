@@ -17,14 +17,10 @@ internal sealed class Abkuehlgewichte
     private const int Vorrang = 20;
 
     /// <summary>
-    /// Dasselbe nach der Wertung des Meinl-Generators, wo eine lange Serie 996 und eine offene Auswärtskoppel 500 kostet (29.12.2026): Mit 80
-    /// verletzte die Suche in engen Klassen laufend die Pflicht, um Serien zu sparen, und ihre Pläne zählten am Ende nicht. Von null aus blieben
-    /// in der Verbandsoberliga 11 bis 16 Verstöße gegen die Pflicht, jetzt 2 bis 6; einfache Klassen sind gleich gut.
+    /// Dasselbe Gewicht der Pflicht nach den Preisen des Meinl-Generators: Dort wiegt auch im Feinschliff manches mehr als
+    /// <see cref="Vorrang"/>, und die Suche tauschte die Pflicht dagegen (gemessen an drei Klassen).
     /// </summary>
-    private const int VorrangWieMeinl = 400;
-
-    /// <summary>Das Gewicht davor, für den Vergleich.</summary>
-    private const int VorrangWieMeinlVorher = 80;
+    private const int VorrangWieMeinl = 80;
 
     /// <summary>
     /// Dasselbe Gewicht der Pflicht, wenn eine Vorgabe vor den übrigen steht und unterwegs das Doppelte von <see cref="Vorrang"/> wiegt
@@ -72,8 +68,7 @@ internal sealed class Abkuehlgewichte
 
         // Steht eine Vorgabe vor den übrigen, wiegt sie unterwegs doppelt so viel wie sonst und die übrigen entsprechend weniger.
         int ohneMeinl = hoechstes > 1 ? VorrangMitVorgaben : Vorrang;
-        int mitMeinl = Abkuehlsuche.IstNeu(wieMeinl: true) ? VorrangWieMeinl : VorrangWieMeinlVorher;
-        int pflicht = einteilung.WieMeinl ? mitMeinl : ohneMeinl;
+        int pflicht = einteilung.WieMeinl ? VorrangWieMeinl : ohneMeinl;
         Gewichte = [.. Kriterien.Select((k, i) => Raenge[i] switch
         {
             VorDerPflicht => 3 * pflicht,

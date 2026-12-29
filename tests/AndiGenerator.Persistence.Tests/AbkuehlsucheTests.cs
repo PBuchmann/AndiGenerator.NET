@@ -54,32 +54,6 @@ public class AbkuehlsucheTests
         Assert.Equal(ganz.B, (rest / 10_000_000_000L) % 1000);
     }
 
-    /// <summary>Koppeln als Paar verlegen (nach der Wertung des Meinl-Generators): Die Kette zählt weiter richtig und bleibt bei erlaubten Plänen.</summary>
-    /// <param name="datei">Die Staffel.</param>
-    [Theory]
-    [InlineData("R26_Liga mit Koppelterminen.xml")]
-    [InlineData("R22_Verbandsliga_Rheinland_Süd-West.xml")]
-    public void Paare_verlegen_zaehlt_richtig(string datei)
-    {
-        Staffel staffel = LeereStaffel(datei);
-        Berechnungsoptionen optionen = Berechnungsoptionen.Standard;
-        Stufeneinteilung einteilung = Verbandsprofil.EinteilungWieMeinl(Verband.Alle.First(v => v.Kennung == "dttb"))!.Vervollstaendigt();
-        var kette = new Abkuehlkette(new KernPlan(RefPlan.Laden(staffel, optionen)), new Abkuehlgewichte(einteilung, [], optionen), 3);
-        for (double temperatur = 100; temperatur > 2; temperatur *= 0.7)
-        {
-            kette.Rechnen(temperatur, 3_000);
-            int mitgezaehlt = kette.Wert;
-            kette.Strenge(1);
-            Assert.Equal(kette.Wert, mitgezaehlt);
-        }
-
-        var plan = new KernPlan(RefPlan.Laden(staffel, optionen));
-        plan.LoesungUebernehmen(kette.Bester);
-        plan.Zuruecksetzen();
-        plan.Sortieren();
-        Assert.All(Enumerable.Range(0, plan.AnzahlErlaubt).Where(s => plan.Datum[s] != 0.0), s => Assert.True(plan.SpielIstGueltig(s)));
-    }
-
     /// <summary>Sperrtermine zuerst (Peter, 24.12.2026): Sie zählen vor der übrigen Pflicht und nicht mehr in ihr.</summary>
     [Fact]
     public void Sperrtermine_kommen_vor_der_uebrigen_Pflicht()
