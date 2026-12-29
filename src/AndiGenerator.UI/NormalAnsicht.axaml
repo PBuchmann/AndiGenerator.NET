@@ -977,7 +977,7 @@
             <Border Classes="normalkarte" Padding="18,14,10,8" IsVisible="{Binding Normal.HatZiele}">
               <DockPanel>
                 <TextBlock DockPanel.Dock="Top" HorizontalAlignment="Left" Text="{Binding Normal.Summenbild.Titel, FallbackValue=''}" FontSize="14.5" FontWeight="Bold"
-                           ToolTip.Tip="Je Ziel eine Schicht, die wichtigsten unten; mit der Maus darauf steht, welches es ist. Jede ist so groß wie die Zahl der Verstöße mal ihr Gewicht: Pflicht wiegt am meisten, Feinschliff am wenigsten. Die Skala ist unten gedehnt, sonst sähe man vom Rest nichts." />
+                           ToolTip.Tip="Je Ziel eine Schicht, die wichtigsten unten; mit der Maus darauf steht, welches es ist. Jede ist so groß wie die Zahl der Verstöße mal ihr Gewicht: Pflicht wiegt am meisten, Feinschliff am wenigsten. Die Skala links gilt für die schwarze Linie; sie ist unten gedehnt, sonst sähe man vom Rest nichts. Darunter teilen sich die Schichten die Höhe im richtigen Verhältnis." />
                 <TextBlock DockPanel.Dock="Top" Text="Am Anfang liegen die Spiele zufällig auf den gemeldeten Terminen. Ganz auf null kommt kaum ein Plan; ob noch etwas geht, steht rechts." FontSize="12" Foreground="{StaticResource Tinte2}" TextWrapping="Wrap" Margin="0,2,0,8" />
                 <ui:Summenkurve Bild="{Binding Normal.Summenbild}" MinHeight="230" />
               </DockPanel>

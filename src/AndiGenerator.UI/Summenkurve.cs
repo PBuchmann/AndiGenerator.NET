@@ -15,7 +15,7 @@ namespace AndiGenerator.UI;
 /// <summary>
 /// Die Summenkurve der Seite „Ihr Plan“: gestapelte Flächen, je Ziel eine in seiner Farbe, die wichtigsten unten; darüber als dunkle Linie
 /// die Summe, die nur sinkt. Rechts steht, wie viel noch offen ist. Ganz am Anfang sinkt fast alles in Sekunden; die Zeit ist deshalb
-/// gestaucht (Wurzel), sonst stünde links nur ein Strich, und die Höhe genauso (<see cref="Summenbild.Hoehe"/>). Über einer Schicht nennt ein Kasten ihr Ziel.
+/// gestaucht (Wurzel), sonst stünde links nur ein Strich, und die Höhe der Summe genauso (<see cref="Summenbild.Hoehe"/>). Über einer Schicht nennt ein Kasten ihr Ziel.
 /// </summary>
 public sealed class Summenkurve : Control
 {
@@ -65,6 +65,7 @@ public sealed class Summenkurve : Control
         double stauchung = breite > 2 * LetzteStufe && letzte > breite - LetzteStufe ? (breite - LetzteStufe) / letzte : 1;
         double X(TimeSpan zeit) => Links + (stauchung * Stelle(zeit));
         double Y(double wert) => Oben + (hoehe * (1 - Summenbild.Hoehe(wert)));
+        double G(int i, double bis) => Oben + (hoehe * (1 - bild.Grenze(i, bis)));
         var gitter = new Pen(Pinsel.Farbe("Linie"), 1);
         foreach (double wert in (double[])[1, 0.5, 0.1, 0.01, 0])
         {
@@ -105,19 +106,19 @@ public sealed class Summenkurve : Control
         {
             var g = new StreamGeometry();
             using StreamGeometryContext c = g.Open();
-            c.BeginFigure(new Point(X(bild.Zeiten[0]), Y(bis[0])), true);
+            c.BeginFigure(new Point(X(bild.Zeiten[0]), G(0, bis[0])), true);
             for (int i = 0; i < bis.Length; i++)
             {
                 double ende = i + 1 < bis.Length ? X(bild.Zeiten[i + 1]) : Links + breite;
-                c.LineTo(new Point(X(bild.Zeiten[i]), Y(bis[i])));
-                c.LineTo(new Point(ende, Y(bis[i])));
+                c.LineTo(new Point(X(bild.Zeiten[i]), G(i, bis[i])));
+                c.LineTo(new Point(ende, G(i, bis[i])));
             }
 
             for (int i = bis.Length - 1; i >= 0; i--)
             {
                 double ende = i + 1 < bis.Length ? X(bild.Zeiten[i + 1]) : Links + breite;
-                c.LineTo(new Point(ende, Y(von[i])));
-                c.LineTo(new Point(X(bild.Zeiten[i]), Y(von[i])));
+                c.LineTo(new Point(ende, G(i, von[i])));
+                c.LineTo(new Point(X(bild.Zeiten[i]), G(i, von[i])));
             }
 
             c.EndFigure(true);
@@ -128,11 +129,11 @@ public sealed class Summenkurve : Control
         {
             var g = new StreamGeometry();
             using StreamGeometryContext c = g.Open();
-            c.BeginFigure(new Point(X(bild.Zeiten[0]), Y(werte[0])), false);
+            c.BeginFigure(new Point(X(bild.Zeiten[0]), G(0, werte[0])), false);
             for (int i = 0; i < werte.Length; i++)
             {
-                c.LineTo(new Point(X(bild.Zeiten[i]), Y(werte[i])));
-                c.LineTo(new Point(i + 1 < werte.Length ? X(bild.Zeiten[i + 1]) : Links + breite, Y(werte[i])));
+                c.LineTo(new Point(X(bild.Zeiten[i]), G(i, werte[i])));
+                c.LineTo(new Point(i + 1 < werte.Length ? X(bild.Zeiten[i + 1]) : Links + breite, G(i, werte[i])));
             }
 
             c.EndFigure(false);

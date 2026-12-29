@@ -34,6 +34,19 @@ public sealed record Summenbild(IReadOnlyList<TimeSpan> Zeiten, TimeSpan Ende, I
     /// <returns>Die Höhe.</returns>
     public static double Hoehe(double wert) => Math.Sqrt(Math.Max(0, wert));
 
+    /// <summary>
+    /// Wie hoch eine Grenze zwischen zwei Schichten steht. Gedehnt wird nur die Summe; darin sind die Schichten im richtigen Verhältnis geteilt.
+    /// Sonst sähe die unterste viel größer aus als eine gleich schwere darüber (Peter, 29.12.2026).
+    /// </summary>
+    /// <param name="stand">Der Stand (Stelle in <see cref="Zeiten"/>).</param>
+    /// <param name="bis">Die Summe der Schichten bis zu dieser Grenze.</param>
+    /// <returns>Die Höhe.</returns>
+    public double Grenze(int stand, double bis)
+    {
+        double ganz = Schichten.Sum(s => s.Werte[stand]);
+        return ganz > 0 ? Hoehe(ganz) * bis / ganz : 0;
+    }
+
     /// <summary>Die Beschriftung der Skala.</summary>
     /// <param name="wert">Der Wert, 1 = Anfang.</param>
     /// <returns>Prozent oder Strafpunkte.</returns>
@@ -56,9 +69,9 @@ public sealed record Summenbild(IReadOnlyList<TimeSpan> Zeiten, TimeSpan Ende, I
         double summe = 0;
         for (int i = 0; i < Schichten.Count; i++)
         {
-            double unten = Hoehe(summe);
+            double unten = Grenze(stand, summe);
             summe += Schichten[i].Werte[stand];
-            double dicke = Hoehe(summe) - unten;
+            double dicke = Grenze(stand, summe) - unten;
             double rand = dicke < 2 * spielraum ? spielraum : 0;
             if (Schichten[i].Werte[stand] > 0 && hoehe >= unten - rand && hoehe <= unten + dicke + rand && dicke < duennste)
             {
