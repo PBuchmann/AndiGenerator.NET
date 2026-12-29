@@ -43,6 +43,8 @@ public sealed partial class NormalmodusViewModel
     private IReadOnlyList<Zielgruppe> ziele = [];
     private IReadOnlyList<Mannschaftskopf> mannschaftskoepfe = [];
     private Summenbild? summenbild;
+    private Suchspur suchspur = new();
+    private Suchspurbild? suchspurbild;
     private IReadOnlyDictionary<Kostenkriterium, Zielfarbe> zielfarben = new Dictionary<Kostenkriterium, Zielfarbe>();
     private string meinltext = string.Empty;
     private string wahlStatus = string.Empty;
@@ -97,6 +99,22 @@ public sealed partial class NormalmodusViewModel
         get => summenbild;
         private set => SetProperty(ref summenbild, value);
     }
+
+    /// <summary>Holt, was die Rechenkerne gerade tun, oder <c>null</c>, wenn nicht gerechnet wird.</summary>
+    public Suchspurbild? Suchspurbild
+    {
+        get => suchspurbild;
+        private set
+        {
+            if (SetProperty(ref suchspurbild, value))
+            {
+                OnPropertyChanged(nameof(HatSuchspur));
+            }
+        }
+    }
+
+    /// <summary>Holt einen Wert, der angibt, ob gerechnet wird und die Kerne zu sehen sind.</summary>
+    public bool HatSuchspur => Suchspurbild is not null;
 
     /// <summary>Holt einen Wert, der angibt, ob es Ziele zu zeigen gibt.</summary>
     public bool HatZiele => Ziele.Count > 0;
@@ -165,6 +183,13 @@ public sealed partial class NormalmodusViewModel
             OnPropertyChanged(nameof(HatAuswahl));
         }
     });
+
+    private static string Minutentext(double? anteil) => anteil switch
+    {
+        null => string.Empty,
+        < 0.0005 => "letzte Minute: gleich",
+        { } a => string.Create(CultureInfo.GetCultureInfo("de-DE"), $"letzte Minute: −{100 * a:0.#} %"),
+    };
 
     private static string Statuszeile(Schwerpunktstand st, bool laeuft, TimeSpan ruhe)
     {
@@ -238,6 +263,8 @@ public sealed partial class NormalmodusViewModel
         Ziele = [];
         Mannschaftskoepfe = [];
         Summenbild = null;
+        Suchspurbild = null;
+        suchspur = new Suchspur();
         Meinltext = string.Empty;
         zielverlauf = new Zielverlauf();
         zielstand = null;
@@ -359,6 +386,7 @@ public sealed partial class NormalmodusViewModel
         Planstand = laeuft || l.Merkmale is not null ? Kachel(l, laeuft, beschreibung, UrteilBilden(l, optionen)) : null;
         ZieleBilden(l, optionen, st.Zeit, laeuft);
         Meinltext = Meinlpunkte(l) is { } m ? "Strafpunkte im Meinl-Generator: etwa " + m.Summe.ToString("N0", CultureInfo.GetCultureInfo("de-DE")) : string.Empty;
+        Suchspurbild = laeuft && st.Bewegung is { } bewegung ? suchspur.Aufnehmen(st.Zeit, bewegung) : null;
         DiagrammBilden();
         WahlStatus = Statuszeile(st, laeuft, Wahlzeiten.Ruhe);
         NehmenCommand.NotifyCanExecuteChanged();
@@ -419,7 +447,7 @@ public sealed partial class NormalmodusViewModel
             return;
         }
 
-        Summenbild = bild.Summe;
+        Summenbild = bild.Summe with { Zuletzt = Minutentext(laeuft ? zielverlauf.LetzteMinute(zeit) : null) };
         zielfarben = bild.Farben;
         if (zielstand is not { } alt || !ReferenceEquals(alt.Plan, l.Plan) || (alt.SchrankeA, alt.SchrankeB) != (l.SchrankeA, l.SchrankeB))
         {

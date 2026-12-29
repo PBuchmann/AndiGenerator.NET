@@ -39,6 +39,12 @@ public sealed class Abkuehlsuche : IDisposable
     /// <summary>Dasselbe für die wichtigste Vorgabe (Güte).</summary>
     private const int PunkteVorgabe = 60;
 
+    /// <summary>
+    /// So viel wiegt eine Vorgabe mindestens: etwas mehr als jeder Verstoß im Feinschliff. Sonst gilt das Verhältnis der Suche (parallele Spiele
+    /// 1 zu 50 gegen lange Serien): Viele parallele Spiele verdeckten in der Kurve sonst, dass Serien und enge Spiele weniger werden.
+    /// </summary>
+    private const double PunkteVorgabeMindestens = 8;
+
     /// <summary>So lange rechnet eine Kette höchstens (in großen Klassen und auf langsamen Rechnern).</summary>
     private static readonly TimeSpan Hoechstens = TimeSpan.FromSeconds(75);
 
@@ -52,9 +58,14 @@ public sealed class Abkuehlsuche : IDisposable
     private readonly Lock sperre = new();
     private readonly Abkuehlvorrat vorrat;
     private readonly int kerne;
+    private readonly KernPlan messplan;
+    private readonly int[] arbeit;
     private IReadOnlyList<Spiel>? eingespielt;
     private long gemeldet = long.MaxValue;
     private long plaene;
+    private long versuche;
+    private volatile Loesung? bester;
+    private (Loesung? Plan, int Wert) gewogen;
     private volatile bool beendet;
 
     /// <summary>Beginnt die Suche.</summary>
@@ -78,13 +89,15 @@ public sealed class Abkuehlsuche : IDisposable
         gewichte = new Abkuehlgewichte(einteilung.Vervollstaendigt(), [.. vorgaben], optionen, zuerst);
         RefPlan vorlage = RefPlan.Laden(staffel with { BestehenderSpielplan = [] }, optionen);
         definition = new KernDefinition(vorlage);
+        messplan = new KernPlan(vorlage, definition);
+        arbeit = new int[this.kerne];
         var zufall = new Random();
         Abkuehlkette[] ketten = [.. Enumerable.Range(0, this.kerne).Select(_ => new Abkuehlkette(new KernPlan(vorlage, definition), gewichte, zufall.Next()))];
         vorrat = new Abkuehlvorrat(ketten[0].Bester.Kopie(), zufall);
-        faeden = [.. ketten.Select(k => new Thread(() =>
+        faeden = [.. ketten.Select((k, nummer) => new Thread(() =>
         {
             fadenstart?.Invoke();
-            Rechnen(k);
+            Rechnen(k, nummer);
         }) { IsBackground = true, Name = "Abkühlen", Priority = ThreadPriority.BelowNormal })];
         foreach (Thread f in faeden)
         {
@@ -141,7 +154,7 @@ public sealed class Abkuehlsuche : IDisposable
         double[] gewichte = [.. g.Kriterien.Select((_, i) => g.Raenge[i] switch
         {
             1 => PunkteWunsch,
-            2 => PunkteVorgabe * Math.Max(0.5, g.Vorgabengewichte[i] / hoechstes),
+            2 => Math.Max(PunkteVorgabeMindestens, PunkteVorgabe * g.Vorgabengewichte[i] / hoechstes),
             3 => g.Gewichte[i],
             _ => (double)PunktePflicht,
         })];
@@ -193,6 +206,20 @@ public sealed class Abkuehlsuche : IDisposable
         return new Abkuehlkette(new KernPlan(RefPlan.Laden(staffel with { BestehenderSpielplan = plan }, optionen)), gewichte, 0).BesterWert % 1_000_000;
     }
 
+    /// <summary>Was die Suche gerade tut (Peter, 29.12.2026: Man soll sehen, dass gerechnet wird); für einen Aufrufer zur selben Zeit.</summary>
+    /// <returns>Zahlen und Arbeitsstände.</returns>
+    public Suchbewegung Bewegung()
+    {
+        if (bester is { } plan && !ReferenceEquals(plan, gewogen.Plan))
+        {
+            var kette = new Abkuehlkette(messplan, gewichte, 0);
+            kette.Uebernehmen(plan);
+            gewogen = (plan, kette.Wert);
+        }
+
+        return new Suchbewegung(Plaene, Interlocked.Read(ref versuche), gewogen.Wert, [.. Enumerable.Range(0, arbeit.Length).Select(i => (double)Volatile.Read(ref arbeit[i]))]);
+    }
+
     /// <summary>Gibt der Suche einen Plan von anderswo; ist er gut, beginnen die nächsten Ketten auch von ihm aus.</summary>
     /// <param name="plan">Der Plan.</param>
     public void Einspielen(IReadOnlyList<Spiel> plan)
@@ -216,7 +243,7 @@ public sealed class Abkuehlsuche : IDisposable
         weiter.Dispose();
     }
 
-    private void Rechnen(Abkuehlkette kette)
+    private void Rechnen(Abkuehlkette kette, int nummer)
     {
         while (!beendet)
         {
@@ -230,7 +257,8 @@ public sealed class Abkuehlsuche : IDisposable
             kette.Strenge(anfang.Strenge);
             kette.Uebernehmen(anfang.Start);
             kette.BestenVergessen();
-            if (Abkuehlen(kette, anfang.Temperatur))
+            Interlocked.Increment(ref versuche);
+            if (Abkuehlen(kette, anfang.Temperatur, nummer))
             {
                 lock (sperre)
                 {
@@ -242,7 +270,7 @@ public sealed class Abkuehlsuche : IDisposable
 
     /// <summary>Kühlt eine Kette von ihrer Temperatur bis <see cref="Kalt"/> ab und meldet unterwegs jeden besseren Plan.</summary>
     /// <returns><c>false</c>, wenn sie vorher abbrach (beendet).</returns>
-    private bool Abkuehlen(Abkuehlkette kette, double heiss)
+    private bool Abkuehlen(Abkuehlkette kette, double heiss, int nummer)
     {
         var uhr = Stopwatch.StartNew();
         long vorher = kette.Plaene;
@@ -253,6 +281,7 @@ public sealed class Abkuehlsuche : IDisposable
             kette.Rechnen(heiss * Math.Pow(Kalt / heiss, anteil), Block);
             Interlocked.Add(ref plaene, kette.Plaene - gezaehlt);
             gezaehlt = kette.Plaene;
+            Volatile.Write(ref arbeit[nummer], kette.Wert);
             if (kette.BesterWert < Interlocked.Read(ref gemeldet))
             {
                 Melden(kette);
@@ -283,6 +312,7 @@ public sealed class Abkuehlsuche : IDisposable
             if (kette.BesterWert < gemeldet)
             {
                 gemeldet = kette.BesterWert;
+                bester = kette.Bester.Kopie();
                 melden(Plan(kette.Bester));
             }
         }
@@ -306,7 +336,11 @@ public sealed class Abkuehlsuche : IDisposable
         lock (sperre)
         {
             vorrat.Aufnehmen(kette.Bester, kette.BesterWert, vonVorn: false);
-            gemeldet = Math.Min(gemeldet, kette.BesterWert);
+            if (kette.BesterWert < gemeldet)
+            {
+                gemeldet = kette.BesterWert;
+                bester = kette.Bester.Kopie();
+            }
         }
     }
 

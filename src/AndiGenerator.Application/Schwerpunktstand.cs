@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Peter Buchmann
 // SPDX-License-Identifier: GPL-3.0-only
 
+using AndiGenerator.Engine.Kern;
+
 namespace AndiGenerator.Application;
 
 /// <summary>Der Stand einer <see cref="Schwerpunktsuche"/>.</summary>
@@ -10,4 +12,8 @@ namespace AndiGenerator.Application;
 /// <param name="Angehalten">Ob sie angehalten hat und wartet.</param>
 /// <param name="Fertig">Ob sie zu Ende ist.</param>
 /// <param name="Lauf">Der Plan mit seinen Kennzahlen.</param>
-public sealed record Schwerpunktstand(TimeSpan Zeit, TimeSpan Rueckfrage, bool Angehalten, bool Fertig, Schwerpunktlauf Lauf);
+public sealed record Schwerpunktstand(TimeSpan Zeit, TimeSpan Rueckfrage, bool Angehalten, bool Fertig, Schwerpunktlauf Lauf)
+{
+    /// <summary>Holt, was die Suche gerade tut, oder <c>null</c>, wenn sie nicht rechnet.</summary>
+    public Suchbewegung? Bewegung { get; init; }
+}

@@ -168,6 +168,16 @@ public sealed class Variantensuche : IDisposable
         }
     }
 
+    /// <summary>Was die Abkühlsuche des Hauptlaufs gerade tut.</summary>
+    /// <returns>Zahlen und Arbeitsstände, oder <c>null</c>, solange sie nicht rechnet.</returns>
+    public Suchbewegung? Bewegung()
+    {
+        lock (sperre)
+        {
+            return Basislaeufe().Select(l => l.Bewegung()).FirstOrDefault(b => b is not null);
+        }
+    }
+
     /// <summary>
     /// Ändert die Einteilung der Kriterien im laufenden Hauptlauf (Peter, 29.11.2026: im normalen Modus verschieben, nicht
     /// gespeichert); die übrigen Läufe und die Rechnungen von HiGHS bleiben, wie sie sind.
@@ -774,6 +784,8 @@ public sealed class Variantensuche : IDisposable
                 uhr.Start();
             }
         }
+
+        public Suchbewegung? Bewegung() => abkuehlsuche?.Bewegung();
 
         public Laufstand Stand()
         {

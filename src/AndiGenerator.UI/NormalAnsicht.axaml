@@ -979,6 +979,16 @@
                 <TextBlock DockPanel.Dock="Top" HorizontalAlignment="Left" Text="{Binding Normal.Summenbild.Titel, FallbackValue=''}" FontSize="14.5" FontWeight="Bold"
                            ToolTip.Tip="Je Ziel eine Schicht, die wichtigsten unten; mit der Maus darauf steht, welches es ist. Jede ist so groß wie die Zahl der Verstöße mal ihr Gewicht: Pflicht wiegt am meisten, Feinschliff am wenigsten. Die Skala links gilt für die schwarze Linie; sie ist unten gedehnt, sonst sähe man vom Rest nichts. Darunter teilen sich die Schichten die Höhe im richtigen Verhältnis." />
                 <TextBlock DockPanel.Dock="Top" Text="Am Anfang liegen die Spiele zufällig auf den gemeldeten Terminen. Ganz auf null kommt kaum ein Plan; ob noch etwas geht, steht rechts." FontSize="12" Foreground="{StaticResource Tinte2}" TextWrapping="Wrap" Margin="0,2,0,8" />
+                <StackPanel DockPanel.Dock="Bottom" Spacing="2" Margin="0,8,8,4" IsVisible="{Binding Normal.HatSuchspur}"
+                            ToolTip.Tip="Jede Linie ist ein Rechenkern in der letzten Minute. Er beginnt immer neue Anläufe mit anderen Plänen und arbeitet sich nach unten zum besten Plan (grüne Linie). Erst wenn einer darunter kommt, ändern sich Kurve und Tabelle.">
+                  <Grid ColumnDefinitions="Auto,*">
+                    <TextBlock Text="Die Suche arbeitet" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1" Text="{Binding Normal.Suchspurbild.Text, FallbackValue=''}" FontSize="12" Foreground="{StaticResource Tinte2}" Margin="10,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                  </Grid>
+                  <ui:Suchspurzeichnung Bild="{Binding Normal.Suchspurbild}" Height="84" />
+                  <TextBlock Text="Jede Linie ist ein Rechenkern, der sich von neuen Plänen aus dem besten (grün) nähert. Kommt einer darunter, gibt es einen besseren Plan." FontSize="11.5"
+                             Foreground="{StaticResource Tinte2}" TextWrapping="Wrap" />
+                </StackPanel>
                 <ui:Summenkurve Bild="{Binding Normal.Summenbild}" MinHeight="230" />
               </DockPanel>
             </Border>

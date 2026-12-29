@@ -6,6 +6,7 @@ using System.Diagnostics;
 using AndiGenerator.Domain.Optionen;
 using AndiGenerator.Domain.Stammdaten;
 using AndiGenerator.Engine.Inseln;
+using AndiGenerator.Engine.Kern;
 using AndiGenerator.Engine.Referenz;
 using AndiGenerator.Engine.Turniere;
 
@@ -89,6 +90,7 @@ public sealed class Schwerpunktsuche : IDisposable
     /// <returns>Der Stand.</returns>
     public Schwerpunktstand Stand()
     {
+        Suchbewegung? bewegung = fertig || angehalten ? null : suche.Bewegung();
         lock (sperre)
         {
             TimeSpan jetzt = Rechenzeit();
@@ -100,7 +102,7 @@ public sealed class Schwerpunktsuche : IDisposable
                 jetzt - verbessert,
                 schrankeA,
                 schrankeB) { WuenscheVorn = merkmale is { } m ? einteilung.B.Sum(k => m.Anzahl.GetValueOrDefault(k)) : 0, Schlechteste = schlechteste, LoeserRechnet = loeserRechnet };
-            return new Schwerpunktstand(jetzt, rueckfrage, angehalten, fertig, lauf);
+            return new Schwerpunktstand(jetzt, rueckfrage, angehalten, fertig, lauf) { Bewegung = bewegung };
         }
     }
 

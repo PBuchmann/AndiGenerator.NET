@@ -24,7 +24,7 @@ public sealed class Summenkurve : Control
 
     private const double Links = 82;
 
-    private const double Rechts = 122;
+    private const double Rechts = 138;
 
     private const double Oben = 10;
 
@@ -89,10 +89,15 @@ public sealed class Summenkurve : Control
 
         context.DrawGeometry(null, new Pen(Pinsel.Farbe("Tinte"), 2.2), Treppe(unten));
         context.DrawLine(new Pen(Pinsel.Farbe("Grau"), 1), new Point(Links, Y(0)), new Point(Links + breite, Y(0)));
-        double mitte = Math.Clamp(Y(unten[^1]), Oben + 8, Oben + hoehe - 42);
+        double mitte = Math.Clamp(Y(unten[^1]), Oben + 8, Oben + hoehe - 58);
         Text(context, bild.Stand, new Point(Links + breite + 10, mitte), "Tinte", 13, FontWeight.SemiBold, rechtsbuendig: false);
         Text(context, bild.Zusatz, new Point(Links + breite + 10, mitte + 17), "Tinte2", 11.5, FontWeight.Normal, rechtsbuendig: false);
-        Text(context, bild.Unvermeidbar, new Point(Links + breite + 10, mitte + 33), "Tinte2", 11.5, FontWeight.Normal, rechtsbuendig: false);
+        string[] zeilen = [.. new[] { bild.Zuletzt, bild.Unvermeidbar }.Where(t => t.Length > 0)];
+        for (int i = 0; i < zeilen.Length; i++)
+        {
+            Text(context, zeilen[i], new Point(Links + breite + 10, mitte + 33 + (16 * i)), "Tinte2", 11.5, FontWeight.Normal, rechtsbuendig: false);
+        }
+
         double y = Oben + hoehe + 12;
         Text(context, "zufällig verteilt", new Point(Links, y), "Tinte2", 11.5, FontWeight.Normal, rechtsbuendig: false);
         Text(context, "jetzt", new Point(Links + breite, y), "Tinte2", 11.5, FontWeight.Normal, rechtsbuendig: true);

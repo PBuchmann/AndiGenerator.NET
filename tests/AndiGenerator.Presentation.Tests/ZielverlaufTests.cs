@@ -25,6 +25,11 @@ public sealed class ZielverlaufTests
         // Besser im Rang, aber mehr Punkte: Was darunter lag, fällt weg, sonst zeigte die Kurve einen anderen Plan als die Tabelle.
         verlauf.Aufnehmen(new List<Spiel>(), Merkmale(7), 0, Punkte(50), TimeSpan.FromSeconds(6));
         Assert.Equal([104, 60, 50], verlauf.Punkte.Select(p => p.Summe));
+
+        // In der letzten Minute von 60 auf 50; vorher war noch kein Plan der Suche da.
+        Assert.Null(verlauf.LetzteMinute(TimeSpan.FromSeconds(30)));
+        Assert.Equal(1 / 6.0, verlauf.LetzteMinute(TimeSpan.FromSeconds(64))!.Value, 6);
+        Assert.Equal(0, verlauf.LetzteMinute(TimeSpan.FromSeconds(90)));
         Assert.Equal((9, 2), (verlauf.Erster!.Anzahl[Kostenkriterium.ZweiSpieleProWoche], verlauf.ErsterOhneTermin));
     }
 

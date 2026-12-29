@@ -29,6 +29,19 @@ public sealed class Zielverlauf
     /// <summary>Holt die Stände der Summenkurve; jeder liegt unter dem davor, der letzte ist der jetzige Plan.</summary>
     public IReadOnlyList<Summenpunkt> Punkte => punkte;
 
+    /// <summary>
+    /// Um welchen Anteil die Summe in der letzten Minute gesunken ist. Gemessen am Stand davor, nicht am Anfang: Im Bild sieht man spät im Lauf
+    /// kaum noch etwas, und man bräche zu früh ab (Peter, 29.12.2026).
+    /// </summary>
+    /// <param name="jetzt">Die Rechenzeit.</param>
+    /// <returns>Der Anteil (0 = unverändert), oder <c>null</c>, solange die Suche noch keine Minute einen Plan hat.</returns>
+    public double? LetzteMinute(TimeSpan jetzt)
+    {
+        // Der erste Punkt ist der zufällige Plan, von ihm aus wäre jeder Fortschritt riesig.
+        double davor = punkte.Skip(1).LastOrDefault(p => p.Zeit <= jetzt - TimeSpan.FromMinutes(1))?.Summe ?? 0;
+        return davor > 0 ? 1 - (punkte[^1].Summe / davor) : null;
+    }
+
     /// <summary>Nimmt den zufälligen Plan und danach jeden besten auf; derselbe Plan zählt nur einmal.</summary>
     /// <param name="plan">Der Plan.</param>
     /// <param name="merkmale">Seine Kennzahlen.</param>

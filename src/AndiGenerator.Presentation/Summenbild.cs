@@ -23,6 +23,9 @@ public sealed record Summenbild(IReadOnlyList<TimeSpan> Zeiten, TimeSpan Ende, I
     /// <summary>Holt, wie viel vom Rest bewiesen unvermeidbar ist, z. B. „19 % unvermeidbar“; leer, wenn nichts bewiesen ist.</summary>
     public string Unvermeidbar { get; init; } = string.Empty;
 
+    /// <summary>Holt, was die letzte Minute gebracht hat, z. B. „letzte Minute: −8 %“; leer am Anfang und nach dem Ende.</summary>
+    public string Zuletzt { get; init; } = string.Empty;
+
     /// <summary>Holt die Strafpunkte des ersten Plans, wenn die Kurve Punkte zeigt; <c>null</c> bei Prozent.</summary>
     public double? Punkte { get; init; }
 
