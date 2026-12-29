@@ -75,6 +75,18 @@ public static class Gerechtigkeit
         return je;
     }
 
+    /// <summary>Die Verstöße eines Kriteriums je Mannschaft, auch wenn sie nichts zur Last beitragen.</summary>
+    /// <param name="bewertung">Die Bewertung des Plans.</param>
+    /// <param name="k">Das Kriterium.</param>
+    /// <returns>Je Mannschaft die Anzahl; leer, wenn es nicht je Mannschaft zählt.</returns>
+    public static int[] JeMannschaft(Planbewertung bewertung, Kostenkriterium k)
+    {
+        ArgumentNullException.ThrowIfNull(bewertung);
+        return k == Kostenkriterium.VereinsinterneSpieleAmAnfang || !Stufeneinteilung.HatAnzahl(k)
+            ? []
+            : [.. Enumerable.Range(0, bewertung.Mannschaften.Count).Select(t => Anzahl(bewertung, t, k))];
+    }
+
     /// <summary>Die Lasten aller Mannschaften eines Plans.</summary>
     /// <param name="bewertung">Die Bewertung des Plans.</param>
     /// <returns>Je Mannschaft die Last.</returns>

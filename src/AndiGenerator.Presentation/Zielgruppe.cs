@@ -2,7 +2,6 @@
 // SPDX-FileCopyrightText: 2026 Peter Buchmann
 // SPDX-License-Identifier: GPL-3.0-only
 
-using System.Globalization;
 using AndiGenerator.Engine.Inseln;
 
 namespace AndiGenerator.Presentation;
@@ -13,30 +12,12 @@ namespace AndiGenerator.Presentation;
 /// </summary>
 /// <param name="Name">Der Name der Gruppe.</param>
 /// <param name="Erklaerung">Was sie bedeutet, in einem Satz.</param>
+/// <param name="Art">Welche Gruppe es ist (Farbton).</param>
 /// <param name="Offene">Die Ziele, die der Plan noch nicht ganz erreicht.</param>
 /// <param name="Erreichte">Die Namen der erreichten Ziele.</param>
 /// <param name="Kriterien">Alle offenen Kriterien der Gruppe, wenn sie sich zusammen zeigen lassen.</param>
-public sealed record Zielgruppe(string Name, string Erklaerung, IReadOnlyList<Zielzeile> Offene, IReadOnlyList<string> Erreichte, IReadOnlyList<Kostenkriterium> Kriterien) : IZielauswahl
+public sealed record Zielgruppe(string Name, string Erklaerung, Zielart Art, IReadOnlyList<Zielzeile> Offene, IReadOnlyList<string> Erreichte, IReadOnlyList<Kostenkriterium> Kriterien) : IZielauswahl
 {
-    /// <summary>Holt einen Wert, der angibt, ob alle Ziele der Gruppe erreicht sind.</summary>
-    public bool IstErreicht => Offene.Count == 0;
-
-    /// <summary>Holt, wie viele Ziele erreicht sind, z. B. „3 von 5 Zielen erreicht“.</summary>
-    public string Stand
-    {
-        get
-        {
-            int alle = Offene.Count + Erreichte.Count;
-            return (IstErreicht, alle) switch
-            {
-                (true, 1) => "erreicht",
-                (true, _) => string.Create(CultureInfo.InvariantCulture, $"alle {alle} Ziele erreicht"),
-                (_, 1) => "noch offen",
-                _ => string.Create(CultureInfo.InvariantCulture, $"{Erreichte.Count} von {alle} Zielen erreicht"),
-            };
-        }
-    }
-
     /// <summary>Holt die erreichten Ziele in einer Zeile.</summary>
     public string ErreichteZeile => string.Join(" · ", Erreichte);
 

@@ -1,0 +1,64 @@
+// SPDX-FileCopyrightText: 2017 Andreas Hofmann
+// SPDX-FileCopyrightText: 2026 Peter Buchmann
+// SPDX-License-Identifier: GPL-3.0-only
+
+using System.Globalization;
+using AndiGenerator.Presentation;
+using Avalonia.Data.Converters;
+using Avalonia.Media;
+using Avalonia.Media.Immutable;
+
+namespace AndiGenerator.UI;
+
+/// <summary>
+/// Die Farben der Ziele auf der Seite „Ihr Plan“: Pflicht rot, Wünsche violett, Güte blau, Feinschliff orange; je Ziel eine Stufe, in der
+/// Kurve und in der Tabelle dieselbe.
+/// </summary>
+public static class Zielfarben
+{
+    private static readonly Dictionary<Zielart, IBrush[]> Stufen = new()
+    {
+        [Zielart.Pflicht] = Pinsel("#8E1B12", "#B42318", "#D0574B", "#E38E85", "#F0BDB7"),
+        [Zielart.Wunsch] = Pinsel("#5B3A8C", "#7A4FB0", "#A07FCB", "#C7B3E2", "#8A5A9E", "#B78CC4"),
+        [Zielart.Guete] = Pinsel("#1D5FA8", "#5A8FC9", "#9DBFE3", "#C5D8EE", "#3B77A0", "#7FB0C9"),
+        [Zielart.Feinschliff] = Pinsel("#A8560A", "#D9822B", "#E9AC6B", "#F3CFA3", "#8A6B45", "#BFA27C", "#D8C4A8"),
+        [Zielart.Verteilung] = Pinsel("#8A8F96"),
+    };
+
+    /// <summary>Holt den Umwandler von einer <see cref="Zielfarbe"/> in ihren Pinsel.</summary>
+    public static IValueConverter Farbe { get; } = new FuncValueConverter<Zielfarbe, IBrush>(Von);
+
+    /// <summary>Holt den Umwandler von einer Gruppe in die Farbe ihrer Überschrift.</summary>
+    public static IValueConverter Ueberschrift { get; } = new FuncValueConverter<Zielart, IBrush>(Schrift);
+
+    /// <summary>Holt den Umwandler von einem Kästchen in seinen Grund: je öfter, desto dunkler.</summary>
+    public static IValueConverter Grund { get; } = new FuncValueConverter<Zielzelle?, IBrush>(z => z is not { Anzahl: > 0 }
+        ? new ImmutableSolidColorBrush(Color.Parse("#F4F3EF"))
+        : new ImmutableSolidColorBrush(((ISolidColorBrush)Mitte(z.Art)).Color, 0.14 + (0.72 * z.Staerke)));
+
+    /// <summary>Holt den Umwandler von einem Kästchen in seine Schrift: weiß auf sehr dunklem Grund.</summary>
+    public static IValueConverter Schriftfarbe { get; } = new FuncValueConverter<Zielzelle?, IBrush>(z => z switch
+    {
+        null or { Anzahl: 0 } => Brushes.DimGray,
+        { Art: not Zielart.Feinschliff, Staerke: > 0.92 } => Brushes.White,
+        _ => Brushes.Black,
+    });
+
+    /// <summary>Der Pinsel eines Ziels.</summary>
+    /// <param name="farbe">Seine Farbe.</param>
+    /// <returns>Der Pinsel.</returns>
+    public static IBrush Von(Zielfarbe farbe)
+    {
+        IBrush[] stufen = Stufen[farbe.Art];
+        return stufen[farbe.Nummer % stufen.Length];
+    }
+
+    /// <summary>Der mittlere Farbton einer Gruppe.</summary>
+    /// <param name="art">Die Gruppe.</param>
+    /// <returns>Der Pinsel.</returns>
+    public static IBrush Mitte(Zielart art) => Stufen[art][art is Zielart.Guete or Zielart.Verteilung ? 0 : 1];
+
+    private static IBrush Schrift(Zielart art) => Stufen[art][art == Zielart.Pflicht ? 1 : 0];
+
+    private static IBrush[] Pinsel(params string[] farben) => [.. farben.Select(f => (IBrush)new ImmutableSolidColorBrush(Color.Parse(f)))];
+}

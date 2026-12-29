@@ -362,9 +362,16 @@ public sealed class NormalmodusTests : IDisposable
 
         Assert.False(n.Laeuft);
 
-        // Ein Klick auf ein Ziel zeigt, wen es trifft (Peter, 26.12.2026), hier mit seinem Diagramm; der Verlauf endet beim Wert.
+        // Ein Klick auf ein Ziel zeigt, wen es trifft (Peter, 26.12.2026), hier mit seinem Diagramm; die Kästchen der Mannschaften ergeben die Zahl.
         Zielzeile ziel = n.Ziele.SelectMany(g => g.Offene).First(z => z.IstWaehlbar && Kriteriumserklaerung.Diagramm(z.Kriterien[0]) is not null);
-        Assert.Equal(ziel.Wert, ziel.Verlauf[^1].Wert);
+        Assert.Equal(ziel.Wert, ziel.Zellen.Sum(z => z.Anzahl));
+        Assert.Equal(n.Mannschaftskoepfe.Count, ziel.Zellen.Count);
+        Assert.All(n.Mannschaftskoepfe, k => Assert.InRange(k.Anteile.Sum(), 0, 1.0001));
+
+        // Die Summe sinkt nur; ihre Schichten beginnen zusammen bei 1.
+        double[] summen = [.. Enumerable.Range(0, n.Summenbild!.Zeiten.Count).Select(i => n.Summenbild.Schichten.Sum(s => s.Werte[i]))];
+        Assert.Equal(1, summen[0], 6);
+        Assert.True(summen.Zip(summen.Skip(1)).All(p => p.Second < p.First));
         n.DiagrammCommand.Execute(ziel);
         Assert.True(n.HatPlanbild);
         Assert.StartsWith(ziel.Name + ": ", n.DiagrammTitel, StringComparison.Ordinal);

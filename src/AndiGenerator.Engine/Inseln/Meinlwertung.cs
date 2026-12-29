@@ -90,17 +90,36 @@ public static class Meinlwertung
     /// <returns>Die Punkte mit dem Zuschlag für Gerechtigkeit und dieser Zuschlag.</returns>
     public static (int Punkte, int Gerechtigkeit) Strafpunkte(Planbewertung bewertung, Meinlmassstab? massstab = null)
     {
+        Planpunkte p = Aufteilung(bewertung, massstab);
+        return ((int)Math.Round(p.JeKriterium.Values.Sum()) + (int)p.Verteilung, (int)p.Verteilung);
+    }
+
+    /// <summary>Wie sich die Strafpunkte auf die Kriterien und die Mannschaften verteilen (Peter, 29.12.2026: für die Kurve auf der Seite „Ihr Plan“).</summary>
+    /// <param name="bewertung">Die Bewertung des Plans.</param>
+    /// <param name="massstab">Der Maßstab des Verbands; ohne Angabe der von BaTTV und HTTV.</param>
+    /// <returns>Die Punkte; ihre Summe ist die von <see cref="Strafpunkte"/>.</returns>
+    public static Planpunkte Aufteilung(Planbewertung bewertung, Meinlmassstab? massstab = null)
+    {
         ArgumentNullException.ThrowIfNull(bewertung);
         Meinlmassstab m = massstab ?? Meinlmassstab.Standard;
         Meinlwerte meinl = bewertung.Zusatz?.Meinl ?? Meinlwerte.Nein;
         double Punkte(Kostenkriterium k) => Meinlwertung.Punkte(k, meinl, m);
         double[] anzahl = Stufeneinteilung.Anzahlen(bewertung).Anzahl;
+
+        // Zu enge Spiele zählen nach ihren fehlenden Tagen.
         double[] dicht = [.. Enumerable.Range(0, bewertung.Mannschaften.Count).Select(t => (double)m.Punkte(10) * (bewertung.Zusatz?.DichteTage?[t] ?? 0))];
-        double summe = Enum.GetValues<Kostenkriterium>().Sum(k => anzahl[(int)k] * Punkte(k)) + dicht.Sum();
-        double[] lasten = [.. Enumerable.Range(0, bewertung.Mannschaften.Count).Select(t => Gerechtigkeit.Verstoesse(bewertung, t).Sum(v => v.Value * Punkte(v.Key)) + dicht[t])];
+        var je = Enum.GetValues<Kostenkriterium>().ToDictionary(k => k, k => anzahl[(int)k] * Punkte(k));
+        je[Kostenkriterium.DreiTageAbstand] = dicht.Sum();
+        List<IReadOnlyDictionary<Kostenkriterium, double>> mannschaften = [.. Enumerable.Range(0, bewertung.Mannschaften.Count).Select(t =>
+        {
+            Dictionary<Kostenkriterium, double> eigene = Gerechtigkeit.Verstoesse(bewertung, t).ToDictionary(v => v.Key, v => v.Value * Punkte(v.Key));
+            eigene[Kostenkriterium.DreiTageAbstand] = dicht[t];
+            return eigene;
+        })];
+        double[] lasten = [.. mannschaften.Select(l => l.Values.Sum())];
         double mittel = lasten.Length == 0 ? 0 : lasten.Average();
         int zuschlag = lasten.Length == 0 ? 0 : (int)(Math.Sqrt(lasten.Average(l => (l - mittel) * (l - mittel))) / 2);
-        return ((int)Math.Round(summe) + zuschlag, zuschlag);
+        return new Planpunkte(je, zuschlag, mannschaften);
     }
 
     /// <summary>

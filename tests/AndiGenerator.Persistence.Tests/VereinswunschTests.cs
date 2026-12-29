@@ -130,6 +130,13 @@ public sealed class VereinswunschTests
             + (anzahl[(int)Kostenkriterium.UngleichHeimAuswaerts] * 34568) + (anzahl[(int)Kostenkriterium.Pflichtspieltage] * 69566);
         Assert.Equal((2 * 988) + (4 * 1235) + (anzahl[(int)Kostenkriterium.WechselFenster] * 494) + uebrige, punkte - zuschlag, 1.0);
         Assert.Equal(2, Gerechtigkeit.Zuschlag([0, 8], wieMeinl: true));
+
+        // Die Aufteilung für die Seite „Ihr Plan“ ergibt zusammen dieselben Punkte, und die Zahlen der Mannschaften ergeben die des Plans.
+        Planpunkte p = Meinlwertung.Aufteilung(b);
+        Assert.Equal(punkte, p.Summe, 1.0);
+        Assert.Equal(b.Mannschaften.Count, p.JeMannschaft.Count);
+        int[] jeMannschaft = Gerechtigkeit.JeMannschaft(b, Kostenkriterium.LetzterSpieltagLaenge);
+        Assert.True(jeMannschaft.Length == 0 || jeMannschaft.Sum() == 4);
         Assert.Equal((83, 89), (Meinlwertung.TageHinRueck(90), Meinlwertung.TageHinRueck(96)));
     }
 

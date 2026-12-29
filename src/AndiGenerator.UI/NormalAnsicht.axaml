@@ -972,54 +972,17 @@
             </StackPanel>
           </Border>
 
-          <!-- Links die Ziele, rechts wie weit und wie gut (Peter, 29.12.2026: Optimierungsziele konkreter anzeigen) -->
-          <Grid ColumnDefinitions="*,320" ColumnSpacing="18" MaxWidth="1240" HorizontalAlignment="Left">
-            <Border Classes="normalkarte" Padding="0" ClipToBounds="True" VerticalAlignment="Top" IsVisible="{Binding Normal.HatZiele}">
-              <ItemsControl ItemsSource="{Binding Normal.Ziele}">
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="p:Zielgruppe">
-                    <Border BorderBrush="{StaticResource Linie}" BorderThickness="0,0,0,1" Padding="18,12,18,10">
-                      <StackPanel Spacing="4">
-                        <Grid ColumnDefinitions="Auto,*,Auto" ToolTip.Tip="{Binding Erklaerung}" Background="Transparent">
-                          <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="Bold" VerticalAlignment="Center" />
-                          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="12,0,0,0" VerticalAlignment="Center">
-                            <ui:Symbol Daten="{StaticResource SymbolHaken}" Farbe="{StaticResource Gut}" Groesse="13" IsVisible="{Binding IstErreicht}" VerticalAlignment="Center" />
-                            <TextBlock Text="{Binding Stand}" FontSize="12.5" Foreground="{StaticResource Tinte2}" VerticalAlignment="Center" />
-                          </StackPanel>
-                          <Button Grid.Column="2" Classes="klein" Content="Alle zeigen" IsVisible="{Binding IstWaehlbar}" CommandParameter="{Binding}"
-                                  ToolTip.Tip="Wen es trifft und wann, alle offenen Ziele dieser Gruppe zusammen"
-                                  Command="{Binding $parent[ui:NormalAnsicht].((p:HauptfensterViewModel)DataContext).Normal.DiagrammCommand}" />
-                        </Grid>
-                        <ItemsControl ItemsSource="{Binding Offene}">
-                          <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="p:Zielzeile">
-                              <Button Classes="zelle" Margin="-8,0" CornerRadius="8" IsHitTestVisible="{Binding IstWaehlbar}" CommandParameter="{Binding}" ToolTip.Tip="{Binding Erklaerung}"
-                                      Command="{Binding $parent[ui:NormalAnsicht].((p:HauptfensterViewModel)DataContext).Normal.DiagrammCommand}">
-                                <Grid ColumnDefinitions="64,*,110,190" Margin="8,5">
-                                  <TextBlock Text="{Binding Zahl}" FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,16,0" />
-                                  <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding Name}" FontSize="13.5" FontWeight="SemiBold" TextWrapping="Wrap" />
-                                    <TextBlock Text="{Binding Gezaehlt}" FontSize="12" Foreground="{StaticResource Tinte2}" TextWrapping="Wrap" />
-                                  </StackPanel>
-                                  <ui:Zielkurve Grid.Column="2" Width="96" Height="30" Punkte="{Binding Verlauf}" Ende="{Binding Ende}" VerticalAlignment="Center" />
-                                  <TextBlock Grid.Column="3" Text="{Binding Stand}" FontSize="12" Foreground="{StaticResource Tinte2}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="10,0,0,0" />
-                                </Grid>
-                              </Button>
-                            </DataTemplate>
-                          </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                        <Grid ColumnDefinitions="64,*" IsVisible="{Binding HatErreichte}" Margin="0,3,0,2">
-                          <ui:Symbol Daten="{StaticResource SymbolHaken}" Farbe="{StaticResource Gut}" Groesse="14" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,2,16,0" />
-                          <TextBlock Grid.Column="1" Text="{Binding ErreichteZeile}" FontSize="12.5" Foreground="{StaticResource Tinte2}" TextWrapping="Wrap" />
-                        </Grid>
-                      </StackPanel>
-                    </Border>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
+          <!-- Oben die Summenkurve mit dem Kasten „wie weit, wie gut“, darunter die Ziele je Mannschaft (Peter, 29.12.2026) -->
+          <Grid ColumnDefinitions="*,300" ColumnSpacing="16" HorizontalAlignment="Stretch">
+            <Border Classes="normalkarte" Padding="18,14,10,8" IsVisible="{Binding Normal.HatZiele}">
+              <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="{Binding Normal.Summenbild.Titel, FallbackValue=''}" FontSize="14.5" FontWeight="Bold" Margin="0,0,0,8" />
+                <ui:Summenkurve Bild="{Binding Normal.Summenbild}" MinHeight="230"
+                                ToolTip.Tip="Je Ziel eine Schicht, in der Farbe des Kästchens vor seiner Zeile; die wichtigsten unten. Die Höhe ist die Zahl der Verstöße mal ihr Gewicht. Eine Schicht kann wachsen, wenn dafür eine wichtigere schrumpft. Nimmt ein neuer Plan für einen erfüllten Wunsch mehr Übriges in Kauf, bleibt die Kurve beim Rechnen stehen; am Ende zeigt sie genau Ihren Plan." />
+              </DockPanel>
             </Border>
 
-            <ContentControl Grid.Column="1" Content="{Binding Normal.Planstand}" VerticalAlignment="Top">
+            <ContentControl Grid.Column="1" Content="{Binding Normal.Planstand}" VerticalAlignment="Stretch" VerticalContentAlignment="Stretch">
               <ContentControl.ContentTemplate>
                 <DataTemplate x:DataType="p:Plankachel">
                   <Border Classes="normalkarte" Padding="18,14" ToolTip.Tip="{Binding Einzelheiten}">
@@ -1067,7 +1030,94 @@
               </ContentControl.ContentTemplate>
             </ContentControl>
           </Grid>
-          <TextBlock Text="Klick auf ein Ziel: wen es trifft und wann. Die Kurve zeigt den Weg seit dem ersten Plan; unten auf der Linie ist das Ziel erreicht." FontSize="12"
+
+          <Border Classes="normalkarte" Padding="18,10,18,14" HorizontalAlignment="Stretch" IsVisible="{Binding Normal.HatZiele}">
+            <StackPanel>
+              <Grid ColumnDefinitions="22,224,108,*,6">
+                <TextBlock Grid.Column="1" Text="Ziel" Classes="klein" VerticalAlignment="Bottom" />
+                <TextBlock Grid.Column="2" Text="anfangs → jetzt" Classes="klein" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,12,0" />
+                <ItemsControl Grid.Column="3" ItemsSource="{Binding Normal.Mannschaftskoepfe}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="p:Mannschaftskopf">
+                      <TextBlock Text="{Binding Kurz}" FontSize="11.5" Foreground="{StaticResource Tinte2}" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </Grid>
+              <ItemsControl ItemsSource="{Binding Normal.Ziele}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="p:Zielgruppe">
+                    <StackPanel Margin="0,10,0,0">
+                      <Grid ColumnDefinitions="Auto,*,Auto" ToolTip.Tip="{Binding Erklaerung}" Background="Transparent" MinHeight="26">
+                        <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="Bold" Foreground="{Binding Art, Converter={x:Static ui:Zielfarben.Ueberschrift}}" VerticalAlignment="Center" />
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="12,0" VerticalAlignment="Center" IsVisible="{Binding HatErreichte}">
+                          <ui:Symbol Daten="{StaticResource SymbolHaken}" Farbe="{StaticResource Gut}" Groesse="13" VerticalAlignment="Center" />
+                          <TextBlock Text="{Binding ErreichteZeile}" FontSize="12.5" Foreground="{StaticResource Tinte2}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                        <Button Grid.Column="2" Classes="klein" Content="Alle zeigen" IsVisible="{Binding IstWaehlbar}" CommandParameter="{Binding}"
+                                ToolTip.Tip="Wen es trifft und wann, alle offenen Ziele dieser Gruppe zusammen"
+                                Command="{Binding $parent[ui:NormalAnsicht].((p:HauptfensterViewModel)DataContext).Normal.DiagrammCommand}" />
+                      </Grid>
+                      <ItemsControl ItemsSource="{Binding Offene}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="p:Zielzeile">
+                            <Border BorderBrush="{StaticResource Linie}" BorderThickness="0,1,0,0">
+                              <Button Classes="zelle" IsHitTestVisible="{Binding IstWaehlbar}" CommandParameter="{Binding}"
+                                      Command="{Binding $parent[ui:NormalAnsicht].((p:HauptfensterViewModel)DataContext).Normal.DiagrammCommand}">
+                                <Grid ColumnDefinitions="22,224,108,*,6" MinHeight="38">
+                                  <Border Width="14" Height="14" CornerRadius="4" HorizontalAlignment="Left" VerticalAlignment="Center" Background="{Binding Farbe, Converter={x:Static ui:Zielfarben.Farbe}}" />
+                                  <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="13.5" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" ToolTip.Tip="{Binding Erklaerung}" />
+                                  <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,12,0">
+                                    <ui:Symbol Daten="{StaticResource SymbolQualitaet}" Groesse="13" Farbe="{StaticResource Gut}" IsVisible="{Binding Bewiesen}" VerticalAlignment="Center" ToolTip.Tip="Weniger geht nicht, das ist bewiesen." />
+                                    <TextBlock Text="{Binding Vorher}" FontSize="12.5" Foreground="{StaticResource Tinte2}" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding Zahl}" FontSize="18" FontWeight="Bold" VerticalAlignment="Center" />
+                                  </StackPanel>
+                                  <ItemsControl Grid.Column="3" ItemsSource="{Binding Zellen}" VerticalAlignment="Center">
+                                    <ItemsControl.ItemsPanel>
+                                      <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                      <DataTemplate x:DataType="p:Zielzelle">
+                                        <Border Height="29" CornerRadius="6" Margin="1.5,0" Background="{Binding Converter={x:Static ui:Zielfarben.Grund}}" ToolTip.Tip="{Binding Hinweis}">
+                                          <TextBlock Text="{Binding Text}" FontSize="12.5" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                     Foreground="{Binding Converter={x:Static ui:Zielfarben.Schriftfarbe}}" />
+                                        </Border>
+                                      </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                  </ItemsControl>
+                                </Grid>
+                              </Button>
+                            </Border>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <Border BorderBrush="{StaticResource Rand}" BorderThickness="0,2,0,0" Margin="0,12,0,0" Padding="0,8,0,0">
+                <Grid ColumnDefinitions="22,224,108,*,6">
+                  <TextBlock Grid.Column="1" Text="Belastung zusammen" FontSize="13.5" FontWeight="Bold" VerticalAlignment="Center"
+                             ToolTip.Tip="Alle Verstöße einer Mannschaft mit denselben Gewichten wie in der Kurve. So sieht man, ob der Plan gerecht ist." />
+                  <TextBlock Grid.Column="2" Text="gewichtet" Classes="klein" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,12,0" />
+                  <ItemsControl Grid.Column="3" ItemsSource="{Binding Normal.Mannschaftskoepfe}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="p:Mannschaftskopf">
+                        <ui:Lastsaeule Anteile="{Binding Anteile}" Height="46" Margin="1.5,0" ToolTip.Tip="{Binding Name}" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </Grid>
+              </Border>
+            </StackPanel>
+          </Border>
+          <TextBlock Text="Klick auf ein Ziel: wen es trifft und wann. Maus auf ein Kästchen: welche Mannschaft." FontSize="12"
                      Foreground="{StaticResource Tinte2}" TextWrapping="Wrap" IsVisible="{Binding Normal.HatZiele}" />
         </StackPanel>
       </ScrollViewer>

@@ -7,6 +7,7 @@ using AndiGenerator.Application;
 using AndiGenerator.Domain.Optionen;
 using AndiGenerator.Domain.Stammdaten;
 using AndiGenerator.Engine.Inseln;
+using AndiGenerator.Engine.Kern;
 using AndiGenerator.Engine.Referenz;
 using CommunityToolkit.Mvvm.Input;
 
@@ -14,8 +15,8 @@ namespace AndiGenerator.Presentation;
 
 /// <summary>
 /// Die Seite „Ihr Plan“ (Peter, 28.12.2026, statt der „Pläne zur Wahl“): Die <see cref="Schwerpunktsuche"/> rechnet einen Plan mit allen
-/// Kernen, die Seite zeigt links die Ziele mit ihrem Verlauf (<see cref="Zielliste"/>, 29.12.2026) und rechts Fortschritt und Urteil; ein
-/// Klick auf ein Ziel zeigt, wen es trifft und wann. Nach zehn Minuten hält die Suche an und fragt – mit einer ehrlichen Einschätzung, ob
+/// Kernen, die Seite zeigt oben die Summenkurve mit Fortschritt und Urteil, darunter die Ziele je Mannschaft (<see cref="Zielliste"/>,
+/// 29.12.2026); ein Klick auf ein Ziel zeigt, wen es trifft und wann. Nach zehn Minuten hält die Suche an und fragt – mit einer ehrlichen Einschätzung, ob
 /// Weiterrechnen lohnt. „Diesen Plan nehmen“ zeigt das Ergebnis mit Terminplan, Diagrammen und Export.
 /// </summary>
 public sealed partial class NormalmodusViewModel
@@ -27,7 +28,8 @@ public sealed partial class NormalmodusViewModel
     private static readonly TimeSpan NochBesser = TimeSpan.FromMinutes(2);
 
     private (IReadOnlyList<Spiel> Plan, Planbewertung Bewertung)? wahlbewertung;
-    private (IReadOnlyList<Spiel> Plan, int Punkte)? meinlpunkte;
+    private (IReadOnlyList<Spiel> Plan, Planpunkte Punkte)? meinlpunkte;
+    private (IReadOnlyList<Spiel> Plan, int? SchrankeA, int? SchrankeB)? zielstand;
     private Schwerpunktsuche? wahlsuche;
     private Schwerpunktstand? wahlstand;
     private int? ausweichgrenze;
@@ -39,6 +41,8 @@ public sealed partial class NormalmodusViewModel
     private Zielverlauf zielverlauf = new();
     private Plankachel? planstand;
     private IReadOnlyList<Zielgruppe> ziele = [];
+    private IReadOnlyList<Mannschaftskopf> mannschaftskoepfe = [];
+    private Summenbild? summenbild;
     private string meinltext = string.Empty;
     private string wahlStatus = string.Empty;
     private string wahlFrage = string.Empty;
@@ -77,6 +81,20 @@ public sealed partial class NormalmodusViewModel
                 OnPropertyChanged(nameof(HatZiele));
             }
         }
+    }
+
+    /// <summary>Holt die Spalten der Tabelle: die Mannschaften mit dem, was sie zusammen trifft.</summary>
+    public IReadOnlyList<Mannschaftskopf> Mannschaftskoepfe
+    {
+        get => mannschaftskoepfe;
+        private set => SetProperty(ref mannschaftskoepfe, value);
+    }
+
+    /// <summary>Holt die Summenkurve, oder <c>null</c>, solange es keinen Plan gibt.</summary>
+    public Summenbild? Summenbild
+    {
+        get => summenbild;
+        private set => SetProperty(ref summenbild, value);
     }
 
     /// <summary>Holt einen Wert, der angibt, ob es Ziele zu zeigen gibt.</summary>
@@ -176,22 +194,22 @@ public sealed partial class NormalmodusViewModel
 
     /// <summary>
     /// Die Strafpunkte, die der Meinl-Generator beim Bewerten des Plans ungefähr nennt (Peter, 28.12.2026: „eine Möglichkeit,
-    /// Pläne zu erzeugen, die man mit Meinl vergleichen kann“), auch beim guten Plan; leer, wo es nichts zu vergleichen gibt.
+    /// Pläne zu erzeugen, die man mit Meinl vergleichen kann“), auch beim guten Plan; <c>null</c>, wo es nichts zu vergleichen gibt.
     /// </summary>
-    private string MeinlBilden(Schwerpunktlauf lauf)
+    private Planpunkte? Meinlpunkte(Schwerpunktlauf lauf)
     {
         if (wahlSitzung is not { } s || hauptfenster.ZumVergleichMitMeinl is not { } einteilung || lauf is not { Plan: { Count: > 0 } plan })
         {
-            return string.Empty;
+            return null;
         }
 
         if (meinlpunkte is not { } alt || !ReferenceEquals(alt.Plan, plan))
         {
-            alt = (plan, Meinlwertung.Strafpunkte(Referenzbewertung.Bewerten(s.Staffel with { BestehenderSpielplan = plan, Kriterienstufen = einteilung.Text() }, s.Optionen), hauptfenster.Meinlmassstab).Punkte);
+            alt = (plan, Meinlwertung.Aufteilung(Referenzbewertung.Bewerten(s.Staffel with { BestehenderSpielplan = plan, Kriterienstufen = einteilung.Text() }, s.Optionen), hauptfenster.Meinlmassstab));
             meinlpunkte = alt;
         }
 
-        return "Strafpunkte im Meinl-Generator: etwa " + alt.Punkte.ToString("N0", CultureInfo.GetCultureInfo("de-DE"));
+        return alt.Punkte;
     }
 
     private Plankachel Kachel(Schwerpunktlauf l, bool laeuft, string beschreibung, Planurteil? urteil)
@@ -210,6 +228,18 @@ public sealed partial class NormalmodusViewModel
         };
     }
 
+    private void ZieleLeeren()
+    {
+        Planstand = null;
+        Ziele = [];
+        Mannschaftskoepfe = [];
+        Summenbild = null;
+        Meinltext = string.Empty;
+        zielverlauf = new Zielverlauf();
+        zielstand = null;
+        meinlpunkte = null;
+    }
+
     /// <summary>Beginnt die Suche (Seite „Ihr Plan“).</summary>
     private void WahlStarten(Plansitzung s)
     {
@@ -217,10 +247,7 @@ public sealed partial class NormalmodusViewModel
         SternBeenden();
         wahlSitzung = s;
         wahlstand = null;
-        Planstand = null;
-        Ziele = [];
-        Meinltext = string.Empty;
-        zielverlauf = new Zielverlauf();
+        ZieleLeeren();
         WahlFrage = string.Empty;
         DiagrammSchliessen();
         wahlbewertung = null;
@@ -260,9 +287,7 @@ public sealed partial class NormalmodusViewModel
     {
         WahlBeenden();
         wahlstand = null;
-        Planstand = null;
-        Ziele = [];
-        Meinltext = string.Empty;
+        ZieleLeeren();
         DiagrammSchliessen();
         OnPropertyChanged(nameof(HatAuswahl));
     }
@@ -328,8 +353,8 @@ public sealed partial class NormalmodusViewModel
         Schwerpunktlauf l = st.Lauf;
         string beschreibung = Schwerpunkte.Beschreibung(l.Schwerpunkt, basisEinteilung, optionen, Schwerpunkte.KoppelnZuerst(l.Schwerpunkt, koppeln, wahlWechselVorKoppeln));
         Planstand = laeuft || l.Merkmale is not null ? Kachel(l, laeuft, beschreibung, UrteilBilden(l, optionen)) : null;
-        Ziele = ZieleBilden(l, optionen, st.Zeit, laeuft);
-        Meinltext = MeinlBilden(l);
+        ZieleBilden(l, optionen, st.Zeit, laeuft);
+        Meinltext = Meinlpunkte(l) is { } m ? "Strafpunkte im Meinl-Generator: etwa " + m.Summe.ToString("N0", CultureInfo.GetCultureInfo("de-DE")) : string.Empty;
         DiagrammBilden();
         WahlStatus = Statuszeile(st, laeuft, Wahlzeiten.Ruhe);
         NehmenCommand.NotifyCanExecuteChanged();
@@ -350,34 +375,52 @@ public sealed partial class NormalmodusViewModel
             wahlbewertung = alt;
         }
 
-        return Planurteil.Bilden(l, alt.Bewertung, hauptfenster.Einteilung, l.SchrankeA, ausweichgrenze.Value, Vorn(s, l, optionen).B);
+        return Planurteil.Bilden(l, alt.Bewertung, hauptfenster.Einteilung, l.SchrankeA, ausweichgrenze.Value, Sucheinteilung(s, l, optionen).Einteilung.B);
     }
 
     /// <summary>Wie die Suche die Ziele einteilt (Stufe B: was sie gleich nach der Pflicht senkt) und was sie danach, vor dem Feinschliff, senkt.</summary>
-    private (IReadOnlyList<Kostenkriterium> B, IReadOnlyCollection<Kostenkriterium> Guete) Vorn(Plansitzung s, Schwerpunktlauf l, Berechnungsoptionen optionen)
+    private (Stufeneinteilung Einteilung, IReadOnlyCollection<Kostenkriterium> Vorgaben) Sucheinteilung(Plansitzung s, Schwerpunktlauf l, Berechnungsoptionen optionen)
     {
         bool koppeln = Schwerpunkte.KoppelnZuerst(l.Schwerpunkt, Schwerpunkte.MitKoppeln(s.Staffel, optionen), wahlWechselVorKoppeln);
-        if (basisEinteilung.WieMeinl)
-        {
-            // Nach der Pflicht zählt alles zusammen; einen Feinschliff gibt es dort nicht.
-            return (Schwerpunkte.Einteilung(l.Schwerpunkt, basisEinteilung, koppeln).B, hauptfenster.Einteilung.C.ToHashSet());
-        }
-
-        return (Schwerpunkte.Einteilung(l.Schwerpunkt, basisEinteilung, koppeln).B, [.. Schwerpunkte.Vorgaben(l.Schwerpunkt, basisEinteilung, koppeln).Keys]);
+        return (Schwerpunkte.Einteilung(l.Schwerpunkt, basisEinteilung, koppeln), [.. Schwerpunkte.Vorgaben(l.Schwerpunkt, basisEinteilung, koppeln).Keys]);
     }
 
-    /// <summary>Die Ziele zum Plan; der Verlauf wächst mit jedem neuen Plan (nach <see cref="UrteilBilden"/>, das ihn bewertet).</summary>
-    private IReadOnlyList<Zielgruppe> ZieleBilden(Schwerpunktlauf l, Berechnungsoptionen optionen, TimeSpan zeit, bool laeuft)
+    /// <summary>
+    /// Ziele, Mannschaften und Summenkurve zum Plan; der Verlauf wächst mit jedem neuen Plan (nach <see cref="UrteilBilden"/>, das ihn
+    /// bewertet). Die Tabelle wird nur neu gebildet, wenn sich der Plan oder ein Beweis geändert hat, sonst flackerte der Hinweis der Maus.
+    /// </summary>
+    private void ZieleBilden(Schwerpunktlauf l, Berechnungsoptionen optionen, TimeSpan zeit, bool laeuft)
     {
         if (l.Merkmale is not { } merkmale || wahlSitzung is not { } s || wahlbewertung is not { } bewertet || !ReferenceEquals(bewertet.Plan, l.Plan))
         {
-            return [];
+            return;
         }
 
+        // Wer wie der Meinl-Generator wertet, sieht dessen geschätzte Strafpunkte (Peter, 29.12.2026).
         Stufeneinteilung einteilung = hauptfenster.Einteilung;
-        zielverlauf.Aufnehmen(l.Plan, merkmale, einteilung.Zaehlen(bewertet.Bewertung).OhneTermin, laeuft ? zeit - l.SeitVerbesserung : zeit);
-        (IReadOnlyList<Kostenkriterium> vorn, IReadOnlyCollection<Kostenkriterium> guete) = Vorn(s, l, optionen);
-        return Zielliste.Bilden(l, bewertet.Bewertung, s.Staffel, optionen, einteilung, guete, vorn, ausweichgrenze ?? 0, zielverlauf, zeit, laeuft);
+        (Stufeneinteilung ordnung, IReadOnlyCollection<Kostenkriterium> vorgaben) = Sucheinteilung(s, l, optionen);
+        Planpunkte? meinl = basisEinteilung.WieMeinl ? Meinlpunkte(l) : null;
+        Planpunkte gewichtet = meinl ?? Abkuehlsuche.Punkte(optionen, ordnung, vorgaben, bewertet.Bewertung);
+        zielverlauf.Aufnehmen(l.Plan, merkmale, einteilung.Zaehlen(bewertet.Bewertung).OhneTermin, gewichtet, laeuft ? zeit - l.SeitVerbesserung : zeit);
+        if (!laeuft)
+        {
+            zielverlauf.Abschliessen();
+        }
+
+        // Nach der Wertung des Meinl-Generators zählt nach der Pflicht alles zusammen; einen Feinschliff gibt es dort nicht.
+        IReadOnlyCollection<Kostenkriterium> guete = basisEinteilung.WieMeinl ? einteilung.C.ToHashSet() : vorgaben;
+        if (Zielliste.Bilden(l, bewertet.Bewertung, s.Staffel, optionen, einteilung, guete, ordnung.B, ausweichgrenze ?? 0, gewichtet, meinl is not null, zielverlauf, zeit) is not { } bild)
+        {
+            return;
+        }
+
+        Summenbild = bild.Summe;
+        if (zielstand is not { } alt || !ReferenceEquals(alt.Plan, l.Plan) || (alt.SchrankeA, alt.SchrankeB) != (l.SchrankeA, l.SchrankeB))
+        {
+            zielstand = (l.Plan, l.SchrankeA, l.SchrankeB);
+            Mannschaftskoepfe = bild.Mannschaften;
+            Ziele = bild.Gruppen;
+        }
     }
 
     /// <summary>„Diesen Plan nehmen“: Suche beenden, Plan als besten sichern, Ergebnis zeigen.</summary>

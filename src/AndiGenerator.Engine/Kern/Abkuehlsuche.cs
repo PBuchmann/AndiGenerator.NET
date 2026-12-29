@@ -112,6 +112,48 @@ public sealed class Abkuehlsuche : IDisposable
         return optionen.Rundenplanung == Rundenplanung.Beide;
     }
 
+    /// <summary>
+    /// Was die Verstöße eines Plans mit den Gewichten wiegen, mit denen diese Suche von Plan zu Plan geht (Peter, 29.12.2026: für die Kurve
+    /// auf der Seite „Ihr Plan“).
+    /// </summary>
+    /// <param name="optionen">Die Optionen.</param>
+    /// <param name="einteilung">Die Einteilung der Suche.</param>
+    /// <param name="vorgaben">Kriterien, die nach den Wünschen und vor dem übrigen C kommen.</param>
+    /// <param name="bewertung">Die Bewertung des Plans.</param>
+    /// <returns>Die Punkte, ohne Zuschlag für eine ungleiche Verteilung.</returns>
+    public static Planpunkte Punkte(Berechnungsoptionen optionen, Stufeneinteilung einteilung, IReadOnlyCollection<Kostenkriterium> vorgaben, Planbewertung bewertung)
+    {
+        ArgumentNullException.ThrowIfNull(optionen);
+        ArgumentNullException.ThrowIfNull(einteilung);
+        ArgumentNullException.ThrowIfNull(bewertung);
+        var g = new Abkuehlgewichte(einteilung.Vervollstaendigt(), vorgaben, optionen);
+        double[] anzahl = Stufeneinteilung.Anzahlen(bewertung).Anzahl;
+        var je = new Dictionary<Kostenkriterium, double> { [Kostenkriterium.VereinsinterneSpieleAmAnfang] = anzahl[(int)Kostenkriterium.VereinsinterneSpieleAmAnfang] * g.GewichtVereinsintern };
+        var mannschaften = new Dictionary<Kostenkriterium, double>[bewertung.Mannschaften.Count];
+        for (int t = 0; t < mannschaften.Length; t++)
+        {
+            mannschaften[t] = [];
+        }
+
+        for (int i = 0; i < g.Kriterien.Length; i++)
+        {
+            Kostenkriterium k = g.Kriterien[i];
+            if (i == g.ZeileWiederholt)
+            {
+                continue;
+            }
+
+            je[k] = anzahl[(int)k] * g.Gewichte[i];
+            int[] eigene = Gerechtigkeit.JeMannschaft(bewertung, k);
+            for (int t = 0; t < eigene.Length; t++)
+            {
+                mannschaften[t][k] = eigene[t] * g.Gewichte[i];
+            }
+        }
+
+        return new Planpunkte(je, 0, mannschaften);
+    }
+
     /// <summary>Was der Feinschliff eines Plans in dieser Suche kostet, mit gleichmäßiger Verteilung; kleiner ist besser.</summary>
     /// <param name="staffel">Die Staffel.</param>
     /// <param name="optionen">Die Optionen.</param>
