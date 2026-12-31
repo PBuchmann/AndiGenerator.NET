@@ -183,7 +183,7 @@ public sealed class HeimkoppelTests
 
     /// <summary>
     /// Koppelspieltage zu Hause nacheinander (Peter, 28.12.2026): Beim RTTVR sind zwei erlaubt, ab dem dritten zählt eine lange Serie. Beim
-    /// „Guten Plan“ der übrigen Verbände zählt wie bei Meinl jeder Spieltag, der auf zwei Heimspiele folgt.
+    /// „Besten Plan“ der übrigen Verbände zählt wie bei Meinl jeder Spieltag, der auf zwei Heimspiele folgt.
     /// </summary>
     /// <param name="tage">So viele Koppelspieltage nacheinander.</param>
     /// <param name="rttvr">Die langen Serien beim RTTVR.</param>

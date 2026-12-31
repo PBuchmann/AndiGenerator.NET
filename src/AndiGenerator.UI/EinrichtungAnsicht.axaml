@@ -160,7 +160,7 @@
                 <StackPanel DataContext="{Binding Profil}" Spacing="12">
                   <ComboBox ItemsSource="{x:Static p:OptionenAnsichtViewModel.Verbaende}" SelectedItem="{Binding GewaehlterVerband}" MinWidth="420" HorizontalAlignment="Left" AutomationProperties.Name="Verbandsprofil" />
                   <StackPanel IsVisible="{Binding ParalleleWaehlbar}" Spacing="4">
-                    <RadioButton GroupName="ArtDesPlans" IsChecked="{Binding ParalleleBeachten}" Content="Guter Plan: Wünsche der Vereine, wenige enge Spiele, lange Serien und parallele Spiele" />
+                    <RadioButton GroupName="ArtDesPlans" IsChecked="{Binding ParalleleBeachten}" Content="Bester Plan: Wünsche der Vereine, wenige enge Spiele, lange Serien und parallele Spiele" />
                     <RadioButton GroupName="ArtDesPlans" IsChecked="{Binding !ParalleleBeachten}" Content="Zum Vergleich: werten wie der Meinl-Generator" />
                   </StackPanel>
                 </StackPanel>

@@ -138,12 +138,12 @@ Aus der Meinl-Einteilung abgeleitet (schwer → A, leicht → B oder C, nicht ma
 | Pflichtspieltage | A | C | A | A | A | C |
 | Hallenbelegung | A | A | A | A | A | A |
 | Heimkoppel (unbedingt) | B | A | aus | A | aus | A |
-| Heimkoppel wenn möglich (beim „Guten Plan“ erst nach den übrigen Koppeln, 28.12.2026) | C | B | aus | B | aus | B |
+| Heimkoppel wenn möglich (beim „Besten Plan“ erst nach den übrigen Koppeln, 28.12.2026) | C | B | aus | B | aus | B |
 | Auswärtskoppel | A | B | aus | B | aus | B |
 | Gleiche Heimtermine / im Wechsel mit | C | aus | A | aus | A | aus |
-| Parallele Spiele (bei Koppeln erst nach ihnen, 25.12.2026; beim „Guten Plan“ außer beim RTTVR immer nach langen Serien und engen Spielen, 28.12.2026; „aus“ lässt sich seit dem 27.12.2026 auf B stellen) | B | B | aus | aus | aus | aus |
+| Parallele Spiele (bei Koppeln erst nach ihnen, 25.12.2026; beim „Besten Plan“ außer beim RTTVR immer nach langen Serien und engen Spielen, 28.12.2026; „aus“ lässt sich seit dem 27.12.2026 auf B stellen) | B | B | aus | aus | aus | aus |
 | Sperrtermine (wenige / viele) | A / B | A / A | A / A | A / A | A / A | A / A |
-| Ausweichtermine (beim „Guten Plan“ von BaTTV, DTTB und HTTV nach langen Serien und engen Spielen: einer je Mannschaft kostet wenig, jeder weitere viel, 28.12.2026) | B | aus | B | B | B | aus |
+| Ausweichtermine (beim „Besten Plan“ von BaTTV, DTTB und HTTV nach langen Serien und engen Spielen: einer je Mannschaft kostet wenig, jeder weitere viel, 28.12.2026) | B | aus | B | B | B | aus |
 | Ungleich H/A | C | B | B | B | B | B |
 | Heim-/Auswärtswechsel | C | C | C | C | C | C |
 | Dicht gedrängt (Mindestabstand) | C | B | B | B | B | B |
@@ -231,7 +231,7 @@ Ergebnis (8 Minuten je Lauf, 27.12.2026, von Meinl bewertet): 168.900, 170.954 u
 
 Drei weitere Läufe mit dem Preis 15 (8 Minuten, von uns gerechnet): 170.693, 170.443 und 170.772; Meinl kam bei längerem Rechnen auf etwas über 171.000 (Peter, 27.12.2026). Weil 15 je Spiel nur ungefähr stimmt, wurden Meinls Punkte im Lauf manchmal wieder schlechter. Seitdem rechnen Abkühlsuche und CP-SAT im Testprogramm mit 10 × (5 − Tage), genau wie Meinl.
 
-Umgesetzt am 28.12.2026: Diese Wertung gilt im Programm bei allen Verbänden außer dem RTTVR, wenn „Zum Vergleich: werten wie der Meinl-Generator“ gewählt ist (`Verbandsprofil.Gewaehlt`); vorausgewählt ist „Guter Plan“ (Peter, 28.12.2026). Gemessen in der 4. Kreisklasse mit dem genauen Preis, 8 Minuten auf 12 Kernen: 170.320, 169.733 und 168.647 Punkte (`andigen taeler`, von uns gerechnet). Auf zwei Kernen, je 4 Minuten, war die Suche des Programms mit nur einem Plan etwa so gut (172.081, 175.796) wie die Suche mit vielen Tälern (174.664, 170.933).
+Umgesetzt am 28.12.2026: Diese Wertung gilt im Programm bei allen Verbänden außer dem RTTVR, wenn „Zum Vergleich: werten wie der Meinl-Generator“ gewählt ist (`Verbandsprofil.Gewaehlt`); vorausgewählt ist „Bester Plan“ (Peter, 28.12.2026). Gemessen in der 4. Kreisklasse mit dem genauen Preis, 8 Minuten auf 12 Kernen: 170.320, 169.733 und 168.647 Punkte (`andigen taeler`, von uns gerechnet). Auf zwei Kernen, je 4 Minuten, war die Suche des Programms mit nur einem Plan etwa so gut (172.081, 175.796) wie die Suche mit vielen Tälern (174.664, 170.933).
 
 ## Meinls Preise: ein Maßstab je Verband und Klasse (28.12.2026)
 

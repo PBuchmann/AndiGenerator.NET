@@ -154,7 +154,7 @@ public sealed class VereinswunschTests
         Assert.Null(Verbandsprofil.EinteilungWieMeinl(Verband.Rttvr));
     }
 
-    /// <summary>Meinl erlaubt auch in kleinen Klassen nur 14 Tage Pause (31.12.2026); beim guten Plan zählt dort der mittlere Abstand der Spiele.</summary>
+    /// <summary>Meinl erlaubt auch in kleinen Klassen nur 14 Tage Pause (31.12.2026); beim „Besten Plan“ zählt dort der mittlere Abstand der Spiele.</summary>
     [Fact]
     public void In_kleinen_Klassen_gelten_bei_Meinl_dieselben_Pausen()
     {

@@ -441,7 +441,7 @@ internal sealed class KernDefinition
 
     /// <summary>
     /// Holt einen Wert, der angibt, ob lange Serien wie im Meinl-Generator zählen (<see cref="KernPlan.WechselSerie(int)"/>): mit seiner
-    /// Wertung und beim „Guten Plan“ seiner Verbände in Klassen mit Koppelspieltagen (Peter, 28.12.2026). Beim RTTVR ist ein Koppelspieltag
+    /// Wertung und beim „Besten Plan“ seiner Verbände in Klassen mit Koppelspieltagen (Peter, 28.12.2026). Beim RTTVR ist ein Koppelspieltag
     /// ein Termin: Zwei nacheinander sind erlaubt, wenn ein Verein sie so meldet, ab dem dritten zählt eine Serie.
     /// </summary>
     public bool SerieWieMeinl { get; }

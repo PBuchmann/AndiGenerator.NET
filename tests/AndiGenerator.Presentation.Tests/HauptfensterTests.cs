@@ -198,7 +198,7 @@ public sealed class HauptfensterTests : IDisposable
     [Fact]
     public async Task Zum_Vergleich_laesst_sich_die_Wertung_von_Meinl_waehlen()
     {
-        // Der gute Plan ist überall vorausgewählt; die Wahl gilt sofort und bleibt gespeichert (Peter, 28.12.2026).
+        // „Bester Plan“ ist überall vorausgewählt; die Wahl gilt sofort und bleibt gespeichert (Peter, 28.12.2026).
         string basis = Path.Combine(ordner, "basis");
         bool Zaehlen() => hf.Optionen!.Fuer(MannschaftsKostenart.ParalleleSpiele) != Gewichtung.NichtBeruecksichtigen;
         await hf.OeffnenCommand.ExecuteAsync(null);

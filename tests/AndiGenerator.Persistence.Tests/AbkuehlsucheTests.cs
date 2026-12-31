@@ -151,7 +151,7 @@ public class AbkuehlsucheTests
     }
 
     /// <summary>
-    /// Ausweichtermine beim „Guten Plan“ (Peter, 28.12.2026): Der erste einer Mannschaft kostet wenig, jeder weitere mehr als eine lange
+    /// Ausweichtermine beim „Besten Plan“ (Peter, 28.12.2026): Der erste einer Mannschaft kostet wenig, jeder weitere mehr als eine lange
     /// Serie. Die Kette zählt so wie die Bewertung des Plans.
     /// </summary>
     [Fact]

@@ -213,7 +213,7 @@ public static class Verbandsprofil
     public static bool ParalleleZaehlen(Verband verband) => !Unberuecksichtigt(verband).Contains(MannschaftsKostenart.ParalleleSpiele);
 
     /// <summary>
-    /// Stellt lange Serien und zu enge Spiele beim „Guten Plan“ vor die parallelen Spiele (Peter, 28.12.2026), nicht beim RTTVR: Ihm sind
+    /// Stellt lange Serien und zu enge Spiele beim „Besten Plan“ vor die parallelen Spiele (Peter, 28.12.2026), nicht beim RTTVR: Ihm sind
     /// die Wechsel mit den Nachbarmannschaften wichtig.
     /// </summary>
     /// <param name="einteilung">Die Einteilung mit parallelen Spielen unter den Wünschen.</param>

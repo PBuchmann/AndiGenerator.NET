@@ -45,7 +45,7 @@ public sealed class StufenansichtTests : IDisposable
         await hf.OeffnenCommand.ExecuteAsync(null);
         await hf.Einrichtung!.AbschliessenCommand.ExecuteAsync(null);
         QualitaetAnsichtViewModel q = Ansicht();
-        Assert.Equal("Guter Plan", q.Belegung);
+        Assert.Equal("Bester Plan", q.Belegung);
         Assert.Contains(q.Zeilen, z => z.IstD);
         Assert.Empty(Gespeichert);
 

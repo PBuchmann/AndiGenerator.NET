@@ -11,7 +11,7 @@ public enum Vorgabenvorrang
     Gleich,
 
     /// <summary>
-    /// Lange Serien und zu enge Spiele gehen immer vor parallelen Spielen (Peter, 28.12.2026: beim „Guten Plan“ aller Verbände außer dem
+    /// Lange Serien und zu enge Spiele gehen immer vor parallelen Spielen (Peter, 28.12.2026: beim „Besten Plan“ aller Verbände außer dem
     /// RTTVR; ihm sind die Wechsel mit den Nachbarmannschaften wichtig).
     /// </summary>
     VorParallelen,

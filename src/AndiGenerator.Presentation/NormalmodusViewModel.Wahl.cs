@@ -135,7 +135,7 @@ public sealed partial class NormalmodusViewModel
     public bool HatMeinltext => Meinltext.Length > 0;
 
     /// <summary>Holt, wonach gerechnet wird; sonst hält man die Meinl-Punkte eines guten Plans für das Ziel (Peter, 29.12.2026).</summary>
-    public string Zielname => basisEinteilung.WieMeinl ? "gerechnet nach der Wertung des Meinl-Generators" : "gerechnet als „Guter Plan“";
+    public string Zielname => basisEinteilung.WieMeinl ? "gerechnet nach der Wertung des Meinl-Generators" : "gerechnet als „Bester Plan“";
 
     /// <summary>Holt den Stand in einer Zeile, z. B. „Rechnet seit 3:20 – voraussichtlich noch mindestens 2 Minuten“.</summary>
     public string WahlStatus

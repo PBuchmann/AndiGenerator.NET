@@ -22,11 +22,11 @@ internal static class ProbelaufBefehl
     private const string Hilfe = """
         Aufruf: andigen probelauf <click-TT-Datei> [Optionen]
           --verband KENNUNG    Profil: rttvr, bttv, battv, dttb, httv oder ttvwh (Standard dttb)
-          --wertung meinl      Zum Vergleich wie der Meinl-Generator werten (alle außer rttvr; sonst „Guter Plan“)
+          --wertung meinl      Zum Vergleich wie der Meinl-Generator werten (alle außer rttvr; sonst „Bester Plan“)
           --minuten N          Rechenzeit je Lauf (Standard 8)
           --kerne N            So viele Kerne (Standard alle)
           --wiederholungen N   So viele Läufe (Standard 1; für die Streuung 3 oder mehr)
-          --mit parallel       Parallele Spiele zählen auch mit --wertung meinl (beim „Guten Plan“ immer)
+          --mit parallel       Parallele Spiele zählen auch mit --wertung meinl (beim „Besten Plan“ immer)
           --ohne parallel      Parallele Spiele zählen gar nicht
           --ziel ORDNER        Ausgabe (Standard: Unterordner „probelauf“ neben der Datei)
           --ausgabe DATEI      Bildschirmausgabe zusätzlich in diese Datei schreiben
@@ -132,7 +132,7 @@ internal static class ProbelaufBefehl
         Directory.CreateDirectory(ziel);
         string name = Path.GetFileNameWithoutExtension(datei);
         int wiederholungen = lauf.Zahl("--wiederholungen", 1);
-        Console.WriteLine(string.Create(Deutsch, $"{name} · {lauf.Verband.Kennung.ToUpperInvariant()} · {(lauf.Basis.WieMeinl ? "Wertung wie Meinl" : "Guter Plan")} · {lauf.Kerne} Kerne · {wiederholungen} Läufe zu {lauf.Dauer.TotalMinutes:0.#} min"));
+        Console.WriteLine(string.Create(Deutsch, $"{name} · {lauf.Verband.Kennung.ToUpperInvariant()} · {(lauf.Basis.WieMeinl ? "Wertung wie Meinl" : "Bester Plan")} · {lauf.Kerne} Kerne · {wiederholungen} Läufe zu {lauf.Dauer.TotalMinutes:0.#} min"));
         var spalten = new List<(string Kopf, Planmerkmale M, long Punkte, int Meinl)>();
         string ohne = lauf.Ohne("parallel") ? "-ohneparallel" : string.Empty;
         string stamm = $"{name}_{lauf.Verband.Kennung}{(lauf.MitParallelen ? "-mitparallel" : ohne)}_{DateTime.Now:MMdd-HHmm}";

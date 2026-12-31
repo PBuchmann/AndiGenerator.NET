@@ -12,12 +12,12 @@ namespace AndiGenerator.Application;
 /// Eine Einteilung, mit der der Expertenmodus beginnt (Peter, 28.12.2026: „Die Planalternativen sollen nur Initialisierungen des
 /// Expertenmodus sein“); danach lässt sich jedes Kriterium umstufen und jede Punktzahl ändern.
 /// </summary>
-/// <param name="Name">Der Name, z. B. „Guter Plan“.</param>
+/// <param name="Name">Der Name, z. B. „Bester Plan“.</param>
 /// <param name="Beschreibung">Was sie bedeutet, in einem Satz.</param>
 /// <param name="Einteilung">Die Einteilung: vier Stufen, bei der Wertung wie Meinl die Pflicht und dahinter seine Preise.</param>
 public sealed record Startbelegung(string Name, string Beschreibung, Stufeneinteilung Einteilung)
 {
-    /// <summary>Die Startbelegungen einer Klasse, „Guter Plan“ zuerst.</summary>
+    /// <summary>Die Startbelegungen einer Klasse, „Bester Plan“ zuerst.</summary>
     /// <param name="staffel">Die Staffel.</param>
     /// <param name="optionen">Die Optionen.</param>
     /// <param name="verband">Der gewählte Verband.</param>
@@ -40,7 +40,7 @@ public sealed record Startbelegung(string Name, string Beschreibung, Stufeneinte
         var liste = new List<Startbelegung>();
         foreach ((Schwerpunkt s, string name) in new[]
         {
-            (Schwerpunkt.Wuensche, "Guter Plan"),
+            (Schwerpunkt.Wuensche, "Bester Plan"),
             (Schwerpunkt.Ausgewogen, Schwerpunkte.Name(Schwerpunkt.Ausgewogen)),
             (Schwerpunkt.Wechsel, Schwerpunkte.Name(Schwerpunkt.Wechsel)),
             (Schwerpunkt.WenigeDoppelbelastungen, "Wenig enge Spiele"),

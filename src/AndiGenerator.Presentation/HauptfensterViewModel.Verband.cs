@@ -64,7 +64,7 @@ public sealed partial class HauptfensterViewModel
     /// <summary>Holt einen Wert, der angibt, ob sich statt eines guten Plans die Wertung des Meinl-Generators wählen lässt (nicht beim RTTVR und nicht bei „zusammen/im Wechsel mit“).</summary>
     internal bool ParalleleWaehlbar => sitzung is Plansitzung s && !NachVereinswuenschen(s.Staffel) && Verbandsprofil.EinteilungWieMeinl(AktiverVerband) is not null;
 
-    /// <summary>Holt einen Wert, der angibt, ob „Guter Plan“ gilt: die Wahl des Staffelleiters, sonst der Standard des Verbands.</summary>
+    /// <summary>Holt einen Wert, der angibt, ob „Bester Plan“ gilt: die Wahl des Staffelleiters, sonst der Standard des Verbands.</summary>
     internal bool ParalleleBeachten => sitzung is Plansitzung s && !NachVereinswuenschen(s.Staffel) && Verbandsprofil.GuterPlan(AktiverVerband, s.Optionen.ParalleleBeachten);
 
     /// <summary>Holt den Verband, nach dem die geöffnete Staffel geplant wird: der in der Einrichtung gewählte, sonst der gespeicherte.</summary>

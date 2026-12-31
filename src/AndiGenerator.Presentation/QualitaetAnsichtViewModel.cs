@@ -155,7 +155,7 @@ public sealed class QualitaetAnsichtViewModel : AnsichtViewModel
     /// <summary>Holt einen Wert, der angibt, ob ein Grund für die fehlende Spalte „Bestmöglich“ gezeigt wird.</summary>
     public bool HatSchrankeHinweis => SchrankeHinweis.Length > 0;
 
-    /// <summary>Holt die Namen der Startbelegungen, z. B. „Guter Plan“ und „Ausgewogen“.</summary>
+    /// <summary>Holt die Namen der Startbelegungen, z. B. „Bester Plan“ und „Ausgewogen“.</summary>
     public IReadOnlyList<string> Belegungen { get; private set; } = [];
 
     /// <summary>Holt oder setzt die gewählte Startbelegung; das Setzen übernimmt ihre Einteilung.</summary>

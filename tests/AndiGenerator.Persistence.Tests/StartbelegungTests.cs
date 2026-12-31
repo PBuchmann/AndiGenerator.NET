@@ -85,7 +85,7 @@ public class StartbelegungTests
         Domain.Stammdaten.Staffel staffel = StaffelAbbildung.AusPlanDaten(ClickTtNachPlanDaten.Laden(Testdaten.Datei("4__Kreisklasse_Gruppe_A (1).xml")));
         Assert.Contains(Startbelegung.Fuer(staffel, Optionen, Verband.Finden("dttb")), b => b.Einteilung.WieMeinl);
         Assert.DoesNotContain(Startbelegung.Fuer(staffel, Optionen, Verband.Rttvr), b => b.Einteilung.WieMeinl);
-        Assert.Equal("Guter Plan", Startbelegung.Fuer(staffel, Optionen, Verband.Rttvr)[0].Name);
+        Assert.Equal("Bester Plan", Startbelegung.Fuer(staffel, Optionen, Verband.Rttvr)[0].Name);
     }
 
     private static Stufeneinteilung GuterPlan(string verband) =>

@@ -81,7 +81,7 @@ public sealed partial class Ligaschranke
     /// <summary>Die Ziele des Wechsels im Fenster und der langen Serien (einmal je Modell gebaut, sie teilen die Wochenspalten).</summary>
     private (List<(int Spalte, double Faktor)> Fenster, List<(int Spalte, double Faktor)> Serie)? strengeZiele;
 
-    /// <summary>Lange Serien nach der Zählung des Meinl-Generators beim „Guten Plan“ (<see cref="KernDefinition.SerieWieMeinl"/>).</summary>
+    /// <summary>Lange Serien nach der Zählung des Meinl-Generators beim „Besten Plan“ (<see cref="KernDefinition.SerieWieMeinl"/>).</summary>
     private List<(int Spalte, double Faktor)>? serieWieMeinl;
 
     /// <summary>Bricht die Rechnung ab (auch mitten in einem Lauf von HiGHS), oder <c>null</c>.</summary>
