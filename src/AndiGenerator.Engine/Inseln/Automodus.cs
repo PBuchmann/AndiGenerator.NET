@@ -123,7 +123,7 @@ internal sealed class Automodus
     private long plaeneLetzteSuche;
     private long plaene;
     private double deutlicheKosten = -1;
-    private (int, int, int, int, int, int)? sucheVerstoesse;
+    private (int, int, int, int, int, int, int)? sucheVerstoesse;
     private int zurueckgezogen;
     private int vonInseln;
     private int vonHighs;

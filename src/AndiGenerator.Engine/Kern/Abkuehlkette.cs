@@ -15,8 +15,20 @@ namespace AndiGenerator.Engine.Kern;
 /// </summary>
 internal sealed class Abkuehlkette
 {
-    /// <summary>So viel wiegt ein Spiel ohne Termin.</summary>
-    private const int Offen = 1000;
+    /// <summary>
+    /// So viel wiegt ein Spiel ohne Termin: mehr als zwei Verstöße gegen die Pflicht (<see cref="Abkuehlgewichte.Unterwegs"/>). Mit 1.000 ließ
+    /// die Suche lieber ein Spiel weg, als einen unvermeidbaren Sperrtermin zu verletzen (31.12.2026).
+    /// </summary>
+    private const int Offen = 4000;
+
+    /// <summary>
+    /// So viel zählt ein fehlendes Spiel bei jeder der beiden Mannschaften in <see cref="BesterWert"/>: mehr als die Sperrtermine, die es
+    /// verletzen kann. Sonst gälte ein Plan ohne das Spiel als besser (31.12.2026).
+    /// </summary>
+    private const int FehltJeMannschaft = 3;
+
+    /// <summary>Mehr passt nicht in <see cref="BesterWert"/> (nur in Klassen, in denen kaum ein Spiel einen Termin hat).</summary>
+    private const int OffenHoechstens = 900;
 
     /// <summary>So viel wiegt ein Spiel zur Zweitzeit einer Koppel ohne das andere.</summary>
     private const int NichtErlaubt = 400;
@@ -879,14 +891,14 @@ internal sealed class Abkuehlkette
         long fein = zuschlag + ohneSchluss;
         foreach (ref readonly Mannschaft m in stand.AsSpan())
         {
-            offen += m.OhneTermin + m.Vorab;
+            offen += (m.OhneTermin * FehltJeMannschaft) + m.Vorab;
             pflicht += m.Pflicht;
             wuensche += m.Wuensche;
             vorgaben += m.Vorgaben;
             fein += m.Fein;
         }
 
-        long wert = (offen * 10_000_000_000_000_000L) + (pflicht * 10_000_000_000_000L) + (wuensche * 10_000_000_000L) + (vorgaben * 1_000_000L) + fein;
+        long wert = (Math.Min(offen, OffenHoechstens) * 10_000_000_000_000_000L) + (pflicht * 10_000_000_000_000L) + (wuensche * 10_000_000_000L) + (vorgaben * 1_000_000L) + fein;
         if (wert < BesterWert)
         {
             BesterWert = wert;

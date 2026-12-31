@@ -6,7 +6,7 @@ namespace AndiGenerator.Engine.Inseln;
 
 /// <summary>
 /// Die eine Regel, nach der Pläne im Automodus verglichen werden – für den besten Plan, die Teilneuplanung, den Stillstand der
-/// Suche und das Zurückziehen beim Glätten: harte Fehler, A, B, C-Verstöße, C-Ausreißer, zuletzt die C-Kosten.
+/// Suche und das Zurückziehen beim Glätten: Spiele ohne gültigen Termin, harte Fehler, A, B, C-Verstöße, C-Ausreißer, zuletzt die C-Kosten.
 /// </summary>
 public static class Stufenvergleich
 {
@@ -16,11 +16,15 @@ public static class Stufenvergleich
     /// </summary>
     public const int BSpielraumBeimGlaetten = 1;
 
-    /// <summary>Rangschlüssel eines Werts ohne C-Kosten: kleiner ist besser.</summary>
+    /// <summary>
+    /// Rangschlüssel eines Werts ohne C-Kosten: kleiner ist besser. Spiele ohne Termin stehen vor den Verstößen über harten Grenzen
+    /// (31.12.2026, Bezirksoberliga mit vier unvermeidbaren Sperrterminen): Ein Plan, in dem eins dieser Spiele fehlte, galt sonst als besser
+    /// und verdrängte jeden vollständigen.
+    /// </summary>
     /// <param name="wert">Der Wert.</param>
-    /// <returns>Harte Fehler, A, B, Verstöße über den weichen Grenzen, C-Verstöße, zuletzt die Ausreißer.</returns>
-    public static (int Harte, int A, int B, int Weich, int C, int Ausreisser) Schluessel(Stufenwert wert) =>
-        (wert.Harte, wert.A, wert.B, wert.Weich, wert.CAnzahl, wert.Ausreisser);
+    /// <returns>Spiele ohne Termin, harte Fehler, A, B, Verstöße über den weichen Grenzen, C-Verstöße, zuletzt die Ausreißer.</returns>
+    public static (int OhneTermin, int Harte, int A, int B, int Weich, int C, int Ausreisser) Schluessel(Stufenwert wert) =>
+        (wert.OhneTermin, wert.Harte, wert.A, wert.B, wert.Weich, wert.CAnzahl, wert.Ausreisser);
 
     /// <summary>Gibt an, ob <paramref name="neu"/> besser ist als <paramref name="alt"/> (bei gleichen Anzahlen: kleinere C-Kosten).</summary>
     /// <param name="neu">Der neue Wert.</param>

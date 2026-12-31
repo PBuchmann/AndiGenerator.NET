@@ -1127,6 +1127,14 @@ public sealed partial class Inseloptimierer : IDisposable
         auto.Beobachten(besteKosten, f);
         if (auto.Grundlauf)
         {
+            // Ohne Basisoptimierung reicht der erste Plan von anderswo (Abkühlsuche, Löser): In manchen Klassen findet die eine Insel daneben
+            // lange keinen vollständigen Plan, und das Programm zeigte so lange gar keinen (31.12.2026).
+            if (besteKosten < 0 && einstellungen.AutoOhneGrundlauf && vorgemerkt is { } erster && Bewerten(bewerter, erster.Plan) is >= 0 and double kosten)
+            {
+                erster.Plan.KopierenNach(beste);
+                besteKosten = kosten;
+            }
+
             // Nach einem Wechsel von der Kostenoptimierung ist der Plan schon optimiert: gleich mit Stufe A beginnen.
             // Liegt der Plan aus HiGHS vor, endet sie sofort (frühestens nach 10 s): Er wird gleich geprüft und angezeigt.
             // Ebenso, sobald Stufe A bewiesen ist und ihr Plan vorgemerkt: Die Basisoptimierung brächte A nicht mehr weiter

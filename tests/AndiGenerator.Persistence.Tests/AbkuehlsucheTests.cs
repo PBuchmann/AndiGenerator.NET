@@ -111,6 +111,39 @@ public class AbkuehlsucheTests
         }
     }
 
+    /// <summary>
+    /// Vier Sperrtermine sind in dieser Klasse unvermeidbar. Die Suche ließ lieber eins der Spiele ganz weg, und das Programm zeigte dann gar
+    /// keinen Plan (31.12.2026).
+    /// </summary>
+    [Fact]
+    public void Ein_Spiel_faellt_nie_fuer_einen_Sperrtermin_weg()
+    {
+        Staffel staffel = LeereStaffel("Bezirksoberliga_Rheinhessen_Nord (2).xml");
+        Berechnungsoptionen optionen = Berechnungsoptionen.Standard;
+        var gewichte = new Abkuehlgewichte(Verbandsprofil.EinteilungWieMeinl(Verband.Finden("dttb"))!.Vervollstaendigt(), [], optionen, [Kostenkriterium.Sperrtermine, Kostenkriterium.SperrtermineViele]);
+        Abkuehlkette kette = Abkuehlkette.AusPlan(RefPlan.Laden(staffel, optionen), gewichte, 1);
+        for (double temperatur = 480; temperatur > 2; temperatur *= 0.9)
+        {
+            kette.Rechnen(temperatur, 5_000);
+        }
+
+        int[] voll = [.. kette.Bester];
+        (long unterwegs, long bester) = Werte(voll);
+        foreach (int s in Enumerable.Range(0, voll.Length).Where(i => voll[i] >= 0))
+        {
+            (long ohneUnterwegs, long ohneBester) = Werte([.. voll.Select((w, i) => i == s ? -1 : w)]);
+            Assert.True(ohneUnterwegs > unterwegs, $"Spiel {s}: {ohneUnterwegs} statt {unterwegs}");
+            Assert.True(ohneBester > bester);
+        }
+
+        (long Unterwegs, long Bester) Werte(int[] plan)
+        {
+            kette.Uebernehmen(plan);
+            kette.BestenVergessen();
+            return (kette.Wert, kette.BesterWert);
+        }
+    }
+
     /// <summary>Bis zum Beweis bei Koppeln und Serien rechnet in Klassen mit Koppeln nur die Hälfte der Fäden (31.12.2026).</summary>
     [Fact]
     public void Wartende_Faeden_rechnen_erst_nach_dem_Beweis()

@@ -270,6 +270,9 @@ public class InseloptimiererTests
         Assert.True(Stufenvergleich.Besser(new Stufenwert(0, 1, 1, 0, 99, 0, Weich: 0), new Stufenwert(0, 1, 1, 0, 0, 0, Weich: 1)));
         Assert.False(Stufenvergleich.Besser(new Stufenwert(0, 1, 2, 0, 0, 0, Weich: 0), new Stufenwert(0, 1, 1, 0, 0, 0, Weich: 5)));
 
+        // Ein fehlendes Spiel ist schlechter als jeder Verstoß, auch über einer harten Grenze (31.12.2026).
+        Assert.True(Stufenvergleich.Besser(new Stufenwert(4, 4, 0, 0, 9, 0, Ueber: 4), new Stufenwert(4, 3, 0, 0, 0, 0, Ueber: 3)));
+
         // Zurückziehen beim Glätten: mit einem B-Verstoß Spielraum, A nie.
         var bezug = new Stufenwert(0, 1, 1, 0, 20, 0);
         Assert.False(Stufenvergleich.AOderBSchlechter(new Stufenwert(0, 1, 2, 0, 30, 0), bezug));
