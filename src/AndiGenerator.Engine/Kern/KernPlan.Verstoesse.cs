@@ -8,7 +8,7 @@ using AndiGenerator.Engine.Referenz;
 
 namespace AndiGenerator.Engine.Kern;
 
-/// <summary>Verstöße einer Mannschaft je Kriterium, einzeln gerechnet (für die <see cref="Abkuehlkette"/>, die nur Betroffene neu zählt).</summary>
+/// <summary>Verstöße einer Mannschaft je Kriterium, einzeln gerechnet (an ihnen prüfen die Tests den <see cref="Schnellplan"/>).</summary>
 internal sealed partial class KernPlan
 {
     /// <summary>
@@ -64,6 +64,38 @@ internal sealed partial class KernPlan
             }
         }
 
+        return anzahl;
+    }
+
+    /// <summary>Die gewünschten Heimkoppeln einer Mannschaft, „unbedingt“ und „wenn möglich“ (<see cref="Koppelgrenze"/>).</summary>
+    /// <param name="t">Die Mannschaft.</param>
+    /// <returns>Die Anzahlen.</returns>
+    public (int Hart, int Weich) Koppelsoll(int t) => KoppelZaehlen(t) is { } z ? (z.SollHart, z.SollWeich) : (0, 0);
+
+    /// <summary>Die Spiele anderer Staffeln, die zu einer Uhrzeit dieselbe Halle belegen.</summary>
+    /// <param name="t">Die Mannschaft.</param>
+    /// <param name="datum">Die Uhrzeit.</param>
+    /// <param name="tag">Der Tag.</param>
+    /// <param name="lokal">Das Spiellokal.</param>
+    /// <param name="halle">Die Halle.</param>
+    /// <returns>Die Anzahl.</returns>
+    public int FremdeInHalle(int t, double datum, int tag, int lokal, int halle)
+    {
+        double fenster = DelphiDatum.EncodeTime(1, 29);
+        return D.Nachbarspiele[t].TryGetValue(tag, out Nachbarspiel[]? nachbarn)
+            ? nachbarn.Count(n => (D.Korrekturen.HallenNachNamen ? n.BelegtHalle : n.IstHeimspiel) && Math.Abs(n.Datum - datum) <= fenster && GleicheHalle(lokal, halle, n.Lokal, n.Halle))
+            : 0;
+    }
+
+    /// <summary>Die Spiele benachbarter Mannschaften zu einer Uhrzeit.</summary>
+    /// <param name="t">Die Mannschaft.</param>
+    /// <param name="datum">Die Uhrzeit.</param>
+    /// <param name="tag">Der Tag.</param>
+    /// <returns>Die Anzahl.</returns>
+    public int Parallele(int t, double datum, int tag)
+    {
+        int anzahl = 0;
+        ParalleleSpiele(t, datum, tag, D.Nummer[t], Suchrichtung.Beide, ref anzahl);
         return anzahl;
     }
 

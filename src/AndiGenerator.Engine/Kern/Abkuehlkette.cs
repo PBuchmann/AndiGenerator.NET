@@ -2,7 +2,6 @@
 // SPDX-FileCopyrightText: 2026 Peter Buchmann
 // SPDX-License-Identifier: GPL-3.0-only
 
-using AndiGenerator.Domain.Optionen;
 using AndiGenerator.Engine.Inseln;
 using AndiGenerator.Engine.Referenz;
 
@@ -10,8 +9,9 @@ namespace AndiGenerator.Engine.Kern;
 
 /// <summary>
 /// Ein Plan, der langsam „abkühlt“ (Simulated Annealing; Peter, 23.12.2026: „Hier müssen wir genau so suchen wie der Meinl“): Zufällige
-/// Züge ändern ein bis wenige Spiele; bessere gelten immer, schlechtere um so seltener, je kälter es ist. Gezählt werden nur die
-/// Mannschaften, die ein Zug betrifft, und nur, bis feststeht, dass er nicht gilt.
+/// Züge ändern ein bis wenige Spiele; bessere gelten immer, schlechtere um so seltener, je kälter es ist. Neu geschrieben am 31.12.2026:
+/// Der <see cref="Schnellplan"/> bewertet mehrfach schneller, zwei Züge legen gewünschte Koppeln, und ein Speicher erspart Mannschaften,
+/// deren Spiele schon einmal so lagen.
 /// </summary>
 internal sealed class Abkuehlkette
 {
@@ -19,120 +19,154 @@ internal sealed class Abkuehlkette
     private const int Offen = 1000;
 
     /// <summary>So viel wiegt ein Spiel zur Zweitzeit einer Koppel ohne das andere.</summary>
-    private const int NichtErlaubt = 200;
+    private const int NichtErlaubt = 400;
 
-    /// <summary>So viele Spiele darf ein Zug höchstens ändern.</summary>
-    private const int Hoechstens = 40;
+    /// <summary>So oft unter allen Zügen bekommt ein Spiel einen anderen Termin (gemessen an drei Klassen, wie die übrigen Anteile).</summary>
+    private const int Umlegungen = 40;
 
-    private readonly KernPlan plan;
-    private readonly KernDefinition d;
-    private readonly Abkuehlgewichte gewichte;
+    private const int Heimrechttausche = 20;
+
+    private const int Gegnertausche = 30;
+
+    private const int Auswaertskoppeln = 8;
+
+    private const int Heimkoppeln = 4;
+
+    /// <summary>So viele Mannschaftspläne merkt sich die Kette (Zweierpotenz).</summary>
+    private const int Speicherbits = 15;
+
+    private readonly Schnelldaten d;
+    private readonly Abkuehlgewichte g;
+    private readonly Schnellplan p;
     private readonly Random zufall;
-    private readonly int[] beweglich;
-    private readonly int zeilen;
-    private readonly int[] werte;
-    private readonly int[] neue;
+    private readonly int[] zeilen;
     private readonly int[] gewicht;
-    private readonly bool koppeln;
-    private readonly int[] lasten;
-    private readonly int[] neueLasten;
-    private readonly bool vereinsintern;
-    private readonly (int Spiel, int Wunsch)[] zurueck = new (int Spiel, int Wunsch)[Hoechstens + 8];
-    private readonly int[] betroffen;
-    private readonly int[] mitVerein;
-    private readonly int[] alle;
+    private readonly int[] rang;
+    private readonly int[] rangfaktor;
+    private readonly int[] last;
+    private readonly Mannschaft[] stand;
+    private readonly Mannschaft[] neu;
+    private readonly int[] betroffene;
     private readonly bool[] dabei;
-
-    /// <summary>Verstöße je Rang (Pflicht, Wünsche, Vorgaben, Feinschliff mit Gewicht), dahinter die nicht erlaubten Spiele.</summary>
-    private readonly long[] raenge = new long[5];
-
-    private int zurueckAnzahl;
-    private int betroffenAnzahl;
-    private int mitVereinAnzahl;
-    private int offene;
-    private int amAnfang;
-    private int ungleich;
+    private readonly int[] schluss;
+    private readonly int verein;
+    private readonly int vereinRangfaktor;
+    private readonly bool schlussZaehlt;
+    private readonly int bisAuswaertskoppeln;
+    private readonly int alleZuege;
+    private readonly ulong[] speicherZahl = new ulong[1 << Speicherbits];
+    private readonly Mannschaft[] speicher = new Mannschaft[1 << Speicherbits];
+    private double strenge = 1;
+    private long lastSumme;
+    private double lastQuadrate;
+    private int zuschlag;
     private int ohneSchluss;
+    private bool schlussVeraltet;
 
-    /// <summary>Initialisiert die Kette mit dem Stand eines Plans.</summary>
-    /// <param name="plan">Der Plan (gehört ab jetzt der Kette).</param>
-    /// <param name="gewichte">Die Gewichte.</param>
+    /// <summary>Initialisiert die Kette mit dem leeren Plan.</summary>
+    /// <param name="d">Die Tabellen der Staffel.</param>
     /// <param name="startwert">Startwert der Zufallszahlen.</param>
-    public Abkuehlkette(KernPlan plan, Abkuehlgewichte gewichte, int startwert)
+    public Abkuehlkette(Schnelldaten d, int startwert)
     {
-        this.plan = plan;
-        this.gewichte = gewichte;
-        d = plan.D;
+        ArgumentNullException.ThrowIfNull(d);
+        this.d = d;
+        g = d.Gewichte;
+        p = new Schnellplan(d);
         zufall = new Random(startwert);
-        plan.UngueltigeTermineEntfernen();
-        plan.VorgegebeneSpieleSetzen();
-        beweglich = [.. Enumerable.Range(0, plan.AnzahlErlaubt).Where(s => !plan.Fest[s] && !plan.NichtNotwendig[s])];
-        koppeln = d.HatKoppeltermine || d.HatAuswaertsKoppeltermine;
-        lasten = new int[d.N];
-        neueLasten = new int[d.N];
-        vereinsintern = gewichte.GewichtVereinsintern > 0 && d.GleicherVerein.Contains(true);
-        zeilen = gewichte.Kriterien.Length + 1;
-        werte = new int[zeilen * d.N];
-        neue = new int[zeilen * d.N];
-        gewicht = [NichtErlaubt, .. gewichte.Gewichte];
-        betroffen = new int[d.N];
-        mitVerein = new int[d.N];
-        alle = [.. Enumerable.Range(0, d.N)];
+        zeilen = [.. g.Kriterien.Select(k => (int)k)];
+        gewicht = [.. g.Gewichte.Select((_, i) => g.Unterwegs(i))];
+        rang = g.Raenge;
+        rangfaktor = [.. g.Kriterien.Select((_, i) => g.Raenge[i] == 3 ? g.Gewichte[i] : g.Vorgabengewichte[i])];
+        last = g.Gerecht ? g.Lasten : new int[zeilen.Length];
+        stand = new Mannschaft[d.N];
+        neu = new Mannschaft[d.N];
+        betroffene = new int[d.N];
         dabei = new bool[d.N];
-        Bester = new Loesung(plan.AnzahlErlaubt);
+        schluss = new int[d.N * d.Runden];
+        verein = d.D.GleicherVerein.Contains(true) ? g.GewichtVereinsintern : 0;
+        vereinRangfaktor = g.RangVereinsintern == 3 ? g.GewichtVereinsintern : 1;
+        schlussZaehlt = g.WieMeinl;
+        bisAuswaertskoppeln = Umlegungen + Heimrechttausche + Gegnertausche + (d.Auswaertspaare.Length == 0 ? 0 : Auswaertskoppeln);
+        alleZuege = bisAuswaertskoppeln + (d.Heimpaare.Length == 0 ? 0 : Heimkoppeln);
+        Bester = new int[d.Spiele];
         NeuZaehlen();
-        BesterWert = long.MaxValue;
-        BestenPruefen();
+        BestenVergessen();
     }
 
-    /// <summary>Holt den Wert des jetzigen Plans mit Gewichten (kleiner ist besser).</summary>
+    /// <summary>Holt den Wert des jetzigen Plans mit den Gewichten von unterwegs (kleiner ist besser).</summary>
     public int Wert { get; private set; }
 
     /// <summary>Holt den Rangwert des besten Plans: zuerst fehlende Spiele, dann Pflicht, Wünsche, Vorgaben und der Feinschliff.</summary>
     public long BesterWert { get; private set; }
 
-    /// <summary>Holt den besten Plan.</summary>
-    public Loesung Bester { get; }
+    /// <summary>Holt den besten Plan: je Spiel seinen Termin.</summary>
+    public int[] Bester { get; }
+
+    /// <summary>Holt, wie viele Züge die Kette versucht hat.</summary>
+    public long Zuege { get; private set; }
 
     /// <summary>Holt, wie viele Pläne die Kette bewertet hat.</summary>
-    public long Plaene { get; private set; }
+    public long Bewertet { get; private set; }
 
     /// <summary>Der Teil eines Rangwerts vor dem Feinschliff: fehlende Spiele, Pflicht, Wünsche und Vorgaben.</summary>
     /// <param name="rangwert">Der Rangwert.</param>
     /// <returns>Der Teil; kleiner ist besser.</returns>
     public static long Vorrang(long rangwert) => rangwert / 1_000_000L;
 
-    /// <summary>Macht mit einem Plan weiter; der eigene beste Plan bleibt.</summary>
-    /// <param name="stand">Der Plan.</param>
-    public void Uebernehmen(Loesung stand)
+    /// <summary>Eine Kette, die mit einem geladenen Plan beginnt.</summary>
+    /// <param name="plan">Der Plan; ungültige Termine fallen weg.</param>
+    /// <param name="gewichte">Die Gewichte.</param>
+    /// <param name="startwert">Startwert der Zufallszahlen.</param>
+    /// <returns>Die Kette; der geladene Plan gilt als ihr bester.</returns>
+    public static Abkuehlkette AusPlan(RefPlan plan, Abkuehlgewichte gewichte, int startwert)
     {
-        plan.LoesungUebernehmen(stand);
-        foreach (int s in beweglich)
-        {
-            plan.DatumLeeren(s);
-        }
-
-        foreach (int s in beweglich)
-        {
-            Roh(s, stand.Wunsch[s]);
-        }
-
-        NeuZaehlen();
-        BestenPruefen();
+        KernPlan kern = Schnelldaten.Bereinigt(new KernPlan(plan));
+        var kette = new Abkuehlkette(new Schnelldaten(kern, gewichte), startwert);
+        kette.Uebernehmen(kern.Wunsch);
+        kette.BestenVergessen();
+        return kette;
     }
 
-    /// <summary>Wiegt Verstöße bei Pflicht, Wünschen und Vorgaben mehr oder weniger.</summary>
+    /// <summary>Wiegt Pflicht und Wünsche unterwegs mehr als sonst.</summary>
     /// <param name="faktor">So oft das übliche Gewicht.</param>
     public void Strenge(double faktor)
     {
-        for (int i = 0; i < gewichte.Raenge.Length; i++)
+        if (faktor == strenge)
         {
-            if (gewichte.Raenge[i] != 3)
+            return;
+        }
+
+        strenge = faktor;
+        for (int i = 0; i < zeilen.Length; i++)
+        {
+            gewicht[i] = rang[i] is 0 or 4 || (rang[i] == 1 && !g.WieMeinl) ? (int)Math.Round(g.Unterwegs(i) * faktor) : g.Unterwegs(i);
+        }
+
+        Array.Clear(speicherZahl);
+        NeuZaehlen();
+    }
+
+    /// <summary>Macht mit einem Plan weiter; der eigene beste Plan bleibt.</summary>
+    /// <param name="termine">Je Spiel sein Termin, −1 = keiner.</param>
+    public void Uebernehmen(int[] termine)
+    {
+        foreach (int s in d.Beweglich)
+        {
+            if (p.Termin[s] >= 0)
             {
-                gewicht[i + 1] = (int)Math.Round(gewichte.Gewichte[i] * faktor);
+                p.Entfernen(s);
             }
         }
 
+        foreach (int s in d.Beweglich)
+        {
+            if (termine[s] >= 0)
+            {
+                p.Setzen(s, termine[s]);
+            }
+        }
+
+        p.Uebernehmen();
         NeuZaehlen();
     }
 
@@ -145,191 +179,147 @@ internal sealed class Abkuehlkette
 
     /// <summary>Macht Züge bei fester Temperatur.</summary>
     /// <param name="temperatur">Die Temperatur in Tagen zu langer Pause.</param>
-    /// <param name="versuche">So viele Züge.</param>
-    public void Rechnen(double temperatur, int versuche)
+    /// <param name="zuege">So viele Züge.</param>
+    public void Rechnen(double temperatur, int zuege)
     {
-        for (int i = 0; i < versuche; i++)
+        Zuege += zuege;
+        for (int i = 0; i < zuege; i++)
         {
-            zurueckAnzahl = 0;
             if (!Zug())
             {
-                Ruecknehmen();
+                p.Zuruecknehmen();
                 continue;
             }
 
-            Plaene++;
-            BetroffeneSammeln();
-            Sortieren();
-            double grenze = Wert - (temperatur * Math.Log(1.0 - zufall.NextDouble()));
-            if (!Bewerten(grenze))
+            Bewertet++;
+            if (Bewerten(Wert - (temperatur * Math.Log(1.0 - zufall.NextDouble()))))
             {
-                Ruecknehmen();
-                Sortieren();
+                p.Uebernehmen();
+                BestenPruefen();
+            }
+            else
+            {
+                p.Zuruecknehmen();
             }
         }
     }
 
-    // Die Vorgaben brauchen vier Stellen: Lange Serien zählen darin bis zu 50 (Stufeneinteilung.Vorgabengewicht).
-    private static long Rangwert(int offen, long[] r) => ((offen + r[4]) * 10_000_000_000_000_000L) + (r[0] * 10_000_000_000_000L) + (r[1] * 10_000_000_000L) + (r[2] * 1_000_000L) + r[3];
-
-    private void Sortieren()
+    private static void Dazuzaehlen(ref Mannschaft m, int rang, int wert)
     {
-        for (int i = 0; i < betroffenAnzahl; i++)
+        switch (rang)
         {
-            plan.Sortieren(betroffen[i]);
+            case 0:
+                m.Pflicht += wert;
+                break;
+            case 1:
+                m.Wuensche += wert;
+                break;
+            case 2:
+                m.Vorgaben += wert;
+                break;
+            case 3:
+                m.Fein += wert;
+                break;
+            default:
+                m.Vorab += wert;
+                break;
         }
     }
 
-    private void Roh(int s, int wunsch)
-    {
-        if (wunsch < 0)
-        {
-            plan.DatumLeeren(s);
-        }
-        else
-        {
-            plan.SetzeDatum(s, d.WunschDatum[wunsch], d.WunschOptionen[wunsch], d.WunschParallele[wunsch], false, false, wunsch);
-        }
-    }
-
-    private void Setzen(int s, int wunsch)
-    {
-        zurueck[zurueckAnzahl++] = (s, plan.Wunsch[s]);
-        Roh(s, wunsch);
-    }
-
-    private void Ruecknehmen()
-    {
-        for (int i = zurueckAnzahl - 1; i >= 0; i--)
-        {
-            Roh(zurueck[i].Spiel, -1);
-        }
-
-        for (int i = zurueckAnzahl - 1; i >= 0; i--)
-        {
-            if (ErsteAenderung(i))
-            {
-                Roh(zurueck[i].Spiel, zurueck[i].Wunsch);
-            }
-        }
-    }
-
-    private bool ErsteAenderung(int i)
-    {
-        for (int j = 0; j < i; j++)
-        {
-            if (zurueck[j].Spiel == zurueck[i].Spiel)
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
+    /// <summary>Ändert den Plan zufällig.</summary>
+    /// <returns><c>false</c>, wenn der Zug nicht erlaubt ist.</returns>
     private bool Zug()
     {
-        int s = beweglich[zufall.Next(beweglich.Length)];
-        if (plan.Datum[s] != 0.0 && zufall.Next(4) == 0)
+        int s = d.Beweglich[zufall.Next(d.Beweglich.Length)];
+        int art = zufall.Next(alleZuege);
+        if (art < Umlegungen || p.Termin[s] < 0)
+        {
+            return Umlegen(s);
+        }
+
+        if (art < Umlegungen + Heimrechttausche)
         {
             return HeimrechtTauschen(s);
         }
 
-        int heim = plan.Heim[s];
-        int anzahl = d.WunschStart[heim + 1] - d.WunschStart[heim];
-        if (anzahl == 0)
+        if (art < Umlegungen + Heimrechttausche + Gegnertausche)
         {
-            return false;
+            return GegnerTauschen(s);
         }
 
-        int wunsch = d.WunschStart[heim] + zufall.Next(anzahl);
-        return wunsch != plan.Wunsch[s] && d.WunschInPlanung[wunsch] && (plan.Datum[s] == 0.0 || d.WunschRunde[wunsch] == plan.Runde[s]) && Verlegen(s, wunsch, 2);
+        return art < bisAuswaertskoppeln ? AuswaertsKoppeln() : HeimKoppeln();
     }
 
-    /// <summary>Hin- und Rückspiel tauschen das Heimrecht: Beide wechseln die Runde.</summary>
-    private bool HeimrechtTauschen(int s)
+    /// <summary>Legt ein Spiel auf einen anderen Heimtermin derselben Runde.</summary>
+    private bool Umlegen(int s)
     {
-        int[] gegen = d.Paarung[(plan.Gast[s] * d.N) + plan.Heim[s]];
-        if (gegen.Length == 0)
+        int heim = d.Heim[s];
+        int w = p.Termin[s];
+        int runde = w >= 0 ? d.Runde[w] : zufall.Next(d.Runden);
+        int[] termine = d.TermineJeRunde[(heim * d.Runden) + runde];
+        if (termine.Length == 0)
         {
             return false;
         }
 
-        int q = gegen[zufall.Next(gegen.Length)];
-        int rundeS = plan.Runde[s];
-        int rundeQ = plan.Runde[q];
-        if (plan.Fest[q] || plan.Datum[q] == 0.0 || rundeS == rundeQ)
-        {
-            return false;
-        }
-
-        int tagS = plan.Tag[s];
-        int tagQ = plan.Tag[q];
-        Setzen(s, -1);
-        Setzen(q, -1);
-        int wunsch = Nahe(s, rundeQ, tagQ);
-        if (wunsch < 0)
-        {
-            return false;
-        }
-
-        Setzen(s, wunsch);
-        wunsch = Nahe(q, rundeS, tagS);
-        if (wunsch < 0)
-        {
-            return false;
-        }
-
-        Setzen(q, wunsch);
-        return true;
+        int ziel = termine[zufall.Next(termine.Length)];
+        return ziel != w && Verlegen(s, ziel, 2);
     }
 
-    /// <summary>Legt ein Spiel auf einen Wunschtermin; Spiele, die im Weg sind, bekommen einen anderen Termin.</summary>
-    private bool Verlegen(int s, int wunsch, int tiefe)
+    private bool Verlegen(int s, int ziel, int tiefe)
     {
-        int alt = plan.Wunsch[s];
-        Setzen(s, -1);
-        Span<(int Spiel, int Runde, int Wunsch)> weg = stackalloc (int Spiel, int Runde, int Wunsch)[4];
+        int alt = p.Termin[s];
+        if (alt >= 0)
+        {
+            p.Entfernen(s);
+        }
+
+        if (p.Passt(s, ziel))
+        {
+            p.Setzen(s, ziel);
+            return true;
+        }
+
+        Span<int> weg = stackalloc int[4];
         int anzahl = 0;
-        if (plan.WunschSpiel[wunsch] >= 0 || !plan.TerminIstGueltig(wunsch, s, s, false))
+        if (!ImWeg(s, ziel, weg, ref anzahl))
         {
-            if (!ImWeg(s, wunsch, weg, ref anzahl))
-            {
-                return false;
-            }
-
-            for (int i = 0; i < anzahl; i++)
-            {
-                Setzen(weg[i].Spiel, -1);
-            }
-
-            if (!plan.TerminIstGueltig(wunsch, s, s, false))
-            {
-                return false;
-            }
+            return false;
         }
 
-        Setzen(s, wunsch);
+        Span<int> bisher = stackalloc int[4];
         for (int i = 0; i < anzahl; i++)
         {
-            (int spiel, int runde, int bisher) = weg[i];
-            if (alt >= 0 && plan.Heim[spiel] == plan.Heim[s] && plan.WunschSpiel[alt] < 0 && d.WunschRunde[alt] == runde && zufall.Next(2) == 0
-                && plan.TerminIstGueltig(alt, spiel, spiel, false))
+            bisher[i] = p.Termin[weg[i]];
+            p.Entfernen(weg[i]);
+        }
+
+        if (!p.Passt(s, ziel))
+        {
+            return false;
+        }
+
+        p.Setzen(s, ziel);
+        for (int i = 0; i < anzahl; i++)
+        {
+            int q = weg[i];
+            int runde = d.Runde[bisher[i]];
+            if (alt >= 0 && d.Heim[q] == d.Heim[s] && d.Runde[alt] == runde && zufall.Next(2) == 0 && p.Passt(q, alt))
             {
-                Setzen(spiel, alt);
+                p.Setzen(q, alt);
                 continue;
             }
 
-            int neu = Zufallstermin(spiel, runde, bisher);
-            if (neu >= 0)
+            int neuer = Zufallstermin(q, runde, bisher[i]);
+            if (neuer >= 0)
             {
-                Setzen(spiel, neu);
+                p.Setzen(q, neuer);
                 continue;
             }
 
-            int heim = plan.Heim[spiel];
-            neu = d.WunschStart[heim] + zufall.Next(d.WunschStart[heim + 1] - d.WunschStart[heim]);
-            if (tiefe == 0 || zurueckAnzahl > Hoechstens - 10 || neu == bisher || !d.WunschInPlanung[neu] || d.WunschRunde[neu] != runde || !Verlegen(spiel, neu, tiefe - 1))
+            int[] termine = d.TermineJeRunde[(d.Heim[q] * d.Runden) + runde];
+            neuer = termine[zufall.Next(termine.Length)];
+            if (tiefe == 0 || neuer == bisher[i] || !Verlegen(q, neuer, tiefe - 1))
             {
                 return false;
             }
@@ -338,78 +328,69 @@ internal sealed class Abkuehlkette
         return true;
     }
 
-    /// <summary>Die Spiele, die einem Termin im Weg sind: das Spiel darauf und die Spiele beider Mannschaften am selben Tag.</summary>
-    private bool ImWeg(int s, int wunsch, Span<(int Spiel, int Runde, int Wunsch)> weg, ref int anzahl)
+    private bool ImWeg(int s, int ziel, Span<int> weg, ref int anzahl)
     {
-        if (plan.WunschSpiel[wunsch] >= 0 && !Dazu(plan.WunschSpiel[wunsch], weg, ref anzahl))
+        if (p.SpielAuf[ziel] >= 0 && !Dazu(p.SpielAuf[ziel], weg, ref anzahl))
         {
             return false;
         }
 
-        int tag = d.WunschTag[wunsch];
         for (int seite = 0; seite < 2; seite++)
         {
-            int t = seite == 0 ? plan.Heim[s] : plan.Gast[s];
-            for (int i = 0; i < plan.SpieleAnzahl[t]; i++)
+            int t = seite == 0 ? d.Heim[s] : d.Gast[s];
+            if (!p.SpieltAm(t, ziel))
             {
-                int q = plan.Spiele[t][i];
-                if (plan.Tag[q] == tag && q != s && plan.Datum[q] != 0.0 && !Dazu(q, weg, ref anzahl))
+                continue;
+            }
+
+            foreach (ref readonly Schnellplan.Eintrag x in p.Spiele(t))
+            {
+                if (d.Tag[x.Termin] == d.Tag[ziel] && !Dazu(x.Spiel, weg, ref anzahl))
                 {
                     return false;
                 }
             }
         }
 
-        return true;
+        return anzahl > 0;
     }
 
-    private bool Dazu(int q, Span<(int Spiel, int Runde, int Wunsch)> weg, ref int anzahl)
+    private bool Dazu(int q, Span<int> weg, ref int anzahl)
     {
         for (int i = 0; i < anzahl; i++)
         {
-            if (weg[i].Spiel == q)
+            if (weg[i] == q)
             {
                 return true;
             }
         }
 
-        if (anzahl == weg.Length || plan.Fest[q])
+        if (anzahl == weg.Length || d.Fest[q] >= 0)
         {
             return false;
         }
 
-        weg[anzahl++] = (q, plan.Runde[q], plan.Wunsch[q]);
+        weg[anzahl++] = q;
         return true;
     }
 
-    private bool Frei(int s, int wunsch, int runde) =>
-        plan.WunschSpiel[wunsch] < 0 && d.WunschInPlanung[wunsch] && d.WunschRunde[wunsch] == runde && plan.TerminIstGueltig(wunsch, s, s, false);
-
     private int Zufallstermin(int s, int runde, int nicht)
     {
-        int heim = plan.Heim[s];
-        int anzahl = d.WunschStart[heim + 1] - d.WunschStart[heim];
-        for (int i = 0; i < 12; i++)
+        int[] termine = d.TermineJeRunde[(d.Heim[s] * d.Runden) + runde];
+        for (int i = 0; i < 12 && termine.Length > 0; i++)
         {
-            int wunsch = d.WunschStart[heim] + zufall.Next(anzahl);
-            if (wunsch != nicht && Frei(s, wunsch, runde))
+            int w = termine[zufall.Next(termine.Length)];
+            if (w != nicht && p.Passt(s, w))
             {
-                return wunsch;
+                return w;
             }
         }
 
         return -1;
     }
 
-    /// <summary>Ein freier Termin in der Runde, meist in der Nähe des Tags.</summary>
     private int Nahe(int s, int runde, int tag)
     {
-        int heim = plan.Heim[s];
-        if (d.WunschStart[heim + 1] == d.WunschStart[heim])
-        {
-            return -1;
-        }
-
         if (zufall.Next(3) == 0)
         {
             return Zufallstermin(s, runde, -1);
@@ -418,10 +399,10 @@ internal sealed class Abkuehlkette
         int ziel = tag + zufall.Next(15) - 7;
         int bester = -1;
         int abstand = int.MaxValue;
-        for (int w = d.WunschStart[heim]; w < d.WunschStart[heim + 1]; w++)
+        foreach (int w in d.TermineJeRunde[(d.Heim[s] * d.Runden) + runde])
         {
-            int a = Math.Abs(d.WunschTag[w] - ziel);
-            if (a < abstand && Frei(s, w, runde))
+            int a = Math.Abs(d.Tag[w] - ziel);
+            if (a < abstand && p.Passt(s, w))
             {
                 abstand = a;
                 bester = w;
@@ -431,234 +412,429 @@ internal sealed class Abkuehlkette
         return bester;
     }
 
-    private void BetroffeneSammeln()
+    private bool HeimrechtTauschen(int s)
     {
-        betroffenAnzahl = 0;
-        for (int i = 0; i < zurueckAnzahl; i++)
+        int[] gegen = d.D.Paarung[(d.Gast[s] * d.N) + d.Heim[s]];
+        if (gegen.Length == 0)
         {
-            Aufnehmen(plan.Heim[zurueck[i].Spiel]);
-            Aufnehmen(plan.Gast[zurueck[i].Spiel]);
+            return false;
         }
 
-        Array.Copy(betroffen, mitVerein, betroffenAnzahl);
-        mitVereinAnzahl = betroffenAnzahl;
-        for (int i = 0; i < betroffenAnzahl; i++)
+        int q = gegen[zufall.Next(gegen.Length)];
+        if (d.Fest[q] >= 0 || p.Termin[q] < 0)
         {
-            foreach (int v in d.Vereinsteams[betroffen[i]])
+            return false;
+        }
+
+        int wS = p.Termin[s];
+        int wQ = p.Termin[q];
+        if (d.Runde[wS] == d.Runde[wQ])
+        {
+            return false;
+        }
+
+        p.Entfernen(s);
+        p.Entfernen(q);
+        int w = Nahe(s, d.Runde[wQ], d.Tag[wQ]);
+        if (w < 0)
+        {
+            return false;
+        }
+
+        p.Setzen(s, w);
+        w = Nahe(q, d.Runde[wS], d.Tag[wS]);
+        if (w < 0)
+        {
+            return false;
+        }
+
+        p.Setzen(q, w);
+        return true;
+    }
+
+    /// <summary>Zwei Gegner tauschen ihre Termine bei derselben Heimmannschaft: Deren eigener Plan bleibt.</summary>
+    private bool GegnerTauschen(int s)
+    {
+        int heim = d.Heim[s];
+        int w = p.Termin[s];
+        ReadOnlySpan<Schnellplan.Eintrag> e = p.Spiele(heim);
+        for (int versuch = 0; versuch < 4; versuch++)
+        {
+            Schnellplan.Eintrag x = e[zufall.Next(e.Length)];
+            if (!x.Heim || x.Spiel == s || d.Fest[x.Spiel] >= 0 || d.Runde[x.Termin] != d.Runde[w])
             {
-                if (!dabei[v])
+                continue;
+            }
+
+            int q = x.Spiel;
+            int v = x.Termin;
+            p.Entfernen(s);
+            p.Entfernen(q);
+            if (!p.Passt(s, v))
+            {
+                return false;
+            }
+
+            p.Setzen(s, v);
+            if (!p.Passt(q, w))
+            {
+                return false;
+            }
+
+            p.Setzen(q, w);
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>Legt beide Spiele einer gewünschten Auswärtskoppel auf ein mögliches Terminpaar; was im Weg ist, weicht aus.</summary>
+    private bool AuswaertsKoppeln()
+    {
+        Schnelldaten.Koppelwunsch k = d.Auswaertspaare[zufall.Next(d.Auswaertspaare.Length)];
+        int[] beiA = d.D.Paarung[(k.A * d.N) + k.Team];
+        int[] beiB = d.D.Paarung[(k.B * d.N) + k.Team];
+        if (beiA.Length != 1 || beiB.Length != 1 || d.Fest[beiA[0]] >= 0 || d.Fest[beiB[0]] >= 0)
+        {
+            return false;
+        }
+
+        int runde = zufall.Next(3) != 0 && p.Termin[beiA[0]] >= 0 ? d.Runde[p.Termin[beiA[0]]] : zufall.Next(d.Runden);
+        (int Erster, int Zweiter)[] paare = k.Paare[runde];
+        if (paare.Length == 0)
+        {
+            return false;
+        }
+
+        (int x, int y) = paare[zufall.Next(paare.Length)];
+        return (p.Termin[beiA[0]] != x || p.Termin[beiB[0]] != y) && ZuZweit(beiA[0], x, beiB[0], y, runde);
+    }
+
+    /// <summary>Legt zwei Heimspiele auf ein Terminpaar, das als Heimkoppel gewünscht ist.</summary>
+    private bool HeimKoppeln()
+    {
+        (int t, (int Erster, int Zweiter)[] paare) = d.Heimpaare[zufall.Next(d.Heimpaare.Length)];
+        (int x, int y) = paare[zufall.Next(paare.Length)];
+        int s = p.SpielAuf[x] >= 0 ? p.SpielAuf[x] : Heimspiel(t, d.Runde[x], -1);
+        int q = p.SpielAuf[y] >= 0 ? p.SpielAuf[y] : Heimspiel(t, d.Runde[x], s);
+        if (s < 0 || q < 0 || s == q || d.Fest[s] >= 0 || d.Fest[q] >= 0 || (p.Termin[s] == x && p.Termin[q] == y))
+        {
+            return false;
+        }
+
+        return ZuZweit(s, x, q, y, d.Runde[x]);
+    }
+
+    private int Heimspiel(int t, int runde, int nicht)
+    {
+        ReadOnlySpan<Schnellplan.Eintrag> e = p.Spiele(t);
+        for (int i = 0; i < 8 && e.Length > 0; i++)
+        {
+            Schnellplan.Eintrag x = e[zufall.Next(e.Length)];
+            if (x.Heim && x.Spiel != nicht && d.Runde[x.Termin] == runde)
+            {
+                return x.Spiel;
+            }
+        }
+
+        return -1;
+    }
+
+    private bool ZuZweit(int s, int x, int q, int y, int runde)
+    {
+        if ((d.Merkmale[x] & (Schnelldaten.Zweitzeit | Schnelldaten.AuswaertsZweitzeit)) != 0)
+        {
+            (s, x, q, y) = (q, y, s, x);
+        }
+
+        return InRunde(s, runde) && Hinlegen(s, x) && InRunde(q, runde) && Hinlegen(q, y) && p.Termin[s] == x;
+    }
+
+    private bool Hinlegen(int s, int w) => p.Termin[s] == w || Verlegen(s, w, 2);
+
+    /// <summary>Liegt das Spiel in der anderen Runde, tauscht es mit seinem Rückspiel das Heimrecht.</summary>
+    private bool InRunde(int s, int runde)
+    {
+        int w = p.Termin[s];
+        if (w < 0 || d.Runde[w] == runde)
+        {
+            return true;
+        }
+
+        int[] gegen = d.D.Paarung[(d.Gast[s] * d.N) + d.Heim[s]];
+        if (gegen.Length != 1 || p.Termin[gegen[0]] < 0 || d.Fest[gegen[0]] >= 0)
+        {
+            return false;
+        }
+
+        p.Entfernen(s);
+        p.Entfernen(gegen[0]);
+        int neuer = Nahe(gegen[0], d.Runde[w], d.Tag[w]);
+        if (neuer < 0)
+        {
+            return false;
+        }
+
+        p.Setzen(gegen[0], neuer);
+        return true;
+    }
+
+    private bool Bewerten(double grenze)
+    {
+        int anzahl = 0;
+        for (int i = 0; i < p.BetroffenAnzahl; i++)
+        {
+            betroffene[anzahl++] = p.Betroffen[i];
+            dabei[p.Betroffen[i]] = true;
+        }
+
+        for (int i = 0; i < p.BetroffenAnzahl; i++)
+        {
+            foreach (int k in d.D.Vereinsteams[p.Betroffen[i]])
+            {
+                if (!dabei[k])
                 {
-                    dabei[v] = true;
-                    mitVerein[mitVereinAnzahl++] = v;
+                    dabei[k] = true;
+                    betroffene[anzahl++] = k;
                 }
             }
         }
 
-        for (int i = 0; i < mitVereinAnzahl; i++)
+        int wert = Wert - zuschlag;
+        for (int i = 0; i < anzahl; i++)
         {
-            dabei[mitVerein[i]] = false;
-        }
-    }
-
-    private void Aufnehmen(int t)
-    {
-        if (!dabei[t])
-        {
-            dabei[t] = true;
-            betroffen[betroffenAnzahl++] = t;
-        }
-    }
-
-    /// <summary>Die Mannschaften, deren Verstöße in einer Zeile der Zug ändern kann (Halle und parallele Spiele: auch die des Vereins).</summary>
-    private ReadOnlySpan<int> Betroffene(int zeile)
-    {
-        if (zeile == 0)
-        {
-            return betroffen.AsSpan(0, betroffenAnzahl);
+            int t = betroffene[i];
+            dabei[t] = false;
+            wert -= stand[t].Gewogen;
         }
 
-        return gewichte.Kriterien[zeile - 1] switch
-        {
-            Kostenkriterium.Hallenbelegung or Kostenkriterium.ParalleleSpiele or Kostenkriterium.GleicheHeimtermine => mitVerein.AsSpan(0, mitVereinAnzahl),
-            Kostenkriterium.Pflichtspieltage when d.SpielfreiAmPflichtspieltag => alle,
-            _ => betroffen.AsSpan(0, betroffenAnzahl),
-        };
-    }
-
-    /// <summary>Zählt eine Zeile einer Mannschaft: 0 = Spiele ohne ihre Koppel, sonst ein Kriterium.</summary>
-    private int Zaehlen(int zeile, int t)
-    {
-        if (zeile == 0)
-        {
-            return koppeln ? plan.OhneKoppel(t) : 0;
-        }
-
-        Kostenkriterium k = gewichte.Kriterien[zeile - 1];
-        if (zeile - 1 == gewichte.ZeileWiederholt)
-        {
-            return Math.Max(0, plan.Verstoesse(t, k) - 1);
-        }
-
-        return k == Kostenkriterium.DreiTageAbstand && gewichte.EngeNachTagen ? plan.DichteTage(t) : plan.Verstoesse(t, k);
-    }
-
-    private int Gewicht(int zeile) => gewicht[zeile];
-
-    /// <summary>Bewertet den Zug und übernimmt ihn, wenn der Plan nicht über die Grenze kommt; bricht ab, sobald das feststeht.</summary>
-    private bool Bewerten(double grenze)
-    {
-        int wert = Wert;
-        int neuOffen = offene;
-        for (int i = 0; i < zurueckAnzahl; i++)
-        {
-            if (ErsteAenderung(i))
-            {
-                neuOffen += (plan.Datum[zurueck[i].Spiel] == 0.0 ? 1 : 0) - (zurueck[i].Wunsch < 0 ? 1 : 0);
-            }
-        }
-
-        wert += Offen * (neuOffen - offene);
-        for (int zeile = koppeln ? 0 : 1; zeile < zeilen; zeile++)
-        {
-            int summe = 0;
-            foreach (int t in Betroffene(zeile))
-            {
-                summe += werte[(zeile * d.N) + t];
-            }
-
-            wert -= summe * Gewicht(zeile);
-        }
-
-        int neuAmAnfang = vereinsintern ? plan.TeamsNichtAmAnfang() : 0;
-        wert += (neuAmAnfang - amAnfang) * gewichte.GewichtVereinsintern;
-        int neuOhneSchluss = Schlusswert();
-        wert += neuOhneSchluss - ohneSchluss;
-        for (int zeile = koppeln ? 0 : 1; zeile < zeilen; zeile++)
+        long summe = lastSumme;
+        double quadrate = lastQuadrate;
+        for (int i = 0; i < anzahl; i++)
         {
             if (wert > grenze)
             {
                 return false;
             }
 
-            int summe = 0;
-            foreach (int t in Betroffene(zeile))
-            {
-                int anzahl = Zaehlen(zeile, t);
-                neue[(zeile * d.N) + t] = anzahl;
-                summe += anzahl;
-            }
-
-            wert += summe * Gewicht(zeile);
+            int t = betroffene[i];
+            neu[t] = Zaehlen(t);
+            wert += neu[t].Gewogen;
+            summe += neu[t].Last - stand[t].Last;
+            quadrate += ((double)neu[t].Last * neu[t].Last) - ((double)stand[t].Last * stand[t].Last);
         }
 
-        int neuUngleich = gewichte.Gerecht ? NeueUngleichheit() : 0;
-        wert += neuUngleich - ungleich;
+        int neuerZuschlag = Zuschlag(summe, quadrate);
+        wert += neuerZuschlag;
+        int neuOhne = ohneSchluss;
+        if (schlussZaehlt)
+        {
+            for (int i = 0; i < p.BetroffenAnzahl; i++)
+            {
+                SchlussMerken(p.Betroffen[i]);
+            }
+
+            neuOhne = Schluss();
+            wert += neuOhne - ohneSchluss;
+        }
+
         if (wert > grenze)
         {
+            if (schlussZaehlt)
+            {
+                schlussVeraltet = true;
+            }
+
             return false;
         }
 
-        raenge[3] += neuUngleich - ungleich;
-        ungleich = neuUngleich;
-        Array.Copy(neueLasten, lasten, d.N);
-        for (int zeile = koppeln ? 0 : 1; zeile < zeilen; zeile++)
+        for (int i = 0; i < anzahl; i++)
         {
-            int rang = zeile == 0 ? 4 : gewichte.Raenge[zeile - 1];
-            int faktor = Rangfaktor(zeile);
-            foreach (int t in Betroffene(zeile))
-            {
-                int platz = (zeile * d.N) + t;
-                raenge[rang] += (neue[platz] - werte[platz]) * faktor;
-                werte[platz] = neue[platz];
-            }
+            stand[betroffene[i]] = neu[betroffene[i]];
         }
 
-        if (vereinsintern)
-        {
-            raenge[gewichte.RangVereinsintern] += (neuAmAnfang - amAnfang) * (gewichte.RangVereinsintern == 3 ? gewichte.GewichtVereinsintern : 1);
-            amAnfang = neuAmAnfang;
-        }
-
-        raenge[3] += neuOhneSchluss - ohneSchluss;
-        ohneSchluss = neuOhneSchluss;
-        offene = neuOffen;
+        lastSumme = summe;
+        lastQuadrate = quadrate;
+        zuschlag = neuerZuschlag;
+        ohneSchluss = neuOhne;
         Wert = wert;
-        BestenPruefen();
         return true;
     }
 
-    /// <summary>Wie viel ein Verstoß dieser Zeile in seinem Rang zählt.</summary>
-    private int Rangfaktor(int zeile)
+    private void SchlussMerken(int t)
     {
-        if (zeile == 0)
+        if (schlussVeraltet)
         {
-            return 1;
+            // Der letzte Zug galt nicht: seine Einträge neu lesen.
+            schlussVeraltet = false;
+            for (int q = 0; q < d.N; q++)
+            {
+                for (int r = 0; r < d.Runden; r++)
+                {
+                    schluss[(q * d.Runden) + r] = p.LetzteWoche(q, r);
+                }
+            }
+
+            return;
         }
 
-        return gewichte.Raenge[zeile - 1] == 3 ? Gewicht(zeile) : gewichte.Vorgabengewichte[zeile - 1];
+        for (int r = 0; r < d.Runden; r++)
+        {
+            schluss[(t * d.Runden) + r] = p.LetzteWoche(t, r);
+        }
     }
 
-    /// <summary>Der Zuschlag für die Verteilung auf die Mannschaften nach dem Zug (<see cref="Gerechtigkeit"/>).</summary>
-    private int NeueUngleichheit()
+    private int Schluss()
     {
-        Array.Copy(lasten, neueLasten, d.N);
-        for (int zeile = 1; zeile < zeilen; zeile++)
+        int anzahl = 0;
+        for (int r = 0; r < d.Runden; r++)
         {
-            int last = gewichte.Lasten[zeile - 1];
-            if (last == 0)
+            int letzte = -1;
+            for (int t = 0; t < d.N; t++)
+            {
+                letzte = Math.Max(letzte, schluss[(t * d.Runden) + r]);
+            }
+
+            int fehlen = 0;
+            for (int t = 0; letzte >= 0 && t < d.N; t++)
+            {
+                fehlen += schluss[(t * d.Runden) + r] == letzte ? 0 : 1;
+            }
+
+            anzahl += Math.Max(0, fehlen - (d.N % 2));
+        }
+
+        return anzahl * Meinlwertung.Preis(Kostenkriterium.LetzterSpieltagLaenge);
+    }
+
+    private int Zuschlag(long summe, double quadrate)
+    {
+        if (!g.Gerecht)
+        {
+            return 0;
+        }
+
+        double mittel = (double)summe / d.N;
+        return (int)Math.Round((g.WieMeinl ? 0.5 : 2) * Math.Sqrt(Math.Max(0, (quadrate / d.N) - (mittel * mittel))));
+    }
+
+    private Mannschaft Zaehlen(int t)
+    {
+        if (d.Verbunden)
+        {
+            return Rechnen(t);
+        }
+
+        ulong x = p.Pruefzahl(t) + (ulong)t;
+        int platz = (int)(x >> (64 - Speicherbits));
+        if (speicherZahl[platz] == x)
+        {
+            return speicher[platz];
+        }
+
+        Mannschaft m = Rechnen(t);
+        speicherZahl[platz] = x;
+        speicher[platz] = m;
+        return m;
+    }
+
+    private Mannschaft Rechnen(int t)
+    {
+        Span<int> z = stackalloc int[Schnellplan.Kriterien];
+        var m = default(Mannschaft);
+        int ohne = p.Zaehlen(t, z);
+        m.Gewogen = ohne * NichtErlaubt;
+        m.Vorab = ohne;
+        for (int i = 0; i < zeilen.Length; i++)
+        {
+            int anzahl = z[zeilen[i]];
+            if (anzahl == 0)
             {
                 continue;
             }
 
-            foreach (int t in Betroffene(zeile))
+            if (i == g.ZeileWiederholt)
             {
-                int platz = (zeile * d.N) + t;
-                neueLasten[t] += (neue[platz] - werte[platz]) * last;
+                anzahl--;
             }
+
+            m.Gewogen += anzahl * gewicht[i];
+            m.Last += anzahl * last[i];
+            Dazuzaehlen(ref m, rang[i], anzahl * rangfaktor[i]);
         }
 
-        return Gerechtigkeit.Zuschlag(neueLasten, gewichte.WieMeinl);
-    }
+        if (verein != 0)
+        {
+            int anzahl = p.NichtAmAnfang(t);
+            m.Gewogen += anzahl * verein;
+            Dazuzaehlen(ref m, g.RangVereinsintern, anzahl * vereinRangfaktor);
+        }
 
-    /// <summary>Was der letzte Spieltag nach der Wertung des Meinl-Generators kostet (er zählt für die ganze Staffel), sonst 0.</summary>
-    private int Schlusswert() => gewichte.WieMeinl ? plan.OhneSchlussspiel() * Meinlwertung.Preis(Kostenkriterium.LetzterSpieltagLaenge) : 0;
+        // Fehlende Spiele zählen bei beiden Mannschaften.
+        int fehlen = d.SpieleJe[t] - p.Spiele(t).Length;
+        m.OhneTermin = fehlen;
+        m.Gewogen += fehlen * Offen / 2;
+        return m;
+    }
 
     private void BestenPruefen()
     {
-        long rang = Rangwert(offene, raenge);
-        if (rang < BesterWert)
+        long offen = 0;
+        long pflicht = 0;
+        long wuensche = 0;
+        long vorgaben = 0;
+        long fein = zuschlag + ohneSchluss;
+        foreach (ref readonly Mannschaft m in stand.AsSpan())
         {
-            BesterWert = rang;
-            plan.Merken();
-            plan.LoesungSchreiben(Bester);
+            offen += m.OhneTermin + m.Vorab;
+            pflicht += m.Pflicht;
+            wuensche += m.Wuensche;
+            vorgaben += m.Vorgaben;
+            fein += m.Fein;
+        }
+
+        long wert = (offen * 10_000_000_000_000_000L) + (pflicht * 10_000_000_000_000L) + (wuensche * 10_000_000_000L) + (vorgaben * 1_000_000L) + fein;
+        if (wert < BesterWert)
+        {
+            BesterWert = wert;
+            Array.Copy(p.Termin, Bester, Bester.Length);
         }
     }
 
     private void NeuZaehlen()
     {
-        plan.Sortieren();
-        Array.Clear(raenge);
-        Array.Clear(lasten);
-        offene = beweglich.Count(s => plan.Datum[s] == 0.0);
-        amAnfang = vereinsintern ? plan.TeamsNichtAmAnfang() : 0;
-        raenge[gewichte.RangVereinsintern] = amAnfang * (gewichte.RangVereinsintern == 3 ? gewichte.GewichtVereinsintern : 1);
-        Wert = (Offen * offene) + (amAnfang * gewichte.GewichtVereinsintern);
-        for (int zeile = 0; zeile < zeilen; zeile++)
+        lastSumme = 0;
+        lastQuadrate = 0;
+        Wert = 0;
+        for (int t = 0; t < d.N; t++)
         {
-            int rang = zeile == 0 ? 4 : gewichte.Raenge[zeile - 1];
-            for (int t = 0; t < d.N; t++)
-            {
-                int anzahl = Zaehlen(zeile, t);
-                werte[(zeile * d.N) + t] = anzahl;
-                Wert += anzahl * Gewicht(zeile);
-                raenge[rang] += anzahl * Rangfaktor(zeile);
-                lasten[t] += zeile == 0 ? 0 : anzahl * gewichte.Lasten[zeile - 1];
-            }
+            stand[t] = Zaehlen(t);
+            Wert += stand[t].Gewogen;
+            lastSumme += stand[t].Last;
+            lastQuadrate += (double)stand[t].Last * stand[t].Last;
         }
 
-        ungleich = gewichte.Gerecht ? Gerechtigkeit.Zuschlag(lasten, gewichte.WieMeinl) : 0;
-        ohneSchluss = Schlusswert();
-        Wert += ungleich + ohneSchluss;
-        raenge[3] += ungleich + ohneSchluss;
+        zuschlag = Zuschlag(lastSumme, lastQuadrate);
+        schlussVeraltet = true;
+        if (schlussZaehlt)
+        {
+            SchlussMerken(0);
+            ohneSchluss = Schluss();
+        }
+
+        Wert += zuschlag + ohneSchluss;
+    }
+
+    /// <summary>Was die Verstöße einer Mannschaft wiegen, unterwegs und je Rang.</summary>
+    private struct Mannschaft
+    {
+        public int Gewogen;
+        public int Last;
+        public int OhneTermin;
+        public int Vorab;
+        public int Pflicht;
+        public int Wuensche;
+        public int Vorgaben;
+        public int Fein;
     }
 }

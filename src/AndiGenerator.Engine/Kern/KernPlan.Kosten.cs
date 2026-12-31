@@ -23,6 +23,36 @@ internal sealed partial class KernPlan
         return KostenBerechnen(t, art);
     }
 
+    /// <summary>Original <c>GetMissingParallelHomeGames</c>.</summary>
+    internal int FehlendeGleichzeitigeHeimspiele(int t, int[] teams, int tag)
+    {
+        if (!D.Nachbarspiele[t].TryGetValue(tag, out Nachbarspiel[]? liste))
+        {
+            return teams.Length;
+        }
+
+        int fehlend = 0;
+        foreach (int team in teams)
+        {
+            bool gefunden = false;
+            foreach (Nachbarspiel spiel in liste)
+            {
+                if (spiel.IstHeimspiel && spiel.ParalleleHeimspiele && spiel.Tag == tag && spiel.Schluessel == team)
+                {
+                    gefunden = true;
+                    break;
+                }
+            }
+
+            if (!gefunden)
+            {
+                fehlend++;
+            }
+        }
+
+        return fehlend;
+    }
+
     /// <summary>Original <c>CalculateMaxAbweichung</c> über die ersten <paramref name="anzahl"/> Werte.</summary>
     private static (int Echt, double Korrigiert, double Mittel) MaxAbweichung(int[] werte, int anzahl, double faktorKleiner, double faktorGroesser)
     {
@@ -922,36 +952,6 @@ internal sealed partial class KernPlan
         }
 
         return false;
-    }
-
-    /// <summary>Original <c>GetMissingParallelHomeGames</c>.</summary>
-    private int FehlendeGleichzeitigeHeimspiele(int t, int[] teams, int tag)
-    {
-        if (!D.Nachbarspiele[t].TryGetValue(tag, out Nachbarspiel[]? liste))
-        {
-            return teams.Length;
-        }
-
-        int fehlend = 0;
-        foreach (int team in teams)
-        {
-            bool gefunden = false;
-            foreach (Nachbarspiel spiel in liste)
-            {
-                if (spiel.IstHeimspiel && spiel.ParalleleHeimspiele && spiel.Tag == tag && spiel.Schluessel == team)
-                {
-                    gefunden = true;
-                    break;
-                }
-            }
-
-            if (!gefunden)
-            {
-                fehlend++;
-            }
-        }
-
-        return fehlend;
     }
 
     private void SperrtermineKosten(int t, int k, double faktor)

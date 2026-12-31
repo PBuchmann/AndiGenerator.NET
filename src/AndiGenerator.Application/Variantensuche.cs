@@ -29,6 +29,9 @@ public sealed class Variantensuche : IDisposable
     /// </summary>
     public static readonly IReadOnlyList<Kostenkriterium> Hochstufbar = [Kostenkriterium.DreiTageAbstand, Kostenkriterium.ZweiSpieleProWoche];
 
+    /// <summary>So lange wartet der Löser höchstens auf die ersten Ketten der Abkühlsuche.</summary>
+    private static readonly TimeSpan ErsteKettenHoechstens = TimeSpan.FromSeconds(10);
+
     private readonly Staffel staffel;
     private readonly Berechnungsoptionen optionen;
     private readonly Variantenzeiten zeiten;
@@ -413,6 +416,13 @@ public sealed class Variantensuche : IDisposable
             {
                 if (i == 0)
                 {
+                    // Zuerst hat die Abkühlsuche alle Kerne (31.12.2026): Nach ein paar Sekunden ist ihr Plan so gut wie der des Lösers nach ein, zwei
+                    // Minuten, und er beginnt gleich damit.
+                    while (abkuehlen && !beendet && uhr.Elapsed < ErsteKettenHoechstens && !haupt.ErsteKettenFertig())
+                    {
+                        Thread.Sleep(50);
+                    }
+
                     Volatile.Write(ref loeserRechnet, true);
 
                     // Neben der Abkühlsuche senkt der Löser die Vorgaben sofort (Peter, 27.12.2026, auch ohne Koppeln: In der 4. Kreisklasse
@@ -612,6 +622,9 @@ public sealed class Variantensuche : IDisposable
                 AutoStufen = auftrag.Einteilung,
                 Kerne = kerne,
                 Startplan = auftrag.Start is { Count: > 0 } p ? p : null,
+
+                // Die Abkühlsuche hat nach Sekunden gute Pläne; während der Basisoptimierung der Inseln zeigte das Programm sie nicht (31.12.2026).
+                AutoOhneGrundlauf = mitAbkuehlen,
             };
             optimierer = new Inseloptimierer(s, optionen, e);
             optimierer.GrenzenSetzen(auftrag.Grenzen);
@@ -716,6 +729,10 @@ public sealed class Variantensuche : IDisposable
         /// <summary>Legt fest, ob die Teilneuplanung auf HiGHS wartet (bis Stufe A fertig ist).</summary>
         /// <param name="warten">Ob sie wartet.</param>
         public void HighsVorrangSetzen(bool warten) => vorrang = warten;
+
+        /// <summary>Ob jeder Kern der Abkühlsuche seinen ersten Versuch beendet hat.</summary>
+        /// <returns><c>true</c>, wenn der Löser beginnen kann.</returns>
+        public bool ErsteKettenFertig() => !mitAbkuehlen || (Bewegung() is { } b && b.Versuche.Count >= b.Kerne.Count);
 
         /// <summary>Ob die Abkühlsuche schon einmal so lange (<see cref="Stehzeit"/>) keinen besseren Plan mehr fand.</summary>
         /// <returns><c>true</c> ab dem ersten Mal.</returns>

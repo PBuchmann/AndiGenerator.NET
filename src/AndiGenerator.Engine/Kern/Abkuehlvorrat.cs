@@ -10,18 +10,36 @@ namespace AndiGenerator.Engine.Kern;
 /// </summary>
 /// <param name="leer">Der leere Plan.</param>
 /// <param name="zufall">Die Zufallszahlen.</param>
-internal sealed class Abkuehlvorrat(Loesung leer, Random zufall)
+/// <param name="pflicht">Was ein Verstoß gegen die Pflicht unterwegs wiegt; daran misst sich die Temperatur.</param>
+internal sealed class Abkuehlvorrat(int[] leer, Random zufall, int pflicht)
 {
     /// <summary>So viele Pläne bleiben im Vorrat.</summary>
     private const int Groesse = 8;
 
     /// <summary>
-    /// So viel mehr wiegen Verstöße bei Pflicht und Wünschen von einem Plan aus, den nur der Löser findet: Er verlöre sie sonst wieder.
+    /// Die Temperaturen, zwischen denen sich entscheidet, wie gut ein Plan wird, gemessen am Gewicht der Pflicht (31.12.2026): Darüber ist
+    /// noch nichts fest, darunter ändert sich fast nichts mehr. Dort bleibt eine Kette am längsten.
     /// </summary>
-    private const double Streng = 5;
+    private const double Heiss = 0.4;
 
-    /// <summary>Temperatur am Anfang von einem leeren Plan aus, in Tagen zu langer Pause.</summary>
-    private const double Heiss = 7;
+    private const double Mitte = 0.11;
+
+    /// <summary>Die niedrigste Temperatur am Anfang von einem guten Plan aus: Es ändern sich nur noch Wechsel, Pausen und Abstände.</summary>
+    private const double Feinschliff = 6;
+
+    /// <summary>So viele Züge macht eine Kette (31.12.2026, gemessen an drei Klassen): Längere werden kaum besser als mehrere.</summary>
+    private const long Zuege = 5_000_000;
+
+    /// <summary>Die ersten Ketten sind viel kürzer, damit nach ein paar Sekunden ein brauchbarer Plan da ist.</summary>
+    private const long ErsteZuege = 1_000_000;
+
+    /// <summary>Von einem guten Plan aus geht es schneller.</summary>
+    private const long ZuegeVomBesten = 2_000_000;
+
+    /// <summary>
+    /// So viel mehr wiegen Pflicht und Wünsche, wenn nur der Löser sie so gut erfüllt: Die Suche verlöre sie sonst wieder.
+    /// </summary>
+    private const double Streng = 2.5;
 
     private readonly List<Eintrag> plaene = [];
     private long selbstErreicht = long.MaxValue;
@@ -36,29 +54,44 @@ internal sealed class Abkuehlvorrat(Loesung leer, Random zufall)
     /// ohne Erfolg dran war, kommt seltener dran.
     /// </summary>
     /// <param name="faeden">So viele Fäden rechnen.</param>
-    /// <returns>Der Plan, seine Temperatur, die Strenge und der Eintrag im Vorrat (<c>null</c> = von vorn).</returns>
-    public (Loesung Start, double Temperatur, double Strenge, Eintrag? Von) Naechster(int faeden)
+    /// <returns>Der Plan, die Temperaturen am Anfang und in der Mitte, die Züge, die Strenge und der Eintrag im Vorrat (<c>null</c> = von vorn).</returns>
+    public (int[] Start, double Heiss, double Mitte, long Zuege, double Strenge, Eintrag? Von) Naechster(int faeden)
     {
         begonnen++;
 
         // Schafft nur der Löser Pflicht und Wünsche so gut, lohnt der Anfang von vorn nach ein paar Versuchen kaum noch.
         bool nurLoeser = plaene.Count > 0 && Abkuehlkette.Vorrang(Bester) < selbstErreicht;
-        if (plaene.Count == 0 || begonnen <= faeden || zufall.Next(nurLoeser && vonVornFertig >= 4 ? 5 : 2) == 0)
+        if (begonnen <= faeden)
         {
-            return (leer, Heiss, 1, null);
+            return (leer, Heiss * pflicht, Mitte * pflicht, ErsteZuege, 1, null);
+        }
+
+        double strenge = nurLoeser ? Streng : 1;
+        if (plaene.Count == 0 || zufall.NextDouble() < (nurLoeser && vonVornFertig >= 4 * faeden ? 0.2 : 0.5))
+        {
+            return (leer, Heiss * pflicht, Mitte * pflicht, Zuege, strenge, null);
         }
 
         long vorrang = Abkuehlkette.Vorrang(Bester);
         Eintrag von = plaene.Where(p => Abkuehlkette.Vorrang(p.Wert) == vorrang).Select((p, i) => (Plan: p, Rang: i + p.Versuche + zufall.NextDouble())).MinBy(p => p.Rang).Plan;
         von.Versuche++;
-        return (von.Plan, 3.5 + (zufall.NextDouble() * 1.5), nurLoeser ? Streng : 1, von);
+        if (nurLoeser)
+        {
+            double streng = pflicht * Zwischen(0.08, 0.3);
+            return (von.Plan, streng, streng / 3, ZuegeVomBesten, strenge, von);
+        }
+
+        // Mal kühl für den Feinschliff (in leichten Klassen das Einzige, was noch fehlt), mal warm, um aus einer Gegend herauszukommen; gleichmäßig
+        // abkühlen.
+        double temperatur = Zwischen(Feinschliff, pflicht * 0.2);
+        return (von.Plan, temperatur, temperatur * Math.Pow(Abkuehlsuche.Kalt / temperatur, Abkuehlsuche.Langsam), ZuegeVomBesten, strenge, von);
     }
 
     /// <summary>Nimmt einen Plan auf, wenn er gut genug ist; ein ähnlicher schlechterer fällt weg.</summary>
     /// <param name="plan">Der Plan (wird kopiert).</param>
     /// <param name="wert">Sein Rangwert.</param>
     /// <param name="vonVorn">Ob ihn die Suche von einem leeren Plan aus fand.</param>
-    public void Aufnehmen(Loesung plan, long wert, bool vonVorn)
+    public void Aufnehmen(int[] plan, long wert, bool vonVorn)
     {
         if (vonVorn)
         {
@@ -66,14 +99,14 @@ internal sealed class Abkuehlvorrat(Loesung leer, Random zufall)
             selbstErreicht = Math.Min(selbstErreicht, Abkuehlkette.Vorrang(wert));
         }
 
-        List<Eintrag> aehnlich = [.. plaene.Where(p => Verschieden(p.Plan, plan) <= plan.Wunsch.Length / 10)];
+        List<Eintrag> aehnlich = [.. plaene.Where(p => Verschieden(p.Plan, plan) <= plan.Length / 10)];
         if (aehnlich.Exists(p => p.Wert <= wert) || (plaene.Count == Groesse && plaene[^1].Wert <= wert))
         {
             return;
         }
 
         plaene.RemoveAll(aehnlich.Contains);
-        plaene.Add(new Eintrag(plan.Kopie(), wert));
+        plaene.Add(new Eintrag((int[])plan.Clone(), wert));
         plaene.Sort((a, b) => a.Wert.CompareTo(b.Wert));
         if (plaene.Count > Groesse)
         {
@@ -81,24 +114,27 @@ internal sealed class Abkuehlvorrat(Loesung leer, Random zufall)
         }
     }
 
-    private static int Verschieden(Loesung a, Loesung b)
+    private static int Verschieden(int[] a, int[] b)
     {
         int anzahl = 0;
-        for (int s = 0; s < a.Wunsch.Length; s++)
+        for (int s = 0; s < a.Length; s++)
         {
-            anzahl += a.Wunsch[s] == b.Wunsch[s] ? 0 : 1;
+            anzahl += a[s] == b[s] ? 0 : 1;
         }
 
         return anzahl;
     }
 
+    /// <summary>Eine zufällige Temperatur zwischen zwei anderen, im Verhältnis gleichmäßig.</summary>
+    private double Zwischen(double kuehl, double warm) => kuehl * Math.Pow(warm / kuehl, zufall.NextDouble());
+
     /// <summary>Ein Plan im Vorrat.</summary>
     /// <param name="plan">Der Plan.</param>
     /// <param name="wert">Sein Rangwert.</param>
-    internal sealed class Eintrag(Loesung plan, long wert)
+    internal sealed class Eintrag(int[] plan, long wert)
     {
         /// <summary>Holt den Plan.</summary>
-        public Loesung Plan { get; } = plan;
+        public int[] Plan { get; } = plan;
 
         /// <summary>Holt den Rangwert.</summary>
         public long Wert { get; } = wert;

@@ -32,6 +32,12 @@ internal sealed class Abkuehlgewichte
     /// <summary>Dasselbe für die Wünsche.</summary>
     private const int WunschMitVorgaben = 50;
 
+    /// <summary>So viel schwerer als hier wiegen Pflicht, Wünsche und Vorgaben unterwegs (<see cref="Unterwegs"/>).</summary>
+    private const int StrengerUnterwegs = 4;
+
+    /// <summary>Was ein Verstoß gegen die Pflicht unterwegs nach den Preisen des Meinl-Generators wiegt: mehr als eine lange Serie.</summary>
+    private const int PflichtWieMeinl = 1200;
+
     /// <summary>Der Rang vor der Pflicht: Er zählt wie ein nicht erlaubtes Spiel.</summary>
     private const int VorDerPflicht = 4;
 
@@ -131,6 +137,39 @@ internal sealed class Abkuehlgewichte
 
     /// <summary>Holt das Gewicht der vereinsinternen Spiele am Anfang, 0 = zählt nicht.</summary>
     public int GewichtVereinsintern { get; }
+
+    /// <summary>
+    /// Was ein Verstoß unterwegs wiegt (31.12.2026): Verstöße, die kaum ein Zug behebt, wiegen mehr, billige bleiben. Der beste Plan wird
+    /// weiter streng nach den Rängen gewählt.
+    /// </summary>
+    /// <param name="zeile">Die Zeile in <see cref="Kriterien"/>; ohne Kriterium die Pflicht.</param>
+    /// <returns>Das Gewicht.</returns>
+    public int Unterwegs(int zeile = -1)
+    {
+        if (!WieMeinl)
+        {
+            if (zeile < 0)
+            {
+                return StrengerUnterwegs * (Vorgabengewichte.Max() > 1 ? VorrangMitVorgaben : Vorrang);
+            }
+
+            return (Raenge[zeile] == 3 ? 1 : StrengerUnterwegs) * Gewichte[zeile];
+        }
+
+        if (zeile < 0)
+        {
+            return PflichtWieMeinl;
+        }
+
+        return Kriterien[zeile] switch
+        {
+            Kostenkriterium.Heimkoppel => 2000,
+            Kostenkriterium.Auswaertskoppel when Raenge[zeile] == 3 => 1000,
+            Kostenkriterium.WechselSerie when Raenge[zeile] == 3 => 700,
+            Kostenkriterium.UngleichHeimAuswaerts when Raenge[zeile] == 3 => 400,
+            _ => Raenge[zeile] == 3 ? Gewichte[zeile] : PflichtWieMeinl,
+        };
+    }
 
     private static int Rang(Kostenkriterium k, Stufeneinteilung einteilung, IReadOnlyCollection<Kostenkriterium> vorgaben) => einteilung.StufeVon(k) switch
     {

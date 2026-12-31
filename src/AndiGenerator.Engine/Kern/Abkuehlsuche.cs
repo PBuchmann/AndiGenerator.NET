@@ -13,22 +13,19 @@ namespace AndiGenerator.Engine.Kern;
 /// <summary>
 /// Viele Pläne kühlen gleichzeitig ab (Peter, 23.12.2026: „mehrere Startpunkte“, „ich will den besten Plan in einem Durchlauf“): Auf jedem
 /// Faden eine <see cref="Abkuehlkette"/> nach der anderen, von einem leeren Plan oder von einem der besten aus
-/// (<see cref="Abkuehlvorrat"/>). Pflicht und Wünsche löst CP-SAT in schweren Klassen besser; von seinen Plänen aus senkt diese Suche den
-/// Rest. Die Fäden rechnen mit niedriger Priorität.
+/// (<see cref="Abkuehlvorrat"/>). Nach ein paar Sekunden sind ihre Pläne gut; die letzten Verstöße gegen Pflicht und Wünsche behebt in
+/// schweren Klassen CP-SAT, und von seinen Plänen aus senkt diese Suche den Rest. Die Fäden rechnen mit niedriger Priorität.
 /// </summary>
 public sealed class Abkuehlsuche : IDisposable
 {
+    /// <summary>Temperatur am Ende einer Kette, in Tagen zu langer Pause; darunter wird kaum noch etwas besser.</summary>
+    internal const double Kalt = 2.5;
+
+    /// <summary>So viel ihrer Züge macht eine Kette, bevor sie rasch ganz abkühlt.</summary>
+    internal const double Langsam = 0.8;
+
     /// <summary>So viele Züge macht eine Kette, bevor sie auf Uhr und Temperatur sieht.</summary>
     private const int Block = 2000;
-
-    /// <summary>
-    /// So viele Pläne bewertet eine Kette, etwa 15 Sekunden. Gemessen an der Kreisliga B: kürzere enden schlechter, längere sind bei gleicher
-    /// Rechenzeit nicht besser als mehrere.
-    /// </summary>
-    private const long JeKette = 6_000_000;
-
-    /// <summary>Temperatur am Ende einer Kette, in Tagen zu langer Pause; darunter wird kaum noch etwas besser.</summary>
-    private const double Kalt = 2.5;
 
     /// <summary>Was ein Verstoß gegen die Pflicht in den Rangpunkten wiegt; ein Verstoß im Feinschliff wiegt 1 bis 6.</summary>
     private const int PunktePflicht = 600;
@@ -46,12 +43,11 @@ public sealed class Abkuehlsuche : IDisposable
     private const double PunkteVorgabeMindestens = 8;
 
     /// <summary>So lange rechnet eine Kette höchstens (in großen Klassen und auf langsamen Rechnern).</summary>
-    private static readonly TimeSpan Hoechstens = TimeSpan.FromSeconds(75);
+    private static readonly TimeSpan Hoechstens = TimeSpan.FromSeconds(30);
 
     private readonly Staffel staffel;
     private readonly Berechnungsoptionen optionen;
-    private readonly Abkuehlgewichte gewichte;
-    private readonly KernDefinition definition;
+    private readonly Schnelldaten daten;
     private readonly Thread[] faeden;
     private readonly Action<IReadOnlyList<Spiel>> melden;
     private readonly ManualResetEventSlim weiter = new(true);
@@ -83,13 +79,13 @@ public sealed class Abkuehlsuche : IDisposable
         this.optionen = optionen;
         this.melden = melden;
         this.kerne = Math.Max(1, kerne);
-        gewichte = new Abkuehlgewichte(einteilung.Vervollstaendigt(), [.. vorgaben], optionen, zuerst);
+        var gewichte = new Abkuehlgewichte(einteilung.Vervollstaendigt(), [.. vorgaben], optionen, zuerst);
         RefPlan vorlage = RefPlan.Laden(staffel with { BestehenderSpielplan = [] }, optionen);
-        definition = new KernDefinition(vorlage);
         fortschritte = new double[this.kerne];
         var zufall = new Random();
-        Abkuehlkette[] ketten = [.. Enumerable.Range(0, this.kerne).Select(_ => new Abkuehlkette(new KernPlan(vorlage, definition), gewichte, zufall.Next()))];
-        vorrat = new Abkuehlvorrat(ketten[0].Bester.Kopie(), zufall);
+        daten = new Schnelldaten(Schnelldaten.Bereinigt(new KernPlan(vorlage)), gewichte);
+        Abkuehlkette[] ketten = [.. Enumerable.Range(0, this.kerne).Select(_ => new Abkuehlkette(daten, zufall.Next()))];
+        vorrat = new Abkuehlvorrat([.. ketten[0].Bester], zufall, gewichte.Unterwegs());
         faeden = [.. ketten.Select((k, nummer) => new Thread(() =>
         {
             fadenstart?.Invoke();
@@ -199,7 +195,7 @@ public sealed class Abkuehlsuche : IDisposable
     {
         ArgumentNullException.ThrowIfNull(einteilung);
         var gewichte = new Abkuehlgewichte(einteilung.Vervollstaendigt(), vorgaben, optionen);
-        return new Abkuehlkette(new KernPlan(RefPlan.Laden(staffel with { BestehenderSpielplan = plan }, optionen)), gewichte, 0).BesterWert % 1_000_000;
+        return Abkuehlkette.AusPlan(RefPlan.Laden(staffel with { BestehenderSpielplan = plan }, optionen), gewichte, 0).BesterWert % 1_000_000;
     }
 
     /// <summary>Was die Suche gerade tut (Peter, 29.12.2026: Man soll sehen, dass gerechnet wird).</summary>
@@ -240,7 +236,7 @@ public sealed class Abkuehlsuche : IDisposable
         while (!beendet)
         {
             EinspielenPruefen();
-            (Loesung Start, double Temperatur, double Strenge, Abkuehlvorrat.Eintrag? Von) anfang;
+            (int[] Start, double Heiss, double Mitte, long Zuege, double Strenge, Abkuehlvorrat.Eintrag? Von) anfang;
             lock (sperre)
             {
                 anfang = vorrat.Naechster(kerne);
@@ -249,7 +245,7 @@ public sealed class Abkuehlsuche : IDisposable
             kette.Strenge(anfang.Strenge);
             kette.Uebernehmen(anfang.Start);
             kette.BestenVergessen();
-            if (Abkuehlen(kette, anfang.Temperatur, nummer) is { } besser)
+            if (Abkuehlen(kette, anfang.Heiss, anfang.Mitte, anfang.Zuege, nummer) is { } besser)
             {
                 lock (beendete)
                 {
@@ -266,18 +262,21 @@ public sealed class Abkuehlsuche : IDisposable
 
     /// <summary>Kühlt eine Kette von ihrer Temperatur bis <see cref="Kalt"/> ab und meldet unterwegs jeden besseren Plan.</summary>
     /// <returns>Ob sie einen besseren Plan meldete als alle vorher, oder <c>null</c>, wenn sie vorher abbrach (beendet).</returns>
-    private bool? Abkuehlen(Abkuehlkette kette, double heiss, int nummer)
+    private bool? Abkuehlen(Abkuehlkette kette, double heiss, double mitte, long zuege, int nummer)
     {
         var uhr = Stopwatch.StartNew();
-        long vorher = kette.Plaene;
-        long gezaehlt = vorher;
+        long vorher = kette.Zuege;
+        long gezaehlt = kette.Bewertet;
         double anteil = 0;
         bool besser = false;
         while (anteil < 1)
         {
-            kette.Rechnen(heiss * Math.Pow(Kalt / heiss, anteil), Block);
-            Interlocked.Add(ref plaene, kette.Plaene - gezaehlt);
-            gezaehlt = kette.Plaene;
+            double temperatur = anteil < Langsam
+                ? heiss * Math.Pow(mitte / heiss, anteil / Langsam)
+                : mitte * Math.Pow(Kalt / mitte, (anteil - Langsam) / (1 - Langsam));
+            kette.Rechnen(temperatur, Block);
+            Interlocked.Add(ref plaene, kette.Bewertet - gezaehlt);
+            gezaehlt = kette.Bewertet;
             Volatile.Write(ref fortschritte[nummer], anteil);
             if (kette.BesterWert < Interlocked.Read(ref gemeldet))
             {
@@ -296,7 +295,7 @@ public sealed class Abkuehlsuche : IDisposable
                 return null;
             }
 
-            anteil = Math.Max((double)(gezaehlt - vorher) / JeKette, uhr.Elapsed / Hoechstens);
+            anteil = Math.Max((double)(kette.Zuege - vorher) / zuege, uhr.Elapsed / Hoechstens);
         }
 
         return besser;
@@ -309,7 +308,7 @@ public sealed class Abkuehlsuche : IDisposable
             if (kette.BesterWert < gemeldet)
             {
                 gemeldet = kette.BesterWert;
-                melden(Plan(kette.Bester));
+                melden(daten.Plan(kette.Bester));
                 return true;
             }
         }
@@ -331,17 +330,13 @@ public sealed class Abkuehlsuche : IDisposable
             return;
         }
 
-        var kette = new Abkuehlkette(new KernPlan(RefPlan.Laden(staffel with { BestehenderSpielplan = neu }, optionen)), gewichte, 0);
+        var kette = new Abkuehlkette(daten, 0);
+        kette.Uebernehmen(Schnelldaten.Bereinigt(new KernPlan(RefPlan.Laden(staffel with { BestehenderSpielplan = neu }, optionen))).Wunsch);
+        kette.BestenVergessen();
         lock (sperre)
         {
             vorrat.Aufnehmen(kette.Bester, kette.BesterWert, vonVorn: false);
             gemeldet = Math.Min(gemeldet, kette.BesterWert);
         }
     }
-
-    private List<Spiel> Plan(Loesung l) => [.. l.Datum.Select((datum, s) => new Spiel(
-        datum != 0.0 ? DelphiDatum.ZuDateTime(datum) : null,
-        definition.Name[definition.SpielHeim[s]],
-        definition.Name[definition.SpielGast[s]],
-        string.Empty))];
 }

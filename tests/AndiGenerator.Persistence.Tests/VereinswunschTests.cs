@@ -79,26 +79,25 @@ public sealed class VereinswunschTests
         Stufeneinteilung einteilung = Schwerpunkte.Einteilung(Schwerpunkt.Wuensche, Verbandsprofil.EinteilungNachVereinswuenschen());
         Staffel staffel = Laden() with { Kriterienstufen = einteilung.Text() };
         Berechnungsoptionen optionen = Berechnungsoptionen.Standard;
-        var kette = new Abkuehlkette(new KernPlan(RefPlan.Laden(staffel, optionen)), new Abkuehlgewichte(einteilung, [], optionen), 3);
-        for (double temperatur = 12; temperatur > 2; temperatur *= 0.8)
+        var gewichte = new Abkuehlgewichte(einteilung, [], optionen);
+        Abkuehlkette kette = Abkuehlkette.AusPlan(RefPlan.Laden(staffel, optionen), gewichte, 3);
+        for (double temperatur = 300; temperatur > 2; temperatur *= 0.8)
         {
             kette.Rechnen(temperatur, 2_000);
             int mitgezaehlt = kette.Wert;
+            kette.Strenge(2);
             kette.Strenge(1);
             Assert.Equal(kette.Wert, mitgezaehlt);
         }
 
-        var plan = new KernPlan(RefPlan.Laden(staffel, optionen));
-        plan.LoesungUebernehmen(kette.Bester);
-        plan.Zuruecksetzen();
-        plan.Sortieren();
+        var daten = new Schnelldaten(Schnelldaten.Bereinigt(new KernPlan(RefPlan.Laden(staffel, optionen))), gewichte);
+        List<Spiel> spiele = daten.Plan(kette.Bester);
+        KernPlan plan = Schnelldaten.Bereinigt(new KernPlan(RefPlan.Laden(staffel with { BestehenderSpielplan = spiele }, optionen)));
         Stufenwert ganz = plan.StufenBewerten(einteilung.AlsFeld(), new double[Stufeneinteilung.AnzahlKriterien], new double[Stufeneinteilung.AnzahlKriterien]);
         Assert.Equal(ganz.A, (kette.BesterWert / 10_000_000_000_000L) % 1000);
         Assert.Equal(ganz.B, (kette.BesterWert / 10_000_000_000L) % 1000);
 
         // Der Feinschliff nach Meinls Preisen, dazu der Zuschlag für die Verteilung auf die Mannschaften.
-        KernDefinition d = plan.D;
-        Spiel[] spiele = [.. kette.Bester.Datum.Select((datum, i) => new Spiel(datum == 0.0 ? null : DelphiDatum.ZuDateTime(datum), d.Name[d.SpielHeim[i]], d.Name[d.SpielGast[i]], string.Empty))];
         int[] lasten = Gerechtigkeit.Lasten(Referenzbewertung.Bewerten(staffel with { BestehenderSpielplan = spiele }, optionen));
         Assert.Equal(ganz.CAnzahl + Gerechtigkeit.Zuschlag(lasten, wieMeinl: true), kette.BesterWert % 1_000_000L);
     }
@@ -165,13 +164,10 @@ public sealed class VereinswunschTests
         (long Suche, int Meinl) Wert(int tag)
         {
             Staffel staffel = Laden() with { Kriterienstufen = einteilung.Text(), BestehenderSpielplan = [Am(7, 20, "Dheim", "Bdorf"), Am(tag, 18, "Astadt", "Dheim")] };
-            var kette = new Abkuehlkette(new KernPlan(RefPlan.Laden(staffel, optionen)), new Abkuehlgewichte(einteilung, [], optionen), 3);
+            Abkuehlkette kette = Abkuehlkette.AusPlan(RefPlan.Laden(staffel, optionen), new Abkuehlgewichte(einteilung, [], optionen), 3);
 
             // Automodus und Bewertung zählen dasselbe wie die Abkühlsuche.
-            var plan = new KernPlan(RefPlan.Laden(staffel, optionen));
-            plan.LoesungUebernehmen(kette.Bester);
-            plan.Zuruecksetzen();
-            plan.Sortieren();
+            KernPlan plan = Schnelldaten.Bereinigt(new KernPlan(RefPlan.Laden(staffel, optionen)));
             Stufenwert ganz = plan.StufenBewerten(einteilung.AlsFeld(), new double[Stufeneinteilung.AnzahlKriterien], new double[Stufeneinteilung.AnzahlKriterien]);
             Planbewertung bewertet = Referenzbewertung.Bewerten(staffel, optionen);
             Assert.Equal(ganz.CAnzahl + Gerechtigkeit.Zuschlag(Gerechtigkeit.Lasten(bewertet), wieMeinl: true), kette.BesterWert % 1_000_000L);

@@ -29,23 +29,18 @@ public class AbkuehlsucheTests
         Berechnungsoptionen optionen = Berechnungsoptionen.Standard;
         Stufeneinteilung einteilung = Stufeneinteilung.FuerStaffel(staffel) with { Gerecht = true };
         var gewichte = new Abkuehlgewichte(einteilung, [], optionen);
-        var kette = new Abkuehlkette(new KernPlan(RefPlan.Laden(staffel, optionen)), gewichte, 5);
+        Abkuehlkette kette = Abkuehlkette.AusPlan(RefPlan.Laden(staffel, optionen), gewichte, 5);
         long start = kette.BesterWert;
 
-        for (double temperatur = 12; temperatur > 2; temperatur *= 0.8)
+        for (double temperatur = 40; temperatur > 2; temperatur *= 0.8)
         {
-            kette.Rechnen(temperatur, 3_000);
+            kette.Rechnen(temperatur, 5_000);
         }
 
-        int mitgezaehlt = kette.Wert;
-        kette.Strenge(1);
-        Assert.Equal(kette.Wert, mitgezaehlt);
+        NeuGezaehltGleich(kette);
         Assert.True(kette.BesterWert < start);
 
-        var plan = new KernPlan(RefPlan.Laden(staffel, optionen));
-        plan.LoesungUebernehmen(kette.Bester);
-        plan.Zuruecksetzen();
-        plan.Sortieren();
+        KernPlan plan = Kern(staffel, optionen, gewichte, kette.Bester);
         double[] anzahl = new double[Stufeneinteilung.AnzahlKriterien];
         Stufenwert ganz = plan.StufenBewerten(einteilung.AlsFeld(), anzahl, new double[Stufeneinteilung.AnzahlKriterien]);
         long rest = kette.BesterWert;
@@ -107,6 +102,30 @@ public class AbkuehlsucheTests
         }
     }
 
+    /// <summary>Einen Plan des Lösers nimmt die Suche auf: Danach meldet sie nur noch bessere.</summary>
+    [Fact]
+    public void Suche_macht_von_einem_eingespielten_Plan_aus_weiter()
+    {
+        Staffel staffel = LeereStaffel("R26_Liga mit Koppelterminen.xml");
+        Berechnungsoptionen optionen = Berechnungsoptionen.Standard;
+        var gewichte = new Abkuehlgewichte(Stufeneinteilung.FuerStaffel(staffel).Vervollstaendigt(), [], optionen);
+        Abkuehlkette kette = Abkuehlkette.AusPlan(RefPlan.Laden(staffel, optionen), gewichte, 1);
+        for (double temperatur = 40; temperatur > 2; temperatur *= 0.9)
+        {
+            kette.Rechnen(temperatur, 20_000);
+        }
+
+        var daten = new Schnelldaten(Schnelldaten.Bereinigt(new KernPlan(RefPlan.Laden(staffel, optionen))), gewichte);
+        var gemeldet = new List<IReadOnlyList<Spiel>>();
+        using (var suche = new Abkuehlsuche(staffel, optionen, Stufeneinteilung.FuerStaffel(staffel), [], 2, gemeldet.Add))
+        {
+            suche.Einspielen(daten.Plan(kette.Bester));
+            Assert.True(SpinWait.SpinUntil(() => suche.Bewegung().Versuche.Count >= 4, TimeSpan.FromSeconds(60)));
+        }
+
+        Assert.All(gemeldet.TakeLast(1), p => Assert.True(Abkuehlkette.AusPlan(RefPlan.Laden(staffel with { BestehenderSpielplan = p }, optionen), gewichte, 0).BesterWert <= kette.BesterWert));
+    }
+
     /// <summary>Bei gleicher Summe ist die gleichmäßige Verteilung besser (Peter, 25.12.2026).</summary>
     [Fact]
     public void Gleich_viele_Verstoesse_sollen_sich_gleichmaessig_verteilen()
@@ -143,25 +162,100 @@ public class AbkuehlsucheTests
         };
         Berechnungsoptionen optionen = Berechnungsoptionen.Standard;
         var gewichte = new Abkuehlgewichte(einteilung, [Kostenkriterium.Ausweichtermine, Kostenkriterium.WechselSerie], optionen);
-        var kette = new Abkuehlkette(new KernPlan(RefPlan.Laden(staffel, optionen)), gewichte, 5);
-        kette.Rechnen(8, 20_000);
-        int mitgezaehlt = kette.Wert;
-        kette.Strenge(1);
-        Assert.Equal(kette.Wert, mitgezaehlt);
+        Abkuehlkette kette = Abkuehlkette.AusPlan(RefPlan.Laden(staffel, optionen), gewichte, 5);
+        kette.Rechnen(30, 60_000);
+        NeuGezaehltGleich(kette);
 
-        var plan = new KernPlan(RefPlan.Laden(staffel, optionen));
-        plan.LoesungUebernehmen(kette.Bester);
-        plan.Zuruecksetzen();
-        plan.Sortieren();
+        KernPlan plan = Kern(staffel, optionen, gewichte, kette.Bester);
         int[] ausweich = [.. Enumerable.Range(0, staffel.Mannschaften.Count).Select(t => plan.Verstoesse(t, Kostenkriterium.Ausweichtermine))];
         Assert.Contains(ausweich, n => n > 1);
         int erwartet = (3 * ausweich.Sum()) + (97 * ausweich.Sum(n => Math.Max(0, n - 1))) + (50 * plan.WechselSerie());
         Assert.Equal(erwartet, (kette.BesterWert / 1_000_000L) % 10_000);
     }
 
+    /// <summary>
+    /// Der schnelle Plan zählt je Mannschaft und Kriterium dasselbe wie der Rechenkern und erlaubt dieselben Termine, mit jeder Wertung
+    /// (31.12.2026).
+    /// </summary>
+    /// <param name="datei">Die Staffel.</param>
+    /// <param name="verband">Der Verband.</param>
+    /// <param name="wieMeinl">Mit der Wertung des Meinl-Generators.</param>
+    [Theory]
+    [InlineData("R2_4__Kreisklasse_Gruppe_A (2).xml", "httv", true)]
+    [InlineData("R2_4__Kreisklasse_Gruppe_A (2).xml", "rttvr", false)]
+    [InlineData("R26_Liga mit Koppelterminen.xml", "dttb", true)]
+    [InlineData("R26_Liga mit Koppelterminen.xml", "dttb", false)]
+    [InlineData("R25_Liga mit 2 Mannschaften aus einem Verein.xml", "dttb", false)]
+    [InlineData("R24_Liga mit 11 Mannschaften und 40km Regel.xml", "rttvr", false)]
+    [InlineData("Verbandsoberliga (1).xml", "dttb", true)]
+    [InlineData("Verbandsoberliga (1).xml", "dttb", false)]
+    public void Schneller_Plan_zaehlt_wie_der_Rechenkern(string datei, string verband, bool wieMeinl)
+    {
+        Verband v = Verband.Finden(verband);
+        Stufeneinteilung einteilung = ((wieMeinl ? Verbandsprofil.EinteilungWieMeinl(v) : null) ?? Verbandsprofil.Einteilung(v)).Vervollstaendigt();
+        Staffel staffel = LeereStaffel(datei) with { Kriterienstufen = einteilung.Text() };
+        Berechnungsoptionen optionen = Berechnungsoptionen.Standard;
+        var gewichte = new Abkuehlgewichte(einteilung, [], optionen);
+        Abkuehlkette kette = Abkuehlkette.AusPlan(RefPlan.Laden(staffel, optionen), gewichte, 7);
+        var daten = new Schnelldaten(Schnelldaten.Bereinigt(new KernPlan(RefPlan.Laden(staffel, optionen))), gewichte);
+        var zufall = new Random(1);
+        int[] z = new int[Schnellplan.Kriterien];
+        foreach (double temperatur in new double[] { 300, 60, 20 })
+        {
+            kette.Rechnen(temperatur, 60_000);
+            KernPlan kern = Kern(staffel, optionen, gewichte, kette.Bester);
+            var plan = new Schnellplan(daten);
+            foreach (int s in daten.Beweglich.Where(s => kette.Bester[s] >= 0))
+            {
+                plan.Setzen(s, kette.Bester[s]);
+            }
+
+            plan.Uebernehmen();
+            Assert.DoesNotContain(-1, plan.Termin);
+            for (int t = 0; t < daten.N; t++)
+            {
+                plan.Zaehlen(t, z);
+                Assert.All(gewichte.Kriterien, k => Assert.Equal(k == Kostenkriterium.DreiTageAbstand && gewichte.EngeNachTagen ? kern.DichteTage(t) : kern.Verstoesse(t, k), z[(int)k]));
+            }
+
+            Assert.Equal(kern.TeamsNichtAmAnfang(), Enumerable.Range(0, daten.N).Sum(plan.NichtAmAnfang));
+            for (int i = 0; i < 2_000; i++)
+            {
+                int s = daten.Beweglich[zufall.Next(daten.Beweglich.Length)];
+                int[] termine = daten.TermineJeRunde[(daten.Heim[s] * daten.Runden) + zufall.Next(daten.Runden)];
+                int w = termine[zufall.Next(termine.Length)];
+                bool frei = kern.WunschSpiel[w] < 0 || kern.WunschSpiel[w] == s;
+                plan.Entfernen(s);
+                Assert.Equal(frei && kern.TerminIstGueltig(w, s, s, false), plan.Passt(s, w));
+                plan.Zuruecknehmen();
+                Assert.Equal(kette.Bester[s], plan.Termin[s]);
+            }
+
+            kette.BestenVergessen();
+        }
+    }
+
+    private static KernPlan Kern(Staffel staffel, Berechnungsoptionen optionen, Abkuehlgewichte gewichte, int[] termine)
+    {
+        var daten = new Schnelldaten(Schnelldaten.Bereinigt(new KernPlan(RefPlan.Laden(staffel, optionen))), gewichte);
+        KernPlan plan = Schnelldaten.Bereinigt(new KernPlan(RefPlan.Laden(staffel with { BestehenderSpielplan = daten.Plan(termine) }, optionen)));
+        plan.Sortieren();
+        return plan;
+    }
+
+    /// <summary>Was die Kette Zug um Zug mitzählt, muss stimmen, wenn sie alles neu zählt.</summary>
+    private static void NeuGezaehltGleich(Abkuehlkette kette)
+    {
+        int mitgezaehlt = kette.Wert;
+        kette.Strenge(2);
+        kette.Strenge(1);
+        Assert.Equal(kette.Wert, mitgezaehlt);
+    }
+
     private static Staffel LeereStaffel(string datei)
     {
         string pfad = Path.Combine(Testdaten.Referenz, "eingabe", datei);
+        pfad = File.Exists(pfad) ? pfad : Testdaten.Datei(datei);
         DatenKnoten stand = ClickTtNachPlanDaten.Laden(pfad);
         string modifikationen = Path.ChangeExtension(pfad, ".modifications");
         if (File.Exists(modifikationen))
