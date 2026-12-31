@@ -8,6 +8,7 @@ using AndiGenerator.Domain.Stammdaten;
 using AndiGenerator.Engine.Inseln;
 using AndiGenerator.Engine.Kern;
 using AndiGenerator.Engine.Referenz;
+using AndiGenerator.Engine.Schranke;
 using AndiGenerator.Engine.Turniere;
 
 namespace AndiGenerator.Application;
@@ -45,6 +46,7 @@ public sealed class Schwerpunktsuche : IDisposable
     private int? schrankeA;
     private int? schrankeB;
     private bool loeserRechnet;
+    private Gruppenbeweis? beweis;
     private TimeSpan verbessert;
     private TimeSpan rueckfrage;
     private TimeSpan pause;
@@ -101,7 +103,7 @@ public sealed class Schwerpunktsuche : IDisposable
                 angehalten && zustand == Schwerpunktzustand.Rechnet ? Schwerpunktzustand.Angehalten : zustand,
                 jetzt - verbessert,
                 schrankeA,
-                schrankeB) { WuenscheVorn = merkmale is { } m ? einteilung.B.Sum(k => m.Anzahl.GetValueOrDefault(k)) : 0, Schlechteste = schlechteste, LoeserRechnet = loeserRechnet };
+                schrankeB) { WuenscheVorn = merkmale is { } m ? einteilung.B.Sum(k => m.Anzahl.GetValueOrDefault(k)) : 0, Schlechteste = schlechteste, LoeserRechnet = loeserRechnet, Bewiesen = merkmale is { } anzahlen && beweis?.Erreicht(anzahlen.Anzahl) == true ? [.. beweis.Gewichte.Keys] : [] };
             return new Schwerpunktstand(jetzt, rueckfrage, angehalten, fertig, lauf) { Bewegung = bewegung };
         }
     }
@@ -205,6 +207,7 @@ public sealed class Schwerpunktsuche : IDisposable
             // Nach der Wertung des Meinl-Generators gibt es keine Stufe B in der Suche, also auch keinen Beweis für die Wünsche.
             schrankeB = einteilung.WieMeinl ? null : st.SchrankeB ?? schrankeB;
             loeserRechnet = st.LoeserRechnet;
+            beweis = st.Beweis ?? beweis;
             if (bewertung is not null)
             {
                 Uebernehmen(neu!, bewertung, jetzt);

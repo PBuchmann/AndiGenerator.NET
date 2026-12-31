@@ -1077,15 +1077,31 @@ public sealed partial class Ligaschranke
             feinzeilen.RemoveAll(e => e.Gruppe >= abGruppe);
         }
 
+        // Ob in einer Gruppe verschiedenes nach Punkten zusammenzählt; sonst gilt, was unter den Vorgaben vorgeht.
+        bool Mehrere(IReadOnlyList<Kostenkriterium> gruppe) => d.WieMeinl || (einteilung.Guete is { } guete ? !gruppe.Any(k => guete.Punkte(k) is not null) : gruppe.Contains(Kostenkriterium.Spielverteilung));
+
+        // Der beste Wert der ersten Gruppe steht fest – für alle Pläne nur, wenn auch Pflicht und Wünsche bewiesen sind, und nur für Kriterien, die
+        // das Modell genauso zählt wie die Bewertung.
+        void BeweisMelden(IReadOnlyList<Kostenkriterium> gruppe, int wert)
+        {
+            Kostenkriterium[] ks = [.. gruppe.Where(k => einteilung.StufeVon(k) == Stufe.C && Stufeneinteilung.HatAnzahl(k))];
+            bool genau = !ks.Any(k => unbekannt.Contains(k) || k == Kostenkriterium.AbstandHeimAuswaerts || einteilung.Wiederholungsgewicht(k) > 0);
+            if (genau && ks.Length > 0 && kette[1].Bewiesen && kette[2].Bewiesen)
+            {
+                bool mehrere = Mehrere(gruppe);
+                fortschritt(new Schrankenfortschritt("Feinschliff", Stufen, Stufen + 1, null) { Beweis = new Gruppenbeweis(ks.ToDictionary(k => k, k => mehrere ? einteilung.Feinpunkte(k) : einteilung.Vorgabengewicht(k)), wert) });
+            }
+        }
+
         // Nach A und B eine Gruppe der Stufe C senken (den Abstand von Hin- und Rückspiel genähert, genau ist er zu schwer); begonnen
         // wird mit dem besseren aus dem Plan bisher und dem der Generierung. Die späteren Gruppen gelten dafür nicht.
         double[] Senken(double[] plan, int nummer)
         {
             IReadOnlyList<Kostenkriterium> gruppe = gruppenDanach[nummer];
+            bool mehrere = Mehrere(gruppe);
             if (!feinziele.TryGetValue(nummer, out List<(int Spalte, double Faktor)>? ziel))
             {
                 // Gewichtet wie in der Summe der Stufe; bei den Vorgaben zählt nur, was dort vorgeht, mehr.
-                bool mehrere = d.WieMeinl || (einteilung.Guete is { } guete ? !gruppe.Any(k => guete.Punkte(k) is not null) : gruppe.Contains(Kostenkriterium.Spielverteilung));
                 ziel = Zusammenfassen(gruppe
                     .Where(k => einteilung.StufeVon(k) == Stufe.C && (Stufeneinteilung.HatAnzahl(k) || d.WieMeinl))
                     .SelectMany(k => (Ziel(k, naeherung: true) ?? []).Select(e => (e.Spalte, e.Faktor * (mehrere ? einteilung.Feinpunkte(k) : einteilung.Vorgabengewicht(k))))));
@@ -1119,9 +1135,14 @@ public sealed partial class Ligaschranke
             TimeSpan stillstand = TimeSpan.FromSeconds(gruppe.Contains(Kostenkriterium.Spielverteilung) ? 240 : 60);
             Laufzeitregel? regel = laufzeit is null ? null : new Laufzeitregel(laufzeit.Mindestens, TimeSpan.FromMinutes(15), stillstand);
             Action<double[]> zwischen = Zwischen("Feinschliff: " + Name(gruppe[0]));
+            if (nummer == 0 && !gruppe.Contains(Kostenkriterium.Spielverteilung) && start is not null && Wert(ziel, start) < 0.5)
+            {
+                BeweisMelden(gruppe, 0);
+            }
+
             if (nummer == 0 && dauerlauf is null && loeser.Beweiser is { } beweiser && regel is not null && start is not null && Wert(ziel, start) > 0.5 && !gruppe.Contains(Kostenkriterium.Spielverteilung))
             {
-                dauerlauf = new Dauerlauf(modell.Kopie(), ziel, beweiser, start, aufhoeren, zwischen);
+                dauerlauf = new Dauerlauf(modell.Kopie(), ziel, beweiser, start, aufhoeren, zwischen, wert => BeweisMelden(gruppe, wert));
             }
 
             (Dauerlauf? daneben, Func<bool>? unterbrechen) = nummer == 0 ? (dauerlauf, (Func<bool>?)null) : (null, () => VomDauerlauf(plan) is not null);

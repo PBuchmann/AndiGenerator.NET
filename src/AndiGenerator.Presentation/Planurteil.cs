@@ -112,10 +112,24 @@ public sealed record Planurteil(string Text, bool Gut, IReadOnlyList<string> Gru
             (> 0, _, _, _) => "Ja, es fehlen noch gültige Termine.",
             (_, _, true, _) => "Nein, kaum noch.",
             (_, false, _, _) => "Vielleicht, auch bei der Pflicht.",
+            _ when Bewiesen(lauf, anzahl) is { Length: > 0 } bewiesen => $"{bewiesen}: nein, das ist bewiesen. Beim Übrigen vielleicht.",
+            _ when lauf.Bewiesen.Count > 0 => "Vielleicht, aber nur noch beim Feinschliff.",
             (_, _, _, int unten) when ziel.Length > 0 && lauf.WuenscheVorn <= unten => $"{ziel}: nein, das ist bewiesen. Beim Übrigen vielleicht.",
             (_, _, _, > 0) when ziel.Length > 0 => string.Create(Deutsch, $"Vielleicht. {ziel}: {lauf.WuenscheVorn} offen, sicher nötig sind {lauf.SchrankeB}."),
             _ => "Vielleicht, das ist nicht bewiesen.",
         };
+    }
+
+    /// <summary>Wobei es zusammen bewiesen nicht besser geht (nur was im Plan offen ist), z. B. „Koppeln und lange Serien“; leer ohne Beweis.</summary>
+    private static string Bewiesen(Schwerpunktlauf lauf, double[] anzahl)
+    {
+        string[] namen = [.. lauf.Bewiesen.Where(k => anzahl[(int)k] > 0).Order().Select(k => k switch
+        {
+            Kostenkriterium.Auswaertskoppel => "Koppeln",
+            Kostenkriterium.WechselSerie => "lange Serien",
+            _ => Planqualitaet.Name(k),
+        })];
+        return namen.Length < 2 ? string.Concat(namen) : string.Join(", ", namen[..^1]) + " und " + namen[^1];
     }
 
     /// <summary>Was unter den Kriterien der Stufe C im Schnitt je Mannschaft auffällig oft vorkommt, oder leer.</summary>

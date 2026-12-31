@@ -48,6 +48,7 @@ public sealed class Variantensuche : IDisposable
     private readonly IReadOnlyDictionary<Kostenkriterium, int>? weiche;
     private int phase;
     private bool loeserRechnet;
+    private Gruppenbeweis? beweis;
     private int? schrankeA;
     private int? schrankeB;
     private string highsText = string.Empty;
@@ -166,6 +167,7 @@ public sealed class Variantensuche : IDisposable
             return new Suchstand(fertig ? 2 : phase, uhr.Elapsed, gesamt, schrankeA, schrankeB, highsText, tausch, staende, pausiert)
             {
                 LoeserRechnet = loeserRechnet,
+                Beweis = beweis,
                 Highs = [.. highs.Select(h => h.Stand())],
             };
         }
@@ -326,6 +328,7 @@ public sealed class Variantensuche : IDisposable
         {
             schrankeA = f.Zwischenbericht?.SchrankeA ?? f.SchrankeA ?? schrankeA;
             schrankeB = f.Zwischenbericht?.SchrankeB ?? schrankeB;
+            beweis = f.Beweis ?? beweis;
 
             // Pflicht und Wünsche stehen, auch wenn der Löser noch feilt.
             if (f.Zwischenbericht is not null && nurBasis)

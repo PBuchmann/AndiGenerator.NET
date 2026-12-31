@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 using AndiGenerator.Engine.Inseln;
+using AndiGenerator.Engine.Schranke;
 
 namespace AndiGenerator.Application;
 
@@ -23,6 +24,9 @@ public sealed record Suchstand(int Phase, TimeSpan Zeit, TimeSpan Gesamt, int? S
 
     /// <summary>Holt einen Wert, der angibt, ob der Löser (CP-SAT bzw. HiGHS) an der Einteilung der Staffel noch rechnet.</summary>
     public bool LoeserRechnet { get; init; }
+
+    /// <summary>Holt den Beweis für die Kriterien, die nach der Pflicht am meisten zählen, oder <c>null</c>.</summary>
+    public Gruppenbeweis? Beweis { get; init; }
 
     /// <summary>Holt einen Wert, der angibt, ob die Suche zu Ende ist.</summary>
     public bool Fertig => Phase == 2;

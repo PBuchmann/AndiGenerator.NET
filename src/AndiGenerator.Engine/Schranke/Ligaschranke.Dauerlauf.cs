@@ -33,7 +33,8 @@ public sealed partial class Ligaschranke
         /// <param name="start">Ein Plan als Startpunkt, oder <c>null</c>.</param>
         /// <param name="aufhoeren">Bricht ab, oder <c>null</c>.</param>
         /// <param name="melden">Bekommt jeden besseren Plan.</param>
-        public Dauerlauf(Ganzzahlmodell modell, List<(int Spalte, double Faktor)> ziel, ISchrankenloeser loeser, double[]? start, Func<bool>? aufhoeren, Action<double[]> melden)
+        /// <param name="bewiesenMelden">Bekommt den besten Wert, sobald er bewiesen ist.</param>
+        public Dauerlauf(Ganzzahlmodell modell, List<(int Spalte, double Faktor)> ziel, ISchrankenloeser loeser, double[]? start, Func<bool>? aufhoeren, Action<double[]> melden, Action<int> bewiesenMelden)
         {
             void Neu(double[] werte)
             {
@@ -60,7 +61,11 @@ public sealed partial class Ligaschranke
                     Neu(werte);
                 }
 
-                bewiesen = gefunden is int g && schranke >= g;
+                if (gefunden is int g && schranke >= g)
+                {
+                    bewiesen = true;
+                    bewiesenMelden(g);
+                }
             });
         }
 

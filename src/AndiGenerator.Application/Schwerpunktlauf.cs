@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 using AndiGenerator.Domain.Stammdaten;
+using AndiGenerator.Engine.Inseln;
 
 namespace AndiGenerator.Application;
 
@@ -28,6 +29,12 @@ public sealed record Schwerpunktlauf(
 
     /// <summary>Holt einen Wert, der angibt, ob der Löser noch rechnet (dann wartet die Suche doppelt so lange auf eine Verbesserung).</summary>
     public bool LoeserRechnet { get; init; }
+
+    /// <summary>
+    /// Holt die Kriterien, bei denen es zusammen bewiesen nicht besser geht (<see cref="Engine.Schranke.Gruppenbeweis"/>): Kein Plan mit bestmöglicher
+    /// Pflicht hat dort gewichtet weniger Verstöße. Leer, solange das nicht bewiesen ist.
+    /// </summary>
+    public IReadOnlyCollection<Kostenkriterium> Bewiesen { get; init; } = [];
 
     /// <summary>Holt, welche Mannschaft am schlechtesten wegkommt (<see cref="Mannschaftslast"/>), oder leer.</summary>
     public string Schlechteste { get; init; } = string.Empty;

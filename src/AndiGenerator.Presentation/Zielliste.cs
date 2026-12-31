@@ -136,7 +136,7 @@ public static class Zielliste
             }
         }
 
-        return new Zielbild(gruppen, Koepfe(namen, gewichtet, farben), Summe(verlauf, alle, farben, [.. alle.Where(Bewiesen)], wieMeinl, zeit), farben);
+        return new Zielbild(gruppen, Koepfe(namen, gewichtet, farben), Summe(verlauf, alle, farben, [.. alle.Where(k => Bewiesen(k) || (pflichtBest && lauf.Bewiesen.Contains(k)))], wieMeinl, zeit), farben);
     }
 
     private static IReadOnlyList<Zielzelle> Zellen(int[] anzahl, string[] namen, Zielart art, string ziel)

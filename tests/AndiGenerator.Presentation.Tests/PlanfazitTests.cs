@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 using AndiGenerator.Application;
+using AndiGenerator.Engine.Inseln;
 
 namespace AndiGenerator.Presentation.Tests;
 
@@ -44,6 +45,17 @@ public sealed class PlanfazitTests
         Planfazit frueh = Planfazit.Bilden(Lauf(Schwerpunktzustand.Rechnet, 5), false, true, Ruhe);
         Assert.Contains("mehr Zeit", frueh.Empfehlung, StringComparison.Ordinal);
         Assert.DoesNotContain("mehr Zeit", Planfazit.Bilden(Lauf(Schwerpunktzustand.Rechnet, 110), false, true, Ruhe).Empfehlung, StringComparison.Ordinal);
+    }
+
+    /// <summary>Geht es bei Koppeln und Serien bewiesen nicht besser, muss niemand mehr warten (Peter, 31.12.2026).</summary>
+    [Fact]
+    public void Mit_Beweis_geht_es_nur_noch_um_den_Feinschliff()
+    {
+        Schwerpunktlauf lauf = Lauf(Schwerpunktzustand.Rechnet, 5) with { Bewiesen = [Kostenkriterium.Auswaertskoppel, Kostenkriterium.WechselSerie] };
+        Planfazit f = Planfazit.Bilden(lauf, true, true, Ruhe);
+        Assert.Equal((1, Planrat.Moeglich), (f.Stufe, f.Rat));
+        Assert.Contains("Feinschliff", f.Empfehlung, StringComparison.Ordinal);
+        Assert.Equal(Planrat.Warten, Planfazit.Bilden(lauf, true, false, Ruhe).Rat);
     }
 
     private static Planfazit Bilden(Schwerpunktzustand zustand, int sekunden, bool? spielbar = true) =>

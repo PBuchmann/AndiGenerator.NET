@@ -27,4 +27,8 @@ namespace AndiGenerator.Engine.Schranke;
 /// Nur ein besserer Plan mitten in einem Schritt (HiGHS hat ihn eben gefunden): anbieten, an der Anzeige des Schritts nichts
 /// ändern.
 /// </param>
-public sealed record Schrankenfortschritt(string Text, int Schritt, int Schritte, IReadOnlyList<Spiel>? Plan, Schrankenbericht? Zwischenbericht = null, int? SchrankeA = null, bool AFertig = false, bool NurPlan = false);
+public sealed record Schrankenfortschritt(string Text, int Schritt, int Schritte, IReadOnlyList<Spiel>? Plan, Schrankenbericht? Zwischenbericht = null, int? SchrankeA = null, bool AFertig = false, bool NurPlan = false)
+{
+    /// <summary>Holt den Beweis für die Kriterien, die nach der Pflicht am meisten zählen, oder <c>null</c>.</summary>
+    public Gruppenbeweis? Beweis { get; init; }
+}

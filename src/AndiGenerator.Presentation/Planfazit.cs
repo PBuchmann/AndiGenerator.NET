@@ -69,6 +69,7 @@ public sealed record Planfazit(int Stufe, string Optimierung, string Empfehlung,
             (_, Fertig) => ("Fertig – kann genommen werden", Planrat.Nehmen),
             (_, < 3) when !laeuft => ("Kann genommen werden – mehr Zeit hätte ihn wohl verbessert", Planrat.Moeglich),
             _ when !laeuft => ("Kann genommen werden", Planrat.Moeglich),
+            (_, < 3) when lauf.Bewiesen.Count > 0 => ("Kann genommen werden – es geht nur noch um den Feinschliff", Planrat.Moeglich),
             (_, < 3) => ("Weiterrechnen lohnt sich", Planrat.Warten),
             _ => ("Kann genommen werden – viel kommt nicht mehr", Planrat.Moeglich),
         };
