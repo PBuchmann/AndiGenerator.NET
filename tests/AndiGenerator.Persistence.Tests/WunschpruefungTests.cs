@@ -41,6 +41,20 @@ public sealed class WunschpruefungTests
         Assert.Equal(befunde.OrderBy(x => x.Loesbar), befunde);
     }
 
+    /// <summary>„Nicht unter der Woche“ geht nur, wenn der Gastgeber am Wochenende einen freien Heimtermin hat (Peter, 31.12.2026).</summary>
+    [Fact]
+    public void Nur_am_Wochenende_geht_nicht_ohne_Heimtermin_am_Wochenende()
+    {
+        Mannschaft b = Team("Bdorf", 1);
+        Mannschaft mittwochs = b with { Heimspieltermine = [.. b.Heimspieltermine.Select(t => t with { Zeitpunkt = t.Zeitpunkt.AddDays(4) })] };
+        Mannschaft a = Team("Adorf", 0) with { KeinWochenspielGegen = ["Bdorf", "Cdorf"] };
+        const string Titel = "Spiele, die nur unter der Woche möglich sind";
+        Wunschbefund befund = Assert.Single(Pruefen(a, mittwochs, Team("Cdorf", 2), Team("Ddorf", 3)), x => x.Titel == Titel);
+        Assert.False(befund.Loesbar);
+        Assert.Equal("Adorf bei Bdorf: Der Gastgeber hat nur unter der Woche Heimtermine", Assert.Single(befund.Einzelheiten));
+        Assert.DoesNotContain(Pruefen(a, b, Team("Cdorf", 2), Team("Ddorf", 3)), x => x.Titel == Titel);
+    }
+
     [Fact]
     public void Mehr_unbedingte_Heimkoppeln_als_moeglich_fallen_auf()
     {

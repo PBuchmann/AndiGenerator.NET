@@ -41,19 +41,20 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
     /// <summary>
     /// Gets die Standard-Einteilung (vereinsinterne Spiele am Anfang zuerst – die Wettspielordnung setzt sie voraus): A
     /// vereinsinterne Spiele am Anfang, Hallenbelegung, Pflichtspieltage, Auswärtskoppel, Sperrtermine (von Mannschaften mit
-    /// wenigen, Peter, 15.12.2026: Meinl sieht sie als Pflicht); B parallele Spiele, Heimkoppel (unbedingt), Sperrtermine von
+    /// wenigen, Peter, 15.12.2026: Meinl sieht sie als Pflicht), kein Spiel unter der Woche bei Gegnern, für die das gesperrt ist (60-km-Regel,
+    /// Peter, 31.12.2026, ebenso); B parallele Spiele, Heimkoppel (unbedingt), Sperrtermine von
     /// Mannschaften mit vielen (<see cref="Sperrterminregel"/>), Ausweichtermine; C nach Wichtigkeit: Heim/Auswärts-Wechsel
     /// im Fenster, Heim/Auswärts ausgeglichen, Abstände, Spielverteilung, übrige (Heimkoppel „wenn möglich“ nach den gleichen Heimterminen), zuletzt die
     /// Spieltage. Vorgabe Peter: Auswärtskoppel nach A, parallele Spiele nach B, Heimkoppel „wenn möglich“ nach C.
     /// </summary>
     public static Stufeneinteilung Standard { get; } = new(
-        [Kostenkriterium.VereinsinterneSpieleAmAnfang, Kostenkriterium.Hallenbelegung, Kostenkriterium.Pflichtspieltage, Kostenkriterium.Auswaertskoppel, Kostenkriterium.Sperrtermine],
+        [Kostenkriterium.VereinsinterneSpieleAmAnfang, Kostenkriterium.Hallenbelegung, Kostenkriterium.Pflichtspieltage, Kostenkriterium.Auswaertskoppel, Kostenkriterium.Sperrtermine, Kostenkriterium.SechzigKilometerRegel],
         [Kostenkriterium.ParalleleSpiele, Kostenkriterium.Heimkoppel, Kostenkriterium.SperrtermineViele, Kostenkriterium.Ausweichtermine],
         [
             Kostenkriterium.WechselFenster, Kostenkriterium.WechselSerie, Kostenkriterium.UngleichHeimAuswaerts, Kostenkriterium.DreiTageAbstand,
             Kostenkriterium.ZweiSpieleProWoche, Kostenkriterium.Spielverteilung, Kostenkriterium.AbstandHeimAuswaerts,
             Kostenkriterium.GleicheHeimtermine, Kostenkriterium.HeimkoppelWennMoeglich,
-            Kostenkriterium.SechzigKilometerRegel, Kostenkriterium.Setzliste, Kostenkriterium.Spieltaglaenge,
+            Kostenkriterium.Setzliste, Kostenkriterium.Spieltaglaenge,
             Kostenkriterium.Spieltagueberlappung, Kostenkriterium.LetzterSpieltagLaenge, Kostenkriterium.LetzterSpieltagUeberlappung,
         ]);
 

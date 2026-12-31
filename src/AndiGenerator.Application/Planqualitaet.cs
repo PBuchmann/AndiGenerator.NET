@@ -121,8 +121,14 @@ public static class Planqualitaet
                 continue;
             }
 
-            // Was der Meinl-Generator nicht wertet, zählt nach seiner Wertung nicht.
-            if (bewertung.Zusatz is { WieMeinl: true } w && Stufeneinteilung.HatAnzahl(k) && k != Kostenkriterium.VereinsinterneSpieleAmAnfang && Meinlwertung.Preis(k, w.Meinl) == 0)
+            // Was der Meinl-Generator nicht wertet, zählt im Feinschliff nach seiner Wertung nicht.
+            if (feinschliff && bewertung.Zusatz is { WieMeinl: true } w && Stufeneinteilung.HatAnzahl(k) && k != Kostenkriterium.VereinsinterneSpieleAmAnfang && Meinlwertung.Preis(k, w.Meinl) == 0)
+            {
+                continue;
+            }
+
+            // Die 60-km-Regel nur, wenn eine Mannschaft solche Gegner gemeldet hat, auch in der Pflicht.
+            if (k == Kostenkriterium.SechzigKilometerRegel && !bewertung.SichtbareKostenarten.Contains(MannschaftsKostenart.SechzigKilometerRegel))
             {
                 continue;
             }

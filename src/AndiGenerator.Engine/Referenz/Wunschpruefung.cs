@@ -53,6 +53,7 @@ public static class Wunschpruefung
         {
             ZuWenigTermine(alle, optionen),
             Zaehlt(Kostenkriterium.Sperrtermine) ? OhneGemeinsamenTermin(alle) : null,
+            Zaehlt(Kostenkriterium.SechzigKilometerRegel) ? NurUnterDerWoche(plan, alle) : null,
             Zaehlt(Kostenkriterium.Heimkoppel) ? ZuVieleHeimkoppeln(alle, optionen) : null,
             Zaehlt(Kostenkriterium.Heimkoppel) && Zaehlt(Kostenkriterium.Sperrtermine) ? HeimkoppelnOhneGaeste(alle) : null,
             Zaehlt(Kostenkriterium.ParalleleSpiele) ? ParalleleSpieleUnvermeidbar(alle, optionen) : null,
@@ -100,6 +101,33 @@ public static class Wunschpruefung
         "Alle Heimtermine des Gastgebers sind beim Gast gesperrt. Ein Sperrtermin wird in jedem Plan verletzt, solange keine Seite einen Termin mehr anbietet.",
         Paarungen(alle).Where(p => p.Heim.Termine.Count > 0 && p.Gemeinsam == 0)
             .Select(p => $"{p.Heim.Name} gegen {p.Gast.Name}: {AlleTermine(p.Heim.Tage.Count)} gesperrt"));
+
+    /// <summary>
+    /// Spiele, die der Gast nur am Wochenende will und für die der Gastgeber dort keinen freien Heimtermin hat (Peter, 31.12.2026; der
+    /// Meinl-Generator erzeugt dann gar keinen Plan).
+    /// </summary>
+    private static Wunschbefund? NurUnterDerWoche(RefPlan plan, Meldung[] alle)
+    {
+        var einzelheiten = new List<string>();
+        foreach ((Meldung heim, Meldung gast, _) in Paarungen(alle).Where(p => p.Heim.Termine.Count > 0 && p.Gast.Mannschaft.KeinWochenspiel.Contains(p.Heim.Name)))
+        {
+            int[] wochenende = [.. heim.Tage.Where(t => plan.IstWochenendeFuer60Km(t))];
+            if (wochenende.Length == 0)
+            {
+                einzelheiten.Add($"{gast.Name} bei {heim.Name}: Der Gastgeber hat nur unter der Woche Heimtermine");
+            }
+            else if (Array.TrueForAll(wochenende, gast.Gesperrt.Contains))
+            {
+                einzelheiten.Add($"{gast.Name} bei {heim.Name}: Der Gast ist an allen Heimterminen am Wochenende gesperrt");
+            }
+        }
+
+        return Befund(
+            loesbar: false,
+            "Spiele, die nur unter der Woche möglich sind",
+            "Der Gast hat gemeldet, dass er bei diesem Gegner nicht unter der Woche spielt (60-km-Regel). Das Spiel wird trotzdem geplant, der Wunsch bleibt in jedem Plan offen.",
+            einzelheiten);
+    }
 
     private static Wunschbefund? EinGemeinsamerTermin(Meldung[] alle) => Befund(
         loesbar: true,

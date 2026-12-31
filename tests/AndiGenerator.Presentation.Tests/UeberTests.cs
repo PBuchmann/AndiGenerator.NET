@@ -128,6 +128,14 @@ public sealed class UeberTests
         Verband httv = Verband.Alle.Single(v => v.Kennung == "httv");
         Verband bttv = Verband.Alle.Single(v => v.Kennung == "bttv");
         Assert.Contains(Kostenkriterium.GleicheHeimtermine, Verbandsprofil.Einteilung(httv).A);
+
+        // „Nicht unter der Woche bei diesem Gegner“ ist überall Pflicht (Peter, 31.12.2026); eine Einteilung von vorher gilt weiter als die eines Profils.
+        Assert.All(Verband.Alle, v =>
+        {
+            Stufeneinteilung e = Verbandsprofil.Einteilung(v);
+            Assert.Contains(Kostenkriterium.SechzigKilometerRegel, e.A);
+            Assert.True(Verbandsprofil.IstEinteilungEinesProfils(e with { A = [.. e.A.Where(k => k != Kostenkriterium.SechzigKilometerRegel)], C = [.. e.C, Kostenkriterium.SechzigKilometerRegel] }));
+        });
         Assert.Contains(Kostenkriterium.Heimkoppel, Verbandsprofil.Einteilung(bttv).A);
         Assert.Contains(Kostenkriterium.Pflichtspieltage, Verbandsprofil.Einteilung(bttv).C.TakeLast(3));
 

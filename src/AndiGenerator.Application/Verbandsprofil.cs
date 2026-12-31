@@ -29,23 +29,23 @@ public static class Verbandsprofil
         return verband.Kennung switch
         {
             "bttv" => Bilden(
-                [K.VereinsinterneSpieleAmAnfang, K.Hallenbelegung, K.Heimkoppel, K.Sperrtermine, K.SperrtermineViele],
+                [K.VereinsinterneSpieleAmAnfang, K.Hallenbelegung, K.Heimkoppel, K.Sperrtermine, K.SperrtermineViele, K.SechzigKilometerRegel],
                 [K.Auswaertskoppel, K.HeimkoppelWennMoeglich, K.UngleichHeimAuswaerts, K.DreiTageAbstand, K.ParalleleSpiele],
                 [K.Pflichtspieltage, K.GleicheHeimtermine, K.Ausweichtermine]),
             "battv" => Bilden(
-                [K.VereinsinterneSpieleAmAnfang, K.Hallenbelegung, K.Pflichtspieltage, K.GleicheHeimtermine, K.Sperrtermine, K.SperrtermineViele],
+                [K.VereinsinterneSpieleAmAnfang, K.Hallenbelegung, K.Pflichtspieltage, K.GleicheHeimtermine, K.Sperrtermine, K.SperrtermineViele, K.SechzigKilometerRegel],
                 [K.UngleichHeimAuswaerts, K.DreiTageAbstand, K.Ausweichtermine],
                 [K.ParalleleSpiele, K.Heimkoppel, K.HeimkoppelWennMoeglich, K.Auswaertskoppel]),
             "dttb" => Bilden(
-                [K.VereinsinterneSpieleAmAnfang, K.Hallenbelegung, K.Pflichtspieltage, K.Heimkoppel, K.Sperrtermine, K.SperrtermineViele],
+                [K.VereinsinterneSpieleAmAnfang, K.Hallenbelegung, K.Pflichtspieltage, K.Heimkoppel, K.Sperrtermine, K.SperrtermineViele, K.SechzigKilometerRegel],
                 [K.Auswaertskoppel, K.HeimkoppelWennMoeglich, K.UngleichHeimAuswaerts, K.DreiTageAbstand, K.Ausweichtermine],
                 [K.ParalleleSpiele, K.GleicheHeimtermine]),
             "httv" => Bilden(
-                [K.VereinsinterneSpieleAmAnfang, K.Hallenbelegung, K.Pflichtspieltage, K.GleicheHeimtermine, K.Sperrtermine, K.SperrtermineViele],
+                [K.VereinsinterneSpieleAmAnfang, K.Hallenbelegung, K.Pflichtspieltage, K.GleicheHeimtermine, K.Sperrtermine, K.SperrtermineViele, K.SechzigKilometerRegel],
                 [K.UngleichHeimAuswaerts, K.DreiTageAbstand, K.Ausweichtermine],
                 [K.ParalleleSpiele, K.Heimkoppel, K.HeimkoppelWennMoeglich, K.Auswaertskoppel]),
             "ttvwh" => Bilden(
-                [K.VereinsinterneSpieleAmAnfang, K.Hallenbelegung, K.Heimkoppel, K.Sperrtermine, K.SperrtermineViele],
+                [K.VereinsinterneSpieleAmAnfang, K.Hallenbelegung, K.Heimkoppel, K.Sperrtermine, K.SperrtermineViele, K.SechzigKilometerRegel],
                 [K.Auswaertskoppel, K.HeimkoppelWennMoeglich, K.UngleichHeimAuswaerts, K.DreiTageAbstand],
                 [K.Pflichtspieltage, K.ParalleleSpiele, K.GleicheHeimtermine, K.Ausweichtermine]),
             _ => Stufeneinteilung.Standard.Vervollstaendigt(),
@@ -85,7 +85,7 @@ public static class Verbandsprofil
     /// </summary>
     /// <returns>Die vollständige Einteilung.</returns>
     public static Stufeneinteilung EinteilungNachVereinswuenschen() => Bilden(
-        [K.VereinsinterneSpieleAmAnfang, K.Hallenbelegung, K.Pflichtspieltage, K.GleicheHeimtermine, K.Sperrtermine, K.SperrtermineViele],
+        [K.VereinsinterneSpieleAmAnfang, K.Hallenbelegung, K.Pflichtspieltage, K.GleicheHeimtermine, K.Sperrtermine, K.SperrtermineViele, K.SechzigKilometerRegel],
         [K.Ausweichtermine, K.UngleichHeimAuswaerts, K.DreiTageAbstand],
         [K.ParalleleSpiele, K.Heimkoppel, K.HeimkoppelWennMoeglich, K.Auswaertskoppel]) with { Meinl = Meinlwerte.JeWoche };
 
@@ -272,12 +272,19 @@ public static class Verbandsprofil
     public static bool IstEinteilungEinesProfils(Stufeneinteilung einteilung)
     {
         ArgumentNullException.ThrowIfNull(einteilung);
-        string text = einteilung.Vervollstaendigt().Text();
+
+        // Wo die 60-km-Regel steht, zählt dabei nicht: Bis zum 31.12.2026 stand sie in jedem Profil in C.
+        static string Text(Stufeneinteilung e) => (e.Vervollstaendigt() with
+        {
+            A = [.. e.Vervollstaendigt().A.Where(k => k != K.SechzigKilometerRegel)],
+            C = [.. e.Vervollstaendigt().C.Where(k => k != K.SechzigKilometerRegel)],
+        }).Text();
+        string text = Text(einteilung);
         return Verband.Alle.Select(Einteilung)
             .Concat(Verband.Alle.Select(v => MitParallelen(Einteilung(v), true)))
             .Concat(Verband.Alle.Select(EinteilungWieMeinl).OfType<Stufeneinteilung>())
             .Append(EinteilungNachVereinswuenschen())
-            .Any(p => (p with { Wechsel = einteilung.Wechsel, Vorrang = einteilung.Vorrang }).Vervollstaendigt().Text() == text);
+            .Any(p => Text(p with { Wechsel = einteilung.Wechsel, Vorrang = einteilung.Vorrang }) == text);
     }
 
     /// <summary>

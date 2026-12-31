@@ -35,7 +35,7 @@ public static class Kriteriumserklaerung
         Kostenkriterium.Ausweichtermine =>
             "Ein Heimspiel liegt auf einem Ausweichtermin – einem Termin, den der Verein nur im Notfall angeboten hat.",
         Kostenkriterium.SechzigKilometerRegel =>
-            "Ein Spiel mit mehr als 60 km Anfahrt liegt unter der Woche. So weite Fahrten sollen am Wochenende stattfinden (60-km-Regel).",
+            "Ein Spiel liegt unter der Woche, obwohl der Gast gemeldet hat, dass er bei diesem Gegner nur am Wochenende spielt (60-km-Regel). Hat der Gastgeber dann keinen Heimtermin, geht es nicht anders.",
         Kostenkriterium.DreiTageAbstand =>
             "Zwischen zwei Spielen einer Mannschaft liegt weniger als der Mindestabstand oder, wenn so eingestellt, beide liegen in derselben Woche (Einstellungen, Bereich „Abstände“; vorbelegt nach dem Verband). Das ist anstrengend und schwer zu besetzen.",
         Kostenkriterium.ZweiSpieleProWoche =>
