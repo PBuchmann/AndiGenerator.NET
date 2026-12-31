@@ -48,6 +48,7 @@ public sealed class Abkuehlsuche : IDisposable
     private readonly Staffel staffel;
     private readonly Berechnungsoptionen optionen;
     private readonly Schnelldaten daten;
+    private readonly Abkuehlgewichte gewichte;
     private readonly Thread[] faeden;
     private readonly Action<IReadOnlyList<Spiel>> melden;
     private readonly ManualResetEventSlim weiter = new(true);
@@ -55,8 +56,10 @@ public sealed class Abkuehlsuche : IDisposable
     private readonly Abkuehlvorrat vorrat;
     private readonly int kerne;
     private readonly double[] fortschritte;
+    private readonly int[]?[] uebernommen;
     private readonly List<bool> beendete = [];
     private IReadOnlyList<Spiel>? eingespielt;
+    private int[]? zuGlaetten;
     private long gemeldet = long.MaxValue;
     private long plaene;
     private volatile bool beendet;
@@ -79,9 +82,10 @@ public sealed class Abkuehlsuche : IDisposable
         this.optionen = optionen;
         this.melden = melden;
         this.kerne = Math.Max(1, kerne);
-        var gewichte = new Abkuehlgewichte(einteilung.Vervollstaendigt(), [.. vorgaben], optionen, zuerst);
+        gewichte = new Abkuehlgewichte(einteilung.Vervollstaendigt(), [.. vorgaben], optionen, zuerst);
         RefPlan vorlage = RefPlan.Laden(staffel with { BestehenderSpielplan = [] }, optionen);
         fortschritte = new double[this.kerne];
+        uebernommen = new int[this.kerne][];
         var zufall = new Random();
         daten = new Schnelldaten(Schnelldaten.Bereinigt(new KernPlan(vorlage)), gewichte);
         Abkuehlkette[] ketten = [.. Enumerable.Range(0, this.kerne).Select(_ => new Abkuehlkette(daten, zufall.Next()))];
@@ -218,6 +222,32 @@ public sealed class Abkuehlsuche : IDisposable
         }
     }
 
+    /// <summary>
+    /// Gibt der Suche einen Plan des Lösers, der bei der Pflicht oder beim Teuren (Koppeln, lange Serien) besser ist als ihr bester, insgesamt
+    /// aber noch nicht: Um Pausen und Wechsel kümmert sich der Löser dabei nicht, und der Plan ginge sonst verloren (31.12.2026,
+    /// Verbandsoberliga: Der bewiesen beste Plan bei den Koppeln war nach 70 Sekunden da, gezeigt wurde bis zum Ende ein schlechterer). Ein
+    /// Faden bricht seine Kette ab und glättet ihn sofort. Nur bei der Wertung wie Meinl nötig; sonst geht das Teure immer vor.
+    /// </summary>
+    /// <param name="plan">Der Plan.</param>
+    public void Glaetten(IReadOnlyList<Spiel> plan)
+    {
+        if (!gewichte.WieMeinl || beendet)
+        {
+            return;
+        }
+
+        int[]? bisher;
+        lock (sperre)
+        {
+            bisher = vorrat.BesterPlan;
+        }
+
+        if (bisher is null || Teures(plan) < Teures(daten.Plan(bisher)))
+        {
+            Interlocked.Exchange(ref zuGlaetten, Schnelldaten.Bereinigt(new KernPlan(RefPlan.Laden(staffel with { BestehenderSpielplan = plan }, optionen))).Wunsch);
+        }
+    }
+
     /// <inheritdoc/>
     public void Dispose()
     {
@@ -236,16 +266,18 @@ public sealed class Abkuehlsuche : IDisposable
         while (!beendet)
         {
             EinspielenPruefen();
+            int[]? glaetten = uebernommen[nummer] ?? Interlocked.Exchange(ref zuGlaetten, null);
+            uebernommen[nummer] = null;
             (int[] Start, double Heiss, double Mitte, long Zuege, double Strenge, Abkuehlvorrat.Eintrag? Von) anfang;
             lock (sperre)
             {
-                anfang = vorrat.Naechster(kerne);
+                anfang = glaetten is null ? vorrat.Naechster(kerne) : Abkuehlvorrat.Glaetten(glaetten);
             }
 
             kette.Strenge(anfang.Strenge);
             kette.Uebernehmen(anfang.Start);
             kette.BestenVergessen();
-            if (Abkuehlen(kette, anfang.Heiss, anfang.Mitte, anfang.Zuege, nummer) is { } besser)
+            if (Abkuehlen(kette, anfang.Heiss, anfang.Mitte, anfang.Zuege, nummer, unterbrechbar: glaetten is null) is { } besser)
             {
                 lock (beendete)
                 {
@@ -254,15 +286,15 @@ public sealed class Abkuehlsuche : IDisposable
 
                 lock (sperre)
                 {
-                    vorrat.Aufnehmen(kette.Bester, kette.BesterWert, anfang.Von is null);
+                    vorrat.Aufnehmen(kette.Bester, kette.BesterWert, anfang.Von is null && glaetten is null, glaetten is not null || anfang.Von is { VomLoeser: true });
                 }
             }
         }
     }
 
     /// <summary>Kühlt eine Kette von ihrer Temperatur bis <see cref="Kalt"/> ab und meldet unterwegs jeden besseren Plan.</summary>
-    /// <returns>Ob sie einen besseren Plan meldete als alle vorher, oder <c>null</c>, wenn sie vorher abbrach (beendet).</returns>
-    private bool? Abkuehlen(Abkuehlkette kette, double heiss, double mitte, long zuege, int nummer)
+    /// <returns>Ob sie einen besseren Plan meldete als alle vorher, oder <c>null</c>, wenn sie vorher abbrach (beendet oder ein Plan zu glätten).</returns>
+    private bool? Abkuehlen(Abkuehlkette kette, double heiss, double mitte, long zuege, int nummer, bool unterbrechbar)
     {
         var uhr = Stopwatch.StartNew();
         long vorher = kette.Zuege;
@@ -290,7 +322,8 @@ public sealed class Abkuehlsuche : IDisposable
                 uhr.Start();
             }
 
-            if (beendet)
+            // Nur ein Faden nimmt den Plan, die übrigen rechnen weiter.
+            if (beendet || (unterbrechbar && Volatile.Read(ref zuGlaetten) is not null && (uebernommen[nummer] = Interlocked.Exchange(ref zuGlaetten, null)) is not null))
             {
                 return null;
             }
@@ -299,6 +332,23 @@ public sealed class Abkuehlsuche : IDisposable
         }
 
         return besser;
+    }
+
+    /// <summary>Was die Pflicht und das Teure in einem Plan kosten (<see cref="Meinlwertung.Teuer"/>); Pausen, Wechsel und enge Spiele zählen nicht.</summary>
+    private double Teures(IReadOnlyList<Spiel> plan)
+    {
+        double[] anzahl = Stufeneinteilung.Anzahlen(Referenzbewertung.Bewerten(staffel with { BestehenderSpielplan = plan }, optionen)).Anzahl;
+        double summe = 0;
+        for (int i = 0; i < gewichte.Kriterien.Length; i++)
+        {
+            bool fein = gewichte.Raenge[i] == 3;
+            if (!fein || gewichte.Gewichte[i] >= Meinlwertung.Teuer)
+            {
+                summe += anzahl[(int)gewichte.Kriterien[i]] * (fein ? gewichte.Gewichte[i] : 1e6);
+            }
+        }
+
+        return summe;
     }
 
     private bool Melden(Abkuehlkette kette)

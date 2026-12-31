@@ -755,6 +755,10 @@ public sealed class Variantensuche : IDisposable
                 if (f.Plan is { Count: > 0 } neu)
                 {
                     optimierer.PlanEinspielen(neu, $"HiGHS ({f.Text})");
+                    lock (teilneuplanerSperre)
+                    {
+                        abkuehlsuche?.Glaetten(neu);
+                    }
                 }
 
                 return;

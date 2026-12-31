@@ -135,6 +135,54 @@ public class AbkuehlsucheTests
         Assert.All(gemeldet.TakeLast(1), p => Assert.True(Abkuehlkette.AusPlan(RefPlan.Laden(staffel with { BestehenderSpielplan = p }, optionen), gewichte, 0).BesterWert <= kette.BesterWert));
     }
 
+    /// <summary>
+    /// Ein Plan des Lösers mit besseren Koppeln wird geglättet, auch wenn er insgesamt noch schlechter ist (31.12.2026): Die Suche macht von ihm
+    /// aus weiter, und die Koppeln bleiben.
+    /// </summary>
+    [Fact]
+    public void Suche_glaettet_einen_Plan_mit_besseren_Koppeln()
+    {
+        Staffel staffel = LeereStaffel("R26_Liga mit Koppelterminen.xml");
+        Berechnungsoptionen optionen = Berechnungsoptionen.Standard;
+        Stufeneinteilung einteilung = Verbandsprofil.EinteilungWieMeinl(Verband.Finden("dttb"))!.Vervollstaendigt();
+        staffel = staffel with { Kriterienstufen = einteilung.Text() };
+        var gewichte = new Abkuehlgewichte(einteilung, [], optionen);
+        Abkuehlkette kette = Abkuehlkette.AusPlan(RefPlan.Laden(staffel, optionen), gewichte, 1);
+        for (double temperatur = 480; temperatur > 60; temperatur *= 0.9)
+        {
+            kette.Rechnen(temperatur, 20_000);
+        }
+
+        List<Spiel> plan = new Schnelldaten(Schnelldaten.Bereinigt(new KernPlan(RefPlan.Laden(staffel, optionen))), gewichte).Plan(kette.Bester);
+        var gemeldet = new List<IReadOnlyList<Spiel>>();
+        using (var suche = new Abkuehlsuche(staffel, optionen, einteilung, [], 1, gemeldet.Add))
+        {
+            suche.Glaetten(plan);
+            Assert.True(SpinWait.SpinUntil(() => suche.Bewegung().Versuche.Count >= 1, TimeSpan.FromSeconds(60)));
+        }
+
+        Assert.True(Offen(gemeldet[^1]) <= Offen(plan));
+        Assert.True(Abkuehlkette.AusPlan(RefPlan.Laden(staffel with { BestehenderSpielplan = gemeldet[^1] }, optionen), gewichte, 0).BesterWert < kette.BesterWert);
+
+        double Offen(IReadOnlyList<Spiel> p) => Stufeneinteilung.Anzahlen(Referenzbewertung.Bewerten(staffel with { BestehenderSpielplan = p }, optionen)).Anzahl[(int)Kostenkriterium.Auswaertskoppel];
+    }
+
+    /// <summary>Ist der beste Plan ein geglätteter des Lösers, geht es meist kühl von ihm aus weiter, sonst gingen seine Koppeln wieder verloren.</summary>
+    [Fact]
+    public void Vom_Plan_des_Loesers_geht_es_kuehl_weiter()
+    {
+        static int KuehlVonDort(bool vomLoeser)
+        {
+            var vorrat = new Abkuehlvorrat([-1, -1, -1], new Random(1), 1200);
+            vorrat.Aufnehmen([4, 5, 6], 600, vonVorn: true);
+            vorrat.Aufnehmen([1, 2, 3], 500, vonVorn: false, vomLoeser);
+            return Enumerable.Range(0, 200).Select(_ => vorrat.Naechster(1)).Count(a => a.Von is not null && a.Heiss <= 13);
+        }
+
+        Assert.InRange(KuehlVonDort(vomLoeser: true), 110, 180);
+        Assert.InRange(KuehlVonDort(vomLoeser: false), 0, 60);
+    }
+
     /// <summary>Bei gleicher Summe ist die gleichmäßige Verteilung besser (Peter, 25.12.2026).</summary>
     [Fact]
     public void Gleich_viele_Verstoesse_sollen_sich_gleichmaessig_verteilen()

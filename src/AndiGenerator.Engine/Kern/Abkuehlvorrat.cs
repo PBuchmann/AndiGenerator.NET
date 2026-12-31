@@ -61,6 +61,17 @@ internal sealed class Abkuehlvorrat(int[] leer, Random zufall, int pflicht, bool
     /// <summary>Holt den Rangwert des besten Plans.</summary>
     public long Bester => plaene.Count == 0 ? long.MaxValue : plaene[0].Wert;
 
+    /// <summary>Holt den besten Plan, oder <c>null</c>.</summary>
+    public int[]? BesterPlan => plaene.Count == 0 ? null : plaene[0].Plan;
+
+    /// <summary>
+    /// Womit die Suche einen Plan des Lösers glättet, der nur beim Teuren gut ist: so kühl, dass Koppeln und lange Serien bleiben, wie sie sind,
+    /// und Pausen, Wechsel und enge Spiele sich noch ordnen.
+    /// </summary>
+    /// <param name="plan">Der Plan.</param>
+    /// <returns>Der Plan, die Temperaturen am Anfang und in der Mitte, die Züge, die Strenge und kein Eintrag im Vorrat.</returns>
+    public static (int[] Start, double Heiss, double Mitte, long Zuege, double Strenge, Eintrag? Von) Glaetten(int[] plan) => (plan, KuehlHeiss, KuehlMitte, ZuegeVomBesten, 1, null);
+
     /// <summary>
     /// Wählt den nächsten Anfang: zuerst je Faden ein leerer Plan, dann abwechselnd ein leerer und einer der besten, etwas erwärmt. Wer oft
     /// ohne Erfolg dran war, kommt seltener dran.
@@ -80,16 +91,22 @@ internal sealed class Abkuehlvorrat(int[] leer, Random zufall, int pflicht, bool
             return (leer, heiss, mitte, ErsteZuege, 1, null);
         }
 
+        // Kommt der beste Plan vom Löser und ist geglättet, erreicht die Suche seine Koppeln von allein nicht mehr: Dann geht es vor allem
+        // kühl von ihm aus weiter.
+        bool geglaettet = plaene.Count > 0 && plaene[0].VomLoeser;
         double strenge = nurLoeser ? Streng : 1;
-        if (plaene.Count == 0 || zufall.NextDouble() < (nurLoeser && vonVornFertig >= 4 * faeden ? 0.2 : 0.5))
+        if (plaene.Count == 0 || zufall.NextDouble() < (geglaettet || (nurLoeser && vonVornFertig >= 4 * faeden) ? 0.2 : 0.5))
         {
             return (leer, heiss, mitte, Zuege, strenge, null);
         }
 
         long vorrang = Abkuehlkette.Vorrang(Bester);
-        Eintrag von = plaene.Where(p => Abkuehlkette.Vorrang(p.Wert) == vorrang).Select((p, i) => (Plan: p, Rang: i + p.Versuche + zufall.NextDouble())).MinBy(p => p.Rang).Plan;
+        geglaettet &= zufall.NextDouble() < 0.8;
+        Eintrag von = plaene.Where(p => Abkuehlkette.Vorrang(p.Wert) == vorrang && (p.VomLoeser || !geglaettet)).Select((p, i) => (Plan: p, Rang: i + p.Versuche + zufall.NextDouble())).MinBy(p => p.Rang).Plan;
         von.Versuche++;
-        if (nurLoeser)
+
+        // Schafft auch die Pflicht nur der Löser, geht es halb kühl, halb streng und wärmer weiter.
+        if (nurLoeser && !(geglaettet && zufall.Next(2) == 0))
         {
             double streng = pflicht * Zwischen(0.08, 0.3);
             return (von.Plan, streng, streng / 3, ZuegeVomBesten, strenge, von);
@@ -97,7 +114,7 @@ internal sealed class Abkuehlvorrat(int[] leer, Random zufall, int pflicht, bool
 
         // Mal kühl für den Feinschliff (in leichten Klassen das Einzige, was noch fehlt), mal warm, um aus einer Gegend herauszukommen; gleichmäßig
         // abkühlen.
-        double temperatur = kuehl ? Zwischen(KuehlMitte, KuehlFeinschliff) : Zwischen(Feinschliff, pflicht * 0.2);
+        double temperatur = kuehl || geglaettet ? Zwischen(KuehlMitte, KuehlFeinschliff) : Zwischen(Feinschliff, pflicht * 0.2);
         return (von.Plan, temperatur, temperatur * Math.Pow(Abkuehlsuche.Kalt / temperatur, Abkuehlsuche.Langsam), ZuegeVomBesten, strenge, von);
     }
 
@@ -105,7 +122,8 @@ internal sealed class Abkuehlvorrat(int[] leer, Random zufall, int pflicht, bool
     /// <param name="plan">Der Plan (wird kopiert).</param>
     /// <param name="wert">Sein Rangwert.</param>
     /// <param name="vonVorn">Ob ihn die Suche von einem leeren Plan aus fand.</param>
-    public void Aufnehmen(int[] plan, long wert, bool vonVorn)
+    /// <param name="vomLoeser">Ob er aus einem geglätteten Plan des Lösers entstand.</param>
+    public void Aufnehmen(int[] plan, long wert, bool vonVorn, bool vomLoeser = false)
     {
         if (vonVorn)
         {
@@ -120,7 +138,7 @@ internal sealed class Abkuehlvorrat(int[] leer, Random zufall, int pflicht, bool
         }
 
         plaene.RemoveAll(aehnlich.Contains);
-        plaene.Add(new Eintrag((int[])plan.Clone(), wert));
+        plaene.Add(new Eintrag((int[])plan.Clone(), wert, vomLoeser));
         plaene.Sort((a, b) => a.Wert.CompareTo(b.Wert));
         if (plaene.Count > Groesse)
         {
@@ -145,13 +163,17 @@ internal sealed class Abkuehlvorrat(int[] leer, Random zufall, int pflicht, bool
     /// <summary>Ein Plan im Vorrat.</summary>
     /// <param name="plan">Der Plan.</param>
     /// <param name="wert">Sein Rangwert.</param>
-    internal sealed class Eintrag(int[] plan, long wert)
+    /// <param name="vomLoeser">Ob er aus einem geglätteten Plan des Lösers entstand.</param>
+    internal sealed class Eintrag(int[] plan, long wert, bool vomLoeser)
     {
         /// <summary>Holt den Plan.</summary>
         public int[] Plan { get; } = plan;
 
         /// <summary>Holt den Rangwert.</summary>
         public long Wert { get; } = wert;
+
+        /// <summary>Holt einen Wert, der angibt, ob er aus einem geglätteten Plan des Lösers entstand.</summary>
+        public bool VomLoeser { get; } = vomLoeser;
 
         /// <summary>Holt oder setzt, wie oft eine Kette von ihm aus begann.</summary>
         public int Versuche { get; set; }
