@@ -19,6 +19,12 @@ public interface ISchrankenloeser
     /// <summary>Holt den Löser für Schritte, neben denen schon andere Suchen rechnen (mit weniger Fäden).</summary>
     ISchrankenloeser Nebenher => this;
 
+    /// <summary>
+    /// Holt den Löser, der auf einem einzigen Faden die untere Schranke anhebt, bis der beste Wert bewiesen ist, oder <c>null</c>, wenn er
+    /// das nicht kann. Er findet lange keinen guten Plan und dann gleich den besten.
+    /// </summary>
+    ISchrankenloeser? Beweiser => null;
+
     /// <summary>Löst das Modell bis zur Zeitgrenze.</summary>
     /// <param name="modell">Das Modell.</param>
     /// <param name="zeitgrenze">Zeitgrenze.</param>

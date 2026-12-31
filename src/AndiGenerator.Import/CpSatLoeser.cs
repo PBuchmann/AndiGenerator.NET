@@ -38,14 +38,19 @@ public static class CpSatLoeser
     /// <param name="aufhoeren">Wird alle 0,2 s gefragt; <c>true</c> beendet die Suche mit der bis dahin besten Lösung, oder <c>null</c>.</param>
     /// <param name="fortschritt">Zeitgrenze nach Fortschritt (<paramref name="zeitgrenze"/> ist dann die Obergrenze), oder <c>null</c>.</param>
     /// <param name="loesung">Bekommt jede bessere Lösung schon während der Suche (Werte der Spalten), oder <c>null</c>.</param>
+    /// <param name="beweisen">
+    /// Auf einem Faden die untere Schranke Kern für Kern anheben, ohne lineare Relaxation: So ist der beste Wert bei Koppeln und Serien nach
+    /// ein bis zwei Minuten bewiesen, mit acht verschiedenen Verfahren nebeneinander nach drei bis vier (31.12.2026).
+    /// </param>
     /// <returns>Wie <see cref="HighsLoeser.LoesenMitSchranke"/>.</returns>
-    public static (double[]? Werte, double Wert, double Schranke, bool Optimal, bool Unloesbar) Loesen(Ganzzahlproblem problem, int faeden, TimeSpan zeitgrenze, double[]? start = null, Func<bool>? aufhoeren = null, Fortschrittsgrenze? fortschritt = null, Action<double[]>? loesung = null)
+    public static (double[]? Werte, double Wert, double Schranke, bool Optimal, bool Unloesbar) Loesen(Ganzzahlproblem problem, int faeden, TimeSpan zeitgrenze, double[]? start = null, Func<bool>? aufhoeren = null, Fortschrittsgrenze? fortschritt = null, Action<double[]>? loesung = null, bool beweisen = false)
     {
         ArgumentNullException.ThrowIfNull(problem);
-        using IDisposable ruecksicht = Ruecksicht.Nehmen();
+        using IDisposable ruecksicht = Ruecksicht.Nehmen(bevorzugt: beweisen);
         CpModel modell = Modell(problem, start);
         using var loeser = new CpSolver();
-        loeser.StringParameters = string.Create(CultureInfo.InvariantCulture, $"max_time_in_seconds:{zeitgrenze.TotalSeconds} num_workers:{Math.Max(1, faeden)} random_seed:{Interlocked.Increment(ref laeufe)}");
+        string verfahren = beweisen ? "num_workers:1 optimize_with_core:true linearization_level:0" : string.Create(CultureInfo.InvariantCulture, $"num_workers:{Math.Max(1, faeden)}");
+        loeser.StringParameters = string.Create(CultureInfo.InvariantCulture, $"max_time_in_seconds:{zeitgrenze.TotalSeconds} random_seed:{Interlocked.Increment(ref laeufe)} {verfahren}");
 
         // Fortschritt ist eine bessere Lösung oder eine höhere Schranke.
         var uhr = Stopwatch.StartNew();

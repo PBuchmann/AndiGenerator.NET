@@ -66,6 +66,12 @@ internal static class Kernreserve
         }
     }
 
+    /// <summary>Die Nummer des Fadens, der gerade läuft.</summary>
+    /// <returns>Die Nummer.</returns>
+    [DllImport("kernel32", EntryPoint = "GetCurrentThreadId")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    public static extern uint DieserFaden();
+
     /// <summary>Lässt einen Faden auch auf die freigehaltenen Kerne; ohne Reserve ohne Wirkung.</summary>
     /// <param name="faden">Die Nummer des Fadens.</param>
     public static void AlleKerne(int faden)

@@ -47,6 +47,28 @@ public sealed class CpSatTests
     [InlineData(128, 0L)]
     public void Fuer_die_Oberflaeche_bleiben_Kerne_frei(int kerne, long maske) => Assert.Equal(maske, Ruecksicht.Rechenkerne(kerne));
 
+    /// <summary>Der Beweiser rechnet auf einem Faden und kommt zum bewiesen besten Wert.</summary>
+    [HighsFact]
+    public void Beweiser_findet_den_besten_Wert_auf_einem_Faden()
+    {
+        // Von je zwei Nachbarn im Ring aus sieben muss einer dabei sein: vier, der teure siebte nicht.
+        var modell = new Ganzzahlmodell();
+        int[] ring = [.. Enumerable.Range(0, 7).Select(i => modell.Spalte(i == 6 ? 9 : 2))];
+        for (int i = 0; i < ring.Length; i++)
+        {
+            modell.Zeile([ring[i], ring[(i + 1) % ring.Length]], 1, double.PositiveInfinity);
+        }
+
+        ISchrankenloeser beweiser = new Cpsatbruecke(8).Beweiser;
+        Schrankenloesung loesung = beweiser.Loesen(modell, TimeSpan.FromSeconds(20));
+
+        Assert.Equal(1, beweiser.Faeden);
+        Assert.True(loesung.Optimal);
+        Assert.Equal(8, loesung.Wert, 6);
+        Assert.Equal(8, loesung.Schranke, 6);
+        Assert.Null(((ISchrankenloeser)new Highsbruecke()).Beweiser);
+    }
+
     [HighsFact]
     public void CP_SAT_erkennt_ein_unloesbares_Modell()
     {

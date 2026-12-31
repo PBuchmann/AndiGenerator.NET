@@ -1060,6 +1060,12 @@ public sealed partial class Ligaschranke
         bool wuenscheVersucht = feinschliffBeginnt is null;
         bool feinschliffOffen = false;
 
+        // Senkt die erste Gruppe (was am meisten zählt) nebenher bis zum Beweis, auch während schon die nächsten dran sind.
+        Dauerlauf? dauerlauf = null;
+
+        // Der Plan des Dauerlaufs, wenn er bei der ersten Gruppe besser ist als der angegebene.
+        double[]? VomDauerlauf(double[] plan) => dauerlauf is not null && feinziele.TryGetValue(0, out List<(int Spalte, double Faktor)>? erste) ? dauerlauf.Besser(Wert(erste, plan)) : null;
+
         // Gibt die Gruppen ab der angegebenen wieder frei.
         void Freigeben(int abGruppe)
         {
@@ -1106,14 +1112,21 @@ public sealed partial class Ligaschranke
 
             double[] jetzt = MitHilfsspalten(plan, ziel, loeser, zeit) ?? plan;
             double[]? generiert = VomPlan() is { } g ? MitHilfsspalten(g, ziel, loeser, zeit) : null;
-            double[]? start = new[] { jetzt, generiert }.OfType<double[]>().Where(w => w.Length == modell.Spalten).MinBy(w => Wert(ziel, w));
+            double[]? nebenher = nummer == 0 && VomDauerlauf(plan) is { } n ? MitHilfsspalten(n, ziel, loeser, zeit) : null;
+            double[]? start = new[] { jetzt, generiert, nebenher }.OfType<double[]>().Where(w => w.Length == modell.Spalten).MinBy(w => Wert(ziel, w));
 
             // Die Hauptgruppe rechnet weiter, solange das Programm noch wartet (es wertet vier Minuten ohne Fortschritt als ausgereizt).
             TimeSpan stillstand = TimeSpan.FromSeconds(gruppe.Contains(Kostenkriterium.Spielverteilung) ? 240 : 60);
             Laufzeitregel? regel = laufzeit is null ? null : new Laufzeitregel(laufzeit.Mindestens, TimeSpan.FromMinutes(15), stillstand);
-            Action<double[]>? zwischen = Zwischen("Feinschliff: " + Name(gruppe[0]));
+            Action<double[]> zwischen = Zwischen("Feinschliff: " + Name(gruppe[0]));
+            if (nummer == 0 && dauerlauf is null && loeser.Beweiser is { } beweiser && regel is not null && start is not null && Wert(ziel, start) > 0.5 && !gruppe.Contains(Kostenkriterium.Spielverteilung))
+            {
+                dauerlauf = new Dauerlauf(modell.Kopie(), ziel, beweiser, start, aufhoeren, zwischen);
+            }
+
+            (Dauerlauf? daneben, Func<bool>? unterbrechen) = nummer == 0 ? (dauerlauf, (Func<bool>?)null) : (null, () => VomDauerlauf(plan) is not null);
             double[]? werte = regel is not null && start is not null
-                ? Verbessern(ziel, loeser.Nebenher, start, regel, () => startplan?.Invoke() is { Count: > 0 } p ? Reparieren(p, ziel, loeser.Nebenher) : null, zwischen)
+                ? Verbessern(ziel, loeser.Nebenher, start, regel, () => startplan?.Invoke() is { Count: > 0 } p ? Reparieren(p, ziel, loeser.Nebenher) : null, zwischen, daneben, unterbrechen)
                 : Minimieren(modell, ziel, loeser.Nebenher, zeit, start, aufhoeren, regel, zwischen).Werte ?? start;
             if (werte is null)
             {
@@ -1129,6 +1142,17 @@ public sealed partial class Ligaschranke
         // Runde fehlen dem Plan davor noch die Hilfsspalten, dann gilt er als schlechter.
         bool Besser(double[] vorher, double[] neu) => vorher.Length < neu.Length
             || feinziele.OrderBy(e => e.Key).Select(e => Wert(e.Value, neu).CompareTo(Wert(e.Value, vorher))).FirstOrDefault(v => v != 0) < 0;
+
+        // Ist sonst nichts mehr zu tun, wartet die Rechnung auf den Dauerlauf; true, wenn er einen besseren Plan hat.
+        bool AufDauerlaufWarten(double[] plan)
+        {
+            while (dauerlauf is { Rechnet: true } && VomDauerlauf(plan) is null && aufhoeren?.Invoke() != true)
+            {
+                Thread.Sleep(200);
+            }
+
+            return VomDauerlauf(plan) is not null;
+        }
 
         // Die Wünsche noch einmal, solange ihr Bestwert nicht bewiesen ist (die Zeilen des Feinschliffs gelten
         // dafür nicht); null, wenn sie nicht besser werden.
@@ -1178,8 +1202,11 @@ public sealed partial class Ligaschranke
                         beste = Senken(beste, i);
                     }
                 }
-                while (aufhoeren?.Invoke() != true && Besser(vorher, beste));
+                while (aufhoeren?.Invoke() != true && (Besser(vorher, beste) || AufDauerlaufWarten(beste)));
 
+                // Mit neuen Wünschen gilt sein Modell nicht mehr.
+                dauerlauf?.Dispose();
+                dauerlauf = null;
                 naechster = kette[2].Bewiesen || aufhoeren?.Invoke() == true ? null : WuenscheWeiter(beste);
                 if (naechster is null && feinschliffOffen)
                 {

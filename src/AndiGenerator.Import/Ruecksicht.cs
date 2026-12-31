@@ -31,6 +31,9 @@ internal static class Ruecksicht
     /// <summary>Die angepassten Fäden mit ihrem Beginn: Windows vergibt die Nummern beendeter Fäden neu.</summary>
     private static readonly Dictionary<int, DateTime> Angepasst = [];
 
+    /// <summary>Fäden, die ihre Priorität behalten.</summary>
+    private static readonly HashSet<int> Bevorzugt = [];
+
     private static readonly DateTime Uhrbeginn = DateTime.Now;
     private static readonly Stopwatch Uhr = Stopwatch.StartNew();
     private static DateTime? ersterLauf;
@@ -41,12 +44,22 @@ internal static class Ruecksicht
     private static bool eingerichtet;
 
     /// <summary>CP-SAT beginnt; beim Freigeben endet er.</summary>
+    /// <param name="bevorzugt">
+    /// Ob der Lauf auf dem aufrufenden Faden allein rechnet und seine Priorität behält: Einer allein stört die Oberfläche nicht, und zwischen
+    /// den vielen anderen bekäme er nur einen Bruchteil eines Kerns.
+    /// </param>
     /// <returns>Zum Freigeben (auf demselben Faden).</returns>
-    public static IDisposable Nehmen()
+    public static IDisposable Nehmen(bool bevorzugt = false)
     {
+        int eigener = bevorzugt && OperatingSystem.IsWindows() ? (int)Kernreserve.DieserFaden() : 0;
         lock (Sperre)
         {
             laufend++;
+            if (eigener != 0)
+            {
+                Bevorzugt.Add(eigener);
+            }
+
             if (waechter is null && OperatingSystem.IsWindows())
             {
                 if (!eingerichtet)
@@ -63,7 +76,7 @@ internal static class Ruecksicht
             }
         }
 
-        return new Ende(new Fadenvorrang());
+        return new Ende(bevorzugt ? null : new Fadenvorrang(), eigener);
     }
 
     /// <summary>
@@ -127,7 +140,7 @@ internal static class Ruecksicht
             {
                 try
                 {
-                    if (!(Angepasst.TryGetValue(faden.Id, out DateTime beginn) && beginn == faden.StartTime))
+                    if (!Bevorzugt.Contains(faden.Id) && !(Angepasst.TryGetValue(faden.Id, out DateTime beginn) && beginn == faden.StartTime))
                     {
                         Anpassen(faden, vergangen, maske);
                     }
@@ -190,7 +203,7 @@ internal static class Ruecksicht
         public void Dispose() => Thread.CurrentThread.Priority = vorher;
     }
 
-    private sealed class Ende(Fadenvorrang vorrang) : IDisposable
+    private sealed class Ende(Fadenvorrang? vorrang, int bevorzugt) : IDisposable
     {
         private bool fertig;
 
@@ -199,15 +212,16 @@ internal static class Ruecksicht
             if (!fertig)
             {
                 fertig = true;
-                vorrang.Dispose();
-                Beenden();
+                vorrang?.Dispose();
+                Beenden(bevorzugt);
             }
         }
 
-        private static void Beenden()
+        private static void Beenden(int bevorzugt)
         {
             lock (Sperre)
             {
+                Bevorzugt.Remove(bevorzugt);
                 if (--laufend == 0)
                 {
                     ruheSeit = Uhr.Elapsed;

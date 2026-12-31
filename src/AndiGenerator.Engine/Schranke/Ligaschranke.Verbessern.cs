@@ -56,8 +56,10 @@ public sealed partial class Ligaschranke
     /// <param name="regel">Mindest- und Höchstzeit; Ende nach dem Stillstand.</param>
     /// <param name="anderer">Holt einen Plan der Generierung mit allen Hilfsspalten, oder <c>null</c>.</param>
     /// <param name="melden">Bekommt jeden besseren Plan.</param>
+    /// <param name="dauerlauf">Rechnet daneben für dasselbe Ziel, oder <c>null</c>.</param>
+    /// <param name="unterbrechen">Beendet diese Rechnung vorzeitig, oder <c>null</c>.</param>
     /// <returns>Der beste Plan.</returns>
-    private double[] Verbessern(List<(int Spalte, double Faktor)> ziel, ISchrankenloeser loeser, double[] start, Laufzeitregel regel, Func<double[]?> anderer, Action<double[]>? melden)
+    private double[] Verbessern(List<(int Spalte, double Faktor)> ziel, ISchrankenloeser loeser, double[] start, Laufzeitregel regel, Func<double[]?> anderer, Action<double[]>? melden, Dauerlauf? dauerlauf, Func<bool>? unterbrechen)
     {
         var uhr = Stopwatch.StartNew();
         TimeSpan zuletzt = TimeSpan.Zero;
@@ -90,6 +92,7 @@ public sealed partial class Ligaschranke
         bool generierung = true;
         while (!Fertig())
         {
+            VomDauerlauf();
             if (uhr.Elapsed - Spaeter(zuletzt, ausschnitteSeit) < NeuerStart)
             {
                 Festhalten(bester, Ausschnitt(frei));
@@ -130,8 +133,19 @@ public sealed partial class Ligaschranke
             ausschnitteSeit = uhr.Elapsed;
         }
 
+        VomDauerlauf();
         Festhalten(bester, null);
         return bester;
+
+        void VomDauerlauf()
+        {
+            if (dauerlauf?.Besser(wert) is { } werte)
+            {
+                Uebernehmen(werte);
+            }
+        }
+
+        bool Abbrechen() => aufhoeren?.Invoke() == true || unterbrechen?.Invoke() == true || dauerlauf is { Bewiesen: true } || dauerlauf?.Besser(wert) is not null;
 
         HashSet<int> Verschieden(double[] plan) => [.. ansetzungen.Where(a => bester[a.Spalte] > 0.5 != plan[a.Spalte] > 0.5).Select(a => a.Gruppe)];
 
@@ -141,14 +155,14 @@ public sealed partial class Ligaschranke
 
         static TimeSpan Spaeter(TimeSpan a, TimeSpan b) => a > b ? a : b;
 
-        bool Fertig() => wert < 0.5 || aufhoeren?.Invoke() == true || Rest() < TimeSpan.FromSeconds(1)
+        bool Fertig() => wert < 0.5 || aufhoeren?.Invoke() == true || unterbrechen?.Invoke() == true || (dauerlauf is { Bewiesen: true } && dauerlauf.Besser(wert) is null) || Rest() < TimeSpan.FromSeconds(1)
             || (uhr.Elapsed >= regel.Mindestens && uhr.Elapsed - zuletzt >= regel.Stillstand);
 
         // Löst das Modell, wie es gerade festgehalten ist; ein besserer Plan gilt und wird gemeldet.
         (double[]? Werte, bool Bewiesen) Loesen(double[] von, TimeSpan hoechstens, TimeSpan? stillstand)
         {
             Laufzeitregel? grenze = stillstand is { } s ? new Laufzeitregel(TimeSpan.FromSeconds(5), hoechstens, s) : null;
-            (int schranke, int? gefunden, double[]? werte, _) = Minimieren(modell, ziel, loeser, hoechstens, von, aufhoeren, grenze, Uebernehmen, ohneWarten: true);
+            (int schranke, int? gefunden, double[]? werte, _) = Minimieren(modell, ziel, loeser, hoechstens, von, Abbrechen, grenze, Uebernehmen, ohneWarten: true);
             if (werte is not null)
             {
                 Uebernehmen(werte);

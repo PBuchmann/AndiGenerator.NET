@@ -9,7 +9,8 @@ namespace AndiGenerator.Application;
 
 /// <summary>Reicht den Löser CP-SAT (Baustein Import) an den Rechenkern weiter (nicht im Original, Versuch vom 22.12.2026).</summary>
 /// <param name="faeden">So viele Fäden rechnen gemeinsam an einem Modell.</param>
-public sealed class Cpsatbruecke(int faeden) : ISchrankenloeser
+/// <param name="beweisen">Ob er auf einem Faden die untere Schranke anhebt (<see cref="Beweiser"/>).</param>
+public sealed class Cpsatbruecke(int faeden, bool beweisen = false) : ISchrankenloeser
 {
     /// <summary>Holt einen Wert, der angibt, ob CP-SAT auf diesem Rechner geladen werden kann.</summary>
     public static bool Verfuegbar => CpSatLoeser.Verfuegbar;
@@ -19,6 +20,9 @@ public sealed class Cpsatbruecke(int faeden) : ISchrankenloeser
 
     /// <inheritdoc/>
     public ISchrankenloeser Nebenher => new Cpsatbruecke(Math.Clamp(faeden, 2, 8));
+
+    /// <inheritdoc/>
+    public ISchrankenloeser Beweiser => new Cpsatbruecke(1, beweisen: true);
 
     /// <summary>
     /// Der Löser für Pflicht und Wünsche: CP-SAT mit drei Vierteln der Kerne (höchstens 16 Fäden), wo es ihn nicht gibt, HiGHS. Hat die
@@ -37,7 +41,7 @@ public sealed class Cpsatbruecke(int faeden) : ISchrankenloeser
     {
         ArgumentNullException.ThrowIfNull(modell);
         Fortschrittsgrenze? grenze = regel is null ? null : new Fortschrittsgrenze(regel.Mindestens.TotalSeconds, regel.Stillstand.TotalSeconds);
-        (double[]? werte, double wert, double schranke, bool optimal, bool unloesbar) = CpSatLoeser.Loesen(Highsbruecke.Problem(modell), faeden, regel?.Hoechstens ?? zeitgrenze, start, aufhoeren, grenze, zwischenloesung);
+        (double[]? werte, double wert, double schranke, bool optimal, bool unloesbar) = CpSatLoeser.Loesen(Highsbruecke.Problem(modell), faeden, regel?.Hoechstens ?? zeitgrenze, start, aufhoeren, grenze, zwischenloesung, beweisen);
         return new Schrankenloesung(werte, wert, schranke, optimal, unloesbar);
     }
 }
