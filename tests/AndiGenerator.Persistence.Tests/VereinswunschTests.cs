@@ -154,6 +154,17 @@ public sealed class VereinswunschTests
         Assert.Null(Verbandsprofil.EinteilungWieMeinl(Verband.Rttvr));
     }
 
+    /// <summary>Meinl erlaubt auch in kleinen Klassen nur 14 Tage Pause (31.12.2026); beim guten Plan zählt dort der mittlere Abstand der Spiele.</summary>
+    [Fact]
+    public void In_kleinen_Klassen_gelten_bei_Meinl_dieselben_Pausen()
+    {
+        Verband dttb = Verband.Finden("dttb");
+        Plansitzung sitzung = Plansitzung.OeffnenNurImport(Testdaten.Datei("Damen_Verbandsliga_Rheinhessen (5).xml"), Path.GetTempPath());
+        int[] Grenzen(bool parallele) => new KernPlan(RefPlan.Laden(sitzung.Staffel with { Kriterienstufen = Verbandsprofil.Gewaehlt(dttb, parallele).Text() }, sitzung.Optionen)).D.Pausengrenze;
+        Assert.Equal([14, 14], Grenzen(parallele: false));
+        Assert.Equal([16, 14], Grenzen(parallele: true));
+    }
+
     /// <summary>Was die Suche für besser hält, ist es auch in Meinls Punkten: zu enge Spiele kosten je nach Tagen (Peter, 27.12.2026).</summary>
     [Fact]
     public void Die_Suche_rechnet_im_BaTTV_wie_Meinl()

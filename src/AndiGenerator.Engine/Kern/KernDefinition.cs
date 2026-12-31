@@ -203,7 +203,7 @@ internal sealed class KernDefinition
         AnzahlWunschtage = plan.AnzahlWunschtage();
         ErstesEchtesDatum = Enumerable.Range(0, Runden.Length).Select(plan.ErstesEchtesDatumInRunde).ToArray();
         LetztesEchtesDatum = Enumerable.Range(0, Runden.Length).Select(plan.LetztesEchtesDatumInRunde).ToArray();
-        Pausengrenze = [.. ErstesEchtesDatum.Zip(LetztesEchtesDatum, (von, bis) => Math.Max(plan.Hoechstpause, (int)Math.Ceiling((bis - von) / Math.Max(1, N - 1))))];
+        Pausengrenze = [.. ErstesEchtesDatum.Zip(LetztesEchtesDatum, (von, bis) => WieMeinl ? plan.Hoechstpause : Math.Max(plan.Hoechstpause, (int)Math.Ceiling((bis - von) / Math.Max(1, N - 1))))];
 
         Faktor = new double[N * AnzahlArten];
         for (int t = 0; t < N; t++)
@@ -464,7 +464,8 @@ internal sealed class KernDefinition
 
     /// <summary>
     /// Gets je Runde die längste Pause in Tagen, die nicht als zu lang zählt: 14 (Peter, 23.12.2026, wie der Meinl-Generator); in
-    /// kleinen Klassen, die nicht so oft spielen können, der mittlere Abstand der Spiele.
+    /// kleinen Klassen, die nicht so oft spielen können, der mittlere Abstand der Spiele, aber nicht in der Wertung wie Meinl: Er
+    /// bleibt auch mit acht Mannschaften bei 14 Tagen (31.12.2026, drei Pläne der Damen-Verbandsliga).
     /// </summary>
     public int[] Pausengrenze { get; }
 
