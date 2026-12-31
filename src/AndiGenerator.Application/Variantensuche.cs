@@ -43,6 +43,7 @@ public sealed class Variantensuche : IDisposable
     private readonly Thread? faden;
     private readonly bool mitAusgleich;
     private readonly int kerne = Environment.ProcessorCount;
+    private readonly int? kerneNachBeweis;
     private readonly bool nurBasis;
     private readonly IReadOnlyList<Spiel>? start;
     private readonly IReadOnlyDictionary<Kostenkriterium, int>? weiche;
@@ -64,18 +65,19 @@ public sealed class Variantensuche : IDisposable
         this.staffel = staffel with { BestehenderSpielplan = Vorrunde.Festhalten(staffel, optionen, null) };
         this.optionen = optionen;
         this.zeiten = zeiten;
-        this.loeser = loeser ?? (() => Cpsatbruecke.FuerKerne(this.kerne));
+        this.loeser = loeser ?? (() => Cpsatbruecke.FuerKerne(this.kerne, sparsam: this.kerneNachBeweis is not null));
         gesamt = zeiten.Gesamt;
         uhr.Start();
     }
 
-    private Variantensuche(Staffel staffel, Berechnungsoptionen optionen, Variantenzeiten zeiten, Func<ISchrankenloeser>? loeser, bool mitSuche, bool ausgleich = false, int? kerne = null, bool nurBasis = false, IReadOnlyList<Spiel>? start = null, IReadOnlyDictionary<Kostenkriterium, int>? weiche = null)
+    private Variantensuche(Staffel staffel, Berechnungsoptionen optionen, Variantenzeiten zeiten, Func<ISchrankenloeser>? loeser, bool mitSuche, bool ausgleich = false, int? kerne = null, bool nurBasis = false, IReadOnlyList<Spiel>? start = null, IReadOnlyDictionary<Kostenkriterium, int>? weiche = null, int? kerneNachBeweis = null)
         : this(staffel, optionen, zeiten, loeser)
     {
         this.start = start is { Count: > 0 } ? start : null;
         this.weiche = weiche is { Count: > 0 } ? weiche : null;
         mitAusgleich = ausgleich;
         this.kerne = Math.Max(1, kerne ?? Environment.ProcessorCount);
+        this.kerneNachBeweis = kerneNachBeweis;
         this.nurBasis = nurBasis;
         if (mitSuche)
         {
@@ -124,11 +126,15 @@ public sealed class Variantensuche : IDisposable
     /// Weiche Grenzen des Hauptlaufs (Verstöße darüber zählen nach B und vor dem übrigen C; <see cref="Schwerpunktsuche"/>: die
     /// Kriterien, die ein Schwerpunkt „nur wenn gratis“ bzw. „wie einen Wunsch“ drückt), oder <c>null</c>.
     /// </param>
-    public static Variantensuche Starten(Staffel staffel, Berechnungsoptionen optionen, Variantenzeiten? zeiten = null, Func<ISchrankenloeser>? loeser = null, bool ausgleich = false, int? kerne = null, bool nurBasis = false, IReadOnlyList<Spiel>? start = null, IReadOnlyDictionary<Kostenkriterium, int>? weiche = null)
+    /// <param name="kerneNachBeweis">
+    /// So viele Fäden hat die Abkühlsuche, sobald der beste Wert bei Koppeln und Serien bewiesen ist; bis dahin rechnet auch CP-SAT sparsam
+    /// (<see cref="Cpsatbruecke.FuerKerne"/>). <c>null</c>: immer gleich viele.
+    /// </param>
+    public static Variantensuche Starten(Staffel staffel, Berechnungsoptionen optionen, Variantenzeiten? zeiten = null, Func<ISchrankenloeser>? loeser = null, bool ausgleich = false, int? kerne = null, bool nurBasis = false, IReadOnlyList<Spiel>? start = null, IReadOnlyDictionary<Kostenkriterium, int>? weiche = null, int? kerneNachBeweis = null)
     {
         ArgumentNullException.ThrowIfNull(staffel);
         ArgumentNullException.ThrowIfNull(optionen);
-        return new Variantensuche(staffel, optionen, zeiten ?? Variantenzeiten.Standard, loeser, mitSuche: true, ausgleich, kerne, nurBasis, start, weiche);
+        return new Variantensuche(staffel, optionen, zeiten ?? Variantenzeiten.Standard, loeser, mitSuche: true, ausgleich, kerne, nurBasis, start, weiche, kerneNachBeweis);
     }
 
     /// <summary>Rechnet von einem Plan aus mit einem Lauf weiter (alle Kerne).</summary>
@@ -373,7 +379,7 @@ public sealed class Variantensuche : IDisposable
         lock (sperre)
         {
             Abbrechen();
-            haupt = new Suchlauf(staffel, optionen, new Suchauftrag(basis, grenzen, null, start, null, null, zeiten.Gesamt, weiche) { Ausgleich = mitAusgleich }, kerne, Stufenschranke.Linien, zeiten, ende: false, abkuehlen: nurBasis) { Art = Laufart.Basis };
+            haupt = new Suchlauf(staffel, optionen, new Suchauftrag(basis, grenzen, null, start, null, null, zeiten.Gesamt, weiche) { Ausgleich = mitAusgleich }, kerne, Stufenschranke.Linien, zeiten, ende: false, abkuehlen: nurBasis) { Art = Laufart.Basis, KerneNachBeweis = kerneNachBeweis ?? 0 };
             haupt.Anhalten(pausiert);
             laeufe.Add(haupt);
         }
@@ -606,6 +612,7 @@ public sealed class Variantensuche : IDisposable
         private volatile bool vorrang;
         private long abgekuehlt;
         private bool stehtGeblieben;
+        private volatile bool bewiesen;
 
         public Suchlauf(Staffel staffel, Berechnungsoptionen optionen, Suchauftrag auftrag, int kerne, int linien, Variantenzeiten zeiten, bool ende, bool abkuehlen = false)
         {
@@ -686,6 +693,9 @@ public sealed class Variantensuche : IDisposable
 
         public Laufart Art { get; init; } = Laufart.Auftrag;
 
+        /// <summary>Holt, wie viele Fäden die Abkühlsuche mindestens hat, sobald der Beweis da ist (<see cref="Starten"/>).</summary>
+        public int KerneNachBeweis { get; init; }
+
         /// <summary>
         /// Übernimmt eine geänderte Einteilung (Peter, 29.11.2026: Kriterien im normalen Modus verschieben) wie der Automodus des
         /// Expertenmodus: ohne Neustart, die Teilneuplanung beginnt mit der neuen Einteilung neu.
@@ -745,6 +755,15 @@ public sealed class Variantensuche : IDisposable
         /// <param name="f">Der Fortschritt von HiGHS.</param>
         public void HighsMelden(Schrankenfortschritt f)
         {
+            if (f.Beweis is not null)
+            {
+                bewiesen = true;
+                lock (teilneuplanerSperre)
+                {
+                    abkuehlsuche?.Aktiv = Kettenkerne();
+                }
+            }
+
             if (f.AFertig)
             {
                 vorrang = false;
@@ -898,6 +917,9 @@ public sealed class Variantensuche : IDisposable
         /// <summary>Neben der Abkühlsuche rechnen die Inseln nur mit wenigen Kernen (Peter, 24.12.2026: Sie findet viel bessere Pläne).</summary>
         private int Inselkerne() => mitAbkuehlen ? Math.Max(1, laufKerne / 8) : laufKerne;
 
+        /// <summary>So viele Fäden der Abkühlsuche rechnen: nach dem Beweis mehr, weil der Löser sie dann nicht mehr braucht.</summary>
+        private int Kettenkerne() => bewiesen ? Math.Max(laufKerne, KerneNachBeweis) : laufKerne;
+
         /// <summary>Startet die Abkühlsuche mit der jetzigen Einteilung; ihre Pläne gelten wie die des Lösers (Aufruf mit Sperre).</summary>
         private void AbkuehlenStarten()
         {
@@ -913,7 +935,7 @@ public sealed class Variantensuche : IDisposable
                 laufOptionen,
                 abkuehleinteilung,
                 auftrag.WeicheGrenzen?.Keys ?? [],
-                laufKerne,
+                Math.Max(laufKerne, KerneNachBeweis),
                 plan =>
                 {
                     Interlocked.Exchange(ref abgekuehlt, uhr.Elapsed.Ticks);
@@ -922,6 +944,7 @@ public sealed class Variantensuche : IDisposable
                 Loesergruppen.Zuerst(auftrag.Grenzen))
             {
                 Pausiert = optimierer.Pausiert,
+                Aktiv = Kettenkerne(),
             };
         }
 

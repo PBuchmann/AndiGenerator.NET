@@ -132,7 +132,7 @@ internal static class ProbelaufBefehl
         Directory.CreateDirectory(ziel);
         string name = Path.GetFileNameWithoutExtension(datei);
         int wiederholungen = lauf.Zahl("--wiederholungen", 1);
-        Console.WriteLine(string.Create(Deutsch, $"{name} · {lauf.Verband.Kennung.ToUpperInvariant()} · {(lauf.Basis.WieMeinl ? "Wertung wie Meinl" : "Bester Plan")} · {lauf.Kerne} Kerne · {wiederholungen} Läufe zu {lauf.Dauer.TotalMinutes:0.#} min"));
+        Console.WriteLine(string.Create(Deutsch, $"{name} · {lauf.Verband.Kennung.ToUpperInvariant()} · {(lauf.Basis.WieMeinl ? "Wertung wie Meinl" : "Bester Plan")} · {(lauf.Kerne is { } k ? $"{k} Kerne" : "alle Kerne")} · {wiederholungen} Läufe zu {lauf.Dauer.TotalMinutes:0.#} min"));
         var spalten = new List<(string Kopf, Planmerkmale M, long Punkte, int Meinl)>();
         string ohne = lauf.Ohne("parallel") ? "-ohneparallel" : string.Empty;
         string stamm = $"{name}_{lauf.Verband.Kennung}{(lauf.MitParallelen ? "-mitparallel" : ohne)}_{DateTime.Now:MMdd-HHmm}";
@@ -249,7 +249,7 @@ internal static class ProbelaufBefehl
             Einteilung = Schwerpunkte.Einteilung(Schwerpunkt.Wuensche, Basis, koppeln);
             Vorgaben = Schwerpunkte.Vorgaben(Schwerpunkt.Wuensche, Basis, koppeln);
             Dauer = TimeSpan.FromMinutes(double.Parse(werte.GetValueOrDefault("--minuten", "8"), CultureInfo.InvariantCulture));
-            Kerne = Math.Max(1, Zahl("--kerne", Environment.ProcessorCount));
+            Kerne = werte.ContainsKey("--kerne") ? Math.Max(1, Zahl("--kerne", 1)) : null;
         }
 
         /// <summary>Holt einen Wert, der angibt, ob die Punkte des Meinl-Generators bekannt sind.</summary>
@@ -269,7 +269,7 @@ internal static class ProbelaufBefehl
 
         public TimeSpan Dauer { get; }
 
-        public int Kerne { get; }
+        public int? Kerne { get; }
 
         /// <summary>Holt einen Wert, der angibt, ob parallele Spiele auf Wunsch zählen.</summary>
         public bool MitParallelen => Werte.GetValueOrDefault("--mit") == "parallel" || (Werte.GetValueOrDefault("--wertung") != "meinl" && !Ohne("parallel") && !Verbandsprofil.NachVereinswuenschen(Sitzung.Staffel));

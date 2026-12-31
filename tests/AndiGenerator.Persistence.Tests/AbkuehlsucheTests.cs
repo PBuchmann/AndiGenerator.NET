@@ -111,6 +111,22 @@ public class AbkuehlsucheTests
         }
     }
 
+    /// <summary>Bis zum Beweis bei Koppeln und Serien rechnet in Klassen mit Koppeln nur die Hälfte der Fäden (31.12.2026).</summary>
+    [Fact]
+    public void Wartende_Faeden_rechnen_erst_nach_dem_Beweis()
+    {
+        Assert.Equal([1, 1, 1, 2, 4, 6, 8], new[] { 1, 2, 3, 4, 8, 12, 16 }.Select(Schwerpunktsuche.KerneBisBeweis));
+
+        Staffel staffel = LeereStaffel("R2_4__Kreisklasse_Gruppe_A (2).xml");
+        using var suche = new Abkuehlsuche(staffel, Berechnungsoptionen.Standard, Stufeneinteilung.FuerStaffel(staffel), [], 3, _ => { }) { Aktiv = 1 };
+        Assert.True(SpinWait.SpinUntil(() => suche.Bewegung().Versuche.Count >= 2, TimeSpan.FromSeconds(60)));
+        Assert.Single(suche.Bewegung().Kerne);
+
+        suche.Aktiv = 12;
+        Assert.Equal(3, suche.Aktiv);
+        Assert.True(SpinWait.SpinUntil(() => suche.Bewegung().Kerne.Count(k => k > 0) == 3, TimeSpan.FromSeconds(60)));
+    }
+
     /// <summary>Einen Plan des Lösers nimmt die Suche auf: Danach meldet sie nur noch bessere.</summary>
     [Fact]
     public void Suche_macht_von_einem_eingespielten_Plan_aus_weiter()

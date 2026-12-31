@@ -29,10 +29,14 @@ public sealed class Cpsatbruecke(int faeden, bool beweisen = false) : ISchranken
     /// Suche den ganzen Rechner, sind es mindestens 8 Fäden: Erst damit nutzt CP-SAT alle seine Verfahren nebeneinander.
     /// </summary>
     /// <param name="kerne">So viele Kerne hat die Suche.</param>
+    /// <param name="sparsam">
+    /// Ob es auch dann nur so viele Fäden sind, wie Kerne da sind, mindestens 2: Neben dem Beweis bremsen sich mehr nur gegenseitig (31.12.2026,
+    /// auf einer CPU gemessen).
+    /// </param>
     /// <returns>Der Löser.</returns>
-    public static ISchrankenloeser FuerKerne(int kerne)
+    public static ISchrankenloeser FuerKerne(int kerne, bool sparsam = false)
     {
-        int mindestens = kerne >= Environment.ProcessorCount ? 8 : 2;
+        int mindestens = !sparsam && kerne >= Environment.ProcessorCount ? 8 : 2;
         return Verfuegbar ? new Cpsatbruecke(Math.Clamp(kerne * 3 / 4, mindestens, 16)) : new Highsbruecke();
     }
 

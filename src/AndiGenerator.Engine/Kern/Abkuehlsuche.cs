@@ -42,6 +42,9 @@ public sealed class Abkuehlsuche : IDisposable
     /// </summary>
     private const double PunkteVorgabeMindestens = 8;
 
+    /// <summary>So oft sieht ein wartender Faden nach, ob er wieder rechnen soll.</summary>
+    private static readonly TimeSpan Ruhetakt = TimeSpan.FromMilliseconds(100);
+
     /// <summary>So lange rechnet eine Kette höchstens (in großen Klassen und auf langsamen Rechnern).</summary>
     private static readonly TimeSpan Hoechstens = TimeSpan.FromSeconds(30);
 
@@ -63,6 +66,7 @@ public sealed class Abkuehlsuche : IDisposable
     private long gemeldet = long.MaxValue;
     private long plaene;
     private volatile bool beendet;
+    private volatile int aktiv = int.MaxValue;
 
     /// <summary>Beginnt die Suche.</summary>
     /// <param name="staffel">Die Staffel; ihr bestehender Plan zählt nicht.</param>
@@ -103,6 +107,13 @@ public sealed class Abkuehlsuche : IDisposable
 
     /// <summary>Holt, wie viele Pläne die Suche ungefähr bewertet hat.</summary>
     public long Plaene => Interlocked.Read(ref plaene);
+
+    /// <summary>Holt oder setzt, wie viele ihrer Fäden rechnen; die übrigen warten (zuerst alle).</summary>
+    public int Aktiv
+    {
+        get => Math.Min(aktiv, kerne);
+        set => aktiv = Math.Max(1, value);
+    }
 
     /// <summary>Holt oder setzt einen Wert, der angibt, ob die Suche ruht.</summary>
     public bool Pausiert
@@ -208,7 +219,7 @@ public sealed class Abkuehlsuche : IDisposable
     {
         lock (beendete)
         {
-            return new Suchbewegung(Plaene, [.. fortschritte.Select((_, i) => Volatile.Read(ref fortschritte[i]))], [.. beendete]);
+            return new Suchbewegung(Plaene, [.. fortschritte.Take(Aktiv).Select((_, i) => Volatile.Read(ref fortschritte[i]))], [.. beendete]);
         }
     }
 
@@ -315,10 +326,10 @@ public sealed class Abkuehlsuche : IDisposable
                 besser |= Melden(kette);
             }
 
-            if (!weiter.IsSet)
+            if (!weiter.IsSet || nummer >= aktiv)
             {
                 uhr.Stop();
-                weiter.Wait();
+                Warten(nummer);
                 uhr.Start();
             }
 
@@ -349,6 +360,16 @@ public sealed class Abkuehlsuche : IDisposable
         }
 
         return summe;
+    }
+
+    /// <summary>Wartet, solange die Suche ruht oder dieser Faden nicht rechnen soll.</summary>
+    private void Warten(int nummer)
+    {
+        weiter.Wait();
+        while (nummer >= aktiv && !beendet)
+        {
+            Thread.Sleep(Ruhetakt);
+        }
     }
 
     private bool Melden(Abkuehlkette kette)

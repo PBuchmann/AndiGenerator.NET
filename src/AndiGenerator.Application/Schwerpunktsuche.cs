@@ -67,7 +67,17 @@ public sealed class Schwerpunktsuche : IDisposable
         einteilung = Schwerpunkte.Einteilung(schwerpunkt, massstab, koppeln);
         vorgaben = Schwerpunkte.Vorgaben(schwerpunkt, massstab, koppeln);
         Variantenzeiten lang = Variantenzeiten.Standard with { Gesamt = TimeSpan.FromHours(4), Nachlauf = TimeSpan.Zero };
-        suche = Variantensuche.Starten(this.staffel with { Kriterienstufen = einteilung.Text() }, optionen, lang, loeser, ausgleich: true, zeiten.Kerne, nurBasis: true, weiche: vorgaben);
+        bool halb = zeiten.Kerne is null && Schwerpunkte.MitKoppeln(staffel, optionen);
+        suche = Variantensuche.Starten(
+            this.staffel with { Kriterienstufen = einteilung.Text() },
+            optionen,
+            lang,
+            loeser,
+            ausgleich: true,
+            halb ? KerneBisBeweis(Environment.ProcessorCount) : zeiten.Kerne,
+            nurBasis: true,
+            weiche: vorgaben,
+            kerneNachBeweis: halb ? Environment.ProcessorCount : null);
         uhr.Start();
         faden = new Thread(Beobachten) { IsBackground = true, Name = "Schwerpunktsuche" };
         faden.Start();
@@ -87,6 +97,15 @@ public sealed class Schwerpunktsuche : IDisposable
         ArgumentNullException.ThrowIfNull(optionen);
         return new Schwerpunktsuche(staffel, optionen, zeiten ?? Schwerpunktzeiten.Standard, schwerpunkt, loeser, wechselVorKoppeln);
     }
+
+    /// <summary>
+    /// So viele Kerne nutzt die Suche in Klassen mit Koppeln, bis der beste Wert bei Koppeln und Serien bewiesen ist (31.12.2026): die Hälfte.
+    /// Mit CP-SAT, dem Beweis und einer Insel sind es dann zusammen etwa so viele Fäden wie Prozessoren, vorher doppelt so viele, und der eine
+    /// Faden, der den Beweis führt, kam nicht voran. Die Suche verbessert den Plan in dieser Zeit kaum, weil nur der Löser die Koppeln schafft.
+    /// </summary>
+    /// <param name="vorhanden">So viele logische Prozessoren gibt es.</param>
+    /// <returns>Die Kerne.</returns>
+    public static int KerneBisBeweis(int vorhanden) => Math.Max(1, vorhanden / 2);
 
     /// <summary>Der Stand mit Plan und Kennzahlen.</summary>
     /// <returns>Der Stand.</returns>
