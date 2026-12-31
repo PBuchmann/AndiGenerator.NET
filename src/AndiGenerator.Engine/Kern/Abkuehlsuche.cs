@@ -85,7 +85,7 @@ public sealed class Abkuehlsuche : IDisposable
         var zufall = new Random();
         daten = new Schnelldaten(Schnelldaten.Bereinigt(new KernPlan(vorlage)), gewichte);
         Abkuehlkette[] ketten = [.. Enumerable.Range(0, this.kerne).Select(_ => new Abkuehlkette(daten, zufall.Next()))];
-        vorrat = new Abkuehlvorrat([.. ketten[0].Bester], zufall, gewichte.Unterwegs());
+        vorrat = new Abkuehlvorrat([.. ketten[0].Bester], zufall, gewichte.Unterwegs(), kuehl: gewichte.WieMeinl && daten.Heimpaare.Length == 0 && daten.Auswaertspaare.Length == 0);
         faeden = [.. ketten.Select((k, nummer) => new Thread(() =>
         {
             fadenstart?.Invoke();

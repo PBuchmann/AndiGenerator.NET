@@ -189,6 +189,19 @@ internal sealed class Schnelldaten
             }
         }
 
+        ErsteWoche = Woche.DefaultIfEmpty(0).Min();
+        Wochen = Woche.DefaultIfEmpty(0).Max() - ErsteWoche + 1;
+        TermineJeWoche = new int[N * Wochen][];
+        for (int t = 0; t < N; t++)
+        {
+            ILookup<int, int> jeWoche = Enumerable.Range(0, Runden).SelectMany(r => TermineJeRunde[(t * Runden) + r])
+                .Where(w => (Merkmale[w] & (Zweitzeit | AuswaertsZweitzeit)) == 0).ToLookup(w => Woche[w] - ErsteWoche);
+            for (int i = 0; i < Wochen; i++)
+            {
+                TermineJeWoche[(t * Wochen) + i] = [.. jeWoche[i]];
+            }
+        }
+
         Auswaertspaare = [.. Enumerable.Range(0, N).SelectMany(t => D.Auswaertskoppeln[t].Where(k => k.A >= 0 && k.B >= 0 && k.Art != AuswaertsKoppelTyp.Keiner)
             .Select(k => new Koppelwunsch(t, k.A, k.B, [.. Enumerable.Range(0, Runden).Select(r => Auswaertsmoeglich(t, k.A, k.B, r))])))
             .Where(k => k.Paare.Any(p => p.Length > 0))];
@@ -292,6 +305,13 @@ internal sealed class Schnelldaten
     public bool[] HeimrechtFehler { get; }
 
     public int[][] TermineJeRunde { get; }
+
+    public int ErsteWoche { get; }
+
+    public int Wochen { get; }
+
+    /// <summary>Holt je Mannschaft und Woche ihre Heimtermine ohne die Zweitzeiten der Koppeln.</summary>
+    public int[][] TermineJeWoche { get; }
 
     /// <summary>Holt die gewünschten Auswärtskoppeln mit den Terminpaaren je Runde, an denen sie möglich sind.</summary>
     public Koppelwunsch[] Auswaertspaare { get; }

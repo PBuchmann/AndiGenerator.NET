@@ -32,6 +32,12 @@ internal sealed class Abkuehlkette
 
     private const int Heimkoppeln = 4;
 
+    /// <summary>So oft tauschen zwei Wochen (31.12.2026, gemessen an sechs Klassen; mehr hilft nicht und kostet Zeit).</summary>
+    private const int Wochentausche = 10;
+
+    /// <summary>So viele Spiele wechseln bei einem Wochentausch höchstens.</summary>
+    private const int Wochenspiele = 24;
+
     /// <summary>So viele Mannschaftspläne merkt sich die Kette (Zweierpotenz).</summary>
     private const int Speicherbits = 15;
 
@@ -52,6 +58,7 @@ internal sealed class Abkuehlkette
     private readonly int verein;
     private readonly int vereinRangfaktor;
     private readonly bool schlussZaehlt;
+    private readonly int bisWochentausche;
     private readonly int bisAuswaertskoppeln;
     private readonly int alleZuege;
     private readonly ulong[] speicherZahl = new ulong[1 << Speicherbits];
@@ -86,7 +93,8 @@ internal sealed class Abkuehlkette
         verein = d.D.GleicherVerein.Contains(true) ? g.GewichtVereinsintern : 0;
         vereinRangfaktor = g.RangVereinsintern == 3 ? g.GewichtVereinsintern : 1;
         schlussZaehlt = g.WieMeinl;
-        bisAuswaertskoppeln = Umlegungen + Heimrechttausche + Gegnertausche + (d.Auswaertspaare.Length == 0 ? 0 : Auswaertskoppeln);
+        bisWochentausche = Umlegungen + Heimrechttausche + Gegnertausche + Wochentausche;
+        bisAuswaertskoppeln = bisWochentausche + (d.Auswaertspaare.Length == 0 ? 0 : Auswaertskoppeln);
         alleZuege = bisAuswaertskoppeln + (d.Heimpaare.Length == 0 ? 0 : Heimkoppeln);
         Bester = new int[d.Spiele];
         NeuZaehlen();
@@ -245,6 +253,11 @@ internal sealed class Abkuehlkette
         if (art < Umlegungen + Heimrechttausche + Gegnertausche)
         {
             return GegnerTauschen(s);
+        }
+
+        if (art < bisWochentausche)
+        {
+            return WochenTauschen(s);
         }
 
         return art < bisAuswaertskoppeln ? AuswaertsKoppeln() : HeimKoppeln();
@@ -486,6 +499,86 @@ internal sealed class Abkuehlkette
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// Legt ein Spiel in eine andere Woche derselben Runde und tauscht dafür beide Wochen bei allen, die dadurch auch wechseln müssen: den
+    /// Gegnern, die dort schon spielen, deren Gegnern und so weiter (31.12.2026). Einzelne Umlegungen kämen nur über viele schlechtere Pläne
+    /// dorthin; deshalb blieb die Suche in Klassen ohne Koppeltermine nach einer halben Minute stehen.
+    /// </summary>
+    private bool WochenTauschen(int s)
+    {
+        int w = p.Termin[s];
+        int[] termine = d.TermineJeRunde[(d.Heim[s] * d.Runden) + d.Runde[w]];
+        int hier = d.Woche[w];
+        int dort = d.Woche[termine[zufall.Next(termine.Length)]];
+        if (hier == dort)
+        {
+            return false;
+        }
+
+        Span<int> spiele = stackalloc int[Wochenspiele];
+        Span<int> ziele = stackalloc int[Wochenspiele];
+        Span<int> runden = stackalloc int[Wochenspiele];
+        spiele[0] = s;
+        ziele[0] = dort;
+        int anzahl = 1;
+        for (int i = 0; i < anzahl; i++)
+        {
+            int q = spiele[i];
+            if (!Mitwechseln(d.Heim[q], ziele[i], hier + dort, spiele, ziele, ref anzahl) || !Mitwechseln(d.Gast[q], ziele[i], hier + dort, spiele, ziele, ref anzahl))
+            {
+                return false;
+            }
+        }
+
+        for (int i = 0; i < anzahl; i++)
+        {
+            runden[i] = d.Runde[p.Termin[spiele[i]]];
+            p.Entfernen(spiele[i]);
+        }
+
+        for (int i = 0; i < anzahl; i++)
+        {
+            int[] moeglich = d.TermineJeWoche[(d.Heim[spiele[i]] * d.Wochen) + ziele[i] - d.ErsteWoche];
+            int neuer = moeglich.Length == 0 ? -1 : moeglich[zufall.Next(moeglich.Length)];
+            if (neuer < 0 || !p.Passt(spiele[i], neuer))
+            {
+                // Der Gastgeber hat in dieser Woche keinen Heimtermin: irgendein anderer.
+                neuer = Zufallstermin(spiele[i], runden[i], -1);
+            }
+
+            if (neuer < 0)
+            {
+                return false;
+            }
+
+            p.Setzen(spiele[i], neuer);
+        }
+
+        return true;
+    }
+
+    /// <summary>Nimmt die Spiele einer Mannschaft in einer Woche zu denen, die in die andere wechseln.</summary>
+    private bool Mitwechseln(int t, int woche, int beideWochen, Span<int> spiele, Span<int> ziele, ref int anzahl)
+    {
+        foreach (ref readonly Schnellplan.Eintrag x in p.Spiele(t))
+        {
+            if (d.Woche[x.Termin] != woche || spiele[..anzahl].Contains(x.Spiel))
+            {
+                continue;
+            }
+
+            if (anzahl == spiele.Length || d.Fest[x.Spiel] >= 0)
+            {
+                return false;
+            }
+
+            spiele[anzahl] = x.Spiel;
+            ziele[anzahl++] = beideWochen - woche;
+        }
+
+        return true;
     }
 
     /// <summary>Legt beide Spiele einer gewünschten Auswärtskoppel auf ein mögliches Terminpaar; was im Weg ist, weicht aus.</summary>

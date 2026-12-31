@@ -11,7 +11,8 @@ namespace AndiGenerator.Engine.Kern;
 /// <param name="leer">Der leere Plan.</param>
 /// <param name="zufall">Die Zufallszahlen.</param>
 /// <param name="pflicht">Was ein Verstoß gegen die Pflicht unterwegs wiegt; daran misst sich die Temperatur.</param>
-internal sealed class Abkuehlvorrat(int[] leer, Random zufall, int pflicht)
+/// <param name="kuehl">Ob die Ketten kühl beginnen, weil es außer der Pflicht nichts Teures gibt (Wertung wie Meinl ohne Koppeln).</param>
+internal sealed class Abkuehlvorrat(int[] leer, Random zufall, int pflicht, bool kuehl = false)
 {
     /// <summary>So viele Pläne bleiben im Vorrat.</summary>
     private const int Groesse = 8;
@@ -26,6 +27,17 @@ internal sealed class Abkuehlvorrat(int[] leer, Random zufall, int pflicht)
 
     /// <summary>Die niedrigste Temperatur am Anfang von einem guten Plan aus: Es ändern sich nur noch Wechsel, Pausen und Abstände.</summary>
     private const double Feinschliff = 6;
+
+    /// <summary>
+    /// Dieselben Temperaturen in Klassen, in denen sich nur Wechsel, Pausen und Abstände unterscheiden, in Tagen zu langer Pause (31.12.2026,
+    /// gemessen an sechs Klassen): Darüber schmilzt der ganze Plan, und die Zeit dort ist verloren.
+    /// </summary>
+    private const double KuehlHeiss = 20;
+
+    private const double KuehlMitte = 4;
+
+    /// <summary>So warm wird dort ein guter Plan höchstens wieder; mehr macht ihn nur schlechter.</summary>
+    private const double KuehlFeinschliff = 13;
 
     /// <summary>So viele Züge macht eine Kette (31.12.2026, gemessen an drei Klassen): Längere werden kaum besser als mehrere.</summary>
     private const long Zuege = 5_000_000;
@@ -61,15 +73,17 @@ internal sealed class Abkuehlvorrat(int[] leer, Random zufall, int pflicht)
 
         // Schafft nur der Löser Pflicht und Wünsche so gut, lohnt der Anfang von vorn nach ein paar Versuchen kaum noch.
         bool nurLoeser = plaene.Count > 0 && Abkuehlkette.Vorrang(Bester) < selbstErreicht;
+        double heiss = kuehl ? KuehlHeiss : Heiss * pflicht;
+        double mitte = kuehl ? KuehlMitte : Mitte * pflicht;
         if (begonnen <= faeden)
         {
-            return (leer, Heiss * pflicht, Mitte * pflicht, ErsteZuege, 1, null);
+            return (leer, heiss, mitte, ErsteZuege, 1, null);
         }
 
         double strenge = nurLoeser ? Streng : 1;
         if (plaene.Count == 0 || zufall.NextDouble() < (nurLoeser && vonVornFertig >= 4 * faeden ? 0.2 : 0.5))
         {
-            return (leer, Heiss * pflicht, Mitte * pflicht, Zuege, strenge, null);
+            return (leer, heiss, mitte, Zuege, strenge, null);
         }
 
         long vorrang = Abkuehlkette.Vorrang(Bester);
@@ -83,7 +97,7 @@ internal sealed class Abkuehlvorrat(int[] leer, Random zufall, int pflicht)
 
         // Mal kühl für den Feinschliff (in leichten Klassen das Einzige, was noch fehlt), mal warm, um aus einer Gegend herauszukommen; gleichmäßig
         // abkühlen.
-        double temperatur = Zwischen(Feinschliff, pflicht * 0.2);
+        double temperatur = kuehl ? Zwischen(KuehlMitte, KuehlFeinschliff) : Zwischen(Feinschliff, pflicht * 0.2);
         return (von.Plan, temperatur, temperatur * Math.Pow(Abkuehlsuche.Kalt / temperatur, Abkuehlsuche.Langsam), ZuegeVomBesten, strenge, von);
     }
 

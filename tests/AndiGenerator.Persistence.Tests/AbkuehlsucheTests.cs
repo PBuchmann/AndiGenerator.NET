@@ -16,6 +16,15 @@ namespace AndiGenerator.Persistence.Tests;
 /// <summary>Tests der Abkühlsuche (Peter, 24.12.2026).</summary>
 public class AbkuehlsucheTests
 {
+    /// <summary>Ohne Koppeln beginnen die Ketten bei der Wertung wie Meinl kühl (31.12.2026): Heiß schmilzt der ganze Plan, und dort entscheidet sich nichts.</summary>
+    [Fact]
+    public void Ohne_Koppeln_beginnen_die_Ketten_kuehl()
+    {
+        static double Heiss(bool kuehl) => new Abkuehlvorrat([-1], new Random(1), 1200, kuehl).Naechster(1).Heiss;
+        Assert.Equal(20, Heiss(kuehl: true), 1e-9);
+        Assert.Equal(480, Heiss(kuehl: false), 1e-9);
+    }
+
     /// <summary>Die Kette zählt nur, was ein Zug ändert: Am Ende muss dasselbe herauskommen wie bei einer ganzen Bewertung.</summary>
     /// <param name="datei">Die Staffel.</param>
     [Theory]
