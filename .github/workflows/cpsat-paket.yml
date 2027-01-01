@@ -1,0 +1,108 @@
+# Probe (01.01.2027): baut Google OR-Tools nur mit CP-SAT, ohne die EPL-2.0-Teile von COIN-OR (Cbc, Clp, Cgl, Osi, CoinUtils),
+# die nicht mit dem Programm ausgeliefert werden dürfen (MIGRATIONSPLAN E11 und Abschnitt 11). Vorerst nur Windows x64;
+# das Projekt selbst benutzt das Ergebnis noch nicht. Die Pakete hängen als Artefakt „cpsat-win-x64“ am Lauf.
+#
+# Läuft von Hand (erst möglich, wenn die Datei in main liegt) und bei jedem Push, der die Dateien der Probe ändert, außer in main.
+name: CP-SAT-Paket (Probe)
+
+on:
+  workflow_dispatch:
+  push:
+    branches-ignore: [ main ]
+    paths:
+      - .github/workflows/cpsat-paket.yml
+      - tools/cpsat/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  win-x64:
+    # Visual Studio 2022, wie Google sein Windows-Paket prüft.
+    runs-on: windows-2022
+    timeout-minutes: 240
+    env:
+      OR_TOOLS_PATCH: '6755'   # mit Version.txt zusammen 9.15.6755, wie das Paket in Directory.Packages.props
+      DOTNET_NOLOGO: 'true'
+      DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      # Beide Quellen nebeneinander: Läge OR-Tools in unserem Ordner, gälten dort unsere Directory.Build.props und Directory.Packages.props.
+      - uses: actions/checkout@v7
+        with:
+          path: andigen
+
+      - name: OR-Tools v9.15 holen
+        uses: actions/checkout@v7
+        with:
+          repository: google/or-tools
+          ref: 551ad10d94835c99e5e1e684500d3db398c0e345   # v9.15
+          path: ort
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+
+      # MathOpt bleibt an: Der Gurobi-Teil lässt sich nicht abschalten (er lädt Gurobi nur, wenn es installiert ist) und braucht dessen
+      # Dateien. SCIP braucht CP-SAT nur für das Verfahren max_hs, das wir nicht benutzen. HiGHS bringt das Programm selbst mit.
+      # Gebaut wird im kurzen Ordner der Ablage, sonst werden Pfade unter Windows zu lang.
+      - name: Einrichten
+        run: >
+          cmake -S ort -B "$env:RUNNER_TEMP/b" -G "Visual Studio 17 2022" -A x64
+          -DCMAKE_CONFIGURATION_TYPES=Release
+          -DBUILD_DEPS=ON -DBUILD_DOTNET=ON -DBUILD_TESTING=OFF
+          -DBUILD_SAMPLES=OFF -DBUILD_EXAMPLES=OFF -DBUILD_FLATZINC=OFF
+          -DUSE_COINOR=OFF -DUSE_SCIP=OFF -DUSE_HIGHS=OFF -DUSE_PDLP=OFF -DUSE_GLPK=OFF -DUSE_CPLEX=OFF
+
+      - name: Bauen
+        run: cmake --build "$env:RUNNER_TEMP/b" --config Release --target dotnet_package -j 2
+
+      - name: Keine EPL-Teile im Paket
+        run: ./andigen/tools/cpsat/pruefen.ps1 -Pakete "$env:RUNNER_TEMP/b/dotnet/packages" -Abhaengigkeiten "$env:RUNNER_TEMP/b/_deps"
+
+      # Eigener Paketspeicher und feste Zuordnung: Google.OrTools kommt sicher aus dem eigenen Bau und nicht von nuget.org.
+      - name: Probe rechnen
+        env:
+          NUGET_PACKAGES: ${{ runner.temp }}/nuget
+        run: |
+          $ordner = New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/probe"
+          Copy-Item andigen/tools/cpsat/probe.cs $ordner
+          @"
+          <configuration>
+            <packageSources>
+              <clear />
+              <add key="eigen" value="$env:RUNNER_TEMP/b/dotnet/packages" />
+              <add key="nuget" value="https://api.nuget.org/v3/index.json" />
+            </packageSources>
+            <packageSourceMapping>
+              <packageSource key="eigen"><package pattern="Google.OrTools*" /></packageSource>
+              <packageSource key="nuget"><package pattern="*" /></packageSource>
+            </packageSourceMapping>
+          </configuration>
+          "@ | Set-Content "$ordner/nuget.config"
+          Set-Location $ordner
+          dotnet run probe.cs
+
+      # Stand jeder mitgebauten Bibliothek für THIRD-PARTY-NOTICES.md (BZip2 holt OR-Tools ohne feste Version).
+      - name: Mitgebaute Bibliotheken festhalten
+        run: |
+          Get-ChildItem "$env:RUNNER_TEMP/b/_deps" -Directory -Filter '*-src' | ForEach-Object {
+            '{0,-20} {1} {2}' -f $_.Name.Replace('-src', ''), (git -C $_.FullName rev-parse HEAD), (git -C $_.FullName config --get remote.origin.url)
+          } | Tee-Object "$env:RUNNER_TEMP/b/dotnet/packages/bibliotheken.txt"
+
+      - name: Pakete aufheben
+        uses: actions/upload-artifact@v7
+        with:
+          name: cpsat-win-x64
+          path: |
+            ${{ runner.temp }}/b/dotnet/packages/*.nupkg
+            ${{ runner.temp }}/b/dotnet/packages/bibliotheken.txt
+          if-no-files-found: error
