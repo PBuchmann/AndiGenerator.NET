@@ -41,6 +41,7 @@ public static class Saisonmatrixbau
             [Kostenkriterium.SechzigKilometerRegel] = Saisonzeichen.Rahmen,
             [Kostenkriterium.Setzliste] = Saisonzeichen.Rahmen,
             [Kostenkriterium.UngleichHeimAuswaerts] = Saisonzeichen.Rahmen,
+            [Kostenkriterium.WechselSerie] = Saisonzeichen.Rahmen,
             [Kostenkriterium.Pflichtspieltage] = Saisonzeichen.Luecke,
             [Kostenkriterium.WechselFenster] = Saisonzeichen.Unterstrich,
             [Kostenkriterium.DreiTageAbstand] = Saisonzeichen.Punkt,

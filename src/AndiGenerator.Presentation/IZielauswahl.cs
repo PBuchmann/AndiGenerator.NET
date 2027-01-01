@@ -6,10 +6,10 @@ using AndiGenerator.Engine.Inseln;
 
 namespace AndiGenerator.Presentation;
 
-/// <summary>Etwas Anklickbares auf der Seite „Ihr Plan“, zu dem ein Fenster zeigt, wen es trifft und wann: ein Ziel oder eine ganze Gruppe.</summary>
+/// <summary>Etwas Anklickbares auf der Seite „Ihr Plan“, nach dem sich die Ansichten des Plans richten: ein Ziel oder die ganze Pflicht.</summary>
 public interface IZielauswahl
 {
-    /// <summary>Holt den Namen für die Überschrift des Fensters.</summary>
+    /// <summary>Holt den Namen.</summary>
     string Name { get; }
 
     /// <summary>Holt die Kriterien, die in der Zahl stecken (leer: nicht anklickbar).</summary>

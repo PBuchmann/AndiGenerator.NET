@@ -56,7 +56,7 @@ public sealed class Schwerpunktsuche : IDisposable
     private bool fertig;
     private volatile bool beendet;
 
-    private Schwerpunktsuche(Staffel staffel, Berechnungsoptionen optionen, Schwerpunktzeiten zeiten, Schwerpunkt schwerpunkt, Func<ISchrankenloeser>? loeser, bool wechselVorKoppeln)
+    private Schwerpunktsuche(Staffel staffel, Berechnungsoptionen optionen, Schwerpunktzeiten zeiten, Schwerpunkt schwerpunkt, Func<ISchrankenloeser>? loeser, bool wechselVorKoppeln, Grenzgedaechtnis? gedaechtnis, IReadOnlyList<Spiel>? start)
     {
         this.staffel = Loesergruppen.MitSperrterminenZuerst(staffel);
         this.optionen = optionen;
@@ -77,8 +77,10 @@ public sealed class Schwerpunktsuche : IDisposable
             ausgleich: true,
             halb ? KerneBisBeweis(Environment.ProcessorCount) : zeiten.Kerne,
             nurBasis: true,
+            start: start,
             weiche: vorgaben,
-            kerneNachBeweis: halb ? Environment.ProcessorCount : null);
+            kerneNachBeweis: halb ? Environment.ProcessorCount : null,
+            gedaechtnis: gedaechtnis);
         uhr.Start();
         faden = new Thread(Beobachten) { IsBackground = true, Name = "Schwerpunktsuche" };
         faden.Start();
@@ -91,12 +93,14 @@ public sealed class Schwerpunktsuche : IDisposable
     /// <param name="schwerpunkt">Worauf der Plan achten soll.</param>
     /// <param name="loeser">Der Löser für HiGHS, oder <c>null</c> für HiGHS selbst.</param>
     /// <param name="wechselVorKoppeln">Ob „Heim und Auswärts im Wechsel“ den Wechsel vor die Koppeln stellt (<see cref="Verbandsprofil.WechselVorKoppeln"/>).</param>
+    /// <param name="gedaechtnis">Was frühere Läufe bewiesen haben; merkt sich auch, was dieser beweist. Oder <c>null</c>.</param>
+    /// <param name="start">Ein Plan, von dem aus sie weiterrechnet, oder <c>null</c> für einen Lauf von vorn.</param>
     /// <returns>Die laufende Suche.</returns>
-    public static Schwerpunktsuche Starten(Staffel staffel, Berechnungsoptionen optionen, Schwerpunktzeiten? zeiten = null, Schwerpunkt schwerpunkt = Schwerpunkt.Wuensche, Func<ISchrankenloeser>? loeser = null, bool wechselVorKoppeln = false)
+    public static Schwerpunktsuche Starten(Staffel staffel, Berechnungsoptionen optionen, Schwerpunktzeiten? zeiten = null, Schwerpunkt schwerpunkt = Schwerpunkt.Wuensche, Func<ISchrankenloeser>? loeser = null, bool wechselVorKoppeln = false, Grenzgedaechtnis? gedaechtnis = null, IReadOnlyList<Spiel>? start = null)
     {
         ArgumentNullException.ThrowIfNull(staffel);
         ArgumentNullException.ThrowIfNull(optionen);
-        return new Schwerpunktsuche(staffel, optionen, zeiten ?? Schwerpunktzeiten.Standard, schwerpunkt, loeser, wechselVorKoppeln);
+        return new Schwerpunktsuche(staffel, optionen, zeiten ?? Schwerpunktzeiten.Standard, schwerpunkt, loeser, wechselVorKoppeln, gedaechtnis, start);
     }
 
     /// <summary>

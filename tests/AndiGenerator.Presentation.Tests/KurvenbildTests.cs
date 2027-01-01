@@ -66,9 +66,9 @@ public sealed class KurvenbildTests
         Assert.Equal((TimeSpan.Zero, 1.0), (ganz.Von, ganz.Hoehe(31_400)));
         Assert.InRange(ganz.Hoehe(22_600) - ganz.Hoehe(21_300), 0.1, 0.6); // auch ganz rechts bleibt die Lücke sichtbar
         Kurvenausschnitt nah = bild.Ausschnitt(ganz: false, 1);
-        Assert.InRange(nah.Von.TotalSeconds, 15, 20);
-        Assert.InRange(nah.Hoehe(22_600), 0.6, 0.95);
-        Assert.InRange(nah.Hoehe(21_300), 0.05, 0.4);
+        Assert.Equal(14, nah.Von.TotalSeconds, 6); // mindestens 60 % der Rechenzeit sind zu sehen (Peter, 01.01.2027: mehr von der Kurve)
+        Assert.InRange(nah.Hoehe(22_600), 0.4, 0.6); // über dem Plan bleibt Platz für die früheren
+        Assert.InRange(nah.Hoehe(21_300), 0.05, 0.3);
         Assert.InRange(bild.Ausschnitt(ganz: false, 4).Hoehe(22_600), 0.55, 0.7);
         Assert.True(bild.Ausschnitt(ganz: false, 4).Hoehe(21_300) < 0); // so nah ist die Grenze nicht mehr zu sehen
     }

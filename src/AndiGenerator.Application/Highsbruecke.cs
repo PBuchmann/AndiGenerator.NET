@@ -23,7 +23,7 @@ public sealed class Highsbruecke(Highsvorgabe? vorgabe = null) : IGanzzahlloeser
     }
 
     /// <inheritdoc/>
-    public Schrankenloesung Loesen(Ganzzahlmodell modell, TimeSpan zeitgrenze, double[]? start = null, Func<bool>? aufhoeren = null, Laufzeitregel? regel = null, Action<double[]>? zwischenloesung = null, Action<double>? grenze = null)
+    public Schrankenloesung Loesen(Ganzzahlmodell modell, TimeSpan zeitgrenze, double[]? start = null, Func<bool>? aufhoeren = null, Laufzeitregel? regel = null, Action<double[]>? zwischenloesung = null, Action<double>? grenze = null, double? mindestens = null)
     {
         ArgumentNullException.ThrowIfNull(modell);
         Highsvorgabe? v = zwischenloesung is null ? vorgabe : (vorgabe ?? new Highsvorgabe()) with { Loesung = zwischenloesung };

@@ -38,6 +38,9 @@ internal sealed class Abkuehlgewichte
     /// <summary>Was ein Verstoß gegen die Pflicht unterwegs nach den Preisen des Meinl-Generators wiegt: mehr als eine lange Serie.</summary>
     private const int PflichtWieMeinl = 1200;
 
+    /// <summary>So viele Grenzen für den ganzen Plan zählt die Kette getrennt; weitere zählen mit der letzten zusammen.</summary>
+    private const int HoechstensGrenzen = 8;
+
     /// <summary>Der Rang vor der Pflicht: Er zählt wie ein nicht erlaubtes Spiel.</summary>
     private const int VorDerPflicht = 4;
 
@@ -54,7 +57,8 @@ internal sealed class Abkuehlgewichte
     /// <param name="vorgaben">Kriterien, die nach den Wünschen und vor dem übrigen C kommen.</param>
     /// <param name="optionen">Die Optionen (was nicht berücksichtigt wird, zählt nicht).</param>
     /// <param name="zuerst">Kriterien, die vor der übrigen Pflicht kommen.</param>
-    public Abkuehlgewichte(Stufeneinteilung einteilung, IReadOnlyCollection<Kostenkriterium> vorgaben, Berechnungsoptionen optionen, IReadOnlyCollection<Kostenkriterium>? zuerst = null)
+    /// <param name="grenzen">Je Kriterium höchstens so viele Verstöße im ganzen Plan (beim Nachoptimieren), oder <c>null</c>.</param>
+    public Abkuehlgewichte(Stufeneinteilung einteilung, IReadOnlyCollection<Kostenkriterium> vorgaben, Berechnungsoptionen optionen, IReadOnlyCollection<Kostenkriterium>? zuerst = null, IReadOnlyDictionary<Kostenkriterium, int>? grenzen = null)
     {
         Kriterien = [.. Vorn.Concat(Enum.GetValues<Kostenkriterium>().Except(Vorn))
             .Where(k => k != Kostenkriterium.VereinsinterneSpieleAmAnfang && Stufeneinteilung.HatAnzahl(k) && Stufeneinteilung.Beruecksichtigt(k, optionen)
@@ -84,7 +88,8 @@ internal sealed class Abkuehlgewichte
             _ => pflicht,
         })];
         Lasten = [.. Kriterien.Select((k, i) => einteilung.Gerecht && i != ZeileWiederholt ? Gerechtigkeit.Last(k, einteilung.Meinl) : 0)];
-        if (einteilung.Meinl == Meinlwerte.Mindestabstand && Array.IndexOf(Kriterien, Kostenkriterium.DreiTageAbstand) is >= 0 and int enge && Raenge[enge] == 3)
+        if (einteilung.Meinl == Meinlwerte.Mindestabstand && Array.IndexOf(Kriterien, Kostenkriterium.DreiTageAbstand) is >= 0 and int enge && Raenge[enge] == 3
+            && grenzen?.ContainsKey(Kostenkriterium.DreiTageAbstand) != true)
         {
             // Je enger, desto teurer, genau wie bei Meinl (Peter, 27.12.2026: Seine Punkte wurden im Lauf manchmal wieder schlechter).
             EngeNachTagen = true;
@@ -92,6 +97,8 @@ internal sealed class Abkuehlgewichte
 
         Gerecht = einteilung.Gerecht;
         WieMeinl = einteilung.WieMeinl;
+        Grenzgruppen = [.. Enumerable.Repeat(-1, Kriterien.Length)];
+        Grenzen = grenzen is null ? [] : GrenzenBilden(grenzen, einteilung);
         if (Stufeneinteilung.Beruecksichtigt(Kostenkriterium.VereinsinterneSpieleAmAnfang, optionen) && optionen.VereinsinterneSpieleAmAnfang != Gewichtung.NichtBeruecksichtigen)
         {
             bool vorDerPflicht = zuerst?.Contains(Kostenkriterium.VereinsinterneSpieleAmAnfang) == true;
@@ -119,6 +126,15 @@ internal sealed class Abkuehlgewichte
 
     /// <summary>Holt je Kriterium, was ein Verstoß zur Last einer Mannschaft beiträgt (<see cref="Gerechtigkeit.Last"/>), sonst 0.</summary>
     public int[] Lasten { get; }
+
+    /// <summary>
+    /// Holt die Grenzen für den ganzen Plan: höchstens so viele Verstöße. Was darüber liegt, zählt bei der Pflicht vor ihr (beim
+    /// Nachoptimieren wird sie nicht schlechter), sonst mit ihr, also vor allen Wünschen.
+    /// </summary>
+    public IReadOnlyList<(int Hoechstens, bool Pflicht)> Grenzen { get; }
+
+    /// <summary>Holt je Kriterium die Nummer seiner Grenze, −1 = keine.</summary>
+    public int[] Grenzgruppen { get; }
 
     /// <summary>Holt einen Wert, der angibt, ob zu enge Spiele nach ihren Tagen zählen (<see cref="KernPlan.DichteTage"/>) statt jedes gleich.</summary>
     public bool EngeNachTagen { get; }
@@ -177,4 +193,39 @@ internal sealed class Abkuehlgewichte
         Stufe.B => 1,
         _ => vorgaben.Contains(k) ? 2 : 3,
     };
+
+    private List<(int Hoechstens, bool Pflicht)> GrenzenBilden(IReadOnlyDictionary<Kostenkriterium, int> grenzen, Stufeneinteilung einteilung)
+    {
+        var liste = new List<(int Hoechstens, bool Pflicht)>();
+        int ohne = -1;
+        for (int i = 0; i < Kriterien.Length; i++)
+        {
+            if (i == ZeileWiederholt || !grenzen.TryGetValue(Kriterien[i], out int g))
+            {
+                continue;
+            }
+
+            // Was gar nicht vorkommen darf, zählt zusammen.
+            bool pflicht = einteilung.StufeVon(Kriterien[i]) == Stufe.A;
+            if (pflicht && g == 0 && ohne >= 0)
+            {
+                Grenzgruppen[i] = ohne;
+                continue;
+            }
+
+            if (liste.Count == HoechstensGrenzen)
+            {
+                liste[^1] = (liste[^1].Hoechstens + g, liste[^1].Pflicht && pflicht);
+            }
+            else
+            {
+                liste.Add((g, pflicht));
+                ohne = pflicht && g == 0 ? liste.Count - 1 : ohne;
+            }
+
+            Grenzgruppen[i] = liste.Count - 1;
+        }
+
+        return liste;
+    }
 }

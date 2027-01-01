@@ -177,6 +177,7 @@ public sealed partial class Ligaschranke
         void Uebernehmen(double[] werte)
         {
             double neu = Wert(ziel, werte);
+            dauerlauf?.Annehmen(werte);
             if (neu < wert - 0.5)
             {
                 wert = neu;

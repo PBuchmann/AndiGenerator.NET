@@ -44,12 +44,19 @@ public static class CpSatLoeser
     /// </param>
     /// <param name="nachrangig">Ob der Faden, der die Schranke anhebt, hinter den anderen zurücksteht.</param>
     /// <param name="grenze">Bekommt jede höhere untere Schranke schon während der Suche, oder <c>null</c>.</param>
+    /// <param name="mindestens">Was schon bewiesen ist: Kleiner wird das Ziel nicht, eine Lösung mit diesem Wert beendet die Suche. Oder <c>null</c>.</param>
     /// <returns>Wie <see cref="HighsLoeser.LoesenMitSchranke"/>.</returns>
-    public static (double[]? Werte, double Wert, double Schranke, bool Optimal, bool Unloesbar) Loesen(Ganzzahlproblem problem, int faeden, TimeSpan zeitgrenze, double[]? start = null, Func<bool>? aufhoeren = null, Fortschrittsgrenze? fortschritt = null, Action<double[]>? loesung = null, bool beweisen = false, bool nachrangig = false, Action<double>? grenze = null)
+    public static (double[]? Werte, double Wert, double Schranke, bool Optimal, bool Unloesbar) Loesen(Ganzzahlproblem problem, int faeden, TimeSpan zeitgrenze, double[]? start = null, Func<bool>? aufhoeren = null, Fortschrittsgrenze? fortschritt = null, Action<double[]>? loesung = null, bool beweisen = false, bool nachrangig = false, Action<double>? grenze = null, double? mindestens = null)
     {
         ArgumentNullException.ThrowIfNull(problem);
         using IDisposable ruecksicht = Ruecksicht.Nehmen(bevorzugt: beweisen && !nachrangig);
         CpModel modell = Modell(problem, start);
+        if (mindestens is { } bekannt && modell.Model.Objective is { Vars.Count: > 0 } ziel)
+        {
+            ziel.Domain.Add(Grenze(bekannt * Kostenfaktor(problem), auf: true));
+            ziel.Domain.Add(long.MaxValue);
+        }
+
         using var loeser = new CpSolver();
         string verfahren = beweisen ? "num_workers:1 optimize_with_core:true linearization_level:0" : string.Create(CultureInfo.InvariantCulture, $"num_workers:{Math.Max(1, faeden)}");
         loeser.StringParameters = string.Create(CultureInfo.InvariantCulture, $"max_time_in_seconds:{zeitgrenze.TotalSeconds} random_seed:{Interlocked.Increment(ref laeufe)} {verfahren}");

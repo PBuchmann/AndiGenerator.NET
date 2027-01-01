@@ -40,6 +40,7 @@ public interface ISchrankenloeser
     /// </param>
     /// <param name="zwischenloesung">Bekommt jede bessere Lösung schon während der Suche (Werte der Spalten), oder <c>null</c>.</param>
     /// <param name="grenze">Bekommt jede höhere untere Schranke schon während der Suche, wenn der Löser das kann, oder <c>null</c>.</param>
+    /// <param name="mindestens">Was schon bewiesen ist: Kleiner wird das Ziel nicht; eine Lösung mit diesem Wert ist die beste. Oder <c>null</c>.</param>
     /// <returns>Das Ergebnis.</returns>
-    Schrankenloesung Loesen(Ganzzahlmodell modell, TimeSpan zeitgrenze, double[]? start = null, Func<bool>? aufhoeren = null, Laufzeitregel? regel = null, Action<double[]>? zwischenloesung = null, Action<double>? grenze = null);
+    Schrankenloesung Loesen(Ganzzahlmodell modell, TimeSpan zeitgrenze, double[]? start = null, Func<bool>? aufhoeren = null, Laufzeitregel? regel = null, Action<double[]>? zwischenloesung = null, Action<double>? grenze = null, double? mindestens = null);
 }

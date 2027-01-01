@@ -142,6 +142,43 @@ public sealed class Ganzzahlmodell
         return Convert.ToHexString(hash.GetHashAndReset());
     }
 
+    /// <summary>
+    /// Fingerabdruck einer Aufgabe: dieses Modell und ein Ziel. Gleiche Aufgaben haben denselben, auch wenn ihre Zeilen in anderer Reihenfolge
+    /// entstanden sind; Zeilen, die nichts einschränken, zählen nicht, und bei mehreren gleichen gilt die engste.
+    /// </summary>
+    /// <param name="ziel">Die Spalten des Ziels mit ihren Faktoren.</param>
+    /// <returns>Der Fingerabdruck (SHA-256, hexadezimal).</returns>
+    public string Fingerabdruck(IEnumerable<(int Spalte, double Faktor)> ziel)
+    {
+        ArgumentNullException.ThrowIfNull(ziel);
+        var zeilen = new Dictionary<string, (double Unten, double Oben)>(StringComparer.Ordinal);
+        for (int z = 0; z < Zeilen; z++)
+        {
+            int von = zeilenAnfang[z];
+            int bis = zeilenAnfang[z + 1];
+            if (Wirkungslos(z, von, bis))
+            {
+                continue;
+            }
+
+            string inhalt = Abdruck(Enumerable.Range(von, bis - von).Select(i => (spalten[i], werte[i])));
+            (double Unten, double Oben) enger = zeilen.GetValueOrDefault(inhalt, (double.NegativeInfinity, double.PositiveInfinity));
+            zeilen[inhalt] = (Math.Max(enger.Unten, zeileUnten[z]), Math.Min(enger.Oben, zeileOben[z]));
+        }
+
+        using var hash = System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256);
+        hash.AppendData(System.Runtime.InteropServices.MemoryMarshal.AsBytes(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(spalteOben)));
+        foreach ((string inhalt, (double unten, double oben)) in zeilen.OrderBy(e => e.Key, StringComparer.Ordinal))
+        {
+            hash.AppendData(System.Text.Encoding.ASCII.GetBytes(inhalt));
+            hash.AppendData(BitConverter.GetBytes(unten));
+            hash.AppendData(BitConverter.GetBytes(oben));
+        }
+
+        hash.AppendData(System.Text.Encoding.ASCII.GetBytes(Abdruck(ziel)));
+        return Convert.ToHexString(hash.GetHashAndReset());
+    }
+
     /// <summary>Ändert die Kosten einer Spalte (für mehrere Ziele nacheinander im selben Modell).</summary>
     /// <param name="spalte">Die Spalte.</param>
     /// <param name="preis">Die neuen Kosten.</param>
@@ -155,5 +192,25 @@ public sealed class Ganzzahlmodell
     {
         zeileUnten[zeile] = unten;
         zeileOben[zeile] = oben;
+    }
+
+    private static string Abdruck(IEnumerable<(int Spalte, double Faktor)> eintraege)
+    {
+        double[] zahlen = [.. eintraege.OrderBy(e => e.Spalte).ThenBy(e => e.Faktor).SelectMany(e => new[] { e.Spalte, e.Faktor })];
+        return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Runtime.InteropServices.MemoryMarshal.AsBytes<double>(zahlen)));
+    }
+
+    /// <summary>Ob eine Zeile nichts verbietet: Sie ist leer, offen, oder ihre eine Spalte hält die Grenzen ohnehin ein.</summary>
+    private bool Wirkungslos(int zeile, int von, int bis)
+    {
+        double unten = zeileUnten[zeile];
+        double oben = zeileOben[zeile];
+        if (bis == von || (double.IsNegativeInfinity(unten) && double.IsPositiveInfinity(oben)))
+        {
+            return true;
+        }
+
+        double ende = bis - von == 1 ? werte[von] * spalteOben[spalten[von]] : double.NaN;
+        return Math.Min(0, ende) >= unten && Math.Max(0, ende) <= oben;
     }
 }

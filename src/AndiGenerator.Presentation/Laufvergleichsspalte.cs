@@ -3,17 +3,30 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 using System.Text.RegularExpressions;
+using AndiGenerator.Engine.Inseln;
 
 namespace AndiGenerator.Presentation;
 
-/// <summary>Ein Ziel in der Liste „Pläne im Vergleich“.</summary>
+/// <summary>Ein Ziel in der Liste <see cref="Laufvergleich"/>; ein Klick zeigt darunter nur dieses.</summary>
 /// <param name="Name">Sein Name.</param>
 /// <param name="Farbe">Seine Farbe wie in der Kurve.</param>
-public sealed partial record Laufvergleichsspalte(string Name, Zielfarbe Farbe)
+/// <param name="Kriterien">Die Kriterien, die es zusammenzählt.</param>
+/// <param name="Gewaehlt">Ob gerade nur dieses Ziel zu sehen ist.</param>
+public sealed partial record Laufvergleichsspalte(string Name, Zielfarbe Farbe, IReadOnlyList<Kostenkriterium> Kriterien, bool Gewaehlt) : IZielauswahl
 {
     /// <summary>Holt den Namen mit Trennstellen: Sonst bräche die schmale Spalte lange Wörter mittendrin um.</summary>
-    public string Kopf => Fugen().Replace(Name, "-" + Environment.NewLine);
+    public string Kopf => Fugen().Replace(Kurz, "-" + Environment.NewLine);
 
-    [GeneratedRegex(@"(?<=\p{L}{5})(?=(koppel|spieltage|abstand|serien|wechsel|belegung)\b)", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    /// <summary>Holt den Namen ohne das, was sich von selbst versteht.</summary>
+    private string Kurz => Kriterien.Count != 1 ? Name : Kriterien[0] switch
+    {
+        Kostenkriterium.WechselSerie => "Lange Serien",
+        Kostenkriterium.Spielverteilung => "Lange Pausen",
+        Kostenkriterium.Auswaertskoppel => "Auswärtskoppeln",
+        Kostenkriterium.HeimkoppelWennMoeglich => "Heimkoppeln wenn möglich",
+        _ => Name,
+    };
+
+    [GeneratedRegex(@"(?<=\p{L}{5})(?=(koppeln?|spieltage|abstand|serien|wechsel|belegung)\b)", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Fugen();
 }

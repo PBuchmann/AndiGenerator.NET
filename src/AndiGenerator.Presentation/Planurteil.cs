@@ -40,6 +40,9 @@ public sealed record Planurteil(string Text, bool Gut, IReadOnlyList<string> Gru
     /// <summary>Holt die Antwort auf „Geht es theoretisch noch besser?“ (Peter, 26.12.2026).</summary>
     public string Besser { get; init; } = string.Empty;
 
+    /// <summary>Holt, was über den Plan zu sagen ist: was bewiesen nicht besser geht und was auffällt.</summary>
+    public string Satz { get; init; } = string.Empty;
+
     /// <summary>Beurteilt den Plan eines Laufs.</summary>
     /// <param name="lauf">Der Lauf mit seinen Untergrenzen.</param>
     /// <param name="bewertung">Die Bewertung seines Plans.</param>
@@ -72,7 +75,8 @@ public sealed record Planurteil(string Text, bool Gut, IReadOnlyList<string> Gru
         bool wuenscheBest = pflichtBest && wuensche <= unten;
 
         int spiele = Math.Max(1, lauf.Plan.Count);
-        string auffaellig = Auffaellig(anzahl, einteilung, bewertung.Mannschaften.Count, spiele);
+        Kostenkriterium[] oft = Auffaellig(anzahl, einteilung, bewertung.Mannschaften.Count, spiele);
+        string auffaellig = string.Join(", ", oft.Select(k => string.Create(Deutsch, $"{Name(k)} {anzahl[(int)k] / Math.Max(1, bewertung.Mannschaften.Count):0.#} je Mannschaft")));
         (string text, bool gut) = (harte, pflichtBest, wuenscheBest) switch
         {
             (> 0, _, _) => ("Noch nicht spielbar", false),
@@ -95,6 +99,7 @@ public sealed record Planurteil(string Text, bool Gut, IReadOnlyList<string> Gru
         {
             Spielbar = harte == 0,
             Besser = Aussicht(lauf, harte, pflichtBest, wuenscheBest && auffaellig.Length == 0, vorn, anzahl),
+            Satz = Fazit(lauf, harte, pflicht, pflichtBest, vorn, anzahl) + (oft.Length == 0 ? string.Empty : $" Auffällig oft: {string.Join(", ", oft.Select(Kurz))}."),
         };
     }
 
@@ -120,6 +125,32 @@ public sealed record Planurteil(string Text, bool Gut, IReadOnlyList<string> Gru
         };
     }
 
+    /// <summary>Was der Plan erreicht und was bewiesen nicht besser geht.</summary>
+    private static string Fazit(Schwerpunktlauf lauf, int harte, int pflicht, bool pflichtBest, IReadOnlyList<Kostenkriterium> vorn, double[] anzahl)
+    {
+        if (harte > 0)
+        {
+            return harte == 1 ? "1 Spiel hat noch keinen gültigen Termin." : string.Create(Deutsch, $"{harte} Spiele haben noch keinen gültigen Termin.");
+        }
+
+        Kostenkriterium[] offen = [.. vorn.Where(k => anzahl[(int)k] > 0)];
+        bool vornBest = pflichtBest && offen.Length > 0 && lauf.SchrankeB is int unten && lauf.WuenscheVorn <= unten;
+        string bewiesen = Bewiesen(lauf, anzahl);
+        if (bewiesen.Length == 0 && vornBest)
+        {
+            bewiesen = Schwerpunkte.Hauptziel(offen);
+        }
+
+        return (pflicht, pflichtBest, bewiesen.Length > 0) switch
+        {
+            (_, false, _) => "Auch bei der Pflicht geht es vielleicht noch besser.",
+            (0, _, true) => $"Die Pflicht ist ganz erfüllt. Bewiesen so gut, wie es geht: {bewiesen}.",
+            (_, _, true) => $"Bewiesen so gut, wie es geht: Pflicht, {bewiesen}.",
+            (0, _, _) => "Die Pflicht ist ganz erfüllt.",
+            _ => "Die Pflicht ist bewiesen so gut, wie es geht.",
+        };
+    }
+
     /// <summary>Wobei es zusammen bewiesen nicht besser geht (nur was im Plan offen ist), z. B. „Koppeln und lange Serien“; leer ohne Beweis.</summary>
     private static string Bewiesen(Schwerpunktlauf lauf, double[] anzahl)
     {
@@ -133,14 +164,27 @@ public sealed record Planurteil(string Text, bool Gut, IReadOnlyList<string> Gru
     }
 
     /// <summary>Was unter den Kriterien der Stufe C im Schnitt je Mannschaft auffällig oft vorkommt, oder leer.</summary>
-    private static string Auffaellig(double[] anzahl, Stufeneinteilung einteilung, int mannschaften, int spiele)
+    private static Kostenkriterium[] Auffaellig(double[] anzahl, Stufeneinteilung einteilung, int mannschaften, int spiele)
     {
         double jeMannschaft = 2.0 * spiele / Math.Max(1, mannschaften);
-        return string.Join(", ", Unauffaellig
-            .Prepend((Kriterium: Kostenkriterium.WechselFenster, Hoechstens: jeMannschaft / 6))
-            .Where(u => einteilung.C.Contains(u.Kriterium) && anzahl[(int)u.Kriterium] / Math.Max(1, mannschaften) > u.Hoechstens)
-            .Select(u => string.Create(Deutsch, $"{Name(u.Kriterium)} {anzahl[(int)u.Kriterium] / Math.Max(1, mannschaften):0.#} je Mannschaft")));
+        return
+        [
+            .. Unauffaellig
+                .Prepend((Kriterium: Kostenkriterium.WechselFenster, Hoechstens: jeMannschaft / 6))
+                .Where(u => einteilung.C.Contains(u.Kriterium) && anzahl[(int)u.Kriterium] / Math.Max(1, mannschaften) > u.Hoechstens)
+                .Select(u => u.Kriterium),
+        ];
     }
+
+    private static string Kurz(Kostenkriterium k) => k switch
+    {
+        Kostenkriterium.WechselFenster => "zweimal zu Hause oder auswärts hintereinander",
+        Kostenkriterium.WechselSerie => "lange Serien",
+        Kostenkriterium.Spielverteilung => "lange Pausen",
+        Kostenkriterium.AbstandHeimAuswaerts => "Hin- und Rückspiel zu nah beieinander",
+        Kostenkriterium.DreiTageAbstand or Kostenkriterium.ZweiSpieleProWoche => "zu enge Spiele",
+        _ => Planqualitaet.Name(k),
+    };
 
     private static string Name(Kostenkriterium k) => k switch
     {

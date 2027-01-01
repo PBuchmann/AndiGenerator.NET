@@ -9,15 +9,15 @@ using AndiGenerator.Domain.Stammdaten;
 using AndiGenerator.Engine.Inseln;
 using AndiGenerator.Engine.Kern;
 using AndiGenerator.Engine.Referenz;
+using AndiGenerator.Engine.Schranke;
 using CommunityToolkit.Mvvm.Input;
 
 namespace AndiGenerator.Presentation;
 
 /// <summary>
-/// Die Seite „Ihr Plan“ (Peter, 28.12.2026, statt der „Pläne zur Wahl“): Die <see cref="Schwerpunktsuche"/> rechnet einen Plan mit allen
-/// Kernen, die Seite zeigt oben die Kurve mit Fortschritt und Urteil, darunter die Ziele je Mannschaft (<see cref="Zielliste"/>,
-/// 29.12.2026); ein Klick auf ein Ziel zeigt, wen es trifft und wann. Nach zehn Minuten hält die Suche an und fragt – mit einer ehrlichen Einschätzung, ob
-/// Weiterrechnen lohnt. „Diesen Plan nehmen“ zeigt das Ergebnis mit Terminplan, Diagrammen und Export.
+/// Die Seite „Ihr Plan“: Die <see cref="Schwerpunktsuche"/> rechnet einen Plan mit allen Kernen. Oben steht er in einer Liste mit den Plänen
+/// früherer Läufe, darunter zeigt die Seite den gewählten: Verlauf, Mannschaften, Saison, Terminplan und Diagramme (Peter, 01.01.2027: alles
+/// auf einer Seite). Nach zehn Minuten hält die Suche an und fragt – mit einer ehrlichen Einschätzung, ob Weiterrechnen lohnt.
 /// </summary>
 public sealed partial class NormalmodusViewModel
 {
@@ -32,10 +32,11 @@ public sealed partial class NormalmodusViewModel
 
     private (IReadOnlyList<Spiel> Plan, Planbewertung Bewertung)? wahlbewertung;
     private Dictionary<IReadOnlyList<Spiel>, Planpunkte> meinlpunkte = new(ReferenceEqualityComparer.Instance);
-    private (IReadOnlyList<Spiel> Lauf, IReadOnlyList<Spiel> Gezeigt, int Grenzen, int Fruehere, bool Laeuft)? zielstand;
+    private (IReadOnlyList<Spiel> Lauf, IReadOnlyList<Spiel> Gezeigt, int Grenzen, int Allein, int Liste, bool Laeuft)? zielstand;
     private Schwerpunktsuche? wahlsuche;
     private Schwerpunktstand? wahlstand;
     private int? ausweichgrenze;
+    private IReadOnlyList<Spiel>? ausgangsplan;
     private Plansitzung? wahlSitzung;
     private bool wahlWechselVorKoppeln;
     private Timer? wahltakt;
@@ -55,10 +56,10 @@ public sealed partial class NormalmodusViewModel
     private string meinltext = string.Empty;
     private string wahlStatus = string.Empty;
     private string wahlFrage = string.Empty;
-    private IAsyncRelayCommand<Plankachel?>? nehmenCommand;
     private IRelayCommand? weiterrechnenCommand;
     private IRelayCommand? jetztWaehlenCommand;
-    private IRelayCommand? auswahlCommand;
+    private IReadOnlyList<Zielzeile> zielzeilen = [];
+    private string erfuellt = string.Empty;
 
     /// <summary>Holt oder setzt die Zeiten der Suche (Tests: kürzer).</summary>
     public Schwerpunktzeiten Wahlzeiten { get; set; } = Schwerpunktzeiten.Standard;
@@ -76,7 +77,15 @@ public sealed partial class NormalmodusViewModel
     public Plankachel? Planstand
     {
         get => planstand;
-        private set => SetProperty(ref planstand, value);
+        private set
+        {
+            if (SetProperty(ref planstand, value))
+            {
+                OnPropertyChanged(nameof(Plantitel));
+                OnPropertyChanged(nameof(PlanIstGut));
+                OnPropertyChanged(nameof(Plansatz));
+            }
+        }
     }
 
     /// <summary>Holt die Ziele in ihren Gruppen (leer, solange es keinen Plan gibt).</summary>
@@ -91,6 +100,29 @@ public sealed partial class NormalmodusViewModel
             }
         }
     }
+
+    /// <summary>Holt die verfehlten Ziele des gewählten Plans, das wichtigste zuerst; ist eins gewählt, sind die übrigen blass.</summary>
+    public IReadOnlyList<Zielzeile> Zielzeilen
+    {
+        get => zielzeilen;
+        private set => SetProperty(ref zielzeilen, value);
+    }
+
+    /// <summary>Holt die Ziele, die der gewählte Plan ganz erreicht, in einer Zeile.</summary>
+    public string Erfuellt
+    {
+        get => erfuellt;
+        private set
+        {
+            if (SetProperty(ref erfuellt, value))
+            {
+                OnPropertyChanged(nameof(HatErfuellte));
+            }
+        }
+    }
+
+    /// <summary>Holt einen Wert, der angibt, ob es ganz erreichte Ziele gibt.</summary>
+    public bool HatErfuellte => Erfuellt.Length > 0;
 
     /// <summary>Holt die Spalten der Tabelle: die Mannschaften mit dem, was sie zusammen trifft.</summary>
     public IReadOnlyList<Mannschaftskopf> Mannschaftskoepfe
@@ -108,6 +140,7 @@ public sealed partial class NormalmodusViewModel
             if (SetProperty(ref kurve, value))
             {
                 OnPropertyChanged(nameof(HatKurve));
+                AnsichtGeaendert();
             }
         }
     }
@@ -158,6 +191,13 @@ public sealed partial class NormalmodusViewModel
 
     /// <summary>Holt den Befehl, der die Vergrößerung zurücknimmt.</summary>
     public IRelayCommand KleinerCommand => kleinerCommand ??= new RelayCommand(() => Lupe /= 2, () => Lupe > 1);
+
+    /// <summary>Holt die Farben der Ziele, wie in der Kurve.</summary>
+    public IReadOnlyDictionary<Kostenkriterium, Zielfarbe> Zielfarbtafel
+    {
+        get => zielfarben;
+        private set => SetProperty(ref zielfarben, value);
+    }
 
     /// <summary>Holt, was die Rechenkerne gerade tun, oder <c>null</c>, wenn nicht gerechnet wird.</summary>
     public Suchspurbild? Suchspurbild
@@ -220,12 +260,6 @@ public sealed partial class NormalmodusViewModel
     /// <summary>Holt einen Wert, der angibt, ob die Suche angehalten hat und fragt.</summary>
     public bool HatWahlFrage => WahlFrage.Length > 0;
 
-    /// <summary>Holt einen Wert, der angibt, ob es zur Seite „Ihr Plan“ zurückgeht (nach dem Wählen auf der Ergebnisseite).</summary>
-    public bool HatAuswahl => (wahlstand is not null || gewaehlt is not null) && Seite == Normalseite.Ergebnis;
-
-    /// <summary>Holt den Befehl „Diesen Plan nehmen“: Suche beenden, Plan sichern, Ergebnis zeigen.</summary>
-    public IAsyncRelayCommand<Plankachel?> NehmenCommand => nehmenCommand ??= new AsyncRelayCommand<Plankachel?>(NehmenAsync, k => k is { HatPlan: true });
-
     /// <summary>Holt den Befehl „Weiterrechnen“ nach der Rückfrage.</summary>
     public IRelayCommand WeiterrechnenCommand => weiterrechnenCommand ??= new RelayCommand(() =>
     {
@@ -236,21 +270,11 @@ public sealed partial class NormalmodusViewModel
     /// <summary>Holt den Befehl „Jetzt wählen“: Die Suche endet, der Plan bleibt.</summary>
     public IRelayCommand JetztWaehlenCommand => jetztWaehlenCommand ??= new RelayCommand(WahlBeenden);
 
-    /// <summary>Holt den Befehl „Zur Übersicht“ auf der Ergebnisseite: zurück zur Seite „Ihr Plan“.</summary>
-    public IRelayCommand AuswahlCommand => auswahlCommand ??= new RelayCommand(() =>
-    {
-        if (HatAuswahl)
-        {
-            Seite = Normalseite.Wahl;
-            OnPropertyChanged(nameof(HatAuswahl));
-        }
-    });
-
     private static string Statuszeile(Schwerpunktstand st, bool laeuft, TimeSpan ruhe)
     {
         if (!laeuft)
         {
-            return st.Lauf.Merkmale is null ? "Kein Plan gefunden." : "Fertig.";
+            return st.Lauf.Merkmale is null ? "Kein Plan gefunden." : $"Fertig nach {Dauer(st.Zeit)}.";
         }
 
         if (st.Angehalten)
@@ -317,6 +341,8 @@ public sealed partial class NormalmodusViewModel
         Planstand = null;
         Ziele = [];
         Mannschaftskoepfe = [];
+        Zielzeilen = [];
+        Erfuellt = string.Empty;
         Kurve = null;
         Suchspurbild = null;
         Meinltext = string.Empty;
@@ -324,20 +350,25 @@ public sealed partial class NormalmodusViewModel
         zielverlauf = new Zielverlauf();
         zielstand = null;
         gezeigterLauf = null;
+        AnsichtLeeren();
         meinlpunkte = new Dictionary<IReadOnlyList<Spiel>, Planpunkte>(ReferenceEqualityComparer.Instance);
     }
 
     /// <summary>Beginnt die Suche (Seite „Ihr Plan“).</summary>
-    private void WahlStarten(Plansitzung s)
+    /// <param name="s">Die Sitzung.</param>
+    /// <param name="start">Der Plan, von dem aus sie weiterrechnet, oder <c>null</c> für einen Lauf von vorn.</param>
+    private void WahlStarten(Plansitzung s, IReadOnlyList<Spiel>? start = null)
     {
         SeiteVorbereiten(s);
+        ausgangsplan = start;
         WahlStatus = "Das Programm rechnet den Plan …";
         Staffel staffel = s.Staffel with { Kriterienstufen = basisEinteilung.Text(), Kriteriengrenzen = Kriteriengrenzen.Text(eigeneGrenzen) };
-        wahlsuche = Schwerpunktsuche.Starten(staffel, s.Optionen, Wahlzeiten, wechselVorKoppeln: wahlWechselVorKoppeln);
+        wahlsuche = Schwerpunktsuche.Starten(staffel, s.Optionen, Wahlzeiten, wechselVorKoppeln: wahlWechselVorKoppeln, gedaechtnis: gedaechtnis, start: start);
         hauptfenster.Oberflaeche.WachHalten(true);
         wahltakt?.Dispose();
         wahltakt = new Timer(_ => hauptfenster.Oberflaeche.AufOberflaeche(WahlTakt), null, TimeSpan.FromSeconds(1), TimeSpan.FromMilliseconds(250));
         Seite = Normalseite.Wahl;
+        Ansicht = Planansicht.Verlauf;
         LaufGeaendert();
     }
 
@@ -352,7 +383,9 @@ public sealed partial class NormalmodusViewModel
         ausweichgrenze = null;
         basisEinteilung = eigeneEinteilung ?? Normaleinteilung(s.Staffel);
         wahlWechselVorKoppeln = hauptfenster.WechselVorKoppeln;
+        allePlaene = false;
         OnPropertyChanged(nameof(Zielname));
+        WissenLaden(s);
         FruehereLaden(s);
     }
 
@@ -363,11 +396,15 @@ public sealed partial class NormalmodusViewModel
         wahltakt = null;
         if (wahlsuche is { } alt)
         {
-            wahlstand = alt.Stand();
+            wahlstand = MitWissen(alt.Stand());
             wahlsuche = null;
             hauptfenster.Oberflaeche.WachHalten(false);
             _ = Task.Run(alt.Dispose, CancellationToken.None);
             LaufAufheben(wahlstand);
+            if (wahlSitzung is { } s)
+            {
+                WissenAufheben(s, wahlstand.Lauf);
+            }
         }
 
         WahlFrage = string.Empty;
@@ -384,8 +421,10 @@ public sealed partial class NormalmodusViewModel
         dieserLauf = null;
         fruehere = [];
         ZieleLeeren();
-        DiagrammSchliessen();
-        OnPropertyChanged(nameof(HatAuswahl));
+        zielwahl = [];
+        Planbild = null;
+        diagrammStand = null;
+        OnPropertyChanged(nameof(HatZielwahl));
     }
 
     private void WahlTakt()
@@ -409,7 +448,7 @@ public sealed partial class NormalmodusViewModel
             }
 
             // Die Zeit läuft jede Sekunde weiter, die Zielliste wird nur alle zwei Sekunden neu gebildet (Peter, 23.12.2026).
-            wahlstand = laufend.Stand();
+            wahlstand = MitWissen(laufend.Stand());
             if (wahltakte++ % 8 != 0)
             {
                 if (wahlstand is { Fertig: false, Angehalten: false })
@@ -464,7 +503,10 @@ public sealed partial class NormalmodusViewModel
         Suchspurbild = laeuft && wahlstand is { Bewegung: { } bewegung } ? Suchspur.Bilden(bewegung, wahlstand.Lauf.LoeserRechnet) : null;
         DiagrammBilden();
         WahlStatus = wahlstand is { } st ? Statuszeile(st, laeuft, Wahlzeiten.Ruhe) : "Pläne früherer Läufe, bewertet nach den jetzigen Daten und Einstellungen.";
-        NehmenCommand.NotifyCanExecuteChanged();
+        AnsichtBilden();
+        OnPropertyChanged(nameof(HatVerlauf));
+        OnPropertyChanged(nameof(ZeigtVerlauf));
+        PlanbefehleMelden();
     }
 
     /// <summary>Die Bewertung des Plans eines Laufs; neu bewertet wird nur, wenn sich der Plan geändert hat.</summary>
@@ -522,7 +564,7 @@ public sealed partial class NormalmodusViewModel
         }
 
         zielverlauf.Aufnehmen(l.Plan, merkmale, einteilung.Zaehlen(n.Bewertung).OhneTermin, Gewichtet(l, n.Bewertung, Ranggewichte.Streng), laeuft ? zeit - l.SeitVerbesserung : zeit);
-        zielverlauf.GrenzenAufnehmen(l.Grenzen, Bewiesen(l, n.Bewertung), zeit);
+        zielverlauf.GrenzenAufnehmen([.. l.Grenzen.Where(g => g.Art != Grenzart.Allein)], Bewiesen(l, n.Bewertung), zeit);
 
         // Nach der Wertung des Meinl-Generators zählt nach der Pflicht alles zusammen; einen Feinschliff gibt es dort nicht.
         IReadOnlyCollection<Kostenkriterium> guete = basisEinteilung.WieMeinl ? einteilung.C.ToHashSet() : vorgaben;
@@ -543,14 +585,16 @@ public sealed partial class NormalmodusViewModel
         }
 
         Kurve = wahlstand is null ? null : bild.Kurve;
-        zielfarben = bild.Farben;
-        (IReadOnlyList<Spiel>, IReadOnlyList<Spiel>, int, int, bool) stand = (l.Plan, zeigt.Lauf.Plan, zielverlauf.Grenzen.Count, fruehere.Count, laeuft);
+        Zielfarbtafel = bild.Farben;
+        (IReadOnlyList<Spiel>, IReadOnlyList<Spiel>, int, int, int, bool) stand = (l.Plan, zeigt.Lauf.Plan, zielverlauf.Grenzen.Count, l.Grenzen.Where(g => g.Art == Grenzart.Allein).Sum(g => g.Wert + 1) + (l.SchrankeB ?? 0), listenstand, laeuft);
         if (zielstand != stand)
         {
             zielstand = stand;
             Mannschaftskoepfe = bild.Mannschaften;
             Ziele = bild.Gruppen;
-            VergleichBilden(l, bild, laeuft);
+            Zielzeilen = [.. bild.Gruppen.SelectMany(g => g.Offene).OrderBy(z => z.Kriterien.Count == 0 ? -1 : bild.Reihenfolge.ToList().IndexOf(z.Kriterien[0])).Select(z => z with { Blass = zielwahl.Count > 0 && !z.Kriterien.Any(zielwahl.Contains) })];
+            Erfuellt = string.Join(" · ", bild.Gruppen.SelectMany(g => g.Erreichte));
+            VergleichBilden(s, bild, laeuft);
         }
     }
 
@@ -560,37 +604,15 @@ public sealed partial class NormalmodusViewModel
     /// </summary>
     private void AnfangAufnehmen(Plansitzung s, Berechnungsoptionen optionen, Stufeneinteilung einteilung, Stufeneinteilung ordnung, IReadOnlyCollection<Kostenkriterium> vorgaben)
     {
-        const int Anzahl = 5;
+        // Beim Weiterrechnen ist der Anfang der Plan, von dem es ausgeht.
+        IReadOnlyList<Spiel>[] anfang = ausgangsplan is not null ? [ausgangsplan] : [.. Enumerable.Range(1, 5).Select(i => Zufallsplan.Bilden(s.Staffel, optionen, i))];
         Stufeneinteilung? meinl = basisEinteilung.WieMeinl ? hauptfenster.ZumVergleichMitMeinl : null;
-        var plaene = Enumerable.Range(1, Anzahl).Select(i =>
+        var plaene = anfang.Select(plan =>
         {
-            IReadOnlyList<Spiel> plan = Zufallsplan.Bilden(s.Staffel, optionen, i);
             Planbewertung bewertung = s.Bewerten(plan);
             return (Plan: plan, Bewertung: bewertung, Punkte: meinl is null ? Abkuehlsuche.Rangpunkte(optionen, ordnung, vorgaben, bewertung, Ranggewichte.Streng) : Meinlaufteilung(s, meinl, plan));
         });
-        (IReadOnlyList<Spiel> mittlerer, Planbewertung b, Planpunkte punkte) = plaene.OrderBy(p => p.Punkte.Summe).ElementAt(Anzahl / 2);
+        (IReadOnlyList<Spiel> mittlerer, Planbewertung b, Planpunkte punkte) = plaene.OrderBy(p => p.Punkte.Summe).ElementAt(anfang.Length / 2);
         zielverlauf.Aufnehmen(mittlerer, Planmerkmale.Aus(b, einteilung), einteilung.Zaehlen(b).OhneTermin, punkte, TimeSpan.Zero);
-    }
-
-    /// <summary>„Diesen Plan nehmen“: Suche beenden, Plan als besten sichern, Ergebnis zeigen.</summary>
-    private async Task NehmenAsync(Plankachel? kachel)
-    {
-        if (kachel is not { HatPlan: true } || wahlSitzung is not { } s || !ReferenceEquals(s, hauptfenster.Sitzung))
-        {
-            return;
-        }
-
-        WahlBeenden();
-        IReadOnlyList<Spiel>? plan = gewaehlt?.Plan ?? wahlstand?.Lauf.Plan;
-        if (plan is not { Count: > 0 })
-        {
-            return;
-        }
-
-        await SichernAsync(s, plan).ConfigureAwait(true);
-        VerlaufLeeren();
-        ErgebnisAufbauen(s, plan);
-        Seite = Normalseite.Ergebnis;
-        OnPropertyChanged(nameof(HatAuswahl));
     }
 }

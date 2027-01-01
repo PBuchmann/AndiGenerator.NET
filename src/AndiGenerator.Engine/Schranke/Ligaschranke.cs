@@ -30,6 +30,9 @@ public sealed partial class Ligaschranke
     /// <summary>Ab so vielen logischen Prozessoren rechnet die Summe B früh mit (sie braucht einen Kern mehr).</summary>
     private const int FruehAb = 8;
 
+    /// <summary>Ab so vielen Prozessoren rechnen die Grenzen der Ziele für sich allein neben den übrigen, sonst vorher.</summary>
+    private const int ZweiGrenzlaeufeAb = 8;
+
     /// <summary>Höchstens so oft geht ein besserer Plan mitten in einem Schritt hinaus.</summary>
     private static readonly TimeSpan Meldeabstand = TimeSpan.FromSeconds(2);
 
@@ -118,6 +121,12 @@ public sealed partial class Ligaschranke
     /// <summary>Ab wann die Gruppen nach der ersten beginnen, oder <c>null</c> für sofort.</summary>
     private Func<bool>? feinschliffBeginnt;
 
+    /// <summary>Was frühere Läufe bewiesen haben, oder <c>null</c>.</summary>
+    private Grenzgedaechtnis? gedaechtnis;
+
+    /// <summary>Ob der Plan der Generierung bei der ersten Gruppe die bewiesene Grenze erreicht, oder <c>null</c>.</summary>
+    private Func<bool>? amZiel;
+
     /// <summary>Für CP-SAT: der strenge Wechsel in der straffen Form (<see cref="StrafferWechsel"/>).</summary>
     private bool straff;
 
@@ -182,8 +191,13 @@ public sealed partial class Ligaschranke
     /// <param name="feinschliffBeginnt">
     /// Erst wenn das <c>true</c> liefert, beginnt die letzte von mehreren Gruppen (<paramref name="danach"/>); <c>null</c> = sofort.
     /// </param>
+    /// <param name="gedaechtnis">Merkt sich über mehrere Läufe, was bewiesen ist, oder <c>null</c>.</param>
+    /// <param name="amZiel">
+    /// Ob der Plan der Generierung bei der ersten Gruppe die zuletzt gemeldete Grenze (<see cref="Grenzart.Vorn"/>) erreicht; dann muss der
+    /// Löser ihn nicht selbst noch finden. Oder <c>null</c>.
+    /// </param>
     /// <returns>Der Bericht.</returns>
-    public static Schrankenbericht Berechnen(Staffel staffel, Berechnungsoptionen optionen, ISchrankenloeser loeser, TimeSpan zeitJeStufe, Stufeneinteilung? einteilung = null, Action<Schrankenfortschritt>? fortschritt = null, TimeSpan? zeitStufeC = null, Func<bool>? aufhoeren = null, Func<IReadOnlyList<Spiel>?>? startplan = null, Laufzeitregel? laufzeit = null, bool mitVarianten = true, Schrankenvorrat? vorrat = null, bool mitStufeC = true, IReadOnlyList<IReadOnlyList<Kostenkriterium>>? danach = null, IReadOnlyCollection<Kostenkriterium>? zuerst = null, Func<bool>? feinschliffBeginnt = null)
+    public static Schrankenbericht Berechnen(Staffel staffel, Berechnungsoptionen optionen, ISchrankenloeser loeser, TimeSpan zeitJeStufe, Stufeneinteilung? einteilung = null, Action<Schrankenfortschritt>? fortschritt = null, TimeSpan? zeitStufeC = null, Func<bool>? aufhoeren = null, Func<IReadOnlyList<Spiel>?>? startplan = null, Laufzeitregel? laufzeit = null, bool mitVarianten = true, Schrankenvorrat? vorrat = null, bool mitStufeC = true, IReadOnlyList<IReadOnlyList<Kostenkriterium>>? danach = null, IReadOnlyCollection<Kostenkriterium>? zuerst = null, Func<bool>? feinschliffBeginnt = null, Grenzgedaechtnis? gedaechtnis = null, Func<bool>? amZiel = null)
     {
         ArgumentNullException.ThrowIfNull(staffel);
         ArgumentNullException.ThrowIfNull(optionen);
@@ -197,7 +211,7 @@ public sealed partial class Ligaschranke
             return new Schrankenbericht(0, 0, [], [grund], []);
         }
 
-        return new Ligaschranke(d) { aufhoeren = aufhoeren, startplan = startplan, laufzeit = laufzeit, mitVarianten = mitVarianten, vorrat = vorrat, mitStufeC = mitStufeC, gruppenDanach = danach, zuerst = zuerst, feinschliffBeginnt = feinschliffBeginnt, straff = loeser.Faeden > 1 }.Rechnen(loeser, zeitJeStufe, zeitStufeC ?? zeitJeStufe, (einteilung ?? Stufeneinteilung.Standard).Vervollstaendigt(), fortschritt ?? (_ => { }));
+        return new Ligaschranke(d) { aufhoeren = aufhoeren, startplan = startplan, laufzeit = laufzeit, mitVarianten = mitVarianten, vorrat = vorrat, mitStufeC = mitStufeC, gruppenDanach = danach, zuerst = zuerst, feinschliffBeginnt = feinschliffBeginnt, gedaechtnis = gedaechtnis, amZiel = amZiel, straff = loeser.Faeden > 1 }.Rechnen(loeser, zeitJeStufe, zeitStufeC ?? zeitJeStufe, (einteilung ?? Stufeneinteilung.Standard).Vervollstaendigt(), fortschritt ?? (_ => { }));
     }
 
     /// <summary>
@@ -264,12 +278,24 @@ public sealed partial class Ligaschranke
     }
 
     /// <summary>Minimiert die Zielfunktion im Modell (mit den dort festgehaltenen Stufen).</summary>
-    private static (int Schranke, int? Gefunden, double[]? Werte, bool Unloesbar) Minimieren(Ganzzahlmodell m, List<(int Spalte, double Faktor)> ziel, ISchrankenloeser loeser, TimeSpan zeit, double[]? start = null, Func<bool>? aufhoeren = null, Laufzeitregel? regel = null, Action<double[]>? zwischen = null, bool ohneWarten = false, Action<int>? grenze = null)
+    private static (int Schranke, int? Gefunden, double[]? Werte, bool Unloesbar) Minimieren(Ganzzahlmodell m, List<(int Spalte, double Faktor)> ziel, ISchrankenloeser loeser, TimeSpan zeit, double[]? start = null, Func<bool>? aufhoeren = null, Laufzeitregel? regel = null, Action<double[]>? zwischen = null, bool ohneWarten = false, Action<int>? grenze = null, Grenzgedaechtnis? gedaechtnis = null)
     {
         static int Ganz(double schranke) => double.IsFinite(schranke) ? Math.Max(0, (int)Math.Ceiling(schranke - 1e-6)) : 0;
         if (ziel.Count == 0)
         {
             return (0, 0, null, false);
+        }
+
+        // Was ein früherer Lauf für genau diese Aufgabe bewiesen hat, gilt gleich; ist der Startplan schon so gut, gibt es nichts zu rechnen.
+        string schluessel = gedaechtnis is null ? string.Empty : m.Fingerabdruck(ziel);
+        Grenzeintrag? bekannt = gedaechtnis?.Holen(schluessel);
+        if (bekannt is not null)
+        {
+            grenze?.Invoke(bekannt.Wert);
+            if (start is not null && start.Length == m.Spalten && Wert(ziel, start) <= bekannt.Wert + 0.5)
+            {
+                return (bekannt.Wert, bekannt.Wert, start, false);
+            }
         }
 
         for (int c = 0; c < m.Spalten; c++)
@@ -291,10 +317,18 @@ public sealed partial class Ligaschranke
         }
 
         Highsauslastung.Beginnt(loeser.Faeden);
+        var uhr = Stopwatch.StartNew();
         Schrankenloesung l;
         try
         {
-            l = loeser.Loesen(m, zeit, start, aufhoeren, regel, zwischen, grenze is null ? null : schranke => grenze(Ganz(schranke)));
+            l = loeser.Loesen(m, zeit, start, aufhoeren, regel, zwischen, grenze is null ? null : schranke => grenze(Ganz(schranke)), bekannt?.Wert);
+            if (l.Unloesbar && bekannt is not null)
+            {
+                // Dann stimmte die gemerkte Grenze nicht; ohne sie noch einmal.
+                gedaechtnis!.Vergessen(schluessel);
+                bekannt = null;
+                l = loeser.Loesen(m, zeit, start, aufhoeren, regel, zwischen, grenze is null ? null : schranke => grenze(Ganz(schranke)));
+            }
         }
         finally
         {
@@ -306,7 +340,13 @@ public sealed partial class Ligaschranke
         }
 
         int? gefunden = l.Werte is null ? null : (int)Math.Round(l.Wert);
-        return (Ganz(l.Schranke), gefunden, l.Werte, l.Unloesbar);
+        int bewiesen = Math.Max(Ganz(l.Schranke), bekannt?.Wert ?? 0);
+        if (!l.Unloesbar)
+        {
+            gedaechtnis?.Merken(schluessel, bewiesen, gefunden, uhr.Elapsed);
+        }
+
+        return (bewiesen, gefunden, l.Werte, l.Unloesbar);
     }
 
     /// <summary>Die Laufzeitregel für Stufe A: mindestens 60 s, Ende erst nach 30 s ohne Fortschritt (höchstens wie die Regel).</summary>
@@ -560,7 +600,7 @@ public sealed partial class Ligaschranke
         };
 
         // Wie viele Verstöße gegen die Pflicht es mindestens sind, schon während der Löser daran rechnet.
-        void PflichtgrenzeMelden(int wert) => GrenzeMelden(fortschritt, [.. einteilung.A.Where(Stufeneinteilung.HatAnzahl)], _ => 1, wert);
+        void PflichtgrenzeMelden(int wert) => GrenzeMelden(fortschritt, [.. einteilung.A.Where(Stufeneinteilung.HatAnzahl)], _ => 1, wert, Grenzart.Pflicht);
 
         // Die Summe B früh: gleich nach Stufe A neben den B-Kriterien einzeln und den Varianten (die vor allem Grenzen und Pläne zum
         // Wählen liefern). Ihre Pläne gehen sofort hinaus; die eigentliche Summe B beginnt dann bei ihrem besten.
@@ -770,7 +810,7 @@ public sealed partial class Ligaschranke
 
             string kettensinn = Sinn(festSinn.ToString(), Kettennamen(n));
             (int schranke, int? gefunden, double[]? werte, bool unloesbar) = AusVorrat(kettensinn, ziel)
-                ?? Minimieren(modell, ziel, loeser, zeit, start, aufhoeren, regel, Zwischen(n == 0 ? $"{stufe} {name}" : name), grenze: n == 1 && nurSummen ? PflichtgrenzeMelden : null);
+                ?? Minimieren(modell, ziel, loeser, zeit, start, aufhoeren, regel, Zwischen(n == 0 ? $"{stufe} {name}" : name), grenze: n == 1 && nurSummen ? PflichtgrenzeMelden : null, gedaechtnis: nurSummen ? gedaechtnis : null);
             schranke = Schrankengedaechtnis.Merken(Schluessel(ziel), schranke);
             vorrat?.Merken(kettensinn, schranke, gefunden, werte is null ? null : Plan(werte));
             if (stufe == "B")
@@ -1072,27 +1112,55 @@ public sealed partial class Ligaschranke
         // Der Plan des Dauerlaufs, wenn er bei der ersten Gruppe besser ist als der angegebene.
         double[]? VomDauerlauf(double[] plan) => dauerlauf is not null && feinziele.TryGetValue(0, out List<(int Spalte, double Faktor)>? erste) ? dauerlauf.Besser(Wert(erste, plan)) : null;
 
-        // Hebt danach auf einem eigenen Faden die Grenzen der übrigen Kriterien an, eines nach dem anderen.
-        Grenzlauf? grenzlauf = null;
+        // Heben auf eigenen Fäden die Grenzen der einzelnen Kriterien an: jedes für sich, sobald die Pflicht steht, und die nach der ersten
+        // Gruppe, sobald deren bester Wert bewiesen ist. Bei wenigen Prozessoren kommt beides erst nach dem Beweis und nacheinander.
+        List<Grenzlauf> grenzlaeufe = [];
+        var grenzsperre = new Lock();
+        bool alleinBegonnen = false;
+        bool danachBegonnen = false;
 
-        // Beginnt, sobald der Dauerlauf seinen Faden nicht mehr braucht; die erste Gruppe bleibt dabei mindestens so gut wie jetzt.
-        void GrenzlaufBeginnen()
+        // Ob die Suche daneben schon einen Plan hat, der bei der ersten Gruppe die bewiesene Grenze erreicht; passt er dann doch nicht ins
+        // Modell, zählt das nicht mehr.
+        bool vertraut = true;
+        bool AmZiel() => vertraut && dauerlauf is { Rechnet: true } && amZiel?.Invoke() == true;
+
+        // Ein Kriterium, das das Modell genauso zählt wie die Bewertung.
+        bool Genau(Kostenkriterium k) => k != Kostenkriterium.AbstandHeimAuswaerts && Stufeneinteilung.HatAnzahl(k) && !unbekannt.Contains(k);
+
+        IReadOnlyDictionary<Kostenkriterium, int> Gezaehlt(IEnumerable<Kostenkriterium> ks) => ks.Where(Genau).ToDictionary(k => k, _ => 1);
+
+        void GrenzlaufBeginnen(int? vorn)
         {
-            if (grenzlauf is not null || dauerlauf is { Rechnet: true } || loeser.Grenzrechner is not { } rechner || aufhoeren?.Invoke() == true)
+            bool nebeneinander = Environment.ProcessorCount >= ZweiGrenzlaeufeAb;
+            if (loeser.Grenzrechner is not { } rechner || gruppenDanach is null || (vorn is null && !nebeneinander))
             {
                 return;
             }
 
-            (Kostenkriterium Kriterium, List<(int Spalte, double Faktor)> Ziel)[] offen = [.. gruppenDanach.Skip(1).SelectMany(g => g).Distinct()
-                .Where(k => !gruppenDanach[0].Contains(k) && k != Kostenkriterium.AbstandHeimAuswaerts && !unbekannt.Contains(k) && Stufeneinteilung.HatAnzahl(k))
-                .Select(k => (k, Zusammenfassen(einzelziele.GetValueOrDefault(k) ?? []))).Where(e => e.Item2.Count > 0)];
-            Ganzzahlmodell kopie = modell.Kopie();
-            foreach ((_, int z) in feinzeilen.Where(e => e.Gruppe > 0))
+            lock (grenzsperre)
             {
-                kopie.ZeileGrenzen(z, double.NegativeInfinity, double.PositiveInfinity);
-            }
+                (IReadOnlyDictionary<Kostenkriterium, int>, int) pflicht = (Gezaehlt(einteilung.A), kette[1].Gefunden ?? 0);
+                var allein = new List<Grenzaufgabe>();
+                if (!alleinBegonnen)
+                {
+                    alleinBegonnen = true;
+                    allein = [.. einteilung.B.Concat(gruppenDanach.SelectMany(g => g)).Distinct().Where(k => einteilung.StufeVon(k) != Stufe.A && Genau(k)).Select(k => new Grenzaufgabe(k, Grenzart.Allein, [pflicht]))];
+                }
 
-            grenzlauf = new Grenzlauf(kopie, offen, rechner, aufhoeren, (k, wert) => GrenzeMelden(fortschritt, [k], _ => 1, wert));
+                var danach = new List<Grenzaufgabe>();
+                if (vorn is int wert && !danachBegonnen)
+                {
+                    danachBegonnen = true;
+                    bool mehrere = Mehrere(gruppenDanach[0]);
+                    Dictionary<Kostenkriterium, int> gewichte = gruppenDanach[0].Where(k => einteilung.StufeVon(k) == Stufe.C && Genau(k)).ToDictionary(k => k, k => mehrere ? einteilung.Feinpunkte(k) : einteilung.Vorgabengewicht(k));
+                    danach = [.. gruppenDanach.Skip(1).SelectMany(g => g).Distinct().Where(k => !gruppenDanach[0].Contains(k) && Genau(k))
+                        .Select(k => new Grenzaufgabe(k, Grenzart.Danach, [pflicht, (Gezaehlt(einteilung.B), kette[2].Gefunden ?? 0), (gewichte, wert)]))];
+                }
+
+                void Melden(Grenzaufgabe a, int schranke) => GrenzeMelden(fortschritt, [a.Kriterium], _ => 1, schranke, a.Art);
+                IReadOnlyList<Grenzaufgabe>[] laeufe = nebeneinander ? [allein, danach] : [[.. allein, .. danach]];
+                grenzlaeufe.AddRange(laeufe.Where(l => l.Count > 0).Select(l => new Grenzlauf(d, kette[0].Gefunden ?? 0, l, rechner, gedaechtnis, aufhoeren, Melden)));
+            }
         }
 
         // Gibt die Gruppen ab der angegebenen wieder frei.
@@ -1119,6 +1187,7 @@ public sealed partial class Ligaschranke
             {
                 bool mehrere = Mehrere(gruppe);
                 fortschritt(new Schrankenfortschritt("Feinschliff", Stufen, Stufen + 1, null) { Beweis = new Gruppenbeweis(ks.ToDictionary(k => k, k => mehrere ? einteilung.Feinpunkte(k) : einteilung.Vorgabengewicht(k)), wert) });
+                GrenzlaufBeginnen(wert);
             }
         }
 
@@ -1126,7 +1195,7 @@ public sealed partial class Ligaschranke
         void GruppengrenzeMelden(IReadOnlyList<Kostenkriterium> gruppe, int wert)
         {
             bool mehrere = Mehrere(gruppe);
-            GrenzeMelden(fortschritt, [.. gruppe.Where(k => einteilung.StufeVon(k) == Stufe.C && Stufeneinteilung.HatAnzahl(k))], k => mehrere ? einteilung.Feinpunkte(k) : einteilung.Vorgabengewicht(k), wert);
+            GrenzeMelden(fortschritt, [.. gruppe.Where(k => einteilung.StufeVon(k) == Stufe.C && Stufeneinteilung.HatAnzahl(k))], k => mehrere ? einteilung.Feinpunkte(k) : einteilung.Vorgabengewicht(k), wert, Grenzart.Vorn);
         }
 
         // Nach A und B eine Gruppe der Stufe C senken (den Abstand von Hin- und Rückspiel genähert, genau ist er zu schwer); begonnen
@@ -1183,10 +1252,16 @@ public sealed partial class Ligaschranke
 
             if (nummer == 0 && dauerlauf is null && loeser.Beweiser is { } beweiser && regel is not null && start is not null && Wert(ziel, start) > 0.5 && !gruppe.Contains(Kostenkriterium.Spielverteilung))
             {
-                dauerlauf = new Dauerlauf(modell.Kopie(), ziel, beweiser, start, aufhoeren, zwischen, wert => BeweisMelden(gruppe, wert), wert => GruppengrenzeMelden(gruppe, wert));
+                dauerlauf = new Dauerlauf(modell.Kopie(), ziel, beweiser, start, aufhoeren, zwischen, wert => BeweisMelden(gruppe, wert), wert => GruppengrenzeMelden(gruppe, wert), gedaechtnis);
             }
 
-            (Dauerlauf? daneben, Func<bool>? unterbrechen) = nummer == 0 ? (dauerlauf, (Func<bool>?)null) : (null, () => VomDauerlauf(plan) is not null);
+            if (nummer == 0 && dauerlauf is not null && start is not null)
+            {
+                bool gemeldet = AmZiel();
+                vertraut = dauerlauf.Annehmen(start) || !gemeldet;
+            }
+
+            (Dauerlauf? daneben, Func<bool>? unterbrechen) = nummer == 0 ? (dauerlauf, (Func<bool>?)AmZiel) : (null, () => VomDauerlauf(plan) is not null || AmZiel());
             double[]? werte = regel is not null && start is not null
                 ? Verbessern(ziel, loeser.Nebenher, start, regel, () => startplan?.Invoke() is { Count: > 0 } p ? Reparieren(p, ziel, loeser.Nebenher) : null, zwischen, daneben, unterbrechen)
                 : Minimieren(modell, ziel, loeser.Nebenher, zeit, start, aufhoeren, regel, zwischen).Werte ?? start;
@@ -1208,12 +1283,12 @@ public sealed partial class Ligaschranke
         // Ist sonst nichts mehr zu tun, wartet die Rechnung auf den Dauerlauf; true, wenn er einen besseren Plan hat.
         bool AufDauerlaufWarten(double[] plan)
         {
-            while (dauerlauf is { Rechnet: true } && VomDauerlauf(plan) is null && aufhoeren?.Invoke() != true)
+            while (dauerlauf is { Rechnet: true } && VomDauerlauf(plan) is null && !AmZiel() && aufhoeren?.Invoke() != true)
             {
                 Thread.Sleep(200);
             }
 
-            return VomDauerlauf(plan) is not null;
+            return VomDauerlauf(plan) is not null || AmZiel();
         }
 
         // Die Wünsche noch einmal, solange ihr Bestwert nicht bewiesen ist (die Zeilen des Feinschliffs gelten
@@ -1241,6 +1316,7 @@ public sealed partial class Ligaschranke
         if (nurSummen && gruppenDanach is not null && kette.Count == Stufen && beste is not null && !schnell)
         {
             beste = PflichtNachPreis(einteilung, beste, loeser, fortschritt);
+            GrenzlaufBeginnen(null);
             fortschritt(new Schrankenfortschritt("Feinschliff bei festen Wünschen", Stufen, Stufen + 1, Plan(beste), Bericht(beste, [])));
             if (kette[2].Gefunden == 0 && einteilung.StufeVon(Kostenkriterium.DreiTageAbstand) == Stufe.B)
             {
@@ -1265,14 +1341,17 @@ public sealed partial class Ligaschranke
                         beste = Senken(beste, i);
                     }
 
-                    GrenzlaufBeginnen();
+                    if (dauerlauf is not { Rechnet: true } && feinziele.TryGetValue(0, out List<(int Spalte, double Faktor)>? vorn))
+                    {
+                        // Ohne Beweis gilt, was der beste Plan dort erreicht.
+                        GrenzlaufBeginnen((int)Math.Round(Wert(vorn, beste)));
+                    }
                 }
                 while (aufhoeren?.Invoke() != true && (Besser(vorher, beste) || AufDauerlaufWarten(beste)));
 
                 // Mit neuen Wünschen gilt sein Modell nicht mehr.
                 dauerlauf?.Dispose();
                 dauerlauf = null;
-                GrenzlaufBeginnen();
                 naechster = kette[2].Bewiesen || aufhoeren?.Invoke() == true ? null : WuenscheWeiter(beste);
                 if (naechster is null && feinschliffOffen)
                 {
@@ -1287,11 +1366,14 @@ public sealed partial class Ligaschranke
             }
         }
 
-        if (grenzlauf is not null)
+        if (grenzlaeufe.Count > 0)
         {
             fortschritt(new Schrankenfortschritt("Grenzen", 0, 0, null, NurPlan: true) { NurGrenzen = true });
-            grenzlauf.Abwarten();
-            grenzlauf.Dispose();
+            foreach (Grenzlauf l in grenzlaeufe)
+            {
+                l.Abwarten();
+                l.Dispose();
+            }
         }
 
         if (kette.Count == Stufen && beste is not null && mitStufeC)

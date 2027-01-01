@@ -24,12 +24,15 @@ public sealed class Symbol : Control
     /// <summary>Definiert die Eigenschaft <see cref="Groesse"/>.</summary>
     public static readonly StyledProperty<double> GroesseProperty = AvaloniaProperty.Register<Symbol, double>(nameof(Groesse), 18);
 
+    /// <summary>Definiert die Eigenschaft <see cref="Strich"/>.</summary>
+    public static readonly StyledProperty<double> StrichProperty = AvaloniaProperty.Register<Symbol, double>(nameof(Strich), 1.8);
+
     /// <summary>Definiert die Eigenschaft <see cref="Farbe"/>.</summary>
     public static readonly StyledProperty<IBrush?> FarbeProperty = AvaloniaProperty.Register<Symbol, IBrush?>(nameof(Farbe));
 
     static Symbol()
     {
-        AffectsRender<Symbol>(DatenProperty, GefuelltProperty, FarbeProperty, TextElement.ForegroundProperty);
+        AffectsRender<Symbol>(DatenProperty, GefuelltProperty, FarbeProperty, TextElement.ForegroundProperty, StrichProperty);
         AffectsMeasure<Symbol>(GroesseProperty);
     }
 
@@ -61,6 +64,13 @@ public sealed class Symbol : Control
         set => SetValue(FarbeProperty, value);
     }
 
+    /// <summary>Holt oder setzt die Strichstärke (bei 24 Punkt Größe).</summary>
+    public double Strich
+    {
+        get => GetValue(StrichProperty);
+        set => SetValue(StrichProperty, value);
+    }
+
     /// <inheritdoc/>
     public override void Render(DrawingContext context)
     {
@@ -80,7 +90,7 @@ public sealed class Symbol : Control
             }
             else
             {
-                context.DrawGeometry(null, new Pen(farbe, 1.8, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), pfad);
+                context.DrawGeometry(null, new Pen(farbe, Strich, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), pfad);
             }
         }
     }

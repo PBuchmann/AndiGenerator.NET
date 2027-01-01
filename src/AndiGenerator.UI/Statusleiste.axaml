@@ -31,9 +31,9 @@
           </StackPanel>
         </Border>
         <StackPanel Orientation="Horizontal" Spacing="2" ToolTip.Tip="Vergrößerung der Ansicht (Strg + Mausrad, Strg + Plus/Minus/0)">
-          <Button Content="−" Command="{Binding ZoomKleinerCommand}" Width="28" Height="26" Padding="0" HorizontalContentAlignment="Center" ToolTip.Tip="Ansicht verkleinern (Strg + Minus)" />
-          <Button Content="{Binding AktiverZoom.Text}" Command="{Binding ZoomZuruecksetzenCommand}" MinWidth="58" Height="26" Padding="6,0" HorizontalContentAlignment="Center" ToolTip.Tip="Originalgröße 100 % (Strg + 0)" />
-          <Button Content="+" Command="{Binding ZoomGroesserCommand}" Width="28" Height="26" Padding="0" HorizontalContentAlignment="Center" ToolTip.Tip="Ansicht vergrößern (Strg + Plus)" />
+          <Button Content="−" Command="{Binding ZoomKleinerCommand}" Width="28" Height="26" Padding="0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" ToolTip.Tip="Ansicht verkleinern (Strg + Minus)" />
+          <Button Content="{Binding AktiverZoom.Text}" Command="{Binding ZoomZuruecksetzenCommand}" MinWidth="58" Height="26" Padding="6,0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" ToolTip.Tip="Originalgröße 100 % (Strg + 0)" />
+          <Button Content="+" Command="{Binding ZoomGroesserCommand}" Width="28" Height="26" Padding="0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" ToolTip.Tip="Ansicht vergrößern (Strg + Plus)" />
         </StackPanel>
         <ui:Modusumschalter VerticalAlignment="Center" />
       </StackPanel>

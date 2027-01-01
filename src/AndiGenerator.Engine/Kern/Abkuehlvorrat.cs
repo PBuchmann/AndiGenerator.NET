@@ -118,6 +118,10 @@ internal sealed class Abkuehlvorrat(int[] leer, Random zufall, int pflicht, bool
         return (von.Plan, temperatur, temperatur * Math.Pow(Abkuehlsuche.Kalt / temperatur, Abkuehlsuche.Langsam), ZuegeVomBesten, strenge, von);
     }
 
+    /// <summary>Beginnt gleich mit den Plänen im Vorrat statt zuerst auf jedem Faden mit einem leeren.</summary>
+    /// <param name="faeden">So viele Fäden rechnen.</param>
+    public void MitPlaenenBeginnen(int faeden) => begonnen = faeden;
+
     /// <summary>Nimmt einen Plan auf, wenn er gut genug ist; ein ähnlicher schlechterer fällt weg.</summary>
     /// <param name="plan">Der Plan (wird kopiert).</param>
     /// <param name="wert">Sein Rangwert.</param>

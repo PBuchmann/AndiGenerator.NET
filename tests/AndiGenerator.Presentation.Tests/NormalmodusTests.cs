@@ -329,13 +329,13 @@ public sealed class NormalmodusTests : IDisposable
     }
 
     /// <summary>
-    /// Ein Plan (Peter, 28.12.2026, statt der „Pläne zur Wahl“): Öffnen rechnet ihn, die Seite zeigt ihn als Kachel; nehmen zeigt das
-    /// Ergebnis, „Zur Übersicht“ führt zurück.
+    /// Alles auf einer Seite (Peter, 01.01.2027): Öffnen rechnet einen Plan, die Seite zeigt ihn mit Verlauf, Mannschaften, Saison, Terminplan
+    /// und Diagrammen; ein gewähltes Ziel blendet die übrigen aus.
     /// </summary>
     /// <returns>Erledigt.</returns>
     [HighsFact]
     [Trait("Kategorie", "Lang")]
-    public async Task Ein_Plan_als_Kachel_nehmen_und_zurueck()
+    public async Task Ein_Plan_mit_allen_Ansichten()
     {
         o.Sammeln = true;
         using HauptfensterViewModel hf = Neu();
@@ -349,6 +349,7 @@ public sealed class NormalmodusTests : IDisposable
         await WartenAsync(() => n.Laeuft, 10);
         Assert.Equal(Normalseite.Wahl, n.Seite);
         Assert.True(n.Laeuft);
+        Assert.Equal(Planansicht.Verlauf, n.Ansicht);
 
         await WartenAsync(() => n.Planstand is { HatPlan: true }, 60);
         Assert.True(n.Planstand!.HatPlan);
@@ -392,42 +393,67 @@ public sealed class NormalmodusTests : IDisposable
         n.GroesserCommand.Execute(null);
         Assert.Equal("8×", n.Lupentext);
         Assert.False(n.GroesserCommand.CanExecute(null));
-        n.DiagrammCommand.Execute(ziel);
-        Assert.True(n.HatPlanbild);
+
+        // Ein Klick auf ein Ziel: nur noch dieses; von der Kurve, die immer alle zeigt, geht es zu den Mannschaften.
+        n.ZielWaehlenCommand.Execute(ziel);
+        Assert.Equal((Planansicht.Mannschaften, true, ziel.Name), (n.Ansicht, n.HatZielwahl, n.Zielwahlname));
+        Assert.All(n.Zielzeilen, z => Assert.Equal(z.Name != ziel.Name, z.Blass));
+        Assert.Equal(ziel.Kriterien, n.Laufvergleich!.Spalten.Single(s => s.Gewaehlt).Kriterien);
+        n.AnsichtCommand.Execute(nameof(Planansicht.Diagramme));
+        Assert.Equal((true, false), (n.ZeigtZielbild, n.ZeigtAlleDiagramme));
         Assert.StartsWith(ziel.Name + ": ", n.DiagrammTitel, StringComparison.Ordinal);
         Assert.True(n.Planbild!.HatDiagramm);
         Assert.Single(n.Planbild.Teile);
-        n.DiagrammSchliessenCommand.Execute(null);
-        Assert.False(n.HatPlanbild);
+        n.ZielWaehlenCommand.Execute(ziel); // noch einmal: wieder alle
+        Assert.Equal((false, false, true), (n.HatZielwahl, n.HatPlanbild, n.ZeigtAlleDiagramme));
+        Assert.NotNull(n.Diagramme!.Daten);
+        n.AnsichtCommand.Execute(nameof(Planansicht.Saison));
+        Assert.Equal(n.Mannschaftskoepfe.Count, n.Planmatrix!.Zeilen.Count);
+        n.AnsichtCommand.Execute(nameof(Planansicht.Terminplan));
+        Assert.NotEmpty(n.Terminplan!.Wochen);
 
-        Plankachel kachel = n.Planstand;
-        Assert.True(kachel.HatUrteil);
-        Assert.Equal(3, kachel.Urteil!.Gruende.Count);
-        Assert.NotEmpty(kachel.Urteil.Besser);
-        Assert.NotEmpty(kachel.Fazit.Optimierung);
-        Assert.True(kachel.Fazit.HatEmpfehlung);
-        Assert.Contains(kachel.Beschreibung, kachel.Einzelheiten, StringComparison.Ordinal);
-        Assert.True(n.NehmenCommand.CanExecute(kachel));
+        // Der Plan steht allein in der Liste, mit Namen, und lässt sich exportieren.
+        Assert.True(n.Planstand.HatUrteil);
+        Assert.Equal(3, n.Planstand.Urteil!.Gruende.Count);
+        Assert.NotEmpty(n.Plansatz);
+        Laufvergleichszeile zeile = Assert.Single(n.Laufvergleich.Zeilen);
+        Assert.StartsWith("Lauf von heute", zeile.Name, StringComparison.Ordinal);
+        Assert.Equal((true, false), (zeile.Gezeigt, zeile.Rechnet));
+        Assert.Equal(Zielliste.Pflicht, n.Laufvergleich.Spalten[0].Name);
+        Assert.True(n.ExportierenCommand.CanExecute(null));
 
-        await n.NehmenCommand.ExecuteAsync(kachel);
-        Assert.Equal(Normalseite.Ergebnis, n.Seite);
-        Assert.NotEmpty(n.FazitTitel);
-        Assert.True(n.HatAuswahl);
-
-        n.AuswahlCommand.Execute(null);
-        Assert.Equal(Normalseite.Wahl, n.Seite);
-        Assert.NotNull(n.Planstand);
-
-        // Der beste Plan des Laufs ist aufgehoben; zu vergleichen gibt es ohne früheren Lauf noch nichts.
-        Assert.Single(hf.Sitzung!.Laufplaene());
+        // Der beste Plan des Laufs ist aufgehoben.
+        string aufgehoben = Assert.Single(hf.Sitzung!.Laufplaene()).Pfad;
         Assert.True(n.HatFruehere);
-        Assert.False(n.VergleichUnten);
+
+        // Auch was er bewiesen hat: Nach dem nächsten Öffnen steht es schon vor der ersten Rechnung da (Peter, 01.01.2027).
+        Assert.True(File.Exists(Path.Combine(hf.Sitzung.Staffelordner, Grenzablage.Dateiname)));
+        using HauptfensterViewModel spaeter = Neu();
+        NormalmodusViewModel m = spaeter.Normal;
+        m.Wahlzeiten = n.Wahlzeiten;
+        await m.OeffnenCommand.ExecuteAsync(null);
+        await spaeter.Einrichtung!.FruehereCommand.ExecuteAsync(null);
+        await WartenAsync(() => m.Laufvergleich is { HatGrenzen: true }, 30);
+        Assert.Equal((true, false), (m.Laufvergleich!.HatGrenzen, m.Laeuft));
+        Assert.All(m.Laufvergleich.Spalten.Zip(m.Laufvergleich.Grenzen, m.Laufvergleich.Zeilen[0].Zellen), p => Assert.True(p.Second.Wert is not { } g || g <= Zahl(p.Third), p.First.Name));
+
+        // Weiterrechnen beginnt bei diesem Plan; schlechter wird er nicht.
+        int zahl = Zahl(m.Laufvergleich.Zeilen[0].Zellen[0]);
+        m.VonHierWeiterCommand.Execute(null);
+        Assert.Equal((true, false, Planansicht.Verlauf), (m.Laeuft, m.VonHierWeiterCommand.CanExecute(null), m.Ansicht));
+        await WartenAsync(() => m.Planstand is { HatPlan: true } && m.HatVerlauf, 20);
+        m.JetztWaehlenCommand.Execute(null);
+        await WartenAsync(() => !m.Laeuft, 20);
+        Assert.Contains(spaeter.Sitzung!.Laufplaene(), l => l.Pfad == aufgehoben);
+        Assert.InRange(Zahl(m.Laufvergleich.Zeilen[0].Zellen[0]), 0, zahl);
+
+        static int Zahl(Laufvergleichszelle z) => int.Parse(z.Zahl, System.Globalization.NumberStyles.Integer | System.Globalization.NumberStyles.AllowThousands, System.Globalization.CultureInfo.GetCultureInfo("de-DE"));
     }
 
-    /// <summary>Die Pläne früherer Läufe lassen sich ohne neue Rechnung vergleichen, zeigen, nehmen und löschen (Peter, 01.01.2027).</summary>
+    /// <summary>Die Pläne früherer Läufe lassen sich ohne neue Rechnung vergleichen, zeigen, exportieren, umbenennen und löschen (Peter, 01.01.2027).</summary>
     /// <returns>Erledigt.</returns>
     [Fact]
-    public async Task Plaene_frueherer_Laeufe_vergleichen_nehmen_und_loeschen()
+    public async Task Plaene_frueherer_Laeufe_vergleichen_exportieren_und_loeschen()
     {
         o.Sammeln = true;
         using HauptfensterViewModel hf = Neu();
@@ -441,7 +467,7 @@ public sealed class NormalmodusTests : IDisposable
 
         n.FruehereZeigenCommand.Execute(null);
         Assert.Equal("Frühere Pläne ansehen (2)", n.Fruehertext);
-        Assert.Equal((Normalseite.Wahl, true, false, false), (n.Seite, n.VergleichOben, n.VergleichUnten, n.HatKurve));
+        Assert.Equal((Normalseite.Wahl, true, false, Planansicht.Mannschaften), (n.Seite, n.HatPlaene, n.HatVerlauf, n.Ansicht));
         Laufvergleich liste = n.Laufvergleich!;
         Assert.Equal(2, liste.Zeilen.Count);
         Assert.All(liste.Zeilen, z => Assert.Equal(liste.Spalten.Count, z.Zellen.Count));
@@ -452,7 +478,7 @@ public sealed class NormalmodusTests : IDisposable
             await spaeter.Normal.OeffnenCommand.ExecuteAsync(null);
             Assert.Equal("Frühere Pläne ansehen (2)", spaeter.Einrichtung!.Fruehertext);
             await spaeter.Einrichtung.FruehereCommand.ExecuteAsync(null);
-            Assert.Equal((Normalseite.Wahl, true, false), (spaeter.Normal.Seite, spaeter.Normal.VergleichOben, spaeter.Normal.Laeuft));
+            Assert.Equal((Normalseite.Wahl, true, false), (spaeter.Normal.Seite, spaeter.Normal.HatPlaene, spaeter.Normal.Laeuft));
         }
 
         // Gezeigt werden Ziele und Urteil des angeklickten Plans; an ihm werden die anderen gemessen.
@@ -460,26 +486,36 @@ public sealed class NormalmodusTests : IDisposable
         n.PlanZeigenCommand.Execute(meiner);
         meiner = n.Laufvergleich!.Zeilen.Single(z => z.Name == "Mein Plan");
         Assert.True(meiner.Gezeigt);
-        Assert.All(meiner.Zellen, z => Assert.Empty(z.Unterschied));
-        Assert.Contains(n.Laufvergleich.Zeilen.Single(z => !z.Gezeigt).Zellen, z => z.Unterschied.Length > 0);
+        Assert.All(meiner.Zellen, z => Assert.Equal(0, z.Mehr));
+        Assert.Contains(n.Laufvergleich.Zeilen.Single(z => !z.Gezeigt).Zellen, z => z.Mehr != 0);
         Assert.Equal("Mein Plan", n.Planstand!.Fazit.Optimierung);
         double[] anzahl = Stufeneinteilung.Anzahlen(s.Bewerten(plaene[1])).Anzahl;
         Assert.All(n.Ziele.SelectMany(g => g.Offene).Where(z => z.Kriterien.Count > 0), z => Assert.Equal(anzahl[(int)z.Kriterien[0]], z.Wert));
 
-        await n.NehmenCommand.ExecuteAsync(n.Planstand);
-        Assert.Equal(Normalseite.Ergebnis, n.Seite);
-        GemerkterPlanEintrag genommen = s.GemerktePlaene().Single(e => e.Name == Normalplanung.BesterPlanName);
-        Assert.Equal(plaene[1].Select(p => (p.Zeitpunkt, p.Heim)).Order(), s.GemerktenPlanLaden(genommen).Select(p => (p.Zeitpunkt, p.Heim)).Order());
+        // Exportiert wird genau der gezeigte Plan.
+        o.Antwort = true;
+        o.DateiZumSpeichern = Path.Combine(Basis, "plan.csv");
+        await n.ExportierenCommand.ExecuteAsync(null);
+        string[] csv = await File.ReadAllLinesAsync(o.DateiZumSpeichern);
+        Assert.Equal(plaene[1].Count, csv.Count(z => z.Length > 0) - 1);
+        Spiel erstes = plaene[1].First(p => p.Zeitpunkt is not null);
+        Assert.Contains(csv, z => z.Contains(erstes.Heim, StringComparison.Ordinal) && z.Contains(erstes.Gast, StringComparison.Ordinal) && z.Contains(erstes.Zeitpunkt!.Value.ToString("dd.MM.yyyy", System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal));
+        Assert.Equal(2, s.Laufplaene().Count); // er stand schon in der Liste
 
-        n.AuswahlCommand.Execute(null);
+        // Umbenennen: Der Name bleibt auch nach dem nächsten Öffnen; leer heißt er wieder nach seinem Zeitpunkt.
+        o.Texteingabe = "Weniger Serien";
+        await n.UmbenennenCommand.ExecuteAsync(null);
+        Assert.Equal("Weniger Serien", n.Laufvergleich.Zeilen.Single(z => z.Gezeigt).Name);
+        Assert.Contains(s.Laufplaene(), l => l.Name == "Weniger Serien");
+
         o.Antwort = false;
-        await n.PlanLoeschenCommand.ExecuteAsync(meiner);
+        await n.PlanLoeschenCommand.ExecuteAsync(null);
         Assert.Equal(2, s.Laufplaene().Count);
         o.Antwort = true;
-        await n.PlanLoeschenCommand.ExecuteAsync(meiner);
+        await n.PlanLoeschenCommand.ExecuteAsync(null);
         Assert.Single(s.Laufplaene());
         Assert.True(Assert.Single(n.Laufvergleich.Zeilen).Gezeigt);
-        await n.PlanLoeschenCommand.ExecuteAsync(n.Laufvergleich.Zeilen[0]);
+        await n.PlanLoeschenCommand.ExecuteAsync(null);
         Assert.Equal((Normalseite.Start, false), (n.Seite, n.HatFruehere));
     }
 

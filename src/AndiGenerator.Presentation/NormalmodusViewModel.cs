@@ -71,9 +71,9 @@ public sealed partial class NormalmodusViewModel : ObservableObject, IDisposable
         FertigCommand = new AsyncRelayCommand(FertigAsync, () => Laeuft && GewaehlterPlan() is not null);
         PauseCommand = new RelayCommand(PauseUmschalten, () => suche is not null);
         PlanungsbefehleAnlegen();
-        ExportierenCommand = new AsyncRelayCommand(() => ergebnisQuelle is PlanQuelle q ? hauptfenster.PlanExportierenAsync(q) : Task.CompletedTask, () => ergebnisQuelle is not null);
-        XmlExportierenCommand = new AsyncRelayCommand(() => ergebnisQuelle is PlanQuelle q ? hauptfenster.PlanXmlExportierenAsync(q) : Task.CompletedTask, () => ergebnisQuelle is not null && hauptfenster.Sitzung is { IstClickTtDatei: true });
-        DruckenCommand = new AsyncRelayCommand(() => hauptfenster.PlanDruckenAsync(ergebnisQuelle), () => ergebnisQuelle is not null);
+        ExportierenCommand = new AsyncRelayCommand(ExportierenAsync, () => Ausgabequelle() is not null);
+        XmlExportierenCommand = new AsyncRelayCommand(() => Ausgabequelle() is { } q ? hauptfenster.PlanXmlExportierenAsync(q) : Task.CompletedTask, () => Ausgabequelle() is not null && hauptfenster.Sitzung is { IstClickTtDatei: true });
+        DruckenCommand = new AsyncRelayCommand(() => hauptfenster.PlanDruckenAsync(Ausgabequelle()), () => Ausgabequelle() is not null);
         DatenCommand = new AsyncRelayCommand(DatenAendernAsync, () => hauptfenster.IstGeoeffnet);
         ZurueckCommand = new RelayCommand(() => Seite = Normalseite.Start, () => !Laeuft);
         ReiterCommand = new RelayCommand<string>(r => Reiter = int.Parse(r ?? "0", CultureInfo.InvariantCulture));
@@ -103,8 +103,7 @@ public sealed partial class NormalmodusViewModel : ObservableObject, IDisposable
                 OnPropertyChanged(nameof(ZeigtPlanung));
                 OnPropertyChanged(nameof(ZeigtErgebnis));
                 OnPropertyChanged(nameof(ZeigtWahl));
-                DiagrammSchliessen();
-                OnPropertyChanged(nameof(HatAuswahl));
+                AnsichtBilden();
                 OnPropertyChanged(nameof(PlanungOhneAnsicht));
             }
         }
@@ -790,9 +789,17 @@ public sealed partial class NormalmodusViewModel : ObservableObject, IDisposable
             AnsichtenZeigen(ergebnisQuelle);
         }
 
+        PlanbefehleMelden();
+    }
+
+    private void PlanbefehleMelden()
+    {
         ExportierenCommand.NotifyCanExecuteChanged();
         XmlExportierenCommand.NotifyCanExecuteChanged();
         DruckenCommand.NotifyCanExecuteChanged();
+        UmbenennenCommand.NotifyCanExecuteChanged();
+        VonHierWeiterCommand.NotifyCanExecuteChanged();
+        PlanLoeschenCommand.NotifyCanExecuteChanged();
     }
 
     /// <summary>Terminplan und Diagramme für eine Planquelle (anlegen oder umstellen).</summary>

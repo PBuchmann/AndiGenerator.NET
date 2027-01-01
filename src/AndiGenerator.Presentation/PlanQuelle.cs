@@ -18,6 +18,9 @@ public sealed record PlanQuelle(PlanQuellenArt Art, string Name, GemerkterPlanEi
     /// <summary>Holt die Quelle „in click-TT vorhandener Plan“.</summary>
     public static PlanQuelle ClickTt { get; } = new(PlanQuellenArt.ClickTtPlan, "In click-TT vorhandener Plan", null);
 
+    /// <summary>Holt bei einem angezeigten Plan den Plan selbst.</summary>
+    internal Planstand? Stand { get; private init; }
+
     /// <summary>Erzeugt die Quelle zum gesicherten Plan.</summary>
     /// <param name="eintrag">Der gesicherte Plan.</param>
     /// <returns>Die Quelle.</returns>
@@ -35,4 +38,10 @@ public sealed record PlanQuelle(PlanQuellenArt Art, string Name, GemerkterPlanEi
         ArgumentNullException.ThrowIfNull(eintrag);
         return new PlanQuelle(PlanQuellenArt.GemerkterPlan, "Gemerkt: " + eintrag.Name, eintrag);
     }
+
+    /// <summary>Erzeugt die Quelle zu dem Plan, den die Seite „Ihr Plan“ zeigt.</summary>
+    /// <param name="name">Wie er heißt.</param>
+    /// <param name="stand">Der Plan mit seiner Bewertung.</param>
+    /// <returns>Die Quelle.</returns>
+    internal static PlanQuelle Angezeigt(string name, Planstand stand) => new(PlanQuellenArt.AngezeigterPlan, name, null) { Stand = stand };
 }

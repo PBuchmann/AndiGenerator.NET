@@ -18,4 +18,7 @@ public enum PlanQuellenArt
 
     /// <summary>Gemerkter Plan aus dem Staffelordner.</summary>
     GemerkterPlan,
+
+    /// <summary>Der Plan, den die Seite „Ihr Plan“ gerade zeigt (aus dem Speicher).</summary>
+    AngezeigterPlan,
 }

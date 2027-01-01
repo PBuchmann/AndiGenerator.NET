@@ -54,6 +54,21 @@ public static class Laufplandatei
         return Lesen(pfad) ?? throw new IOException("Der Plan des Laufs ließ sich nicht wieder lesen.");
     }
 
+    /// <summary>Gibt einem gespeicherten Lauf einen anderen Namen; einer mit Namen bleibt, bis man ihn löscht.</summary>
+    /// <param name="lauf">Der Lauf.</param>
+    /// <param name="name">Der Name, oder leer: Dann heißt er wieder nach seinem Zeitpunkt.</param>
+    /// <returns>Der Lauf mit dem neuen Namen.</returns>
+    public static Laufplan Umbenennen(Laufplan lauf, string name)
+    {
+        ArgumentNullException.ThrowIfNull(lauf);
+        ArgumentNullException.ThrowIfNull(name);
+        DatenKnoten plan = PlanDatenDatei.Laden(lauf.Pfad);
+        plan.Setzen("name", name);
+        PlanDatenDatei.Speichern(lauf.Pfad + ".tmp", plan);
+        File.Move(lauf.Pfad + ".tmp", lauf.Pfad, overwrite: true);
+        return lauf with { Name = name };
+    }
+
     /// <summary>Die Läufe einer Staffel, der neueste zuerst; unlesbare Dateien fehlen.</summary>
     /// <param name="staffelordner">Der Ordner der Staffel.</param>
     /// <returns>Die Läufe.</returns>

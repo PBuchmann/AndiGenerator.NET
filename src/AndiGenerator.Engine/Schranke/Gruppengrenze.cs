@@ -14,12 +14,24 @@ namespace AndiGenerator.Engine.Schranke;
 /// <param name="Wert">Die kleinste Summe, die noch möglich ist.</param>
 public sealed record Gruppengrenze(IReadOnlyDictionary<Kostenkriterium, int> Gewichte, int Wert)
 {
+    /// <summary>Holt, für welche Pläne sie gilt.</summary>
+    public Grenzart Art { get; init; } = Grenzart.Vorn;
+
+    /// <summary>Was ein Plan bei diesen Kriterien wiegt.</summary>
+    /// <param name="anzahl">Die Verstöße des Plans je Kriterium.</param>
+    /// <returns>Die Summe; höchstens <see cref="Wert"/> heißt: besser geht es nicht.</returns>
+    public int Summe(IReadOnlyDictionary<Kostenkriterium, int> anzahl)
+    {
+        ArgumentNullException.ThrowIfNull(anzahl);
+        return Gewichte.Sum(g => g.Value * anzahl.GetValueOrDefault(g.Key));
+    }
+
     /// <summary>Ob sie für dieselben Kriterien gilt wie eine andere.</summary>
     /// <param name="andere">Die andere.</param>
     /// <returns><c>true</c>, wenn die neuere die ältere ersetzt.</returns>
     public bool GleicheGruppe(Gruppengrenze andere)
     {
         ArgumentNullException.ThrowIfNull(andere);
-        return Gewichte.Keys.ToHashSet().SetEquals(andere.Gewichte.Keys);
+        return Art == andere.Art && Gewichte.Keys.ToHashSet().SetEquals(andere.Gewichte.Keys);
     }
 }

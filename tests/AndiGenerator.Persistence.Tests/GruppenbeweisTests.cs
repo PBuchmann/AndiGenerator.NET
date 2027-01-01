@@ -96,7 +96,9 @@ public sealed class GruppenbeweisTests
     }
 
     /// <summary>Eine Staffel des DTTB ohne Plan, wie sie das Programm mit der Wertung wie Meinl rechnet.</summary>
-    private static (Staffel Staffel, Berechnungsoptionen Optionen, Stufeneinteilung Einteilung) WieMeinl(string datei)
+    /// <param name="datei">Die click-TT-Datei.</param>
+    /// <returns>Staffel, Optionen und Einteilung.</returns>
+    internal static (Staffel Staffel, Berechnungsoptionen Optionen, Stufeneinteilung Einteilung) WieMeinl(string datei)
     {
         Plansitzung sitzung = Plansitzung.OeffnenNurImport(datei, Path.GetTempPath());
         Verband dttb = Verband.Finden("dttb");

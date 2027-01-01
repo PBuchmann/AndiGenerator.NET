@@ -5,53 +5,82 @@
 using System.Globalization;
 using AndiGenerator.Application;
 using AndiGenerator.Engine.Inseln;
-using AndiGenerator.Persistence.Plandaten;
 
 namespace AndiGenerator.Presentation;
 
-/// <summary>Die Liste „Pläne im Vergleich“ (Peter, 01.01.2027): der jetzige Lauf und die besten Pläne früherer, je Ziel eine Spalte.</summary>
-/// <param name="Spalten">Die Ziele, bei denen sich die Pläne unterscheiden, das wichtigste zuerst; bei nur einem Plan alle, die er verfehlt.</param>
-/// <param name="Zeilen">Die Pläne.</param>
-/// <param name="Gleich">Was alle Pläne gleich oft verfehlen, z. B. „Pflichtspieltage 2“; leer, wenn es nichts gibt.</param>
-public sealed record Laufvergleich(IReadOnlyList<Laufvergleichsspalte> Spalten, IReadOnlyList<Laufvergleichszeile> Zeilen, string Gleich)
+/// <summary>
+/// Die Liste oben auf der Seite „Ihr Plan“ (Peter, 01.01.2027: „Wir müssen den Vergleich und das Sichten der Pläne direkt auf der ersten
+/// Seite machen“): je Zeile ein Plan, je Spalte ein Ziel, darunter, was bewiesen kein Plan unterbietet.
+/// </summary>
+/// <param name="Spalten">Die Pflicht und die Ziele, die irgendein Plan verfehlt, das wichtigste zuerst.</param>
+/// <param name="Zeilen">Der jetzige Lauf und die früheren.</param>
+/// <param name="Grenzen">Je Spalte die Grenze, die für alle Pläne gilt.</param>
+/// <param name="Weitere">So viele Pläne sind gerade nicht zu sehen.</param>
+public sealed record Laufvergleich(IReadOnlyList<Laufvergleichsspalte> Spalten, IReadOnlyList<Laufvergleichszeile> Zeilen, IReadOnlyList<Laufvergleichsgrenze> Grenzen, int Weitere)
 {
     private static readonly CultureInfo Deutsch = CultureInfo.GetCultureInfo("de-DE");
 
-    /// <summary>Holt einen Wert, der angibt, ob alle Pläne etwas gleich oft verfehlen.</summary>
-    public bool HatGleiche => Gleich.Length > 0;
+    /// <summary>Holt einen Wert, der angibt, ob für irgendein Ziel eine Grenze bewiesen ist.</summary>
+    public bool HatGrenzen => Grenzen.Any(g => g.Wert is not null);
+
+    /// <summary>Holt einen Wert, der angibt, ob Pläne fehlen.</summary>
+    public bool HatWeitere => Weitere > 0;
+
+    /// <summary>Holt die Aufschrift des Knopfs, der alle Pläne zeigt.</summary>
+    public string Weiteretext => Weitere == 1 ? "1 weiteren Plan zeigen" : $"{Weitere} weitere Pläne zeigen";
 
     /// <summary>Bildet die Liste.</summary>
-    /// <param name="plaene">Je Plan Name, Zusatz, Kennzahlen und, bei einem früheren, der gespeicherte Lauf.</param>
+    /// <param name="plaene">Die Pläne.</param>
     /// <param name="gezeigt">Die Nummer des gezeigten Plans; an ihm werden die anderen gemessen.</param>
     /// <param name="ziele">Die Ziele mit ihrer Farbe, das wichtigste zuerst.</param>
+    /// <param name="grenzen">Was bewiesen in keinem Plan seltener vorkommt, oder leer; <c>null</c> als Wert der Pflicht heißt: nichts bewiesen.</param>
+    /// <param name="gewaehlt">Die Kriterien der gewählten Spalte, oder leer.</param>
+    /// <param name="hoechstens">So viele Zeilen sind zu sehen; die gezeigte, die des jetzigen Laufs und alle mit eigenem Namen immer.</param>
     /// <returns>Die Liste.</returns>
     public static Laufvergleich Bilden(
-        IReadOnlyList<(string Name, string Zusatz, Planmerkmale Merkmale, Laufplan? Lauf)> plaene,
+        IReadOnlyList<Vergleichsplan> plaene,
         int gezeigt,
-        IEnumerable<(Kostenkriterium Kriterium, Zielfarbe Farbe)> ziele)
+        IEnumerable<(Kostenkriterium Kriterium, Zielfarbe Farbe)> ziele,
+        (int? Pflicht, IReadOnlyDictionary<Kostenkriterium, int> JeZiel) grenzen,
+        IReadOnlyCollection<Kostenkriterium> gewaehlt,
+        int hoechstens = int.MaxValue)
     {
         ArgumentNullException.ThrowIfNull(plaene);
-        (Kostenkriterium Kriterium, Zielfarbe Farbe)[] verfehlt = [.. ziele.Where(z => plaene.Any(p => Anzahl(p.Merkmale, z.Kriterium) > 0))];
-        bool Ueberall(Kostenkriterium k) => plaene.Count > 1 && plaene.Select(p => Anzahl(p.Merkmale, k)).Distinct().Count() == 1;
-        (Kostenkriterium Kriterium, Zielfarbe Farbe)[] spalten = [.. verfehlt.Where(z => !Ueberall(z.Kriterium))];
-        return new Laufvergleich(
-            [.. spalten.Select(z => new Laufvergleichsspalte(Planqualitaet.Name(z.Kriterium), z.Farbe))],
-            [.. plaene.Select((p, i) => new Laufvergleichszeile(p.Name, p.Zusatz, i == gezeigt, [.. spalten.Select(z => Zelle(plaene, i, gezeigt, z.Kriterium))], p.Lauf))],
-            string.Join(", ", verfehlt.Where(z => Ueberall(z.Kriterium)).Select(z => $"{Planqualitaet.Name(z.Kriterium)} {Anzahl(plaene[0].Merkmale, z.Kriterium).ToString("N0", Deutsch)}")));
-    }
+        ArgumentNullException.ThrowIfNull(gewaehlt);
+        (Kostenkriterium Kriterium, Zielfarbe Farbe)[] alle = [.. ziele];
+        var spalten = new List<Laufvergleichsspalte> { new(Zielliste.Pflicht, new Zielfarbe(Zielart.Pflicht, 0), [.. alle.Where(z => z.Farbe.Art == Zielart.Pflicht).Select(z => z.Kriterium)], false) };
+        spalten.AddRange(alle
+            .Where(z => z.Farbe.Art != Zielart.Pflicht && plaene.Any(p => p.Merkmale.Anzahl.GetValueOrDefault(z.Kriterium) > 0))
+            .Select(z => new Laufvergleichsspalte(Planqualitaet.Name(z.Kriterium), z.Farbe, [z.Kriterium], false)));
+        spalten = [.. spalten.Select(s => s with { Gewaehlt = gewaehlt.Count > 0 && s.Kriterien.ToHashSet().SetEquals(gewaehlt) })];
 
-    private static Laufvergleichszelle Zelle(IReadOnlyList<(string Name, string Zusatz, Planmerkmale Merkmale, Laufplan? Lauf)> plaene, int nummer, int gezeigt, Kostenkriterium k)
-    {
-        int[] alle = [.. plaene.Select(p => Anzahl(p.Merkmale, k))];
-        int mehr = alle[nummer] - alle[gezeigt];
-        string unterschied = mehr switch
+        int[][] zahlen = [.. plaene.Select(p => spalten.Select((s, i) => s.Kriterien.Sum(k => p.Merkmale.Anzahl.GetValueOrDefault(k)) + (i == 0 ? p.OhneTermin : 0)).ToArray())];
+        Laufvergleichszelle Zelle(int plan, int spalte)
         {
-            0 => string.Empty,
-            < 0 => "−" + (-mehr).ToString("N0", Deutsch),
-            _ => "+" + mehr.ToString("N0", Deutsch),
-        };
-        return new Laufvergleichszelle(alle[nummer].ToString("N0", Deutsch), unterschied, mehr < 0, alle[nummer] == alle.Min() && alle.Max() > alle.Min());
-    }
+            int[] je = [.. zahlen.Select(z => z[spalte])];
+            int mehr = je[plan] - je[gezeigt];
+            bool bewiesen = je[plan] > 0 && spalten[spalte].Kriterien.Count > 0 && spalten[spalte].Kriterien.All(plaene[plan].Bewiesen.Contains);
+            return new Laufvergleichszelle(je[plan].ToString("N0", Deutsch), mehr, je[plan] == je.Min() && je.Max() > je.Min(), bewiesen);
+        }
 
-    private static int Anzahl(Planmerkmale merkmale, Kostenkriterium k) => merkmale.Anzahl.GetValueOrDefault(k);
+        var zeilen = plaene.Select((p, i) => new Laufvergleichszeile(p.Name, p.Zusatz, i == gezeigt, [.. spalten.Select((_, s) => Zelle(i, s))], p.Lauf) { Rechnet = p.Rechnet }).ToList();
+        int frei = hoechstens - zeilen.Count(Immer);
+        List<Laufvergleichszeile> sichtbar = [.. zeilen.Where(z => Immer(z) || frei-- > 0)];
+
+        // Ein Plan mit schlechterer Pflicht kann darunter liegen; die Grenze gilt bei bestmöglicher.
+        int? Grenze(int spalte)
+        {
+            int? g = spalte == 0 ? grenzen.Pflicht : null;
+            if (spalte > 0 && grenzen.JeZiel.TryGetValue(spalten[spalte].Kriterien[0], out int allein))
+            {
+                g = Math.Min(allein, zahlen.Min(z => z[spalte]));
+            }
+
+            return g;
+        }
+
+        return new Laufvergleich(spalten, sichtbar, [.. spalten.Select((_, s) => new Laufvergleichsgrenze(Grenze(s)))], zeilen.Count - sichtbar.Count);
+
+        static bool Immer(Laufvergleichszeile z) => z.Gezeigt || z.Lauf is not { Name.Length: 0 };
+    }
 }

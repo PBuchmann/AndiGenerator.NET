@@ -47,6 +47,7 @@ public sealed class Variantensuche : IDisposable
     private readonly List<Gruppengrenze> bewieseneGrenzen = [];
     private readonly bool nurBasis;
     private readonly IReadOnlyList<Spiel>? start;
+    private readonly Grenzgedaechtnis? gedaechtnis;
     private readonly IReadOnlyDictionary<Kostenkriterium, int>? weiche;
     private int phase;
     private bool loeserRechnet;
@@ -55,6 +56,7 @@ public sealed class Variantensuche : IDisposable
     private int? schrankeB;
     private string highsText = string.Empty;
     private IReadOnlyList<Kostenkriterium> tausch = [];
+    private (IReadOnlyList<Spiel> Plan, int? Grenze, bool Erreicht)? amZiel;
     private bool pausiert;
     private TimeSpan gesamt;
 
@@ -71,7 +73,7 @@ public sealed class Variantensuche : IDisposable
         uhr.Start();
     }
 
-    private Variantensuche(Staffel staffel, Berechnungsoptionen optionen, Variantenzeiten zeiten, Func<ISchrankenloeser>? loeser, bool mitSuche, bool ausgleich = false, int? kerne = null, bool nurBasis = false, IReadOnlyList<Spiel>? start = null, IReadOnlyDictionary<Kostenkriterium, int>? weiche = null, int? kerneNachBeweis = null)
+    private Variantensuche(Staffel staffel, Berechnungsoptionen optionen, Variantenzeiten zeiten, Func<ISchrankenloeser>? loeser, bool mitSuche, bool ausgleich = false, int? kerne = null, bool nurBasis = false, IReadOnlyList<Spiel>? start = null, IReadOnlyDictionary<Kostenkriterium, int>? weiche = null, int? kerneNachBeweis = null, Grenzgedaechtnis? gedaechtnis = null)
         : this(staffel, optionen, zeiten, loeser)
     {
         this.start = start is { Count: > 0 } ? start : null;
@@ -80,6 +82,7 @@ public sealed class Variantensuche : IDisposable
         this.kerne = Math.Max(1, kerne ?? Environment.ProcessorCount);
         this.kerneNachBeweis = kerneNachBeweis;
         this.nurBasis = nurBasis;
+        this.gedaechtnis = gedaechtnis;
         if (mitSuche)
         {
             faden = new Thread(Suchen) { IsBackground = true, Name = "Variantensuche" };
@@ -131,11 +134,12 @@ public sealed class Variantensuche : IDisposable
     /// So viele Fäden hat die Abkühlsuche, sobald der beste Wert bei Koppeln und Serien bewiesen ist; bis dahin rechnet auch CP-SAT sparsam
     /// (<see cref="Cpsatbruecke.FuerKerne"/>). <c>null</c>: immer gleich viele.
     /// </param>
-    public static Variantensuche Starten(Staffel staffel, Berechnungsoptionen optionen, Variantenzeiten? zeiten = null, Func<ISchrankenloeser>? loeser = null, bool ausgleich = false, int? kerne = null, bool nurBasis = false, IReadOnlyList<Spiel>? start = null, IReadOnlyDictionary<Kostenkriterium, int>? weiche = null, int? kerneNachBeweis = null)
+    /// <param name="gedaechtnis">Was frühere Läufe bewiesen haben, oder <c>null</c>.</param>
+    public static Variantensuche Starten(Staffel staffel, Berechnungsoptionen optionen, Variantenzeiten? zeiten = null, Func<ISchrankenloeser>? loeser = null, bool ausgleich = false, int? kerne = null, bool nurBasis = false, IReadOnlyList<Spiel>? start = null, IReadOnlyDictionary<Kostenkriterium, int>? weiche = null, int? kerneNachBeweis = null, Grenzgedaechtnis? gedaechtnis = null)
     {
         ArgumentNullException.ThrowIfNull(staffel);
         ArgumentNullException.ThrowIfNull(optionen);
-        return new Variantensuche(staffel, optionen, zeiten ?? Variantenzeiten.Standard, loeser, mitSuche: true, ausgleich, kerne, nurBasis, start, weiche, kerneNachBeweis);
+        return new Variantensuche(staffel, optionen, zeiten ?? Variantenzeiten.Standard, loeser, mitSuche: true, ausgleich, kerne, nurBasis, start, weiche, kerneNachBeweis, gedaechtnis);
     }
 
     /// <summary>Rechnet von einem Plan aus mit einem Lauf weiter (alle Kerne).</summary>
@@ -358,6 +362,44 @@ public sealed class Variantensuche : IDisposable
         }
     }
 
+    /// <summary>
+    /// Ob ein Plan bei dem, was nach Pflicht und Wünschen kommt, die bewiesene Grenze erreicht, mit bestmöglicher Pflicht und bestmöglichen
+    /// Wünschen. Jeder Plan wird je Grenze nur einmal gezählt.
+    /// </summary>
+    private bool AmZiel(Stufeneinteilung einteilung, IReadOnlyList<Spiel> plan)
+    {
+        Gruppengrenze? vorn;
+        int? pflicht;
+        int? wuensche;
+        lock (sperre)
+        {
+            vorn = bewieseneGrenzen.Find(g => g.Art == Grenzart.Vorn);
+            pflicht = schrankeA;
+            wuensche = einteilung.B.Count == 0 ? 0 : schrankeB;
+            if (amZiel is { } alt && ReferenceEquals(alt.Plan, plan) && alt.Grenze == vorn?.Wert)
+            {
+                return alt.Erreicht;
+            }
+        }
+
+        bool erreicht = false;
+        if (vorn is not null && plan.Count > 0)
+        {
+            Planbewertung bewertung = Referenzbewertung.Bewerten(staffel with { BestehenderSpielplan = plan }, optionen);
+            Stufenwert w = einteilung.Zaehlen(bewertung);
+            double[] anzahl = Stufeneinteilung.Anzahlen(bewertung).Anzahl;
+            erreicht = w.Harte == 0 && w.A <= pflicht && (einteilung.B.Count == 0 || w.B <= wuensche)
+                && vorn.Gewichte.Sum(g => g.Value * (int)Math.Round(anzahl[(int)g.Key])) <= vorn.Wert;
+        }
+
+        lock (sperre)
+        {
+            amZiel = (plan, vorn?.Wert, erreicht);
+        }
+
+        return erreicht;
+    }
+
     private void Suchen()
     {
         try
@@ -461,6 +503,7 @@ public sealed class Variantensuche : IDisposable
                     }
 
                     bool zusammen = fuerLoeser.Voran.Count > 0;
+                    Stufeneinteilung geloest = fuerLoeser;
                     Schrankenbericht b0 = Ligaschranke.Berechnen(
                         staffel,
                         optionen,
@@ -490,7 +533,9 @@ public sealed class Variantensuche : IDisposable
                         mitStufeC: !abkuehlen,
                         danach: danach,
                         zuerst: Loesergruppen.Zuerst(grenzen),
-                        feinschliffBeginnt: abkuehlen && !szenarien[0].E.WieMeinl ? haupt.AbkuehlenStehtGeblieben : null);
+                        feinschliffBeginnt: abkuehlen && !szenarien[0].E.WieMeinl ? haupt.AbkuehlenStehtGeblieben : null,
+                        gedaechtnis: gedaechtnis,
+                        amZiel: () => AmZiel(geloest, haupt.Stand().Plan));
                     Volatile.Write(ref loeserRechnet, false);
                     b0 = zusammen ? b0 with { SummeB = null } : b0;
                     berichte[0] = b0;
@@ -974,7 +1019,8 @@ public sealed class Variantensuche : IDisposable
                     Interlocked.Exchange(ref abgekuehlt, uhr.Elapsed.Ticks);
                     optimierer.PlanEinspielen(plan, Inseloptimierer.Abkuehlen);
                 },
-                Loesergruppen.Zuerst(auftrag.Grenzen))
+                Loesergruppen.Zuerst(auftrag.Grenzen),
+                anfang: auftrag.Start is { Count: > 0 } von ? [von] : null)
             {
                 Pausiert = optimierer.Pausiert,
                 Aktiv = Kettenkerne(),

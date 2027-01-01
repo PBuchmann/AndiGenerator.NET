@@ -18,10 +18,10 @@ public static class Zielfarben
 {
     private static readonly Dictionary<Zielart, IBrush[]> Stufen = new()
     {
-        [Zielart.Pflicht] = Pinsel("#8E1B12", "#B42318", "#D0574B", "#E38E85", "#F0BDB7"),
-        [Zielart.Wunsch] = Pinsel("#5B3A8C", "#7A4FB0", "#A07FCB", "#C7B3E2", "#8A5A9E", "#B78CC4"),
-        [Zielart.Guete] = Pinsel("#1D5FA8", "#5A8FC9", "#9DBFE3", "#C5D8EE", "#3B77A0", "#7FB0C9"),
-        [Zielart.Feinschliff] = Pinsel("#A8560A", "#D9822B", "#E9AC6B", "#F3CFA3", "#8A6B45", "#BFA27C", "#D8C4A8"),
+        [Zielart.Pflicht] = Pinsel("#B3261E", "#D0574B", "#8E1B12", "#E38E85", "#F0BDB7"),
+        [Zielart.Wunsch] = Pinsel("#5B3A8C", "#0F7B70", "#A98BD0", "#C2588F", "#7FB5AE", "#D8A9C6"),
+        [Zielart.Guete] = Pinsel("#1D5FA8", "#74A9DC", "#0E8FB3", "#C5D8EE", "#3B77A0", "#7FB0C9"),
+        [Zielart.Feinschliff] = Pinsel("#C2570C", "#EDAE58", "#B9A36B", "#F3CFA3", "#8A6B45", "#BFA27C", "#D8C4A8"),
         [Zielart.Verteilung] = Pinsel("#8A8F96"),
     };
 
@@ -37,13 +37,13 @@ public static class Zielfarben
     /// <summary>Holt den Umwandler von einem Kästchen in seinen Grund: je öfter, desto dunkler.</summary>
     public static IValueConverter Grund { get; } = new FuncValueConverter<Zielzelle?, IBrush>(z => z is not { Anzahl: > 0 }
         ? new ImmutableSolidColorBrush(Color.Parse("#F4F3EF"))
-        : new ImmutableSolidColorBrush(((ISolidColorBrush)Mitte(z.Art)).Color, 0.14 + (0.72 * z.Staerke)));
+        : new ImmutableSolidColorBrush(Ton(z.Farbe), Deckkraft(z)));
 
-    /// <summary>Holt den Umwandler von einem Kästchen in seine Schrift: weiß auf sehr dunklem Grund.</summary>
+    /// <summary>Holt den Umwandler von einem Kästchen in seine Schrift: weiß auf dunklem Grund.</summary>
     public static IValueConverter Schriftfarbe { get; } = new FuncValueConverter<Zielzelle?, IBrush>(z => z switch
     {
         null or { Anzahl: 0 } => Brushes.DimGray,
-        { Art: not Zielart.Feinschliff, Staerke: > 0.92 } => Brushes.White,
+        _ when Helligkeit(Ton(z.Farbe), Deckkraft(z)) < 0.42 => Brushes.White,
         _ => Brushes.Black,
     });
 
@@ -65,6 +65,14 @@ public static class Zielfarben
     /// <param name="art">Die Gruppe.</param>
     /// <returns>Der Pinsel.</returns>
     public static IBrush Schrift(Zielart art) => Stufen[art][art == Zielart.Pflicht ? 1 : 0];
+
+    private static Color Ton(Zielfarbe farbe) => ((ISolidColorBrush)Von(farbe)).Color;
+
+    private static double Deckkraft(Zielzelle zelle) => 0.14 + (0.68 * zelle.Staerke);
+
+    /// <summary>Wie hell eine Farbe auf weißem Grund wirkt (0 bis 1).</summary>
+    private static double Helligkeit(Color farbe, double deckkraft) =>
+        1 - (deckkraft * (1 - (((0.299 * farbe.R) + (0.587 * farbe.G) + (0.114 * farbe.B)) / 255)));
 
     private static IBrush[] Pinsel(params string[] farben) => [.. farben.Select(f => (IBrush)new ImmutableSolidColorBrush(Color.Parse(f)))];
 }

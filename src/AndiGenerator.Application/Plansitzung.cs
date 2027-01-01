@@ -568,6 +568,16 @@ public sealed class Plansitzung
         return Laufplandatei.Speichern(Staffelordner, name, DateTime.Now, rechenzeit, wieMeinl, spiele.Select(s => new GespeichertesSpiel(s.Zeitpunkt, s.Heim, s.Gast, s.Spiellokal)));
     }
 
+    /// <summary>Gibt dem Plan eines früheren Laufs einen anderen Namen.</summary>
+    /// <param name="lauf">Der Lauf aus <see cref="Laufplaene"/>.</param>
+    /// <param name="name">Der Name, oder leer.</param>
+    /// <returns>Der Lauf mit dem neuen Namen; der alte, wenn es ihn nicht mehr gibt.</returns>
+    public Laufplan LaufplanUmbenennen(Laufplan lauf, string name)
+    {
+        ArgumentNullException.ThrowIfNull(lauf);
+        return Laufplaene().Any(l => l.Pfad == lauf.Pfad) ? Laufplandatei.Umbenennen(lauf, name) : lauf;
+    }
+
     /// <summary>Löscht den Plan eines früheren Laufs.</summary>
     /// <param name="lauf">Der Lauf aus <see cref="Laufplaene"/>.</param>
     public void LaufplanLoeschen(Laufplan lauf)

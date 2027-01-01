@@ -107,71 +107,27 @@ public sealed class Bildschirmfotos : IDisposable
         try
         {
             NormalmodusViewModel n = modell.Normal;
-            n.Zeiten = Variantenzeiten.Standard with { Gesamt = TimeSpan.FromSeconds(50), Mindestens = TimeSpan.FromSeconds(30), Vorlauf = TimeSpan.FromSeconds(15), Schrittzeit = TimeSpan.FromSeconds(8), Nachlauf = TimeSpan.Zero };
-            n.SternRegel = new Laufzeitregel(TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(15), TimeSpan.FromSeconds(5));
-            n.Wahlzeiten = new Schwerpunktzeiten(
-                TimeSpan.FromSeconds(90),
-                TimeSpan.FromSeconds(15),
-                TimeSpan.FromSeconds(15));
+            n.Wahlzeiten = new Schwerpunktzeiten(TimeSpan.FromSeconds(45), TimeSpan.FromSeconds(15), TimeSpan.FromSeconds(15));
             Foto(ziel, "60-normal-start", fenster, o);
             await n.OeffnenCommand.ExecuteAsync(null);
-            await WartenAsync(o, TimeSpan.FromSeconds(1), () => false);
-            Foto(ziel, "60b-normal-einrichtung", fenster, o);
             await modell.Einrichtung!.AbschliessenCommand.ExecuteAsync(null);
-            await WartenAsync(o, TimeSpan.FromSeconds(90), () => n.Planstand is { HatPlan: true });
-            await WartenAsync(o, TimeSpan.FromSeconds(6), () => false);
-            Foto(ziel, "61-normal-wahl", fenster, o);
-            await WartenAsync(o, TimeSpan.FromSeconds(120), () => !n.Laeuft || n.HatWahlFrage);
-            if (n.HatWahlFrage)
-            {
-                Foto(ziel, "61b-normal-rueckfrage", fenster, o);
-                n.JetztWaehlenCommand.Execute(null);
-            }
-
+            await WartenAsync(o, TimeSpan.FromSeconds(90), () => n.HatWahlFrage || (n.Planstand is { HatPlan: true } && !n.Laeuft));
+            n.JetztWaehlenCommand.Execute(null);
             await WartenAsync(o, TimeSpan.FromSeconds(1), () => false);
-            Foto(ziel, "62-normal-wahl-fertig", fenster, o);
-            if (n.Ziele.SelectMany(g => g.Offene).FirstOrDefault(z => z.IstWaehlbar && Kriteriumserklaerung.Diagramm(z.Kriterien[0]) is not null) is { } wert)
-            {
-                n.DiagrammCommand.Execute(wert);
-                var zahl = new Verstossfenster(n, fenster);
-                zahl.Show(fenster);
-                await WartenAsync(o, TimeSpan.FromSeconds(1), () => false);
-                Foto(ziel, "62b-normal-wahl-diagramme", zahl, o);
-                zahl.Close();
-                n.DiagrammSchliessenCommand.Execute(null);
-            }
 
-            if (n.Planstand is { HatPlan: true } kachel)
+            // Der zweite Lauf steht neben dem ersten und kennt dessen Grenzen.
+            await n.PlanErstellenCommand.ExecuteAsync(null);
+            await WartenAsync(o, TimeSpan.FromSeconds(60), () => n.Planstand is { HatPlan: true });
+            await WartenAsync(o, TimeSpan.FromSeconds(12), () => false);
+            Foto(ziel, "61-normal-ihr-plan", fenster, o);
+            await WartenAsync(o, TimeSpan.FromSeconds(20), () => !n.Laeuft);
+            n.JetztWaehlenCommand.Execute(null);
+            foreach ((string name, Planansicht ansicht) in new[] { ("63-normal-mannschaften", Planansicht.Mannschaften), ("64-normal-saison", Planansicht.Saison) })
             {
-                await n.NehmenCommand.ExecuteAsync(kachel);
-            }
-
-            await WartenAsync(o, TimeSpan.FromSeconds(2), () => false);
-            Foto(ziel, "63-normal-ergebnis", fenster, o);
-            await WartenAsync(o, TimeSpan.FromSeconds(600), () => !n.SternRechnet);
-            Foto(ziel, "65-normal-stern", fenster, o);
-            if (n.Saisongruppen.SelectMany(g => g.Arten).OrderByDescending(x => x.Anzahl).FirstOrDefault() is { } art)
-            {
-                n.SaisonartCommand.Execute(art);
+                n.AnsichtCommand.Execute(ansicht.ToString());
                 await WartenAsync(o, TimeSpan.FromSeconds(1), () => false);
-                Foto(ziel, "68-normal-art", fenster, o);
-                n.SaisonartCommand.Execute(n.Saisongruppen.SelectMany(g => g.Arten).First(x => x.Kriterium == art.Kriterium));
+                Foto(ziel, name, fenster, o);
             }
-
-            if (n.Sternbild?.Achsen.SelectMany(a => a.Punkte).OrderBy(p => p.Stufe).FirstOrDefault() is { } punkt)
-            {
-                n.SternWaehlenCommand.Execute(punkt);
-                await WartenAsync(o, TimeSpan.FromSeconds(1), () => false);
-                Foto(ziel, "66-normal-stern-gewaehlt", fenster, o);
-                await n.SternNehmenCommand.ExecuteAsync(null);
-                await WartenAsync(o, TimeSpan.FromSeconds(1), () => false);
-                Foto(ziel, "67-normal-aenderungen", fenster, o);
-            }
-
-            n.ReiterCommand.Execute("1");
-            Foto(ziel, "64-normal-terminplan", fenster, o);
-            n.ReiterCommand.Execute("2");
-            Foto(ziel, "69-normal-diagramme", fenster, o);
         }
         finally
         {

@@ -1,0 +1,66 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:p="using:AndiGenerator.Presentation"
+             xmlns:ui="using:AndiGenerator.UI"
+             x:Class="AndiGenerator.UI.Verstossansicht"
+             x:DataType="p:NormalmodusViewModel">
+  <!-- Ein gewähltes Ziel der Seite „Ihr Plan“ unter „Diagramme“: wen es trifft und wann. -->
+  <UserControl.Styles>
+    <Style Selector="Border.verstoss">
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="Padding" Value="7,2" />
+      <Setter Property="Margin" Value="0,2,5,2" />
+    </Style>
+    <Style Selector="Border.verstoss:not(.erfuellt)" x:DataType="p:Verstossmarke">
+      <Setter Property="Background" Value="{Binding Farbe, Converter={x:Static ui:Zielfarben.Hell}}" />
+    </Style>
+    <Style Selector="Border.verstoss.erfuellt">
+      <Setter Property="Background" Value="#CFE8D6" />
+    </Style>
+  </UserControl.Styles>
+  <StackPanel Spacing="10">
+    <StackPanel Spacing="3">
+      <TextBlock Text="{Binding DiagrammTitel}" FontSize="15" FontWeight="Bold" />
+      <TextBlock Text="{Binding DiagrammErklaerung}" FontSize="12" Foreground="{StaticResource Tinte2}" TextWrapping="Wrap" MaxWidth="1000" HorizontalAlignment="Left" Margin="0,2,0,0" />
+    </StackPanel>
+    <TextBlock Text="Hier verletzt der Plan nichts." FontSize="12.5" IsVisible="{Binding Planbild.OhneVerstoss, FallbackValue=False}" />
+    <ItemsControl ItemsSource="{Binding Planbild.Zeilen}" IsVisible="{Binding Planbild.HatZeilen, FallbackValue=False}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="p:Verstosszeile">
+          <Grid ColumnDefinitions="290,40,170,Auto" Margin="0,2">
+            <TextBlock Text="{Binding Mannschaft}" FontSize="12.5" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip.Tip="{Binding Mannschaft}" />
+            <TextBlock Grid.Column="1" Text="{Binding Anzahl}" FontSize="13" FontWeight="Bold" HorizontalAlignment="Right" Margin="0,0,8,0" VerticalAlignment="Center" />
+            <ItemsControl Grid.Column="2" ItemsSource="{Binding Balken}" HorizontalAlignment="Left" VerticalAlignment="Center">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="p:Balkenstueck">
+                  <Border Height="10" Width="{Binding Breite}" Background="{Binding Farbe, Converter={x:Static ui:Zielfarben.Farbe}}" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <ItemsControl Grid.Column="3" ItemsSource="{Binding Marken}" VerticalAlignment="Center" MaxWidth="760">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <WrapPanel />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="p:Verstossmarke">
+                  <Border Classes="verstoss" Classes.erfuellt="{Binding Erfuellt}" ToolTip.Tip="{Binding Hinweis}">
+                    <TextBlock Text="{Binding Text}" FontSize="12" />
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </Grid>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <ui:Saisonmatrixzeichnung Matrix="{Binding Planbild.Matrix}" Farben="{Binding Planbild.Farben}" IsVisible="{Binding Planbild.HatMatrix, FallbackValue=False}" Width="1240" HorizontalAlignment="Left" />
+    <Viewbox MaxHeight="560" MaxWidth="1240" Stretch="Uniform" HorizontalAlignment="Left" IsVisible="{Binding Planbild.HatDiagramm, FallbackValue=False}">
+      <ui:Diagrammzeichnung Daten="{Binding Planbild.Daten}" Teile="{Binding Planbild.Teile}" Ziel="{Binding Planbild}" />
+    </Viewbox>
+  </StackPanel>
+</UserControl>

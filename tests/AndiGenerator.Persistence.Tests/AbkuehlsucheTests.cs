@@ -58,6 +58,55 @@ public class AbkuehlsucheTests
         Assert.Equal(ganz.B, (rest / 10_000_000_000L) % 1000);
     }
 
+    /// <summary>Eine Grenze (Nachoptimieren) zählt vor den Wünschen, und die Pflicht wird dabei nicht schlechter; gezählt wird weiter richtig.</summary>
+    /// <param name="datei">Die Staffel.</param>
+    [Theory]
+    [InlineData("R2_4__Kreisklasse_Gruppe_A (2).xml")]
+    [InlineData("R26_Liga mit Koppelterminen.xml")]
+    public void Kette_haelt_Grenzen_ein(string datei)
+    {
+        Staffel staffel = LeereStaffel(datei);
+        Berechnungsoptionen optionen = Berechnungsoptionen.Standard;
+        Stufeneinteilung einteilung = Stufeneinteilung.FuerStaffel(staffel).Vervollstaendigt();
+        var ohne = new Abkuehlgewichte(einteilung, [], optionen);
+        Abkuehlkette vorher = Abkuehlkette.AusPlan(RefPlan.Laden(staffel, optionen), ohne, 5);
+        Abkuehlen(vorher);
+        double[] alt = Anzahlen(vorher, ohne);
+        int wechsel = (int)alt[(int)Kostenkriterium.WechselFenster];
+        Assert.True(wechsel >= 4);
+
+        Dictionary<Kostenkriterium, int> grenzen = einteilung.A.Where(Stufeneinteilung.HatAnzahl).ToDictionary(k => k, k => (int)alt[(int)k]);
+        int hoechstens = wechsel * 2 / 3;
+        grenzen[Kostenkriterium.WechselFenster] = hoechstens;
+        var mit = new Abkuehlgewichte(einteilung, [], optionen, grenzen: grenzen);
+        Assert.Equal(1, mit.Grenzen.Count(g => !g.Pflicht));
+        var kette = new Abkuehlkette(new Schnelldaten(Schnelldaten.Bereinigt(new KernPlan(RefPlan.Laden(staffel, optionen))), mit), 7);
+        kette.Uebernehmen(vorher.Bester);
+        kette.BestenVergessen();
+        long anfang = kette.BesterWert;
+        Abkuehlen(kette);
+        NeuGezaehltGleich(kette);
+
+        double[] neu = Anzahlen(kette, mit);
+        Assert.True(kette.BesterWert < anfang);
+        Assert.InRange(neu[(int)Kostenkriterium.WechselFenster], 0, hoechstens);
+        Assert.All(einteilung.A.Where(Stufeneinteilung.HatAnzahl), k => Assert.True(neu[(int)k] <= alt[(int)k], k.ToString()));
+
+        static void Abkuehlen(Abkuehlkette kette)
+        {
+            for (double temperatur = 40; temperatur > 2; temperatur *= 0.9)
+            {
+                kette.Rechnen(temperatur, 20_000);
+            }
+        }
+
+        double[] Anzahlen(Abkuehlkette kette, Abkuehlgewichte g)
+        {
+            IReadOnlyList<Spiel> plan = new Schnelldaten(Schnelldaten.Bereinigt(new KernPlan(RefPlan.Laden(staffel, optionen))), g).Plan(kette.Bester);
+            return Stufeneinteilung.Anzahlen(Referenzbewertung.Bewerten(staffel with { BestehenderSpielplan = plan }, optionen)).Anzahl;
+        }
+    }
+
     /// <summary>Sperrtermine zuerst (Peter, 24.12.2026): Sie zählen vor der übrigen Pflicht und nicht mehr in ihr.</summary>
     [Fact]
     public void Sperrtermine_kommen_vor_der_uebrigen_Pflicht()

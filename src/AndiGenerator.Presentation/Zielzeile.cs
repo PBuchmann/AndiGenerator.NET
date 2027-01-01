@@ -30,6 +30,9 @@ public sealed record Zielzeile(
 {
     private static readonly CultureInfo Deutsch = CultureInfo.GetCultureInfo("de-DE");
 
+    /// <summary>Holt einen Wert, der angibt, ob ein anderes Ziel gewählt ist.</summary>
+    public bool Blass { get; init; }
+
     /// <summary>Holt die Zahl als Text.</summary>
     public string Zahl => Wert.ToString("N0", Deutsch);
 

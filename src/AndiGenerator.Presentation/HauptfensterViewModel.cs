@@ -612,6 +612,8 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
             case PlanQuellenArt.ClickTtPlan:
                 clickTtStand ??= new Planstand(s.Staffel.BestehenderSpielplan, s.Bewerten(s.Staffel.BestehenderSpielplan));
                 return clickTtStand;
+            case PlanQuellenArt.AngezeigterPlan:
+                return quelle.Stand;
             default:
                 return GemerktenStandLaden(s, quelle.Eintrag!);
         }
@@ -1943,12 +1945,12 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
 
     /// <summary>Exportiert einen Plan als CSV für den click-TT-Import (mit Rückfrage bei harten Fehlern).</summary>
     /// <param name="quelle">Der Plan.</param>
-    /// <returns>Erledigt nach dem Export (oder Abbruch).</returns>
-    private async Task CsvExportierenAsync(PlanQuelle quelle)
+    /// <returns>Ob die Datei geschrieben ist.</returns>
+    private async Task<bool> CsvExportierenAsync(PlanQuelle quelle)
     {
         if (sitzung is not Plansitzung s || PlanFuer(quelle) is not Planstand stand)
         {
-            return;
+            return false;
         }
 
         // Kompaktspieltage finden nicht an den Heimterminen der Heimmannschaft statt; die normale Prüfung hielte fast jedes
@@ -1965,14 +1967,14 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
                 + Environment.NewLine + Environment.NewLine + "Trotzdem exportieren?";
             if (!await oberflaeche.FragenAsync("CSV exportieren", frage))
             {
-                return;
+                return false;
             }
         }
 
         string? pfad = await oberflaeche.DateiSpeichernAsync("CSV für click-TT exportieren", s.Staffel.Name + ".csv", new Dateifilter("CSV-Dateien", ["*.csv"]));
         if (pfad is null)
         {
-            return;
+            return false;
         }
 
         try
@@ -1989,7 +1991,10 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
         catch (Exception fehler) when (fehler is IOException or UnauthorizedAccessException)
         {
             await oberflaeche.MeldenAsync("CSV exportieren", fehler.Message);
+            return false;
         }
+
+        return true;
     }
 
     private Task DruckenAsync() => DruckenAsync(null);
@@ -2004,7 +2009,8 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
             return;
         }
 
-        List<PlanQuelle> quellen = [.. Planquellen.Where(q => PlanFuer(q) is not null).OrderBy(q => q == zuerst ? 0 : 1)];
+        // Der Plan der Seite „Ihr Plan“ steht in keiner Liste; gedruckt wird dort genau er.
+        List<PlanQuelle> quellen = zuerst is { Art: PlanQuellenArt.AngezeigterPlan } ? [zuerst] : [.. Planquellen.Where(q => PlanFuer(q) is not null).OrderBy(q => q == zuerst ? 0 : 1)];
         DruckauswahlViewModel auswahl = KompaktAktiv ? KompaktDruckauswahl() : new DruckauswahlViewModel(quellen);
         if (!await oberflaeche.DruckauswahlAsync(auswahl) || !auswahl.IstGueltig)
         {

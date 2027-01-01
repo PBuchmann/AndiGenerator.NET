@@ -85,7 +85,7 @@ public sealed partial class HauptfensterViewModel
     /// <summary>Exportiert einen Plan als CSV für click-TT (normaler Modus: den besten Plan).</summary>
     /// <param name="quelle">Der Plan.</param>
     /// <returns>Erledigt nach dem Export.</returns>
-    internal Task PlanExportierenAsync(PlanQuelle quelle) => CsvExportierenAsync(quelle);
+    internal Task<bool> PlanExportierenAsync(PlanQuelle quelle) => CsvExportierenAsync(quelle);
 
     /// <summary>
     /// Exportiert einen Plan als click-TT-Datei mit dem Plan als bestehendem Spielplan (Peter, 22.12.2026: zur Bewertung im

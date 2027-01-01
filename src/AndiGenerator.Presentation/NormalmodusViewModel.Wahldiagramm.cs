@@ -13,22 +13,22 @@ using CommunityToolkit.Mvvm.Input;
 namespace AndiGenerator.Presentation;
 
 /// <summary>
-/// Der Klick auf ein Ziel der Seite „Ihr Plan“ (Peter, 17.12. und 26.12.2026): In einem eigenen Fenster steht, wen
-/// das Kriterium in diesem einen Plan trifft und wann – als Diagramm, wo es eins gibt, sonst als Aufstellung
-/// (<see cref="Verstossaufstellung"/>), bei Pflicht und Wünschen insgesamt dazu die Saison mit genau diesen Verstößen.
+/// Ein gewähltes Ziel der Seite „Ihr Plan“ (Peter, 01.01.2027, vorher ein eigenes Fenster): Die Ansichten zeigen dann nur noch dieses – die
+/// Saison seine Spiele, die Diagramme sein Bild mit den Verstößen je Mannschaft.
 /// </summary>
 public sealed partial class NormalmodusViewModel
 {
-    private IReadOnlyList<Kostenkriterium> diagrammKriterien = [];
-    private string diagrammZeile = string.Empty;
-    private IReadOnlyList<Spiel>? diagrammStand;
+    private IReadOnlyList<Kostenkriterium> zielwahl = [];
+    private string zielwahlname = string.Empty;
+    private Zielfarbe zielwahlfarbe;
+    private (IReadOnlyList<Spiel> Plan, IReadOnlyList<Kostenkriterium> Ziel)? diagrammStand;
     private Plandiagramm? planbild;
     private string diagrammTitel = string.Empty;
     private string diagrammErklaerung = string.Empty;
-    private IRelayCommand<object?>? diagrammCommand;
-    private IRelayCommand? diagrammSchliessenCommand;
+    private IRelayCommand<object?>? zielWaehlenCommand;
+    private IRelayCommand? alleZieleCommand;
 
-    /// <summary>Holt das Bild zur angeklickten Zahl, oder <c>null</c>, solange keine gewählt ist.</summary>
+    /// <summary>Holt das Bild zum gewählten Ziel, oder <c>null</c>, solange keins gewählt ist.</summary>
     public Plandiagramm? Planbild
     {
         get => planbild;
@@ -37,12 +37,30 @@ public sealed partial class NormalmodusViewModel
             if (SetProperty(ref planbild, value))
             {
                 OnPropertyChanged(nameof(HatPlanbild));
+                AnsichtGeaendert();
             }
         }
     }
 
-    /// <summary>Holt einen Wert, der angibt, ob das Fenster zur angeklickten Zahl offen sein soll.</summary>
+    /// <summary>Holt einen Wert, der angibt, ob es ein Bild zum gewählten Ziel gibt.</summary>
     public bool HatPlanbild => Planbild is not null;
+
+    /// <summary>Holt einen Wert, der angibt, ob nur ein Ziel zu sehen ist.</summary>
+    public bool HatZielwahl => zielwahl.Count > 0;
+
+    /// <summary>Holt den Namen des gewählten Ziels.</summary>
+    public string Zielwahlname
+    {
+        get => zielwahlname;
+        private set => SetProperty(ref zielwahlname, value);
+    }
+
+    /// <summary>Holt die Farbe des gewählten Ziels.</summary>
+    public Zielfarbe Zielwahlfarbe
+    {
+        get => zielwahlfarbe;
+        private set => SetProperty(ref zielwahlfarbe, value);
+    }
 
     /// <summary>Holt die Überschrift, z. B. „Auswärtskoppel: 1“.</summary>
     public string DiagrammTitel
@@ -58,11 +76,17 @@ public sealed partial class NormalmodusViewModel
         private set => SetProperty(ref diagrammErklaerung, value);
     }
 
-    /// <summary>Holt den Befehl für einen Klick auf ein Ziel oder eine Gruppe (<see cref="IZielauswahl"/>).</summary>
-    public IRelayCommand<object?> DiagrammCommand => diagrammCommand ??= new RelayCommand<object?>(DiagrammZeigen);
+    /// <summary>Holt den Befehl für einen Klick auf ein Ziel (<see cref="IZielauswahl"/>); ein zweiter Klick zeigt wieder alle.</summary>
+    public IRelayCommand<object?> ZielWaehlenCommand => zielWaehlenCommand ??= new RelayCommand<object?>(geklickt =>
+    {
+        if (geklickt is IZielauswahl { Kriterien.Count: > 0 } ziel)
+        {
+            ZielWaehlen(ziel.Kriterien.ToHashSet().SetEquals(zielwahl) ? null : ziel);
+        }
+    });
 
-    /// <summary>Holt den Befehl, der die Zahl wieder abwählt (das Fenster schließt sich).</summary>
-    public IRelayCommand DiagrammSchliessenCommand => diagrammSchliessenCommand ??= new RelayCommand(DiagrammSchliessen);
+    /// <summary>Holt den Befehl, der wieder alle Ziele zeigt.</summary>
+    public IRelayCommand AlleZieleCommand => alleZieleCommand ??= new RelayCommand(() => ZielWaehlen(null));
 
     private static string Lesehilfe(Kostenkriterium k) => k switch
     {
@@ -84,48 +108,50 @@ public sealed partial class NormalmodusViewModel
         .. bewertung.Mannschaften.SelectMany((m, t) => kriterien.SelectMany(k => Verstossaufstellung.Funde(alle, m.Name, k, bewertung.Zusatz?.VieleSperrtermine is { } v && v[t]))),
     ];
 
-    private void DiagrammZeigen(object? geklickt)
+    private void ZielWaehlen(IZielauswahl? ziel)
     {
-        if (geklickt is not IZielauswahl { Kriterien.Count: > 0 } wert)
+        zielwahl = ziel?.Kriterien ?? [];
+        Zielwahlname = ziel?.Name ?? string.Empty;
+        Zielwahlfarbe = ziel switch
         {
-            return;
+            Laufvergleichsspalte s => s.Farbe,
+            Zielzeile z => z.Farbe,
+            _ => default,
+        };
+        OnPropertyChanged(nameof(HatZielwahl));
+        if (ziel is null)
+        {
+            Planbild = null;
+            diagrammStand = null;
+        }
+        else if (Ansicht == Planansicht.Verlauf)
+        {
+            // Die Kurve zeigt immer alle Ziele.
+            Ansicht = Planansicht.Mannschaften;
         }
 
-        diagrammKriterien = wert.Kriterien;
-        diagrammZeile = wert.Name;
-        diagrammStand = null;
-        DiagrammBilden();
+        ListeNeu();
     }
 
-    private void DiagrammSchliessen()
-    {
-        diagrammKriterien = [];
-        diagrammStand = null;
-        Planbild = null;
-    }
-
-    /// <summary>
-    /// Baut das Bild aus dem letzten Stand (beim Rechnen bei jedem Takt, neu nur bei einem neuen Plan). Fällt der Plan aus der Tabelle,
-    /// bleibt das letzte Bild stehen, bis man das Fenster schließt.
-    /// </summary>
+    /// <summary>Baut das Bild zum gewählten Ziel (beim Rechnen bei jedem Takt, neu nur bei einem anderen Plan oder Ziel).</summary>
     private void DiagrammBilden()
     {
-        if (diagrammKriterien.Count == 0
+        if (zielwahl.Count == 0
             || wahlSitzung is not { } s
             || gezeigterLauf is not { Lauf: { Merkmale: { } merkmale } lauf } bewertet
-            || ReferenceEquals(diagrammStand, lauf.Plan))
+            || (diagrammStand is { } alt && ReferenceEquals(alt.Plan, lauf.Plan) && ReferenceEquals(alt.Ziel, zielwahl)))
         {
             return;
         }
 
         // Steckt in einer Summe nur ein Kriterium (oft bei der Pflicht), zeigt der Klick gleich dieses.
-        Kostenkriterium[] vorhanden = [.. diagrammKriterien.Where(k => merkmale.Anzahl.GetValueOrDefault(k) > 0)];
-        IReadOnlyList<Kostenkriterium> kriterien = vorhanden.Length == 1 ? vorhanden : diagrammKriterien;
+        Kostenkriterium[] vorhanden = [.. zielwahl.Where(k => merkmale.Anzahl.GetValueOrDefault(k) > 0)];
+        IReadOnlyList<Kostenkriterium> kriterien = vorhanden.Length == 1 ? vorhanden : zielwahl;
         int anzahl = kriterien.Sum(k => merkmale.Anzahl.GetValueOrDefault(k));
         Kostenkriterium? einzeln = kriterien.Count == 1 ? kriterien[0] : null;
         Diagrammteil? teil = einzeln is { } e ? Kriteriumserklaerung.Diagramm(e) : null;
-        diagrammStand = lauf.Plan;
-        DiagrammTitel = string.Create(CultureInfo.GetCultureInfo("de-DE"), $"{(einzeln is { } k && diagrammKriterien.Count > 1 ? Planqualitaet.Name(k) : diagrammZeile)}: {anzahl}");
+        diagrammStand = (lauf.Plan, zielwahl);
+        DiagrammTitel = string.Create(CultureInfo.GetCultureInfo("de-DE"), $"{(einzeln is { } k && zielwahl.Count > 1 ? Planqualitaet.Name(k) : Zielwahlname)}: {anzahl}");
         DiagrammErklaerung = einzeln is { } n
             ? $"{Kriteriumserklaerung.Text(n)} {Lesehilfe(n)}"
             : "Je Mannschaft, woraus sich die Zahl zusammensetzt; darunter die Saison nur mit diesen Verstößen.";
@@ -134,20 +160,28 @@ public sealed partial class NormalmodusViewModel
             Zeilen = teil is null || IstWechsel(kriterien[0]) ? Verstossaufstellung.Bilden(s, lauf.Plan, bewertet.Bewertung, kriterien, k2 => zielfarben.TryGetValue(k2, out Zielfarbe f) ? f : new Zielfarbe(Zielart.Feinschliff, 0)) : [],
             Kriterium = einzeln,
             Farben = zielfarben,
-            Matrix = einzeln is null && anzahl > 0 ? Summenmatrix(s, lauf.Plan, bewertet.Bewertung, kriterien) : null,
+            Matrix = einzeln is null && anzahl > 0 ? Saisonbild(s, lauf.Plan, bewertet.Bewertung, kriterien) : null,
         };
     }
 
-    /// <summary>Die Saison eines Plans nur mit den Verstößen dieser Kriterien.</summary>
-    private Saisonmatrix Summenmatrix(Plansitzung s, IReadOnlyList<Spiel> plan, Planbewertung bewertung, IReadOnlyList<Kostenkriterium> kriterien) => Saisonmatrixbau.Bauen(
-        plan,
-        [.. bewertung.Mannschaften.Select(m => m.Name)],
-        NurDiese(s.Fundstellen(plan), bewertung, kriterien),
-        kriterien.Contains(Kostenkriterium.Spielverteilung) ? bewertung.Zusatz?.Pausen : null,
-        hauptfenster.Einteilung,
-        Zaehlen(bewertung),
-        new HashSet<Kostenkriterium>(Enum.GetValues<Kostenkriterium>().Except(kriterien)),
-        null,
-        vieleSperrtermine: bewertung.Zusatz?.VieleSperrtermine,
-        optionen: s.Optionen);
+    /// <summary>Die Saison eines Plans mit den Verstößen dieser Kriterien.</summary>
+    /// <param name="s">Die Sitzung.</param>
+    /// <param name="plan">Der Plan.</param>
+    /// <param name="bewertung">Seine Bewertung.</param>
+    /// <param name="nur">Die Kriterien, oder leer für alle.</param>
+    private Saisonmatrix Saisonbild(Plansitzung s, IReadOnlyList<Spiel> plan, Planbewertung bewertung, IReadOnlyList<Kostenkriterium> nur)
+    {
+        IReadOnlyList<Fundstelle> stellen = [.. s.Fundstellen(plan), .. Serienfunde.Bilden(plan, bewertung)];
+        return Saisonmatrixbau.Bauen(
+            plan,
+            [.. bewertung.Mannschaften.Select(m => m.Name)],
+            nur.Count == 0 ? stellen : NurDiese(stellen, bewertung, nur),
+            nur.Count == 0 || nur.Contains(Kostenkriterium.Spielverteilung) ? bewertung.Zusatz?.Pausen : null,
+            hauptfenster.Einteilung,
+            Zaehlen(bewertung),
+            nur.Count == 0 ? new HashSet<Kostenkriterium>() : new HashSet<Kostenkriterium>(Enum.GetValues<Kostenkriterium>().Except(nur)),
+            null,
+            vieleSperrtermine: bewertung.Zusatz?.VieleSperrtermine,
+            optionen: s.Optionen);
+    }
 }

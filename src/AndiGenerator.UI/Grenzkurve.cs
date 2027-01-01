@@ -95,16 +95,18 @@ public sealed class Grenzkurve : Control
         (string hinweis, int gezeigt) = maus is { } m && feld.Contains(m)
             ? bild.Hinweis(bild.Standnummer(treppe.Zeit(m.X)), 1 - (m.Y / feld.Height), ausschnitt, Treffer / feld.Height)
             : (string.Empty, -1);
-        using (context.PushClip(feld))
-        {
-            Zeichnen(context, treppe, gezeigt);
-        }
 
-        context.DrawLine(new Pen(Pinsel.Farbe("Grau"), 1), feld.BottomLeft, feld.BottomRight);
+        // Was außerhalb des Felds steht, vor dem Ausschnitt: Auf einem vergrößerten Bildschirmfoto fehlt alles, was erst nach ihm kommt.
+        context.DrawLine(new Pen(Pinsel.Farbe("Grau"), 1), feld.BottomLeft + new Point(0, 0.5), feld.BottomRight + new Point(0, 0.5));
         Beschriften(context, bild, ausschnitt, feld);
         if (!Ganz)
         {
             Uebersicht(context, bild, ausschnitt, new Rect(0, Bounds.Height - Streifen + Streifenkopf, feld.Width, Streifen - Streifenkopf - 2));
+        }
+
+        using (context.PushClip(feld))
+        {
+            Zeichnen(context, treppe, gezeigt);
         }
 
         if (hinweis.Length > 0)

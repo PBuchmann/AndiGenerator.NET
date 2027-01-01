@@ -33,6 +33,20 @@ public static class Zielliste
 
     private const string GueltigeTermine = "Gültige Termine";
 
+    /// <summary>In dieser Reihenfolge bekommen die Ziele einer Gruppe ihre Farbe; so behält jedes in allen Klassen und Läufen dieselbe.</summary>
+    private static readonly Kostenkriterium[] Farbfolge =
+    [
+        Kostenkriterium.Auswaertskoppel,
+        Kostenkriterium.ParalleleSpiele,
+        Kostenkriterium.HeimkoppelWennMoeglich,
+        Kostenkriterium.WechselSerie,
+        Kostenkriterium.DreiTageAbstand,
+        Kostenkriterium.WechselFenster,
+        Kostenkriterium.ZweiSpieleProWoche,
+        Kostenkriterium.Spielverteilung,
+        Kostenkriterium.AbstandHeimAuswaerts,
+    ];
+
     private static readonly CultureInfo Deutsch = CultureInfo.GetCultureInfo("de-DE");
 
     private static readonly (Zielart Art, string Name, string Erklaerung)[] Arten =
@@ -129,9 +143,9 @@ public static class Zielliste
             _ => guete.Contains(k) ? Zielart.Guete : Zielart.Feinschliff,
         };
 
-        // Die kräftigen Farben bekommen die Ziele, die am Anfang offen waren; Nummer 0 der Pflicht gehört den Spielen ohne gültigen Termin.
+        // Feste Farben haben die häufigen Ziele, dann kommen die, die am Anfang offen waren; Nummer 0 der Pflicht gehört den Spielen ohne gültigen Termin.
         Dictionary<Kostenkriterium, Zielfarbe> farben = alle.GroupBy(ArtVon)
-            .SelectMany(g => g.OrderBy(k => erster.Anzahl.GetValueOrDefault(k) > 0 ? 0 : 1).Select((k, i) => (Kriterium: k, Farbe: new Zielfarbe(g.Key, g.Key == Zielart.Pflicht ? i + 1 : i))))
+            .SelectMany(g => g.OrderBy(k => Array.IndexOf(Farbfolge, k) is >= 0 and int i ? i : Farbfolge.Length).ThenBy(k => erster.Anzahl.GetValueOrDefault(k) > 0 ? 0 : 1).Select((k, i) => (Kriterium: k, Farbe: new Zielfarbe(g.Key, g.Key == Zielart.Pflicht ? i + 1 : i))))
             .ToDictionary(x => x.Kriterium, x => x.Farbe);
         string[] namen = [.. bewertung.Mannschaften.Select(m => m.Name)];
         var gruppen = new List<Zielgruppe>();
@@ -165,7 +179,7 @@ public static class Zielliste
                 merkmale.Anzahl[k],
                 Grenze(k),
                 Zusammen(k),
-                Zellen(Gerechtigkeit.JeMannschaft(bewertung, k), namen, art, Planqualitaet.Name(k)),
+                Zellen(Gerechtigkeit.JeMannschaft(bewertung, k), namen, farben[k], Planqualitaet.Name(k)),
                 [k])));
             List<string> erreicht = [.. ks.Where(k => merkmale.Anzahl.GetValueOrDefault(k) == 0).Select(Planqualitaet.Name)];
             if (art == Zielart.Pflicht && zaehlung.OhneTermin == 0)
@@ -192,11 +206,11 @@ public static class Zielliste
         return new Zielbild(gruppen, Koepfe(namen, gewichtet, farben), kurve, farben, alle);
     }
 
-    private static IReadOnlyList<Zielzelle> Zellen(int[] anzahl, string[] namen, Zielart art, string ziel)
+    private static IReadOnlyList<Zielzelle> Zellen(int[] anzahl, string[] namen, Zielfarbe farbe, string ziel)
     {
         // Unter drei ist auch die höchste Zahl noch blass: Ein einzelner Verstoß soll nicht so dunkel sein wie zehn.
         double hoechstens = anzahl.Length == 0 ? 1 : Math.Max(3, anzahl.Max());
-        return [.. anzahl.Select((n, t) => new Zielzelle(art, n, n / hoechstens, $"{namen[t]}: {ziel} {n.ToString("N0", Deutsch)}"))];
+        return [.. anzahl.Select((n, t) => new Zielzelle(farbe, n, n / hoechstens, $"{namen[t]}: {ziel} {n.ToString("N0", Deutsch)}"))];
     }
 
     private static List<Mannschaftskopf> Koepfe(string[] namen, Planpunkte gewichtet, Dictionary<Kostenkriterium, Zielfarbe> farben)

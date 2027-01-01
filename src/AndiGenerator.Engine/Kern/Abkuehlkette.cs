@@ -50,6 +50,9 @@ internal sealed class Abkuehlkette
     /// <summary>So viele Spiele wechseln bei einem Wochentausch höchstens.</summary>
     private const int Wochenspiele = 24;
 
+    /// <summary>So viel mehr als ein Verstoß gegen die Pflicht wiegt einer über einer Grenze (<see cref="Abkuehlgewichte.Grenzen"/>).</summary>
+    private const int UeberGrenze = 3;
+
     /// <summary>So viele Mannschaftspläne merkt sich die Kette (Zweierpotenz).</summary>
     private const int Speicherbits = 15;
 
@@ -75,6 +78,15 @@ internal sealed class Abkuehlkette
     private readonly int alleZuege;
     private readonly ulong[] speicherZahl = new ulong[1 << Speicherbits];
     private readonly Mannschaft[] speicher = new Mannschaft[1 << Speicherbits];
+    private readonly (int Hoechstens, bool Pflicht)[] grenzen;
+    private readonly ulong[] speicherGrenzen;
+    private readonly ulong[] standGrenzen;
+    private readonly ulong[] neuGrenzen;
+    private readonly int[] grenzsummen;
+    private readonly int[] neueGrenzsummen;
+    private ulong begrenzt;
+    private int ueberGewicht;
+    private int ueber;
     private double strenge = 1;
     private long lastSumme;
     private double lastQuadrate;
@@ -99,6 +111,13 @@ internal sealed class Abkuehlkette
         last = g.Gerecht ? g.Lasten : new int[zeilen.Length];
         stand = new Mannschaft[d.N];
         neu = new Mannschaft[d.N];
+        grenzen = [.. g.Grenzen];
+        speicherGrenzen = new ulong[grenzen.Length == 0 ? 0 : 1 << Speicherbits];
+        standGrenzen = new ulong[d.N];
+        neuGrenzen = new ulong[d.N];
+        grenzsummen = new int[grenzen.Length];
+        neueGrenzsummen = new int[grenzen.Length];
+        ueberGewicht = UeberGrenze * g.Unterwegs();
         betroffene = new int[d.N];
         dabei = new bool[d.N];
         schluss = new int[d.N * d.Runden];
@@ -162,6 +181,7 @@ internal sealed class Abkuehlkette
             gewicht[i] = rang[i] is 0 or 4 || (rang[i] == 1 && !g.WieMeinl) ? (int)Math.Round(g.Unterwegs(i) * faktor) : g.Unterwegs(i);
         }
 
+        ueberGewicht = (int)Math.Round(UeberGrenze * g.Unterwegs() * faktor);
         Array.Clear(speicherZahl);
         NeuZaehlen();
     }
@@ -221,6 +241,14 @@ internal sealed class Abkuehlkette
             {
                 p.Zuruecknehmen();
             }
+        }
+    }
+
+    private static void GrenzeDazu(int[] summen, ulong anzahlen, int faktor)
+    {
+        for (int i = 0; i < summen.Length; i++)
+        {
+            summen[i] += faktor * (int)((anzahlen >> (8 * i)) & byte.MaxValue);
         }
     }
 
@@ -705,7 +733,7 @@ internal sealed class Abkuehlkette
             }
         }
 
-        int wert = Wert - zuschlag;
+        int wert = Wert - zuschlag - ueber;
         for (int i = 0; i < anzahl; i++)
         {
             int t = betroffene[i];
@@ -724,6 +752,7 @@ internal sealed class Abkuehlkette
 
             int t = betroffene[i];
             neu[t] = Zaehlen(t);
+            neuGrenzen[t] = begrenzt;
             wert += neu[t].Gewogen;
             summe += neu[t].Last - stand[t].Last;
             quadrate += ((double)neu[t].Last * neu[t].Last) - ((double)stand[t].Last * stand[t].Last);
@@ -731,6 +760,21 @@ internal sealed class Abkuehlkette
 
         int neuerZuschlag = Zuschlag(summe, quadrate);
         wert += neuerZuschlag;
+        int neuUeber = 0;
+        if (grenzen.Length > 0)
+        {
+            Array.Copy(grenzsummen, neueGrenzsummen, grenzsummen.Length);
+            for (int i = 0; i < anzahl; i++)
+            {
+                GrenzeDazu(neueGrenzsummen, neuGrenzen[betroffene[i]], 1);
+                GrenzeDazu(neueGrenzsummen, standGrenzen[betroffene[i]], -1);
+            }
+
+            (int pflicht, int uebrige) = Ueber(neueGrenzsummen);
+            neuUeber = (pflicht + uebrige) * ueberGewicht;
+            wert += neuUeber;
+        }
+
         int neuOhne = ohneSchluss;
         if (schlussZaehlt)
         {
@@ -756,14 +800,32 @@ internal sealed class Abkuehlkette
         for (int i = 0; i < anzahl; i++)
         {
             stand[betroffene[i]] = neu[betroffene[i]];
+            standGrenzen[betroffene[i]] = neuGrenzen[betroffene[i]];
         }
 
+        Array.Copy(neueGrenzsummen, grenzsummen, grenzsummen.Length);
+        ueber = neuUeber;
         lastSumme = summe;
         lastQuadrate = quadrate;
         zuschlag = neuerZuschlag;
         ohneSchluss = neuOhne;
         Wert = wert;
         return true;
+    }
+
+    /// <summary>Wie viele Verstöße über den Grenzen liegen: bei der Pflicht und bei allem Übrigen.</summary>
+    private (int Pflicht, int Uebrige) Ueber(int[] summen)
+    {
+        int pflicht = 0;
+        int uebrige = 0;
+        for (int i = 0; i < summen.Length; i++)
+        {
+            int mehr = Math.Max(0, summen[i] - grenzen[i].Hoechstens);
+            pflicht += grenzen[i].Pflicht ? mehr : 0;
+            uebrige += grenzen[i].Pflicht ? 0 : mehr;
+        }
+
+        return (pflicht, uebrige);
     }
 
     private void SchlussMerken(int t)
@@ -834,12 +896,22 @@ internal sealed class Abkuehlkette
         int platz = (int)(x >> (64 - Speicherbits));
         if (speicherZahl[platz] == x)
         {
+            if (grenzen.Length > 0)
+            {
+                begrenzt = speicherGrenzen[platz];
+            }
+
             return speicher[platz];
         }
 
         Mannschaft m = Rechnen(t);
         speicherZahl[platz] = x;
         speicher[platz] = m;
+        if (grenzen.Length > 0)
+        {
+            speicherGrenzen[platz] = begrenzt;
+        }
+
         return m;
     }
 
@@ -850,6 +922,7 @@ internal sealed class Abkuehlkette
         int ohne = p.Zaehlen(t, z);
         m.Gewogen = ohne * NichtErlaubt;
         m.Vorab = ohne;
+        begrenzt = 0;
         for (int i = 0; i < zeilen.Length; i++)
         {
             int anzahl = z[zeilen[i]];
@@ -861,6 +934,14 @@ internal sealed class Abkuehlkette
             if (i == g.ZeileWiederholt)
             {
                 anzahl--;
+            }
+
+            if (grenzen.Length > 0 && g.Grenzgruppen[i] >= 0)
+            {
+                // Je Grenze ein Byte; so oft verfehlt keine Mannschaft ein Ziel.
+                int stelle = 8 * g.Grenzgruppen[i];
+                ulong bisher = (begrenzt >> stelle) & byte.MaxValue;
+                begrenzt += (Math.Min(byte.MaxValue, bisher + (ulong)anzahl) - bisher) << stelle;
             }
 
             m.Gewogen += anzahl * gewicht[i];
@@ -898,6 +979,13 @@ internal sealed class Abkuehlkette
             fein += m.Fein;
         }
 
+        if (grenzen.Length > 0)
+        {
+            (int ueberPflicht, int uebrige) = Ueber(grenzsummen);
+            offen += ueberPflicht;
+            pflicht += uebrige;
+        }
+
         long wert = (Math.Min(offen, OffenHoechstens) * 10_000_000_000_000_000L) + (pflicht * 10_000_000_000_000L) + (wuensche * 10_000_000_000L) + (vorgaben * 1_000_000L) + fein;
         if (wert < BesterWert)
         {
@@ -911,9 +999,12 @@ internal sealed class Abkuehlkette
         lastSumme = 0;
         lastQuadrate = 0;
         Wert = 0;
+        Array.Clear(grenzsummen);
         for (int t = 0; t < d.N; t++)
         {
             stand[t] = Zaehlen(t);
+            standGrenzen[t] = begrenzt;
+            GrenzeDazu(grenzsummen, begrenzt, 1);
             Wert += stand[t].Gewogen;
             lastSumme += stand[t].Last;
             lastQuadrate += (double)stand[t].Last * stand[t].Last;
@@ -927,7 +1018,9 @@ internal sealed class Abkuehlkette
             ohneSchluss = Schluss();
         }
 
-        Wert += zuschlag + ohneSchluss;
+        (int pflicht, int uebrige) = Ueber(grenzsummen);
+        ueber = (pflicht + uebrige) * ueberGewicht;
+        Wert += zuschlag + ohneSchluss + ueber;
     }
 
     /// <summary>Was die Verstöße einer Mannschaft wiegen, unterwegs und je Rang.</summary>

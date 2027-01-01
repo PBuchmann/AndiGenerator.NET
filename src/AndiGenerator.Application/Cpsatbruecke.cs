@@ -45,11 +45,11 @@ public sealed class Cpsatbruecke(int faeden, bool beweisen = false, bool nachran
     }
 
     /// <inheritdoc/>
-    public Schrankenloesung Loesen(Ganzzahlmodell modell, TimeSpan zeitgrenze, double[]? start = null, Func<bool>? aufhoeren = null, Laufzeitregel? regel = null, Action<double[]>? zwischenloesung = null, Action<double>? grenze = null)
+    public Schrankenloesung Loesen(Ganzzahlmodell modell, TimeSpan zeitgrenze, double[]? start = null, Func<bool>? aufhoeren = null, Laufzeitregel? regel = null, Action<double[]>? zwischenloesung = null, Action<double>? grenze = null, double? mindestens = null)
     {
         ArgumentNullException.ThrowIfNull(modell);
         Fortschrittsgrenze? ende = regel is null ? null : new Fortschrittsgrenze(regel.Mindestens.TotalSeconds, regel.Stillstand.TotalSeconds);
-        (double[]? werte, double wert, double schranke, bool optimal, bool unloesbar) = CpSatLoeser.Loesen(Highsbruecke.Problem(modell), faeden, regel?.Hoechstens ?? zeitgrenze, start, aufhoeren, ende, zwischenloesung, beweisen, nachrangig, grenze);
+        (double[]? werte, double wert, double schranke, bool optimal, bool unloesbar) = CpSatLoeser.Loesen(Highsbruecke.Problem(modell), faeden, regel?.Hoechstens ?? zeitgrenze, start, aufhoeren, ende, zwischenloesung, beweisen, nachrangig, grenze, mindestens);
         return new Schrankenloesung(werte, wert, schranke, optimal, unloesbar);
     }
 }

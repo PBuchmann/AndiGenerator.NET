@@ -49,7 +49,7 @@ public sealed class Abkuehlsuche : IDisposable
     private readonly double[] fortschritte;
     private readonly int[]?[] uebernommen;
     private readonly List<bool> beendete = [];
-    private IReadOnlyList<Spiel>? eingespielt;
+    private readonly Queue<IReadOnlyList<Spiel>> eingespielt = [];
     private int[]? zuGlaetten;
     private long gemeldet = long.MaxValue;
     private long plaene;
@@ -65,7 +65,9 @@ public sealed class Abkuehlsuche : IDisposable
     /// <param name="melden">Bekommt jeden besseren Plan (auf einem Faden der Suche).</param>
     /// <param name="zuerst">Kriterien, die vor der übrigen Pflicht kommen, oder <c>null</c>.</param>
     /// <param name="fadenstart">Wird zu Beginn jedes Fadens auf ihm aufgerufen (Messung der Rechenzeit), oder <c>null</c>.</param>
-    public Abkuehlsuche(Staffel staffel, Berechnungsoptionen optionen, Stufeneinteilung einteilung, IEnumerable<Kostenkriterium> vorgaben, int kerne, Action<IReadOnlyList<Spiel>> melden, IReadOnlyCollection<Kostenkriterium>? zuerst = null, Action? fadenstart = null)
+    /// <param name="grenzen">Je Kriterium höchstens so viele Verstöße (<see cref="Abkuehlgewichte.Grenzen"/>), oder <c>null</c>.</param>
+    /// <param name="anfang">Pläne, von denen aus sie beginnt statt von leeren; gemeldet wird nur, was besser ist. Oder <c>null</c>.</param>
+    public Abkuehlsuche(Staffel staffel, Berechnungsoptionen optionen, Stufeneinteilung einteilung, IEnumerable<Kostenkriterium> vorgaben, int kerne, Action<IReadOnlyList<Spiel>> melden, IReadOnlyCollection<Kostenkriterium>? zuerst = null, Action? fadenstart = null, IReadOnlyDictionary<Kostenkriterium, int>? grenzen = null, IReadOnlyList<IReadOnlyList<Spiel>>? anfang = null)
     {
         ArgumentNullException.ThrowIfNull(staffel);
         ArgumentNullException.ThrowIfNull(optionen);
@@ -74,7 +76,7 @@ public sealed class Abkuehlsuche : IDisposable
         this.optionen = optionen;
         this.melden = melden;
         this.kerne = Math.Max(1, kerne);
-        gewichte = new Abkuehlgewichte(einteilung.Vervollstaendigt(), [.. vorgaben], optionen, zuerst);
+        gewichte = new Abkuehlgewichte(einteilung.Vervollstaendigt(), [.. vorgaben], optionen, zuerst, grenzen);
         RefPlan vorlage = RefPlan.Laden(staffel with { BestehenderSpielplan = [] }, optionen);
         fortschritte = new double[this.kerne];
         uebernommen = new int[this.kerne][];
@@ -82,6 +84,17 @@ public sealed class Abkuehlsuche : IDisposable
         daten = new Schnelldaten(Schnelldaten.Bereinigt(new KernPlan(vorlage)), gewichte);
         Abkuehlkette[] ketten = [.. Enumerable.Range(0, this.kerne).Select(_ => new Abkuehlkette(daten, zufall.Next()))];
         vorrat = new Abkuehlvorrat([.. ketten[0].Bester], zufall, gewichte.Unterwegs(), kuehl: gewichte.WieMeinl && daten.Heimpaare.Length == 0 && daten.Auswaertspaare.Length == 0);
+        if (anfang is { Count: > 0 })
+        {
+            foreach (IReadOnlyList<Spiel> a in anfang)
+            {
+                eingespielt.Enqueue(a);
+            }
+
+            EinspielenPruefen();
+            vorrat.MitPlaenenBeginnen(this.kerne);
+        }
+
         faeden = [.. ketten.Select((k, nummer) => new Thread(() =>
         {
             fadenstart?.Invoke();
@@ -213,13 +226,18 @@ public sealed class Abkuehlsuche : IDisposable
         }
     }
 
+    /// <summary>Wie gut ein Plan nach den Regeln dieser Suche ist, mit ihren Grenzen; kleiner ist besser.</summary>
+    /// <param name="plan">Der Plan.</param>
+    /// <returns>Der Rangwert.</returns>
+    public long Rang(IReadOnlyList<Spiel> plan) => KetteAus(plan).BesterWert;
+
     /// <summary>Gibt der Suche einen Plan von anderswo; ist er gut, beginnen die nächsten Ketten auch von ihm aus.</summary>
     /// <param name="plan">Der Plan.</param>
     public void Einspielen(IReadOnlyList<Spiel> plan)
     {
         lock (sperre)
         {
-            eingespielt = plan;
+            eingespielt.Enqueue(plan);
         }
     }
 
@@ -379,25 +397,32 @@ public sealed class Abkuehlsuche : IDisposable
 
     private void EinspielenPruefen()
     {
-        IReadOnlyList<Spiel>? neu;
-        lock (sperre)
+        while (true)
         {
-            neu = eingespielt;
-            eingespielt = null;
-        }
+            IReadOnlyList<Spiel>? neu;
+            lock (sperre)
+            {
+                if (!eingespielt.TryDequeue(out neu))
+                {
+                    return;
+                }
+            }
 
-        if (neu is null)
-        {
-            return;
+            Abkuehlkette kette = KetteAus(neu);
+            lock (sperre)
+            {
+                vorrat.Aufnehmen(kette.Bester, kette.BesterWert, vonVorn: false);
+                gemeldet = Math.Min(gemeldet, kette.BesterWert);
+            }
         }
+    }
 
+    /// <summary>Eine Kette, deren bester Plan dieser ist; ungültige Termine fallen weg.</summary>
+    private Abkuehlkette KetteAus(IReadOnlyList<Spiel> plan)
+    {
         var kette = new Abkuehlkette(daten, 0);
-        kette.Uebernehmen(Schnelldaten.Bereinigt(new KernPlan(RefPlan.Laden(staffel with { BestehenderSpielplan = neu }, optionen))).Wunsch);
+        kette.Uebernehmen(Schnelldaten.Bereinigt(new KernPlan(RefPlan.Laden(staffel with { BestehenderSpielplan = plan }, optionen))).Wunsch);
         kette.BestenVergessen();
-        lock (sperre)
-        {
-            vorrat.Aufnehmen(kette.Bester, kette.BesterWert, vonVorn: false);
-            gemeldet = Math.Min(gemeldet, kette.BesterWert);
-        }
+        return kette;
     }
 }

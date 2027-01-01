@@ -16,14 +16,20 @@ namespace AndiGenerator.Presentation;
 /// <param name="Ende">Die Rechenzeit jetzt.</param>
 public sealed record Kurvenbild(IReadOnlyList<Kurvenstand> Staende, IReadOnlyList<Kurvenschicht> Schichten, TimeSpan Ende)
 {
-    /// <summary>So weit über dem jetzigen Plan beginnt der vergrößerte Ausschnitt, gemessen an der Lücke.</summary>
-    private const double Davor = 0.28;
+    /// <summary>
+    /// So weit über dem jetzigen Plan beginnt der vergrößerte Ausschnitt, gemessen an der Lücke (Peter, 01.01.2027: „etwas mehr von der
+    /// Kurve“; vorher 0,28). Wer es genauer will, nimmt die Lupe.
+    /// </summary>
+    private const double Davor = 1.4;
+
+    /// <summary>Mindestens diesen Anteil der bisherigen Rechenzeit zeigt er.</summary>
+    private const double Zeitanteil = 0.6;
 
     /// <summary>So viel Rand bleibt oben, damit die Linie nicht anstößt.</summary>
     private const double RandOben = 0.12;
 
     /// <summary>So viel von der Grenze ist unten zu sehen.</summary>
-    private const double RandUnten = 0.42;
+    private const double RandUnten = 0.35;
 
     /// <summary>So viele Ziele nennt eine Änderung höchstens.</summary>
     private const int Genannt = 4;
@@ -100,6 +106,11 @@ public sealed record Kurvenbild(IReadOnlyList<Kurvenstand> Staende, IReadOnlyLis
 
         TimeSpan lang = Ende - ab.Zeit > Mindestdauer ? Ende - ab.Zeit : Mindestdauer;
         TimeSpan von = Ende - (lang * 1.12);
+        if (lupe == 1 && von > Ende - ((Ende - Staende[0].Zeit) * Zeitanteil))
+        {
+            von = Ende - ((Ende - Staende[0].Zeit) * Zeitanteil);
+        }
+
         return new Kurvenausschnitt(von > Staende[0].Zeit ? von : Staende[0].Zeit, oben, tief);
     }
 
