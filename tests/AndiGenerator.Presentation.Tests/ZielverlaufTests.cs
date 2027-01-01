@@ -23,11 +23,11 @@ public sealed class ZielverlaufTests
         verlauf.Aufnehmen(erster, Merkmale(8), 2, Punkte(80), TimeSpan.FromSeconds(2)); // derselbe Plan
         verlauf.Aufnehmen(new List<Spiel>(), Merkmale(5), 0, Punkte(60), TimeSpan.FromSeconds(3));
         verlauf.Aufnehmen(new List<Spiel>(), Merkmale(4), 0, Punkte(40), TimeSpan.FromSeconds(4));
-        Assert.Equal([104, 60, 40], verlauf.Punkte.Select(p => p.Summe));
+        Assert.Equal([200_000_100, 60, 40], verlauf.Punkte.Select(p => p.Summe));
 
         // Besser im Rang, aber mehr Punkte: Was darunter lag, fällt weg, sonst zeigte die Kurve einen anderen Plan als die Tabelle.
         verlauf.Aufnehmen(new List<Spiel>(), Merkmale(7), 0, Punkte(50), TimeSpan.FromSeconds(6));
-        Assert.Equal([104, 60, 50], verlauf.Punkte.Select(p => p.Summe));
+        Assert.Equal([200_000_100, 60, 50], verlauf.Punkte.Select(p => p.Summe));
         Assert.Equal([0, 3, 4], verlauf.Punkte.Select(p => p.Zeit.TotalSeconds)); // er steht dort, wo der bessere stand
         Assert.Equal((9, 2), (verlauf.Erster!.Anzahl[Kostenkriterium.ZweiSpieleProWoche], verlauf.ErsterOhneTermin));
     }

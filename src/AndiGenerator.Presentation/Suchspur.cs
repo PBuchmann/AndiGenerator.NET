@@ -9,13 +9,10 @@ namespace AndiGenerator.Presentation;
 
 /// <summary>
 /// Zeigt, was die Rechenkerne tun, damit man sieht, dass gerechnet wird, auch wenn lange kein besserer Plan kommt (Peter, 29.12.2026: Sonst
-/// bricht man zu früh ab): je Kern ein Balken für seinen Versuch und je beendetem Versuch ein Punkt. Es sind echte Stände der Suche.
+/// bricht man zu früh ab): je Kern ein Balken für seinen Versuch. Es sind echte Stände der Suche.
 /// </summary>
 public static class Suchspur
 {
-    /// <summary>So viele beendete Versuche zeigt das Bild höchstens.</summary>
-    private const int Hoechstens = 60;
-
     private static readonly CultureInfo Deutsch = CultureInfo.GetCultureInfo("de-DE");
 
     /// <summary>Bildet die Anzeige.</summary>
@@ -27,11 +24,9 @@ public static class Suchspur
         ArgumentNullException.ThrowIfNull(stand);
         int gesamt = stand.Versuche.Count;
         int besser = stand.Versuche.Count(b => b);
-        int weg = Math.Max(0, gesamt - Hoechstens);
         return new Suchspurbild(
             [.. stand.Kerne.Select((k, i) => new Kernbalken(100 * k, string.Create(Deutsch, $"Rechenkern {i + 1}: Versuch zu {100 * k:0} % fertig")))],
-            [.. stand.Versuche.Skip(weg).Select((b, i) => new Versuchspunkt(b, $"Versuch {weg + i + 1}: {(b ? "fand einen besseren Plan" : "fand keinen besseren Plan")}"))],
-            Zahl(stand.Plaene) + " Pläne geprüft" + (loeser ? " · daneben rechnet der Löser, dann laufen die Balken langsamer" : string.Empty),
+            Zahl(stand.Plaene) + " Pläne geprüft" + (loeser ? ", daneben rechnet der Löser" : string.Empty),
             Bilanz(gesamt, besser));
     }
 

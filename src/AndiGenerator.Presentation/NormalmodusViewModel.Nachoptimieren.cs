@@ -20,6 +20,8 @@ public sealed partial class NormalmodusViewModel
     /// <summary>So viele Ziele nennt der Satz über den Preis.</summary>
     private const int Genannte = 4;
 
+    private const string NochKeinPlan = "Sobald es einen Plan gibt, können Sie hier bei jedem Ziel weniger verlangen.";
+
     /// <summary>So lange ohne Verbesserung rechnet das Nachoptimieren, wenn der Preis bewiesen ist; sonst so lange wie ein gewöhnlicher Lauf.</summary>
     private static readonly TimeSpan Nachruhe = TimeSpan.FromSeconds(60);
 
@@ -29,17 +31,13 @@ public sealed partial class NormalmodusViewModel
     private bool nachlauf;
     private IReadOnlyCollection<Kostenkriterium> nachbeweis = [];
     private bool nachUnmoeglich;
-    private string nachsatz = string.Empty;
-    private IRelayCommand? nachoptimierenCommand;
-    private IRelayCommand? nachSchliessenCommand;
+    private string nachsatz = NochKeinPlan;
+    private IRelayCommand? wuenscheLoeschenCommand;
     private IRelayCommand<Zielzeile?>? wenigerCommand;
     private IRelayCommand<Zielzeile?>? haltenCommand;
     private IRelayCommand<Wunschgrenze?>? wunschWenigerCommand;
     private IRelayCommand<Wunschgrenze?>? wunschMehrCommand;
     private IRelayCommand<Wunschgrenze?>? wunschWegCommand;
-
-    /// <summary>Holt einen Wert, der angibt, ob gerade nachoptimiert wird: Bei jedem Ziel stehen dann „Weniger davon“ und „Halten“.</summary>
-    public bool ImNachoptimieren => nachAusgang is not null;
 
     /// <summary>Holt die Wünsche.</summary>
     public IReadOnlyList<Wunschgrenze> Nachwuensche => nachwuensche;
@@ -54,16 +52,11 @@ public sealed partial class NormalmodusViewModel
         private set => SetProperty(ref nachsatz, value);
     }
 
-    /// <summary>Holt den Befehl „Nachoptimieren“: Der gezeigte Plan ist der Ausgangspunkt.</summary>
-    public IRelayCommand NachoptimierenCommand => nachoptimierenCommand ??= new RelayCommand(
-        NachBeginnen,
-        () => KannNachoptimieren && gezeigterLauf is { Lauf.Plan.Count: > 0 } && Planstand?.Urteil?.Spielbar == true);
+    /// <summary>Holt einen Wert, der angibt, ob sich der gezeigte Plan nachoptimieren lässt: Alle Spiele haben einen gültigen Termin.</summary>
+    public bool KannNachoptimieren => gezeigterLauf is { Lauf.Plan.Count: > 0 } && Planstand?.Urteil?.Spielbar == true;
 
-    /// <summary>Holt einen Wert, der angibt, ob der Knopf „Nachoptimieren“ zu sehen ist.</summary>
-    public bool KannNachoptimieren => !Laeuft && !ImNachoptimieren;
-
-    /// <summary>Holt den Befehl, der das Nachoptimieren beendet; was gefunden ist, bleibt in der Liste.</summary>
-    public IRelayCommand NachSchliessenCommand => nachSchliessenCommand ??= new RelayCommand(() =>
+    /// <summary>Holt den Befehl, der alle Wünsche löscht; was gefunden ist, bleibt in der Liste, und der gezeigte Plan ist der neue Ausgangspunkt.</summary>
+    public IRelayCommand WuenscheLoeschenCommand => wuenscheLoeschenCommand ??= new RelayCommand(() =>
     {
         if (nachsuche is not null)
         {
@@ -77,18 +70,18 @@ public sealed partial class NormalmodusViewModel
     /// <summary>Holt den Befehl „Weniger davon“ bei einem Ziel.</summary>
     public IRelayCommand<Zielzeile?> WenigerCommand => wenigerCommand ??= new RelayCommand<Zielzeile?>(z =>
     {
-        if (z is { MitWunsch: true, WenigerGeht: true })
+        if (z is { MitWunsch: true, WenigerGeht: true } && Anfangen(z) is { WenigerGeht: true } jetzt)
         {
-            WunschSetzen((Wunsch(z) with { Hoechstens = Math.Min(Wunsch(z).Hoechstens, z.Wert) }).Weniger());
+            WunschSetzen((Wunsch(jetzt) with { Hoechstens = Math.Min(Wunsch(jetzt).Hoechstens, jetzt.Wert) }).Weniger());
         }
     });
 
     /// <summary>Holt den Befehl „Halten“ bei einem Ziel; ein zweiter Klick lässt es wieder los.</summary>
     public IRelayCommand<Zielzeile?> HaltenCommand => haltenCommand ??= new RelayCommand<Zielzeile?>(z =>
     {
-        if (z is { MitWunsch: true })
+        if (z is { MitWunsch: true } && Anfangen(z) is { } jetzt)
         {
-            WunschSetzen(Wunsch(z), weg: z.Gewuenscht);
+            WunschSetzen(Wunsch(jetzt), weg: jetzt.Gewuenscht);
         }
     });
 
@@ -160,21 +153,36 @@ public sealed partial class NormalmodusViewModel
     /// <summary>Wie der gefundene Plan heißt; wo der Wunsch nicht ganz zu schaffen war, mit der Zahl, die er hat.</summary>
     private string Nachname(Planmerkmale? m) => string.Join(", ", Neue().Select(w => w.Planname(m?.Anzahl.GetValueOrDefault(w.Kriterium) ?? 0)));
 
-    private void NachBeginnen()
+    /// <summary>
+    /// Vor dem ersten Wunsch: Der gezeigte Plan wird der Ausgangspunkt. Rechnet das Programm noch, endet die Rechnung, und ihr bester Plan
+    /// bleibt in der Liste (Peter, 01.01.2027: „Da muss man immer hinkommen können“).
+    /// </summary>
+    /// <param name="z">Das angeklickte Ziel.</param>
+    /// <returns>Dasselbe Ziel im Ausgangspunkt, oder <c>null</c>, wenn der Plan es inzwischen nicht mehr verfehlt.</returns>
+    private Zielzeile? Anfangen(Zielzeile z)
     {
-        AusgangNehmen();
-        Ansicht = Planansicht.Mannschaften;
-        NachGeaendert();
-    }
+        if (HatNachwuensche)
+        {
+            return z;
+        }
 
-    /// <summary>Solange es keinen Wunsch gibt, ist der gezeigte Plan der Ausgangspunkt.</summary>
-    private void AusgangNehmen()
-    {
+        if (wahlsuche is not null)
+        {
+            WahlBeenden();
+            if (dieserLauf is null && wahlstand is { } stand)
+            {
+                LaufAufheben(stand, auchKurz: true);
+            }
+
+            ListeNeu();
+        }
+
         if (gezeigterLauf is { Lauf: { Plan: { Count: > 0 } plan, Merkmale: { } m } })
         {
             nachAusgang = (Gespeicherter is { } l ? FruehererPlan.Bezeichnung(l, Heute) : "Ihr Plan", plan, m);
-            Nachsatz = $"Ausgangspunkt ist „{nachAusgang.Value.Name}“; er bleibt erhalten. Klicken Sie bei einem Ziel auf „Weniger davon“. Was Sie halten, wird dabei nicht schlechter, und die Pflicht ist immer geschützt.";
         }
+
+        return Zielzeilen.FirstOrDefault(neu => neu.Kriterien.SequenceEqual(z.Kriterien));
     }
 
     private void NachLeeren()
@@ -182,17 +190,13 @@ public sealed partial class NormalmodusViewModel
         nachAusgang = null;
         nachwuensche = [];
         nachlauf = false;
-        Nachsatz = string.Empty;
-        OnPropertyChanged(nameof(ImNachoptimieren));
-        OnPropertyChanged(nameof(KannNachoptimieren));
+        Nachsatz = NochKeinPlan;
         OnPropertyChanged(nameof(Nachwuensche));
         OnPropertyChanged(nameof(HatNachwuensche));
     }
 
     private void NachGeaendert()
     {
-        OnPropertyChanged(nameof(ImNachoptimieren));
-        OnPropertyChanged(nameof(KannNachoptimieren));
         OnPropertyChanged(nameof(Nachwuensche));
         OnPropertyChanged(nameof(HatNachwuensche));
         ListeNeu();
@@ -202,11 +206,6 @@ public sealed partial class NormalmodusViewModel
     /// <summary>Ändert einen Wunsch und sucht mit allen zusammen neu.</summary>
     private void WunschSetzen(Wunschgrenze neu, bool weg = false)
     {
-        if (!HatNachwuensche && nachsuche is null)
-        {
-            AusgangNehmen();
-        }
-
         bool geaendert = !weg && nachwuensche.Any(w => w.Kriterium == neu.Kriterium);
         nachwuensche = (weg, geaendert) switch
         {
@@ -229,17 +228,16 @@ public sealed partial class NormalmodusViewModel
             return;
         }
 
+        bool suchen = Neue().Length > 0;
         IReadOnlyList<Spiel>? letzter = null;
         if (nachsuche is not null)
         {
-            letzter = NachEnden(s, auchKurz: false);
+            letzter = NachEnden(s, auchKurz: !suchen);
         }
 
-        if (Neue().Length == 0)
+        if (!suchen)
         {
-            Nachsatz = HatNachwuensche
-                ? "Das wird gehalten. Klicken Sie jetzt bei einem anderen Ziel auf „Weniger davon“."
-                : $"Ausgangspunkt ist „{ausgang.Name}“. Klicken Sie bei einem Ziel auf „Weniger davon“.";
+            LaufGeaendert();
             return;
         }
 
@@ -260,11 +258,6 @@ public sealed partial class NormalmodusViewModel
         wahlstand = NachStand(s, nachsuche.Stand());
         hauptfenster.Oberflaeche.WachHalten(true);
         TaktStarten();
-        if (Ansicht == Planansicht.Verlauf)
-        {
-            Ansicht = Planansicht.Mannschaften;
-        }
-
         LaufGeaendert();
     }
 
@@ -371,11 +364,18 @@ public sealed partial class NormalmodusViewModel
             : $"Sucht seit {Dauer(stand.Zeit)} einen Plan nach Ihrem Wunsch.";
     }
 
-    /// <summary>Was die Wünsche kosten, sobald es einen Plan dazu gibt.</summary>
+    /// <summary>Was zu tun ist; gibt es Wünsche, was sie kosten, sobald ein Plan dazu da ist.</summary>
     private void NachsatzBilden(bool laeuft, IReadOnlyList<Kostenkriterium> reihenfolge)
     {
-        if (nachAusgang is not { } a || Neue().Length == 0)
+        if (!HatNachwuensche || nachAusgang is not { } a)
         {
+            Nachsatz = Anleitung(laeuft);
+            return;
+        }
+
+        if (Neue().Length == 0)
+        {
+            Nachsatz = "Das wird gehalten. Klicken Sie jetzt bei einem anderen Ziel auf „Weniger davon“.";
             return;
         }
 
@@ -404,6 +404,19 @@ public sealed partial class NormalmodusViewModel
         };
     }
 
+    /// <summary>Was ohne Wunsch zu tun ist.</summary>
+    private string Anleitung(bool laeuft)
+    {
+        if (!KannNachoptimieren)
+        {
+            return "Dieser Plan hat noch Spiele ohne gültigen Termin. Wählen Sie oben einen anderen.";
+        }
+
+        string anfang = Gespeicherter is { } l ? $"Ausgangspunkt ist „{FruehererPlan.Bezeichnung(l, Heute)}“; er bleibt erhalten. " : string.Empty;
+        string ende = laeuft ? " Die laufende Rechnung endet dann; ihr bester Plan bleibt in der Liste." : string.Empty;
+        return anfang + "Klicken Sie bei einem Ziel auf „Weniger davon“. Was Sie halten, wird dabei nicht schlechter, und die Pflicht ist immer geschützt." + ende;
+    }
+
     /// <summary>Was mit dem Wunsch bewiesen nicht besser geht; nur Ziele, bei denen der Plan überhaupt etwas verfehlt.</summary>
     private string Beweissatz(Planmerkmale m, IReadOnlyList<Kostenkriterium> reihenfolge)
     {
@@ -413,7 +426,7 @@ public sealed partial class NormalmodusViewModel
 
     /// <summary>Was beim Nachoptimieren in der Zeile eines Ziels steht.</summary>
     private Zielzeile MitWunsch(Zielzeile z, IReadOnlyDictionary<Kostenkriterium, int> mindestens) =>
-        ImNachoptimieren && z.Kriterien.Count == 1 && hauptfenster.Einteilung.StufeVon(z.Kriterien[0]) != Stufe.A
+        z.Kriterien.Count == 1 && hauptfenster.Einteilung.StufeVon(z.Kriterien[0]) != Stufe.A
             ? z with { MitWunsch = true, Gewuenscht = nachwuensche.Any(w => w.Kriterium == z.Kriterien[0]), Mindestens = Math.Min(z.Wert, mindestens.GetValueOrDefault(z.Kriterien[0])) }
             : z;
 }

@@ -10,7 +10,7 @@ namespace AndiGenerator.Presentation;
 /// <summary>Ein Ziel, das der Plan noch nicht ganz erreicht (Seite „Ihr Plan“): wie oft, bei wem, und wie es im ersten Plan war.</summary>
 /// <param name="Name">Der Name der Regel, überall derselbe.</param>
 /// <param name="Erklaerung">Was gezählt wird und warum (Hinweis).</param>
-/// <param name="Farbe">Die Farbe, dieselbe wie in der Kurve.</param>
+/// <param name="Farbe">Die Farbe, dieselbe wie in der Liste der Pläne.</param>
 /// <param name="Anfang">Wie oft es im ersten Plan verfehlt wurde.</param>
 /// <param name="Wert">Wie oft es jetzt verfehlt wird.</param>
 /// <param name="Grenze">Wie oft es bewiesen mindestens verfehlt wird, oder <c>null</c>, solange nichts bewiesen ist.</param>

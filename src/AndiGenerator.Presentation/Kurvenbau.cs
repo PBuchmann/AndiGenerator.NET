@@ -15,17 +15,10 @@ internal static class Kurvenbau
 
     /// <summary>Bildet die Kurve.</summary>
     /// <param name="verlauf">Der Verlauf mit mindestens einem Plan.</param>
-    /// <param name="ziele">Die Ziele mit ihrer Gruppe und Farbe, die wichtigsten zuerst.</param>
-    /// <param name="ohneTermin">Name, Gruppe und Farbe der Spiele ohne gültigen Termin.</param>
-    /// <param name="verteilung">Name und Farbe dessen, was zu keinem Ziel gehört.</param>
+    /// <param name="ziele">Die Ziele, die wichtigsten zuerst.</param>
     /// <param name="zeit">Die Rechenzeit jetzt.</param>
     /// <returns>Die Kurve.</returns>
-    public static Kurvenbild Bilden(
-        Zielverlauf verlauf,
-        IReadOnlyList<(Kostenkriterium Kriterium, string Gruppe, Zielfarbe Farbe)> ziele,
-        (string Name, string Gruppe, Zielfarbe Farbe) ohneTermin,
-        (string Name, Zielfarbe Farbe) verteilung,
-        TimeSpan zeit)
+    public static Kurvenbild Bilden(Zielverlauf verlauf, IReadOnlyList<Kostenkriterium> ziele, TimeSpan zeit)
     {
         IReadOnlyList<Summenpunkt> plaene = verlauf.Punkte;
         var staende = new List<Kurvenstand>();
@@ -47,35 +40,17 @@ internal static class Kurvenbau
 
             Summenpunkt plan = plaene[p];
             IReadOnlyDictionary<Kostenkriterium, double> grenzen = Grenzen(verlauf, g, plan);
-            double[] luecke = [plan.OhneTermin, .. ziele.Select(z => Luecke(plan, z.Kriterium, grenzen)), Math.Max(0, plan.Punkte.Summe - ziele.Sum(z => plan.Punkte.JeKriterium.GetValueOrDefault(z.Kriterium)))];
+
+            // Was zu keinem Ziel gehört (ungleiche Verteilung, Spiele ohne Termin), könnte jeder Plan vermeiden.
+            double grenze = ziele.Sum(k => plan.Punkte.JeKriterium.GetValueOrDefault(k) - Luecke(plan, k, grenzen));
 
             // Die Grenze steigt nur: Was für einen früheren Plan bewiesen war, gilt auch für diesen.
-            double grenze = plan.Summe - luecke.Sum();
-            if (grenze < hoechste && hoechste < plan.Summe)
-            {
-                double faktor = (plan.Summe - hoechste) / (plan.Summe - grenze);
-                luecke = [.. luecke.Select(l => l * faktor)];
-                grenze = hoechste;
-            }
-
+            grenze = grenze < hoechste && hoechste < plan.Summe ? hoechste : grenze;
             hoechste = Math.Max(hoechste, grenze);
-            staende.Add(new Kurvenstand(t, plan.Summe, grenze, luecke, p > vorher ? Geaendert(plaene[vorher], plan, ziele) : string.Empty));
+            staende.Add(new Kurvenstand(t, plan.Summe, grenze, p > vorher ? Geaendert(plaene[vorher], plan, ziele) : string.Empty));
         }
 
-        IReadOnlyDictionary<Kostenkriterium, double> jetzt = Grenzen(verlauf, g, plaene[^1]);
-        Kurvenschicht[] schichten =
-        [
-            new(ohneTermin.Name, ohneTermin.Gruppe, ohneTermin.Farbe, 0, 0, false),
-            .. ziele.Select(z => new Kurvenschicht(
-                Planqualitaet.Name(z.Kriterium),
-                z.Gruppe,
-                z.Farbe,
-                plaene[^1].Anzahl.GetValueOrDefault(z.Kriterium),
-                Ganz(jetzt.GetValueOrDefault(z.Kriterium)),
-                g >= 0 && Zielgrenzen.Partner(verlauf.Grenzen[g].JeGruppe, z.Kriterium, plaene[^1].Anzahl).Count > 0)),
-            new(verteilung.Name, string.Empty, verteilung.Farbe, 0, 0, false),
-        ];
-        return new Kurvenbild(staende, schichten, zeit);
+        return new Kurvenbild(staende, zeit);
     }
 
     /// <summary>Eine Grenze in ganzen Verstößen.</summary>
@@ -93,6 +68,6 @@ internal static class Kurvenbau
         return rest < Genau ? 0 : plan.Punkte.JeKriterium.GetValueOrDefault(k) * rest;
     }
 
-    private static string Geaendert(Summenpunkt vorher, Summenpunkt jetzt, IReadOnlyList<(Kostenkriterium Kriterium, string Gruppe, Zielfarbe Farbe)> ziele) =>
-        Kurvenbild.Geaendert(ziele.Select(z => (Planqualitaet.Name(z.Kriterium), jetzt.Anzahl.GetValueOrDefault(z.Kriterium) - vorher.Anzahl.GetValueOrDefault(z.Kriterium))));
+    private static string Geaendert(Summenpunkt vorher, Summenpunkt jetzt, IReadOnlyList<Kostenkriterium> ziele) =>
+        Kurvenbild.Geaendert(ziele.Select(k => (Laufvergleichsspalte.Kurzname(k), jetzt.Anzahl.GetValueOrDefault(k) - vorher.Anzahl.GetValueOrDefault(k))));
 }

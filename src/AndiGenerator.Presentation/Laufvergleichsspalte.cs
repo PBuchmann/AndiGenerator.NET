@@ -10,7 +10,7 @@ namespace AndiGenerator.Presentation;
 
 /// <summary>Ein Ziel in der Liste <see cref="Laufvergleich"/>; ein Klick zeigt darunter nur dieses.</summary>
 /// <param name="Name">Sein Name.</param>
-/// <param name="Farbe">Seine Farbe wie in der Kurve.</param>
+/// <param name="Farbe">Seine Farbe, überall dieselbe.</param>
 /// <param name="Kriterien">Die Kriterien, die es zusammenzählt.</param>
 /// <param name="Gewaehlt">Ob gerade nur dieses Ziel zu sehen ist.</param>
 public sealed partial record Laufvergleichsspalte(string Name, Zielfarbe Farbe, IReadOnlyList<Kostenkriterium> Kriterien, bool Gewaehlt) : IZielauswahl

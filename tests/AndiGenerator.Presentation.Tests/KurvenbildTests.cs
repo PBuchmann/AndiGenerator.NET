@@ -47,14 +47,8 @@ public sealed class KurvenbildTests
         Assert.Equal([0, 10, 20, 30, 40], bild.Staende.Select(s => s.Zeit.TotalSeconds));
         Assert.Equal([31_400, 31_400, 22_600, 22_600, 22_600], bild.Staende.Select(s => s.Plan));
         Assert.Equal([0, 15_000, 15_000, 21_300, 22_600], bild.Staende.Select(s => Math.Round(s.Grenze)));
-        Assert.All(bild.Staende, s => Assert.Equal(s.Plan - s.Grenze, s.Luecke.Sum(), 6));
-
-        // Bei 20 s sind von 8 Koppeln 6 bewiesen, bei 30 s alle; am Ende bleibt keine Lücke.
-        Assert.Equal([5000, 2400, 200], bild.Staende[2].Luecke.Skip(1).Take(3).Select(l => Math.Round(l)));
-        Assert.Equal([0, 1200, 100], bild.Staende[3].Luecke.Skip(1).Take(3).Select(l => Math.Round(l)));
-        Assert.False(bild.HatOffene);
-        Assert.Equal("Auswärtskoppel, Lange Heim-/Auswärtsserien, 2 Spiele pro Woche", bild.AmZiel);
-        Assert.Equal("Letzte Verbesserung vor 30 s: Auswärtskoppel −2, Lange Heim-/Auswärtsserien −30, 2 Spiele pro Woche −2", bild.Zuletzt);
+        Assert.Equal("Letzte Verbesserung vor 30 s: Auswärtskoppeln −2, Lange Serien −30, 2 Spiele pro Woche −2", bild.Zuletzt);
+        Assert.Equal(("Dieser Lauf: 22.600", "Bewiesene Grenze: 22.600"), (bild.Plantext, bild.Grenztext));
     }
 
     [Fact]
@@ -62,30 +56,29 @@ public sealed class KurvenbildTests
     {
         Kurvenbild bild = Bild() with { Ende = TimeSpan.FromSeconds(35) };
         bild = bild with { Staende = [.. bild.Staende.Take(4)] };
-        Kurvenausschnitt ganz = bild.Ausschnitt(ganz: true, 1);
-        Assert.Equal((TimeSpan.Zero, 1.0), (ganz.Von, ganz.Hoehe(31_400)));
-        Assert.InRange(ganz.Hoehe(22_600) - ganz.Hoehe(21_300), 0.1, 0.6); // auch ganz rechts bleibt die Lücke sichtbar
-        Kurvenausschnitt nah = bild.Ausschnitt(ganz: false, 1);
-        Assert.Equal(14, nah.Von.TotalSeconds, 6); // mindestens 60 % der Rechenzeit sind zu sehen (Peter, 01.01.2027: mehr von der Kurve)
-        Assert.InRange(nah.Hoehe(22_600), 0.4, 0.6); // über dem Plan bleibt Platz für die früheren
-        Assert.InRange(nah.Hoehe(21_300), 0.05, 0.3);
-        Assert.InRange(bild.Ausschnitt(ganz: false, 4).Hoehe(22_600), 0.55, 0.7);
-        Assert.True(bild.Ausschnitt(ganz: false, 4).Hoehe(21_300) < 0); // so nah ist die Grenze nicht mehr zu sehen
+        Kurvenausschnitt a = bild.Ausschnitt();
+        Assert.Equal(14, a.Von.TotalSeconds, 6); // mindestens 60 % der Rechenzeit sind zu sehen (Peter, 01.01.2027: mehr von der Kurve)
+        Assert.InRange(a.Hoehe(22_600), 0.4, 0.6); // über dem Plan bleibt Platz für die früheren
+        Assert.InRange(a.Hoehe(21_300), 0.05, 0.3);
+
+        // Ist die Lücke zu, wird nicht beliebig vergrößert.
+        bild = Bild();
+        a = bild.Ausschnitt();
+        Assert.InRange(a.Oben - a.Unten, 20, 50);
     }
 
     [Fact]
-    public void Maus_auf_der_Kurve_nennt_das_Ziel()
+    public void Die_Maus_sagt_was_eine_Linie_bedeutet()
     {
         Kurvenbild bild = Bild();
-        bild = bild with { Staende = [.. bild.Staende.Take(4)], Schichten = [.. bild.Schichten.Select(s => s.Name == "Lange Heim-/Auswärtsserien" ? s with { Grenze = 10 } : s)] };
-        Kurvenausschnitt a = bild.Ausschnitt(ganz: false, 1);
-        double Mitte(int stand) => (a.Hoehe(bild.Staende[stand].Plan) + a.Hoehe(bild.Staende[stand].Grenze)) / 2;
-        (string text, int schicht) = bild.Hinweis(3, Mitte(3), a, 0.01);
-        Assert.Equal(["Lange Heim-/Auswärtsserien", "Güte", "jetzt: 20, höchstens etwa 10 weniger"], text.Split(Environment.NewLine));
-        Assert.Equal(2, schicht);
-        Assert.StartsWith("So gut ist kein Plan", bild.Hinweis(3, 0.01, a, 0.01).Text, StringComparison.Ordinal);
-        Assert.Empty(bild.Hinweis(3, 0.99, a, 0.01).Text);
-        Assert.StartsWith("Besserer Plan nach 0:20 min", bild.Hinweis(2, a.Hoehe(22_600), a, 0.01).Text, StringComparison.Ordinal);
+        bild = bild with { Staende = [.. bild.Staende.Take(4)] };
+        Kurvenausschnitt a = bild.Ausschnitt();
+        Assert.Equal(["Nach 0:20 min: 22.600 Strafpunkte", "Auswärtskoppeln −2, Lange Serien −30, 2 Spiele pro Woche −2"], Zeilen(2, a.Hoehe(22_600)));
+        Assert.Equal(["Hier kann noch ein besserer Plan liegen:", "höchstens 1.300 Strafpunkte weniger"], Zeilen(3, a.Hoehe(22_000)));
+        Assert.Equal(["Weniger als 21.300 Strafpunkte geht bewiesen nicht,", "ohne dass ein wichtigeres Ziel schlechter wird."], Zeilen(3, a.Hoehe(21_000)));
+        Assert.Empty(bild.Hinweis(3, a.Hoehe(23_500), a, 0.01));
+
+        string[] Zeilen(int stand, double hoehe) => bild.Hinweis(stand, hoehe, a, 0.01).Split(Environment.NewLine);
     }
 
     /// <summary>Nach 10 s sind 6 Koppeln bewiesen, nach 20 s kommt ein besserer Plan, nach 30 s die Hälfte vom Rest, nach 40 s alles.</summary>
@@ -97,12 +90,7 @@ public sealed class KurvenbildTests
         Aufnehmen(Anzahl(8, 20, 2), 20);
         verlauf.GrenzenAufnehmen([new Gruppengrenze(Gewichte, (8 * Voran) + 530)], Nichts, TimeSpan.FromSeconds(30));
         verlauf.GrenzenAufnehmen([new Gruppengrenze(Gewichte, (8 * Voran) + 1060)], Anzahl(8, 20, 2), TimeSpan.FromSeconds(40));
-        return Kurvenbau.Bilden(
-            verlauf,
-            [(Koppel, "Wünsche", new Zielfarbe(Zielart.Wunsch, 0)), (Serie, "Güte", new Zielfarbe(Zielart.Guete, 0)), (Eng, "Güte", new Zielfarbe(Zielart.Guete, 1))],
-            ("Gültige Termine", "Pflicht", new Zielfarbe(Zielart.Pflicht, 0)),
-            ("Verteilung", new Zielfarbe(Zielart.Verteilung, 0)),
-            TimeSpan.FromSeconds(50));
+        return Kurvenbau.Bilden(verlauf, [Koppel, Serie, Eng], TimeSpan.FromSeconds(50));
 
         void Aufnehmen(Dictionary<Kostenkriterium, int> anzahl, int sekunden) => verlauf.Aufnehmen(
             new List<Spiel>(),

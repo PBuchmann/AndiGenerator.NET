@@ -122,21 +122,18 @@ public sealed class Bildschirmfotos : IDisposable
             Foto(ziel, "61-normal-ihr-plan", fenster, o);
             await WartenAsync(o, TimeSpan.FromSeconds(20), () => !n.Laeuft);
             n.JetztWaehlenCommand.Execute(null);
-            foreach ((string name, Planansicht ansicht) in new[] { ("63-normal-mannschaften", Planansicht.Mannschaften), ("64-normal-saison", Planansicht.Saison) })
-            {
-                n.AnsichtCommand.Execute(ansicht.ToString());
-                await WartenAsync(o, TimeSpan.FromSeconds(1), () => false);
-                Foto(ziel, name, fenster, o);
-            }
+            n.AnsichtCommand.Execute(nameof(Planansicht.Mannschaften));
+            await WartenAsync(o, TimeSpan.FromSeconds(1), () => false);
+            Foto(ziel, "63-normal-mannschaften", fenster, o);
 
             // Nachoptimieren: weniger lange Pausen, den Abstand von Hin- und Rückspiel halten.
-            n.NachoptimierenCommand.Execute(null);
+            n.AnsichtCommand.Execute(nameof(Planansicht.Nachoptimieren));
             n.HaltenCommand.Execute(n.Zielzeilen.First(z => z.Kriterien.Contains(Kostenkriterium.AbstandHeimAuswaerts)));
             n.WenigerCommand.Execute(n.Zielzeilen.First(z => z.Kriterien.Contains(Kostenkriterium.Spielverteilung)));
             await WartenAsync(o, TimeSpan.FromSeconds(60), () => n.Nachsatz.StartsWith("Gegenüber", StringComparison.Ordinal));
             await WartenAsync(o, TimeSpan.FromSeconds(10), () => false);
             Foto(ziel, "62-normal-nachoptimieren", fenster, o);
-            n.NachSchliessenCommand.Execute(null);
+            n.WuenscheLoeschenCommand.Execute(null);
         }
         finally
         {

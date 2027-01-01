@@ -16,10 +16,4 @@ public sealed record Ranggewichte(int Pflicht, int Wunsch, int Vorgabe, int Vorg
 {
     /// <summary>Holt die Gewichte für die Belastung der Mannschaften: Auch viel Kleines zusammen fällt auf.</summary>
     public static Ranggewichte Belastung { get; } = new(600, 120, 60, 8);
-
-    /// <summary>
-    /// Holt die Gewichte für die Kurve (01.01.2027): Wie in der Suche geht das Wichtigere immer vor, sonst stiege sie, wenn eine Koppel zwölf
-    /// lange Serien kostet. So schwer darf es sein, weil in der Kurve wegfällt, was bewiesen nicht besser geht.
-    /// </summary>
-    public static Ranggewichte Streng { get; } = new(12_000, 2_500, 120, 40);
 }

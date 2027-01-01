@@ -9,9 +9,8 @@ namespace AndiGenerator.Presentation;
 /// <summary>Ein Wert der Liste <see cref="Laufvergleich"/>.</summary>
 /// <param name="Zahl">Die Zahl.</param>
 /// <param name="Mehr">So viel mehr als beim gezeigten Plan (negativ: weniger, also besser).</param>
-/// <param name="Bester">Ob kein Plan der Liste weniger hat und einer mehr.</param>
 /// <param name="Bewiesen">Ob es bei diesem Plan bewiesen nicht besser geht.</param>
-public sealed record Laufvergleichszelle(string Zahl, int Mehr, bool Bester, bool Bewiesen)
+public sealed record Laufvergleichszelle(string Zahl, int Mehr, bool Bewiesen)
 {
     private static readonly CultureInfo Deutsch = CultureInfo.GetCultureInfo("de-DE");
 

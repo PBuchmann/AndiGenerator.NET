@@ -21,9 +21,6 @@ namespace AndiGenerator.Presentation;
 /// </summary>
 public sealed partial class NormalmodusViewModel
 {
-    /// <summary>So stark vergrößert die Lupe höchstens.</summary>
-    private const int HoechsteLupe = 8;
-
     /// <summary>So viel länger rechnet „weiterrechnen“ bis zur nächsten Rückfrage.</summary>
     private static readonly TimeSpan WeiterDauer = TimeSpan.FromMinutes(5);
 
@@ -47,13 +44,8 @@ public sealed partial class NormalmodusViewModel
     private IReadOnlyList<Zielgruppe> ziele = [];
     private IReadOnlyList<Mannschaftskopf> mannschaftskoepfe = [];
     private Kurvenbild? kurve;
-    private bool kurveGanz;
-    private int lupe = 1;
-    private IRelayCommand? groesserCommand;
-    private IRelayCommand? kleinerCommand;
     private Suchspurbild? suchspurbild;
     private IReadOnlyDictionary<Kostenkriterium, Zielfarbe> zielfarben = new Dictionary<Kostenkriterium, Zielfarbe>();
-    private string meinltext = string.Empty;
     private string wahlStatus = string.Empty;
     private string wahlFrage = string.Empty;
     private IRelayCommand? weiterrechnenCommand;
@@ -148,57 +140,6 @@ public sealed partial class NormalmodusViewModel
     /// <summary>Holt einen Wert, der angibt, ob es eine Kurve gibt.</summary>
     public bool HatKurve => Kurve is not null;
 
-    /// <summary>Holt oder setzt einen Wert, der angibt, ob die Kurve den ganzen Verlauf zeigt statt des vergrößerten Endes.</summary>
-    public bool KurveGanz
-    {
-        get => kurveGanz;
-        set
-        {
-            if (SetProperty(ref kurveGanz, value))
-            {
-                OnPropertyChanged(nameof(KurveVergroessert));
-            }
-        }
-    }
-
-    /// <summary>Holt oder setzt das Gegenteil von <see cref="KurveGanz"/>.</summary>
-    public bool KurveVergroessert
-    {
-        get => !KurveGanz;
-        set => KurveGanz = !value;
-    }
-
-    /// <summary>Holt, wievielmal stärker die Lupe den Ausschnitt der Kurve vergrößert.</summary>
-    public int Lupe
-    {
-        get => lupe;
-        private set
-        {
-            if (SetProperty(ref lupe, Math.Clamp(value, 1, HoechsteLupe)))
-            {
-                OnPropertyChanged(nameof(Lupentext));
-                GroesserCommand.NotifyCanExecuteChanged();
-                KleinerCommand.NotifyCanExecuteChanged();
-            }
-        }
-    }
-
-    /// <summary>Holt die Lupe als Text, z. B. „4×“.</summary>
-    public string Lupentext => $"{Lupe}×";
-
-    /// <summary>Holt den Befehl, der die Kurve stärker vergrößert.</summary>
-    public IRelayCommand GroesserCommand => groesserCommand ??= new RelayCommand(() => Lupe *= 2, () => Lupe < HoechsteLupe);
-
-    /// <summary>Holt den Befehl, der die Vergrößerung zurücknimmt.</summary>
-    public IRelayCommand KleinerCommand => kleinerCommand ??= new RelayCommand(() => Lupe /= 2, () => Lupe > 1);
-
-    /// <summary>Holt die Farben der Ziele, wie in der Kurve.</summary>
-    public IReadOnlyDictionary<Kostenkriterium, Zielfarbe> Zielfarbtafel
-    {
-        get => zielfarben;
-        private set => SetProperty(ref zielfarben, value);
-    }
-
     /// <summary>Holt, was die Rechenkerne gerade tun, oder <c>null</c>, wenn nicht gerechnet wird.</summary>
     public Suchspurbild? Suchspurbild
     {
@@ -217,22 +158,6 @@ public sealed partial class NormalmodusViewModel
 
     /// <summary>Holt einen Wert, der angibt, ob es Ziele zu zeigen gibt.</summary>
     public bool HatZiele => Ziele.Count > 0;
-
-    /// <summary>Holt die Strafpunkte des Meinl-Generators für diesen Plan in einem Satz, oder leer.</summary>
-    public string Meinltext
-    {
-        get => meinltext;
-        private set
-        {
-            if (SetProperty(ref meinltext, value))
-            {
-                OnPropertyChanged(nameof(HatMeinltext));
-            }
-        }
-    }
-
-    /// <summary>Holt einen Wert, der angibt, ob es <see cref="Meinltext"/> gibt.</summary>
-    public bool HatMeinltext => Meinltext.Length > 0;
 
     /// <summary>Holt, wonach gerechnet wird; sonst hält man die Meinl-Punkte eines guten Plans für das Ziel (Peter, 29.12.2026).</summary>
     public string Zielname => basisEinteilung.WieMeinl ? "gerechnet nach der Wertung des Meinl-Generators" : "gerechnet als „Bester Plan“";
@@ -317,6 +242,16 @@ public sealed partial class NormalmodusViewModel
         return punkte;
     }
 
+    /// <summary>
+    /// Die Strafpunkte eines Plans, weniger ist besser (<see cref="Abkuehlsuche.Strafpunkte"/>). Wer wie der Meinl-Generator wertet, sieht
+    /// dessen geschätzte (Peter, 29.12.2026).
+    /// </summary>
+    private Planpunkte Strafpunkte(Plansitzung s, Schwerpunktlauf lauf, Planbewertung bewertung)
+    {
+        (Stufeneinteilung ordnung, IReadOnlyCollection<Kostenkriterium> vorgaben) = Sucheinteilung(s, lauf, s.Optionen);
+        return (basisEinteilung.WieMeinl ? Meinlpunkte(lauf) : null) ?? Abkuehlsuche.Strafpunkte(s.Optionen, ordnung, vorgaben, bewertung);
+    }
+
     private Planpunkte Meinlaufteilung(Plansitzung s, Stufeneinteilung einteilung, IReadOnlyList<Spiel> plan) =>
         Meinlwertung.Aufteilung(Referenzbewertung.Bewerten(s.Staffel with { BestehenderSpielplan = plan, Kriterienstufen = einteilung.Text() }, s.Optionen), hauptfenster.Meinlmassstab);
 
@@ -345,7 +280,6 @@ public sealed partial class NormalmodusViewModel
         Erfuellt = string.Empty;
         Kurve = null;
         Suchspurbild = null;
-        Meinltext = string.Empty;
         Laufvergleich = null;
         zielverlauf = new Zielverlauf();
         zielstand = null;
@@ -515,8 +449,6 @@ public sealed partial class NormalmodusViewModel
             _ => null,
         };
         ZieleBilden(s, optionen, jetzt is not null && bewertung is not null ? (jetzt, bewertung) : gezeigterLauf, laeuft);
-        string vergleich = basisEinteilung.WieMeinl ? string.Empty : " (nur zum Vergleich, danach wird hier nicht gerechnet)";
-        Meinltext = Meinlpunkte(l) is { } m ? $"Strafpunkte im Meinl-Generator: etwa {m.Summe.ToString("N0", CultureInfo.GetCultureInfo("de-DE"))}{vergleich}" : string.Empty;
         Suchspurbild = laeuft && wahlstand is { Bewegung: { } bewegung } ? Suchspur.Bilden(bewegung, wahlstand.Lauf.LoeserRechnet) : null;
         DiagrammBilden();
         WahlStatus = wahlstand switch
@@ -573,19 +505,17 @@ public sealed partial class NormalmodusViewModel
             return;
         }
 
-        // Wer wie der Meinl-Generator wertet, sieht dessen geschätzte Strafpunkte (Peter, 29.12.2026).
         TimeSpan zeit = wahlstand?.Zeit ?? TimeSpan.Zero;
         Stufeneinteilung einteilung = hauptfenster.Einteilung;
         (Stufeneinteilung ordnung, IReadOnlyCollection<Kostenkriterium> vorgaben) = Sucheinteilung(s, l, optionen);
-        Planpunkte Gewichtet(Schwerpunktlauf lauf, Planbewertung bewertung, Ranggewichte je) =>
-            (basisEinteilung.WieMeinl ? Meinlpunkte(lauf) : null) ?? Abkuehlsuche.Rangpunkte(optionen, ordnung, vorgaben, bewertung, je);
+        Planpunkte belastung = (basisEinteilung.WieMeinl ? Meinlpunkte(zeigt.Lauf) : null) ?? Abkuehlsuche.Rangpunkte(optionen, ordnung, vorgaben, zeigt.Bewertung, Ranggewichte.Belastung);
         IReadOnlyDictionary<Kostenkriterium, int> Bewiesen(Schwerpunktlauf lauf, Planbewertung bewertung) => Zielliste.Bewiesen(lauf, bewertung, einteilung, ordnung.B, ausweichgrenze ?? 0);
         if (zielverlauf.Erster is null)
         {
             AnfangAufnehmen(s, optionen, einteilung, ordnung, vorgaben);
         }
 
-        zielverlauf.Aufnehmen(l.Plan, merkmale, einteilung.Zaehlen(n.Bewertung).OhneTermin, Gewichtet(l, n.Bewertung, Ranggewichte.Streng), laeuft ? zeit - l.SeitVerbesserung : zeit);
+        zielverlauf.Aufnehmen(l.Plan, merkmale, einteilung.Zaehlen(n.Bewertung).OhneTermin, Strafpunkte(s, l, n.Bewertung), laeuft ? zeit - l.SeitVerbesserung : zeit);
         zielverlauf.GrenzenAufnehmen([.. l.Grenzen.Where(g => g.Art != Grenzart.Allein)], Bewiesen(l, n.Bewertung), zeit);
 
         // Nach der Wertung des Meinl-Generators zählt nach der Pflicht alles zusammen; einen Feinschliff gibt es dort nicht.
@@ -597,7 +527,7 @@ public sealed partial class NormalmodusViewModel
             optionen,
             einteilung,
             guete,
-            Gewichtet(zeigt.Lauf, zeigt.Bewertung, Ranggewichte.Belastung),
+            belastung,
             Bewiesen(zeigt.Lauf, zeigt.Bewertung),
             zielverlauf,
             zeit);
@@ -607,7 +537,7 @@ public sealed partial class NormalmodusViewModel
         }
 
         Kurve = wahlstand is null || nachlauf ? null : bild.Kurve;
-        Zielfarbtafel = bild.Farben;
+        zielfarben = bild.Farben;
         (IReadOnlyList<Spiel>, IReadOnlyList<Spiel>, int, int, int, bool) stand = (l.Plan, zeigt.Lauf.Plan, zielverlauf.Grenzen.Count, l.Grenzen.Where(g => g.Art == Grenzart.Allein).Sum(g => g.Wert + 1) + (l.SchrankeB ?? 0), listenstand, laeuft);
         if (zielstand != stand)
         {
@@ -634,7 +564,7 @@ public sealed partial class NormalmodusViewModel
         var plaene = anfang.Select(plan =>
         {
             Planbewertung bewertung = s.Bewerten(plan);
-            return (Plan: plan, Bewertung: bewertung, Punkte: meinl is null ? Abkuehlsuche.Rangpunkte(optionen, ordnung, vorgaben, bewertung, Ranggewichte.Streng) : Meinlaufteilung(s, meinl, plan));
+            return (Plan: plan, Bewertung: bewertung, Punkte: meinl is null ? Abkuehlsuche.Strafpunkte(optionen, ordnung, vorgaben, bewertung) : Meinlaufteilung(s, meinl, plan));
         });
         (IReadOnlyList<Spiel> mittlerer, Planbewertung b, Planpunkte punkte) = plaene.OrderBy(p => p.Punkte.Summe).ElementAt(anfang.Length / 2);
         zielverlauf.Aufnehmen(mittlerer, Planmerkmale.Aus(b, einteilung), einteilung.Zaehlen(b).OhneTermin, punkte, TimeSpan.Zero);

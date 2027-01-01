@@ -5,6 +5,7 @@
 using AndiGenerator.Application;
 using AndiGenerator.Domain.Stammdaten;
 using AndiGenerator.Engine.Inseln;
+using AndiGenerator.Engine.Kern;
 using AndiGenerator.Engine.Schranke;
 
 namespace AndiGenerator.Presentation;
@@ -15,9 +16,6 @@ namespace AndiGenerator.Presentation;
 /// </summary>
 public sealed class Zielverlauf
 {
-    /// <summary>Was ein Spiel ohne gültigen Termin wiegt, gemessen an allem Übrigen des ersten Plans.</summary>
-    private const double AnteilOhneTermin = 0.02;
-
     private readonly List<Summenpunkt> punkte = [];
     private readonly List<Grenzstand> grenzen = [];
     private IReadOnlyList<Spiel>? letzter;
@@ -56,8 +54,7 @@ public sealed class Zielverlauf
             ErsterOhneTermin = ohneTermin;
         }
 
-        double ganz = punkte.Count > 0 ? punkte[0].Punkte.Summe : gewichtet.Summe;
-        double offen = ohneTermin * AnteilOhneTermin * Math.Max(1, ganz);
+        double offen = ohneTermin * (double)Abkuehlsuche.PunkteOhneTermin;
         double summe = gewichtet.Summe + offen;
 
         // Er tritt an die Stelle derer, die wegfallen, sonst zeigte die Kurve für diese Zeit wieder einen viel schlechteren.

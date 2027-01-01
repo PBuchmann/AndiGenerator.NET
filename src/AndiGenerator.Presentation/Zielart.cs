@@ -4,7 +4,7 @@
 
 namespace AndiGenerator.Presentation;
 
-/// <summary>Die vier Gruppen der Ziele in der Reihenfolge ihrer Wichtigkeit, dazu der Zuschlag nach der Wertung des Meinl-Generators.</summary>
+/// <summary>Die vier Gruppen der Ziele in der Reihenfolge ihrer Wichtigkeit.</summary>
 public enum Zielart
 {
     /// <summary>Muss eingehalten werden.</summary>
@@ -18,7 +18,4 @@ public enum Zielart
 
     /// <summary>Nur, wenn darüber nichts schlechter wird.</summary>
     Feinschliff,
-
-    /// <summary>Der Zuschlag für eine ungleiche Verteilung auf die Mannschaften.</summary>
-    Verteilung,
 }

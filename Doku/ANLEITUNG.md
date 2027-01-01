@@ -220,61 +220,75 @@ Beim ersten Start zeigt das Programm den **normalen Modus**: eine Planung für K
 
 ![Normaler Modus: Startseite](Anleitung/Bilder/60-normal-start.png)
 
-**2. „Ihr Plan“ – alles auf einer Seite.** Oben stehen alle Pläne zum Vergleich, darunter zeigt die Seite den gewählten. Solange das Programm rechnet, steht der entstehende Plan als **Dieser Lauf** in der obersten Zeile; die übrigen können Sie währenddessen ansehen.
+**2. „Ihr Plan“ – alles auf einer Seite.** Oben stehen alle Pläne zum Vergleich, darunter zeigt die Seite den gewählten. Solange das Programm rechnet, steht der entstehende Plan als **Dieser Lauf** dabei; die übrigen können Sie währenddessen ansehen.
 
 ![Normaler Modus: Ihr Plan beim Rechnen](Anleitung/Bilder/61-normal-ihr-plan.png)
 
-**Die Liste der Pläne.** Je Plan eine Zeile, je Ziel eine Spalte, das wichtigste links. Die Zahl sagt, wie oft der Plan das Ziel verfehlt; weniger ist besser.
+**Die Liste der Pläne.** Je Plan eine Zeile. Vorn stehen seine **Strafpunkte**: eine Zahl für den ganzen Plan, weniger ist besser. Danach ist die Liste geordnet, der **beste** steht oben. Dahinter je Ziel eine Spalte, das wichtigste links; die Zahl sagt, wie oft der Plan das Ziel verfehlt.
+
+Die Strafpunkte folgen der Reihenfolge, in der das Programm sucht. Mit dem Verbandsprofil **DTTB** zählen sie so:
+
+| Was | Strafpunkte |
+|---|---|
+| ein Verstoß gegen die Pflicht | 10.000.000 |
+| eine fehlende Koppel | 500.000 |
+| eine lange Serie | 5.000 |
+| ein zu enges Spiel | 3.000 |
+| ein Ausweichtermin | 300, jeder weitere derselben Mannschaft 10.000 |
+| ein paralleles Spiel, eine fehlende „Heimkoppel wenn möglich“ | 100 |
+| Feinschliff: zweimal zu Hause oder auswärts hintereinander | 6 |
+| Feinschliff: zwei Spiele in einer Woche, Setzliste | 4 |
+| Feinschliff: ein Tag zu lange Pause, Hin- und Rückspiel zu nah | 1 |
+
+601.964 heißt also: keine Pflicht verletzt, eine Koppel offen, der Rest zusammen 101.964. Sind Pläne ungleich gerecht, kommt noch ein kleiner Zuschlag dazu. Andere Verbandsprofile gewichten anders; beim RTTVR z. B. gehören Koppeln zur Pflicht. Die **Maus auf der Zahl** zeigt immer, woraus sie besteht, und was der Meinl-Generator zu dem Plan ungefähr sagen würde. Dessen Punkte ordnen die Pläne oft anders, weil dort viele lange Serien mehr wiegen als eine Koppel. Ist in der Einrichtung **Zum Vergleich: werten wie der Meinl-Generator** gewählt, stehen hier dessen geschätzte Strafpunkte.
 
 - Ein **Klick auf einen Plan** wählt ihn: Alles unter der Liste gilt dann für ihn.
-- **Grün** und **braun** ist, was bei den anderen besser oder schlechter ist als beim gewählten, **fett** der beste Wert jeder Spalte. Mit der Maus darüber steht der Unterschied.
-- Ein **Haken** heißt: Besser geht es bei diesem Plan bewiesen nicht, ohne dass ein wichtigeres Ziel schlechter wird.
+- **Grün** und **braun** ist, was bei den anderen weniger oder mehr ist als beim gewählten. Mit der Maus darüber steht der Unterschied.
+- Ein **Haken** heißt: Weniger geht bei diesem Plan bewiesen nicht, ohne dass ein wichtigeres Ziel schlechter wird.
 - **Weniger geht in keinem Plan** nennt je Ziel, wie oft es mindestens verfehlt wird, ganz gleich, wie schlecht die anderen Ziele dafür werden dürften. Ein Strich heißt: Dafür ist noch nichts bewiesen.
 - Ein **Klick auf ein Ziel** in der Kopfzeile zeigt unten nur noch dieses; noch ein Klick oder **Alle Ziele zeigen** zeigt wieder alle.
+- **Feinschliff zeigen** blendet rechts auch die Ziele ein, die nur zählen, wenn bei den übrigen nichts schlechter wird. Haben alle Pläne bei **2 Spiele pro Woche** dieselbe Zahl wie beim **Mindestabstand**, fehlt diese Spalte.
 
 Die **Pflicht** ist eine Spalte für alles, was eingehalten werden muss, mit den Spielen ohne gültigen Termin. Danach kommen die Wünsche der Vereine, dann, was den Plan für alle Mannschaften gerecht macht, und der Feinschliff. Was wohin gehört, bestimmt das Verbandsprofil.
 
-Jeder Lauf hebt am Ende seinen besten Plan auf; die letzten 20 bleiben, und jeder, dem Sie einen Namen geben, bis Sie ihn löschen. Sind es mehr als fünf, stehen die älteren hinter **weitere Pläne zeigen**. Ohne neu zu rechnen kommen Sie mit **Frühere Pläne ansehen** zu ihnen, unten in der Einrichtung und auf der ersten Seite. Haben Sie inzwischen Daten oder Einstellungen geändert, gelten für alle Pläne die neuen.
+Jeder Lauf hebt am Ende seinen besten Plan auf; die letzten 20 bleiben, und jeder, dem Sie einen Namen geben, bis Sie ihn löschen. Sind es mehr als fünf, stehen die übrigen hinter **weitere Pläne zeigen**. Ohne neu zu rechnen kommen Sie mit **Frühere Pläne ansehen** zu ihnen, unten in der Einrichtung und auf der ersten Seite. Haben Sie inzwischen Daten oder Einstellungen geändert, gelten für alle Pläne die neuen.
 
 **Neu rechnen** beginnt einen weiteren Lauf ganz von vorn. Was frühere Läufe bewiesen haben, gilt dabei weiter, solange Sie an den Daten und Einstellungen nichts ändern: Das Programm weiß dann schon, wie gut ein Plan höchstens sein kann, und der Beweis geht schneller. **Rechnung beenden** hört auf; der Plan bleibt, wie er ist. Nach zehn Minuten fragt das Programm, ob es weiterrechnen soll.
 
 **Der gewählte Plan.** Unter der Liste steht, wie gut er ist, was bewiesen nicht besser geht und was auffällig oft vorkommt. Daneben:
 
-- **Nachoptimieren** – weniger von einem Ziel verlangen und sehen, was das woanders kostet, siehe unten.
 - **Weiterrechnen** beginnt einen neuen Lauf bei diesem Plan statt von vorn. So geben Sie einem guten Plan noch einmal Zeit; er selbst bleibt in der Liste. Ganz andere Pläne findet eher **Neu rechnen**.
 - **Für click-TT exportieren** schreibt die CSV-Datei für den Import in click-TT (siehe Abschnitt 8.1). Exportieren Sie den Plan, während das Programm noch rechnet, bleibt er genau so unter „Exportiert am …“ in der Liste.
 - **⋯** enthält: **Als click-TT-Datei sichern** (die XML-Datei der Staffel mit diesem Plan als vorhandenem Spielplan, z. B. zur Bewertung im Meinl-Generator), **Für die Vereine drucken (PDF)**, **Umbenennen** und **Löschen**.
 
-Darunter wählen Sie die Ansicht:
+Darunter wählen Sie die Ansicht, jederzeit, auch während einer Rechnung:
 
-- **Verlauf** (nur beim letzten Lauf) – die Kurve, siehe unten.
+- **Verlauf** – wie der Plan des letzten Laufs nach und nach besser wurde, siehe unten. Beim Nachoptimieren gibt es keinen Verlauf.
 - **Mannschaften** – je Ziel, welche Mannschaft es wie oft trifft; je dunkler das Kästchen, desto öfter. So sieht man, ob ein Ziel alle ein wenig oder eine Mannschaft allein trifft. Die letzte Zeile, **Belastung zusammen**, zählt alle Verstöße einer Mannschaft nach ihrer Wichtigkeit zusammen; ungefähr gleich hohe Säulen heißen: Der Plan ist gerecht. Darunter steht, was ganz erfüllt ist.
-- **Saison** – jede Mannschaft eine Zeile über die Wochen der Saison, jedes Spiel an seinem Termin mit „H“ (Heimspiel) oder „A“ (Auswärtsspiel) und dem Gegner. Was nicht stimmt, trägt die Farbe seines Ziels; die Form sagt die Art: ein **Rahmen** um das Spiel (z. B. Sperrtermin, Halle belegt, lange Serie), ein **Strich** darunter, wenn Heim und Auswärts nicht wechseln, ein **Punkt** bei zwei Spielen kurz nacheinander, ein **gestrichelter Rahmen** bei zwei Spielen in einer Woche, **schraffierte Wochen** bei einer langen Pause und ein **Dreieck in der Ecke** an Hin- und Rückspiel, wenn sie zu nah beieinander oder zu weit auseinander liegen. Mit der Maus über einem Feld stehen die Einzelheiten.
+- **Nachoptimieren** – dasselbe, dazu bei jedem Ziel zwei Knöpfe: weniger davon verlangen und sehen, was das woanders kostet, siehe unten.
 - **Terminplan** – alle Spiele nach Wochen oder je Mannschaft, wie in Abschnitt 7.1.
 - **Diagramme** – die Diagramme aus Abschnitt 7.2. Ist ein Ziel gewählt, steht hier, wen es trifft und wann.
 
 ![Normaler Modus: wen es trifft](Anleitung/Bilder/63-normal-mannschaften.png)
 
-![Normaler Modus: die Saison](Anleitung/Bilder/64-normal-saison.png)
+**Nachoptimieren.** Stört Sie an einem Plan etwas, z. B. viele lange Serien, wählen Sie ihn in der Liste und dann **Nachoptimieren**. Bei jedem Ziel stehen zwei Knöpfe:
 
-**Nachoptimieren.** Stört Sie an einem Plan etwas, z. B. viele lange Serien, klicken Sie auf **Nachoptimieren**. In der Ansicht **Mannschaften** stehen dann bei jedem Ziel zwei Knöpfe:
-
-- **Weniger davon** verlangt etwa ein Fünftel weniger. Das Programm sucht sofort einen Plan dazu; er steht als eigene Zeile oben in der Liste, der Ausgangspunkt bleibt darunter. Noch ein Klick verlangt noch weniger.
+- **Weniger davon** verlangt etwa ein Fünftel weniger. Das Programm sucht sofort einen Plan dazu; er steht als eigene Zeile in der Liste, der Ausgangspunkt bleibt. Noch ein Klick verlangt noch weniger.
 - **Halten** heißt: Hier darf es dabei nicht schlechter werden. **Loslassen** hebt das wieder auf.
 
 Ihre Wünsche stehen in der blauen Leiste; mit **−** und **+** ändern Sie die Zahl, mit **×** streichen Sie einen. Darüber steht der Preis: was besser und was dafür schlechter wird. Am Anfang ist er oft zu hoch; das Programm rechnet weiter und senkt ihn, bis es nichts Besseres mehr findet oder Sie die Rechnung beenden. Steht bei einigen Zielen fest, dass es mit Ihrem Wunsch nicht besser geht, nennt es sie. Geht ein Wunsch in keinem Plan, sagt es das auch. Die Pflicht ist immer geschützt.
 
-Jeder gefundene Plan bleibt in der Liste und heißt nach seinem Wunsch, z. B. „Lange Serien max. 16“; mit **⋯ → Umbenennen** geben Sie ihm einen eigenen Namen. **Nachoptimieren beenden** führt zurück zur gewöhnlichen Ansicht.
+Sie können dabei jederzeit etwas anderes ansehen; Ihre Wünsche stehen noch da, wenn Sie zurückkommen. Rechnet das Programm gerade einen neuen Plan, beendet Ihr erster Wunsch diese Rechnung; ihr bester Plan bleibt in der Liste und ist der Ausgangspunkt.
+
+Jeder gefundene Plan bleibt in der Liste und heißt nach seinem Wunsch, z. B. „Lange Serien max. 16“; mit **⋯ → Umbenennen** geben Sie ihm einen eigenen Namen. **Alle Wünsche löschen** fängt von vorn an: Ausgangspunkt ist dann der Plan, den Sie gerade gewählt haben.
 
 ![Normaler Modus: Nachoptimieren](Anleitung/Bilder/62-normal-nachoptimieren.png)
 
-**Der Verlauf.** Die Kurve hat zwei Linien. Die obere ist **Ihr Plan**: der beste bis jetzt; sie sinkt mit jedem besseren. Die untere ist die **bewiesene Grenze**: So gut kann ein Plan höchstens sein; sie steigt, solange das Programm rechnet. Wo es zwischen beiden noch besser geht, weiß man nicht. Treffen sie sich, ist der Plan der beste, den es gibt. Meist bleibt eine Lücke.
+**Der Verlauf.** Zwei Linien in Strafpunkten. Die blaue ist **dieser Lauf**: sein bester Plan; sie sinkt mit jedem besseren. Die graue ist die **bewiesene Grenze**: Weniger geht nicht, ohne dass ein wichtigeres Ziel schlechter wird; sie steigt, solange das Programm rechnet. Wo es zwischen beiden noch besser geht, weiß man nicht. Treffen sie sich, ist der Plan der beste, den es gibt. Meist bleibt eine Lücke.
 
-Die **Farben dazwischen** zeigen, woraus die Lücke besteht: dieselben wie in der Kopfzeile der Liste, die wichtigsten Ziele unten. Je wichtiger ein Ziel, desto höher seine Farbe; Pflicht wiegt am meisten, der Feinschliff wenig. Ist bewiesen, dass es bei einem Ziel nicht besser geht, verschwindet seine Farbe, und der Plan bekommt dort in der Liste einen Haken. Die **Maus über einer Farbe** nennt das Ziel und wie viel weniger es höchstens noch werden kann, über einem Punkt der oberen Linie, was dieser Plan besser gemacht hat.
+Zu sehen ist das Ende des Laufs, je kleiner die Lücke, desto stärker vergrößert. Die Maus auf einem Punkt der blauen Linie sagt, was dieser Plan besser gemacht hat.
 
-Oben rechts schalten Sie um: **Ganzer Verlauf** zeigt alles seit dem Anfang, als die Spiele zufällig auf den gemeldeten Terminen lagen. **Vergrößert** zeigt das Ende, je kleiner die Lücke, desto stärker; der blaue Rahmen darunter zeigt, welcher Teil das ist. Mit der **Lupe** sehen Sie noch kleinere Verbesserungen. Ist in der Einrichtung **Zum Vergleich: werten wie der Meinl-Generator** gewählt, gelten dessen geschätzte **Strafpunkte**, zuoberst in Grau der Zuschlag für eine ungleiche Verteilung und den letzten Spieltag.
-
-Unter der Kurve sieht man, dass **die Suche arbeitet**, auch wenn lange kein besserer Plan kommt: Jeder Balken ist ein Rechenkern, der gerade einen besseren Plan sucht; ist er voll, beginnt der nächste Versuch. Darunter steht je beendetem Versuch ein Punkt, grün, wenn er einen besseren Plan fand. Daneben rechnet zeitweise der **Löser**; auch von ihm kommen bessere Pläne, und solange er rechnet, laufen die Balken langsamer.
+Solange das Programm rechnet, steht darunter, wie viele Pläne es geprüft hat. Jeder Balken daneben ist ein Rechenkern, der gerade einen besseren Plan sucht; ist er voll, beginnt der nächste Versuch. Daneben rechnet zeitweise der **Löser**; auch von ihm kommen bessere Pläne, und solange er rechnet, laufen die Balken langsamer.
 
 ## 4. Das Hauptfenster
 
@@ -580,19 +594,19 @@ Im Fenster: Jedes Heimspiel zählt +1, jedes Auswärtsspiel −1; ein Doppelspie
 
 Bei beiden Regeln zählt das eigene Kriterium **Lange Heim-/Auswärtsserien** ab dem dritten Heim- oder Auswärtsspiel in Folge zusätzlich: drei in Folge 1, vier 3, fünf 6. Spielfreie Wochen und die Winterpause unterbrechen die Serie nicht, gekoppelte Spiele zählen als eines.
 
-**Ihr Plan.** Das Programm rechnet einen Plan mit allen Kernen, in Klassen mit Koppelterminen zuerst mit der Hälfte: So steht schneller fest, wie gut Koppeln und lange Serien werden können. Der Kasten rechts beantwortet drei Fragen. **Wie weit ist die Optimierung?** Vier Felder, von „wird noch besser“ bis „ausgereizt“. „Ausgereizt“ heißt, dass eine Weile nichts Besseres mehr kam – ein Beweis ist das nicht. **Wie gut ist der Plan, und geht es theoretisch besser?** „Nein, das ist bewiesen“ steht nur da, wo berechnet ist, dass jeder Plan mindestens so viele Verstöße hat; sonst steht „vielleicht“. **Warten oder nehmen?** Die Empfehlung ganz unten: grau weiterrechnen, blau kann genommen werden, grün fertig. Steht die Maus auf dem Kasten, erscheinen Beschreibung und Einzelheiten.
+**Ihr Plan.** Das Programm rechnet einen Plan mit allen Kernen, in Klassen mit Koppelterminen zuerst mit der Hälfte: So steht schneller fest, wie gut Koppeln und lange Serien werden können. Unter der Liste steht, wie gut der gewählte Plan ist; „bewiesen“ heißt es nur da, wo berechnet ist, dass jeder Plan mindestens so viele Verstöße hat.
 
-Ein **Klick auf ein Ziel** öffnet ein Fenster: wen es in diesem Plan trifft und wann. Es kann offen bleiben, während Sie auf das nächste Ziel klicken; dann wechselt sein Inhalt. Bei Koppeln sind alle gewünschten Tage oder Paare aufgeführt, erfüllte grün. Bei **Alle zeigen** steht je Mannschaft, woraus sich die Zahl zusammensetzt, dazu die Saison nur mit diesen Verstößen.
+Ein **Klick auf ein Ziel** zeigt nur noch dieses: unter **Mannschaften**, wen es trifft, unter **Diagramme**, wann. Bei Koppeln sind alle gewünschten Tage oder Paare aufgeführt, erfüllte grün. Bei anderen Zielen steht je Mannschaft, woraus sich die Zahl zusammensetzt, dazu die Saison nur mit diesen Verstößen.
 
 **Koppeln gehen vor.** Hat eine Klasse Heim- oder Auswärtskoppeln, senkt das Programm zuerst die Zahl der offenen Koppeln und hält sie fest; erst danach kommt der Wechsel. Heimkoppeln „wenn möglich“ stehen darunter: Sie zählen erst nach den übrigen Koppeln, jede so viel wie ein paralleles Spiel. Bei BaTTV und HTTV zählen Koppeln nicht, wie im Meinl-Generator. Bei BTTV, DTTB und TTVWH gilt das für Auswärtskoppeln nur beim **Besten Plan**; mit der Wertung des Meinl-Generators zählen sie mit seinem Preis, und eine lange Serie wiegt doppelt so viel. Auf die Wünsche folgen der Mindestabstand und lange Serien, dann der übrige Feinschliff; in Klassen mit Koppeln zählt dabei eine lange Serie wie fünf und ein zu enges Spiel wie drei parallele Spiele (RTTVR); bei den übrigen Verbänden gehen lange Serien und enge Spiele immer vor. Dort zählt in Klassen mit Koppelspieltagen auch ein Heimspiel nach zwei Heimspielen an einem Tag als lange Serie; beim RTTVR sind zwei Koppelspieltage nacheinander noch keine, erst der dritte zählt. Ausweichtermine sind für den Notfall: Bei BaTTV, DTTB und HTTV kostet der erste einer Mannschaft wenig, jeder weitere mehr als eine lange Serie. Gleich viele Heim- und Auswärtsspiele zählen so viel wie die Koppeln, wenn sie für den Verband ein Wunsch sind, sonst so viel wie lange Serien. Auch Spiele zur selben Zeit wie eine Nachbarmannschaft kommen dann erst nach den Koppeln, hinter Serien und Mindestabstand; ohne Koppeln bleiben sie nur beim RTTVR ein Wunsch.
 
 **Zusammen mit und im Wechsel mit (HTTV).** Stehen in der click-TT-Datei die Wünsche „zusammen mit“ oder „im Wechsel mit“ einer anderen Mannschaft des Vereins, plant das Programm die ganze Staffel danach. „Zusammen mit“ heißt: An jedem Heimtag der anderen Mannschaft hat auch diese ein Heimspiel. „Im Wechsel mit“ heißt: Beide haben nie am selben Tag Heimspiel; in derselben Staffel spielen sie nie am selben Tag, außer gegeneinander. Beides ist Pflicht; Koppeln und parallele Spiele zählen dann nicht. Die Einrichtung zeigt im Punkt **Kriterien** alle Wünsche und sagt, welche sich sicher nicht ganz erfüllen lassen oder noch nicht prüfen lassen, weil die andere Mannschaft noch keine Spiele hat. Dort können Sie auch **Normal planen** wählen. Nach der Pflicht zählt hier alles Übrige zusammen, jeder Verstoß nach seinem Gewicht.
 
-**Gerecht verteilt.** Haben zwei Pläne gleich viele Verstöße bei Pflicht, Wünschen, Mindestabstand und Serien, zieht das Programm den vor, bei dem sie sich gleichmäßiger auf die Mannschaften verteilen; dafür dürfen es ein paar Pausentage oder Wechsel mehr sein. Kein Verein verliert dadurch einen Wunsch. Der Hinweis am Kasten rechts nennt, welche Mannschaft es am meisten trifft und womit.
+**Gerecht verteilt.** Haben zwei Pläne gleich viele Verstöße bei Pflicht, Wünschen, Mindestabstand und Serien, zieht das Programm den vor, bei dem sie sich gleichmäßiger auf die Mannschaften verteilen; dafür dürfen es ein paar Pausentage oder Wechsel mehr sein. Kein Verein verliert dadurch einen Wunsch. Welche Mannschaft es am meisten trifft und womit, zeigt die Ansicht **Mannschaften**.
 
-**Strafpunkte im Meinl-Generator.** Bei allen Verbänden außer dem RTTVR nennt der Kasten rechts, wie viele Strafpunkte der Meinl-Generator dem Plan ungefähr gibt. Zum Nachprüfen den Plan als click-TT-Datei speichern und dort „vorhandenen Spielplan bewerten“ wählen. In Klassen mit Koppelterminen gibt es die Angabe bei BaTTV und HTTV nicht, weil sie Koppeln nicht werten.
+**Strafpunkte im Meinl-Generator.** Die Maus auf den Strafpunkten eines Plans nennt auch, wie viele ihm der Meinl-Generator ungefähr gibt. Zum Nachprüfen den Plan als click-TT-Datei speichern und dort „vorhandenen Spielplan bewerten“ wählen. In Klassen mit Koppelterminen gibt es die Angabe bei BaTTV und HTTV nicht, weil sie Koppeln nicht werten.
 
-**Ist der Plan gut?** Rechts steht ein Urteil. „Weniger geht nicht“ heißt: Es ist berechnet, dass jeder Plan mindestens so viele Verstöße hat. „Sehr guter Plan“: Bei Pflicht und Wünschen geht es nicht besser, und auch sonst fällt nichts auf. „Guter Plan“: Die Pflicht ist bestmöglich, bei den Wünschen fehlt höchstens wenig, oder etwas anderes fällt auf (es steht dabei). „Brauchbarer Plan“: Bei der Pflicht oder den Wünschen geht es vielleicht noch besser. „Noch kein guter Plan“: Es fehlt noch viel bei der Pflicht. Auffällig ist im Schnitt je Mannschaft mehr als 14 Tage zu lange Pausen, mehr als ein Verstoß beim Mindestabstand oder bei zwei Spielen pro Woche, mehr als ein halbes zu nahes Rückspiel oder mehr als jedes sechste Spiel ohne Wechsel von Heim und Auswärts.
+**Ist der Plan gut?** Unter der Liste steht ein Urteil. „Weniger geht nicht“ heißt: Es ist berechnet, dass jeder Plan mindestens so viele Verstöße hat. „Sehr guter Plan“: Bei Pflicht und Wünschen geht es nicht besser, und auch sonst fällt nichts auf. „Guter Plan“: Die Pflicht ist bestmöglich, bei den Wünschen fehlt höchstens wenig, oder etwas anderes fällt auf (es steht dabei). „Brauchbarer Plan“: Bei der Pflicht oder den Wünschen geht es vielleicht noch besser. „Noch kein guter Plan“: Es fehlt noch viel bei der Pflicht. Auffällig ist im Schnitt je Mannschaft mehr als 14 Tage zu lange Pausen, mehr als ein Verstoß beim Mindestabstand oder bei zwei Spielen pro Woche, mehr als ein halbes zu nahes Rückspiel oder mehr als jedes sechste Spiel ohne Wechsel von Heim und Auswärts.
 
 **Abstand H/A** – Die Rückrunde soll die Gegner in ähnlicher Reihenfolge bringen wie die Vorrunde: Wer das letzte Vorrundenspiel gegen B hat, soll die Rückrunde nicht wieder mit B beginnen. Siehe Diagramm *Abstand Hin-/Rückspiel*.
 

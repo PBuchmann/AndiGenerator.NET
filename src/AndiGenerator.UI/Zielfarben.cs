@@ -11,8 +11,8 @@ using Avalonia.Media.Immutable;
 namespace AndiGenerator.UI;
 
 /// <summary>
-/// Die Farben der Ziele auf der Seite „Ihr Plan“: Pflicht rot, Wünsche violett, Güte blau, Feinschliff orange; je Ziel eine Stufe, in der
-/// Kurve und in der Tabelle dieselbe.
+/// Die Farben der Ziele auf der Seite „Ihr Plan“: Pflicht rot, Wünsche violett, Güte blau, Feinschliff orange; je Ziel eine Stufe, überall
+/// dieselbe.
 /// </summary>
 public static class Zielfarben
 {
@@ -22,7 +22,6 @@ public static class Zielfarben
         [Zielart.Wunsch] = Pinsel("#5B3A8C", "#0F7B70", "#A98BD0", "#C2588F", "#7FB5AE", "#D8A9C6"),
         [Zielart.Guete] = Pinsel("#1D5FA8", "#74A9DC", "#0E8FB3", "#C5D8EE", "#3B77A0", "#7FB0C9"),
         [Zielart.Feinschliff] = Pinsel("#C2570C", "#EDAE58", "#B9A36B", "#F3CFA3", "#8A6B45", "#BFA27C", "#D8C4A8"),
-        [Zielart.Verteilung] = Pinsel("#8A8F96"),
     };
 
     /// <summary>Holt den Umwandler von einer <see cref="Zielfarbe"/> in ihren Pinsel.</summary>
@@ -59,7 +58,7 @@ public static class Zielfarben
     /// <summary>Der mittlere Farbton einer Gruppe.</summary>
     /// <param name="art">Die Gruppe.</param>
     /// <returns>Der Pinsel.</returns>
-    public static IBrush Mitte(Zielart art) => Stufen[art][art is Zielart.Guete or Zielart.Verteilung ? 0 : 1];
+    public static IBrush Mitte(Zielart art) => Stufen[art][art == Zielart.Guete ? 0 : 1];
 
     /// <summary>Der dunkle Ton einer Gruppe, lesbar als Schrift.</summary>
     /// <param name="art">Die Gruppe.</param>

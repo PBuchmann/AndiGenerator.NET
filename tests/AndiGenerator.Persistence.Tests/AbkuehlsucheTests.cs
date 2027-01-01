@@ -135,6 +135,39 @@ public class AbkuehlsucheTests
         Assert.True(punkte.Summe > 1000);
     }
 
+    /// <summary>
+    /// Die Strafpunkte zählen dasselbe wie die Suche (Peter, 01.01.2027: „eine Punktzahl pro Plan“); sonst nennte die Liste einen anderen Plan
+    /// den besten als das Programm.
+    /// </summary>
+    /// <param name="datei">Die Klasse.</param>
+    [Theory]
+    [InlineData("R2_4__Kreisklasse_Gruppe_A (2).xml")]
+    [InlineData("R21_Verbandsoberliga (1).xml")]
+    public void Strafpunkte_zaehlen_wie_die_Suche(string datei)
+    {
+        Staffel staffel = LeereStaffel(datei);
+        Berechnungsoptionen optionen = Berechnungsoptionen.Standard;
+        Verband verband = Verband.Finden("rttvr");
+        Stufeneinteilung basis = Verbandsprofil.MitVorrang(Verbandsprofil.MitParallelen(Verbandsprofil.Einteilung(verband), true), verband);
+        bool koppeln = Schwerpunkte.MitKoppeln(staffel, optionen);
+        Stufeneinteilung einteilung = Schwerpunkte.Einteilung(Schwerpunkt.Wuensche, basis, koppeln);
+        Kostenkriterium[] vorgaben = [.. Schwerpunkte.Vorgaben(Schwerpunkt.Wuensche, basis, koppeln).Keys];
+        var gewichte = new Abkuehlgewichte(einteilung.Vervollstaendigt(), vorgaben, optionen);
+        IReadOnlyList<Spiel>[] plaene = [.. Enumerable.Range(1, 40).Select(i => Zufallsplan.Bilden(staffel, optionen, i)).Where(p => p.All(s => s.Zeitpunkt is not null)).Take(4)];
+        Assert.Equal(4, plaene.Length);
+        foreach (IReadOnlyList<Spiel> plan in plaene)
+        {
+            Staffel mitPlan = staffel with { BestehenderSpielplan = plan, Kriterienstufen = basis.Text() };
+            Planbewertung bewertung = Referenzbewertung.Bewerten(mitPlan, optionen);
+            long rang = Abkuehlkette.AusPlan(RefPlan.Laden(mitPlan, optionen), gewichte, 0).BesterWert;
+            double erwartet = ((rang / 10_000_000_000_000) * (double)Abkuehlsuche.PunktePflicht)
+                + (((rang / 10_000_000_000) % 1000) * 100.0 * Stufeneinteilung.Vorangewicht)
+                + (((rang / 1_000_000) % 10_000) * 100.0)
+                + (rang % 1_000_000);
+            Assert.Equal(erwartet, Abkuehlsuche.Strafpunkte(optionen, einteilung, vorgaben, bewertung).Summe, 2);
+        }
+    }
+
     /// <summary>Die Suche meldet immer bessere, gültige Pläne und endet, wenn sie soll.</summary>
     [Fact]
     public void Suche_meldet_gueltige_Plaene()

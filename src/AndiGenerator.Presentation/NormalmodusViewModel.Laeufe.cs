@@ -30,10 +30,12 @@ public sealed partial class NormalmodusViewModel
     private (Schwerpunktlauf Lauf, Planbewertung Bewertung)? gezeigterLauf;
     private Laufvergleich? planvergleich;
     private bool allePlaene;
+    private bool mitFeinschliff;
     private int listenstand;
     private string fruehertext = string.Empty;
     private IRelayCommand<Laufvergleichszeile?>? planZeigenCommand;
     private IRelayCommand? allePlaeneCommand;
+    private IRelayCommand? feinschliffCommand;
     private IAsyncRelayCommand? umbenennenCommand;
     private IAsyncRelayCommand? planLoeschenCommand;
     private IRelayCommand? fruehereZeigenCommand;
@@ -77,6 +79,17 @@ public sealed partial class NormalmodusViewModel
     public IRelayCommand AllePlaeneCommand => allePlaeneCommand ??= new RelayCommand(() =>
     {
         allePlaene = true;
+        ListeNeu();
+    });
+
+    /// <summary>Holt die Aufschrift des Knopfs, der die Spalten des Feinschliffs ein- und ausblendet.</summary>
+    public string Feinschlifftext => mitFeinschliff ? "Feinschliff ausblenden" : "Feinschliff zeigen";
+
+    /// <summary>Holt den Befehl dazu.</summary>
+    public IRelayCommand FeinschliffCommand => feinschliffCommand ??= new RelayCommand(() =>
+    {
+        mitFeinschliff = !mitFeinschliff;
+        OnPropertyChanged(nameof(Feinschlifftext));
         ListeNeu();
     });
 
@@ -214,8 +227,9 @@ public sealed partial class NormalmodusViewModel
             zusatz,
             einteilung.Zaehlen(bewertung).OhneTermin,
             l.Merkmale!,
+            Strafpunkte(s, l, bewertung),
             [.. Zielliste.Bewiesen(l, bewertung, einteilung, Sucheinteilung(s, l, s.Optionen).Einteilung.B, ausweichgrenze ?? 0).Keys],
-            lauf);
+            lauf) { Meinlpunkte = basisEinteilung.WieMeinl ? null : Meinlpunkte(l)?.Summe };
 
         var plaene = new List<Vergleichsplan>();
         if (jetzt is { Merkmale: { } merkmale } && LaufBewerten(s, jetzt) is { } meine)
@@ -227,7 +241,7 @@ public sealed partial class NormalmodusViewModel
                 _ => "Dieser Lauf",
             };
             Schwerpunktlauf l = jetzt with { Bewiesen = [.. jetzt.Bewiesen.Union(AnDerGrenze(jetzt, merkmale, jetzt.WuenscheVorn))] };
-            plaene.Add(Plan(name, laeuft ? "rechnet noch" : Zusatz(wahlstand!.Zeit, basisEinteilung.WieMeinl), l, meine, null) with { Rechnet = laeuft });
+            plaene.Add(Plan(name, laeuft ? string.Empty : Zusatz(wahlstand!.Zeit, basisEinteilung.WieMeinl), l, meine, null) with { Rechnet = laeuft });
         }
 
         plaene.AddRange(fruehere.Select(f => Plan(FruehererPlan.Bezeichnung(f.Datei, Heute), Zusatz(f.Datei.Rechenzeit, f.Datei.WieMeinl), LaufVon(s, f, jetzt), f.Bewertung, f.Datei)));
@@ -246,7 +260,8 @@ public sealed partial class NormalmodusViewModel
             bild.Reihenfolge.Select(k => (k, bild.Farben[k])),
             (pflicht, FuerAllePlaene(grenzen)),
             zielwahl,
-            allePlaene ? int.MaxValue : SichtbarePlaene);
+            allePlaene ? int.MaxValue : SichtbarePlaene,
+            mitFeinschliff).MitGrenze(bild.Kurve.Jetzt.Grenze, plaene.Min(p => p.Strafpunkte));
     }
 
     /// <summary>Bildet die Liste neu, auch wenn sich kein Plan geändert hat.</summary>
@@ -261,19 +276,8 @@ public sealed partial class NormalmodusViewModel
         gewaehlt = lauf is null ? null : fruehere.FirstOrDefault(f => f.Datei.Pfad == lauf.Pfad);
         if (gewaehlt is not null && Ansicht == Planansicht.Verlauf)
         {
+            // Die Kurve gehört zum Lauf; sonst bliebe die Ansicht stehen, und der Klick täte scheinbar nichts.
             Ansicht = Planansicht.Mannschaften;
-        }
-        else if (gewaehlt is null && Laeuft && !nachlauf)
-        {
-            Ansicht = Planansicht.Verlauf;
-        }
-
-        if (ImNachoptimieren && !HatNachwuensche)
-        {
-            // Der Ausgangspunkt folgt dem gezeigten Plan, bis es einen Wunsch gibt.
-            KachelnBilden();
-            AusgangNehmen();
-            return;
         }
 
         KachelnBilden();

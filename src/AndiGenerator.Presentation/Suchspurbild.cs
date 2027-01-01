@@ -6,11 +6,11 @@ namespace AndiGenerator.Presentation;
 
 /// <summary>Was die Rechenkerne gerade tun (Seite „Ihr Plan“, solange gerechnet wird).</summary>
 /// <param name="Kerne">Je Rechenkern der Balken seines Versuchs.</param>
-/// <param name="Versuche">Die letzten beendeten Versuche, alt nach neu.</param>
 /// <param name="Text">Die Zahlen dazu, z. B. „54,6 Mio. Pläne geprüft“.</param>
-/// <param name="Bilanz">Was die beendeten Versuche gebracht haben, in einem Satz.</param>
-public sealed record Suchspurbild(IReadOnlyList<Kernbalken> Kerne, IReadOnlyList<Versuchspunkt> Versuche, string Text, string Bilanz)
+/// <param name="Bilanz">Was die beendeten Versuche gebracht haben, in einem Satz; leer, solange keiner zu Ende ist.</param>
+public sealed record Suchspurbild(IReadOnlyList<Kernbalken> Kerne, string Text, string Bilanz)
 {
-    /// <summary>Holt einen Wert, der angibt, ob schon ein Versuch zu Ende ist.</summary>
-    public bool HatVersuche => Versuche.Count > 0;
+    /// <summary>Holt, was die Balken bedeuten und was sie gebracht haben.</summary>
+    public string Hinweis => "Jeder Balken ist ein Rechenkern, der gerade einen besseren Plan sucht. Ist er voll, beginnt der nächste Versuch."
+        + (Bilanz.Length == 0 ? string.Empty : Environment.NewLine + Bilanz + ".");
 }

@@ -16,8 +16,6 @@ public sealed partial class NormalmodusViewModel
 {
     private Planansicht ansicht = Planansicht.Mannschaften;
     private PlanQuelle? gezeigteQuelle;
-    private Saisonmatrix? planmatrix;
-    private (IReadOnlyList<Spiel> Plan, int Liste)? matrixstand;
     private IRelayCommand<string>? ansichtCommand;
     private IRelayCommand? vonHierWeiterCommand;
 
@@ -61,17 +59,23 @@ public sealed partial class NormalmodusViewModel
         },
         () => !Laeuft && gezeigterLauf is { Lauf.Plan.Count: > 0 } && Planstand?.Urteil?.Spielbar == true);
 
-    /// <summary>Holt einen Wert, der angibt, ob es zum gewählten Plan eine Kurve gibt: nur beim jetzigen Lauf.</summary>
-    public bool HatVerlauf => HatKurve && gewaehlt is null;
+    /// <summary>Holt einen Wert, der angibt, ob es einen Lauf mit Kurve gibt; sie bleibt erreichbar, auch wenn ein früherer Plan gewählt ist.</summary>
+    public bool HatVerlauf => HatKurve;
 
     /// <summary>Holt einen Wert, der angibt, ob die Kurve zu sehen ist.</summary>
     public bool ZeigtVerlauf => HatVerlauf && Ansicht == Planansicht.Verlauf;
 
-    /// <summary>Holt einen Wert, der angibt, ob die Ziele je Mannschaft zu sehen sind.</summary>
+    /// <summary>Holt einen Wert, der angibt, ob „Mannschaften“ gewählt ist.</summary>
     public bool ZeigtMannschaften => Ansicht == Planansicht.Mannschaften;
 
-    /// <summary>Holt einen Wert, der angibt, ob die Saison zu sehen ist.</summary>
-    public bool ZeigtSaisonbild => Ansicht == Planansicht.Saison;
+    /// <summary>Holt einen Wert, der angibt, ob „Nachoptimieren“ gewählt ist.</summary>
+    public bool ZeigtNachoptimieren => Ansicht == Planansicht.Nachoptimieren;
+
+    /// <summary>Holt einen Wert, der angibt, ob die Ziele je Mannschaft zu sehen sind.</summary>
+    public bool ZeigtZieltabelle => ZeigtMannschaften || ZeigtNachoptimieren;
+
+    /// <summary>Holt einen Wert, der angibt, ob bei den Zielen „Weniger davon“ und „Halten“ stehen.</summary>
+    public bool ZeigtWunschspalte => ZeigtNachoptimieren && KannNachoptimieren;
 
     /// <summary>Holt einen Wert, der angibt, ob der Terminplan zu sehen ist.</summary>
     public bool ZeigtPlantermine => Ansicht == Planansicht.Terminplan;
@@ -84,13 +88,6 @@ public sealed partial class NormalmodusViewModel
 
     /// <summary>Holt einen Wert, der angibt, ob alle Diagramme zu sehen sind.</summary>
     public bool ZeigtAlleDiagramme => ZeigtPlandiagramme && !HatPlanbild;
-
-    /// <summary>Holt die Saison des gewählten Plans; ist ein Ziel gewählt, nur mit dessen Verstößen.</summary>
-    public Saisonmatrix? Planmatrix
-    {
-        get => planmatrix;
-        private set => SetProperty(ref planmatrix, value);
-    }
 
     /// <summary>Der gewählte Plan als Quelle für Ausgaben und Ansichten; im Ergebnis der alten Planung deren Plan.</summary>
     private PlanQuelle? Ausgabequelle()
@@ -142,7 +139,9 @@ public sealed partial class NormalmodusViewModel
         OnPropertyChanged(nameof(HatVerlauf));
         OnPropertyChanged(nameof(ZeigtVerlauf));
         OnPropertyChanged(nameof(ZeigtMannschaften));
-        OnPropertyChanged(nameof(ZeigtSaisonbild));
+        OnPropertyChanged(nameof(ZeigtNachoptimieren));
+        OnPropertyChanged(nameof(ZeigtZieltabelle));
+        OnPropertyChanged(nameof(ZeigtWunschspalte));
         OnPropertyChanged(nameof(ZeigtPlantermine));
         OnPropertyChanged(nameof(ZeigtPlandiagramme));
         OnPropertyChanged(nameof(ZeigtZielbild));
@@ -152,17 +151,13 @@ public sealed partial class NormalmodusViewModel
     /// <summary>Bildet, was gerade zu sehen ist; die übrigen Ansichten entstehen erst, wenn man sie wählt.</summary>
     private void AnsichtBilden()
     {
-        if (!ZeigtWahl || wahlSitzung is not { } s || gezeigterLauf is not { } zeigt || Ausgabequelle() is not { } quelle)
+        if (!ZeigtWahl || wahlSitzung is null || gezeigterLauf is null || Ausgabequelle() is not { } quelle)
         {
             return;
         }
 
         switch (Ansicht)
         {
-            case Planansicht.Saison when matrixstand is not { } alt || !ReferenceEquals(alt.Plan, zeigt.Lauf.Plan) || alt.Liste != listenstand:
-                matrixstand = (zeigt.Lauf.Plan, listenstand);
-                Planmatrix = Saisonbild(s, zeigt.Lauf.Plan, zeigt.Bewertung, zielwahl);
-                break;
             case Planansicht.Terminplan:
                 (Terminplan ??= new TerminplanAnsichtViewModel(hauptfenster, hauptfenster.AnsichtsId())).Quelle = quelle;
                 break;
@@ -175,8 +170,6 @@ public sealed partial class NormalmodusViewModel
     private void AnsichtLeeren()
     {
         gezeigteQuelle = null;
-        matrixstand = null;
-        Planmatrix = null;
         Terminplan = null;
         Diagramme = null;
     }

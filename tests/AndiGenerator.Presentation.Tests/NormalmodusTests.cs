@@ -329,7 +329,7 @@ public sealed class NormalmodusTests : IDisposable
     }
 
     /// <summary>
-    /// Alles auf einer Seite (Peter, 01.01.2027): Öffnen rechnet einen Plan, die Seite zeigt ihn mit Verlauf, Mannschaften, Saison, Terminplan
+    /// Alles auf einer Seite (Peter, 01.01.2027): Öffnen rechnet einen Plan, die Seite zeigt ihn mit Verlauf, Mannschaften, Terminplan
     /// und Diagrammen; ein gewähltes Ziel blendet die übrigen aus.
     /// </summary>
     /// <returns>Erledigt.</returns>
@@ -372,33 +372,25 @@ public sealed class NormalmodusTests : IDisposable
         Assert.Equal(n.Mannschaftskoepfe.Count, ziel.Zellen.Count);
         Assert.All(n.Mannschaftskoepfe, k => Assert.InRange(k.Anteile.Sum(), 0, 1.0001));
 
-        // Der Plan sinkt nur, die bewiesene Grenze steigt nur, und der Abstand besteht ganz aus Zielen.
+        // Der Plan sinkt nur, die bewiesene Grenze steigt nur, und sie liegt nie über ihm.
         Kurvenbild kurve = n.Kurve!;
         Assert.All(kurve.Staende.Zip(kurve.Staende.Skip(1)), p => Assert.True(p.Second.Plan <= p.First.Plan && p.Second.Grenze >= p.First.Grenze - 1e-6));
-        Assert.All(kurve.Staende, s => Assert.Equal(s.Plan - s.Grenze, s.Luecke.Sum(), s.Plan * 1e-9));
+        Assert.All(kurve.Staende, s => Assert.True(s.Grenze <= s.Plan + 1e-6));
 
-        // Kurve und Tabelle zeigen denselben Plan: Ein offenes Ziel hat eine Farbe oder ist bewiesen am Ziel.
-        Assert.Equal(n.Ziele.SelectMany(g => g.Offene).Select(z => z.Name).Order(), kurve.Schichten.Where(s => s.Plan > 0).Select(s => s.Name).Order());
-        Assert.Equal(
-            n.Ziele.SelectMany(g => g.Offene).Where(z => !z.Bewiesen).Select(z => z.Name).Order(),
-            kurve.Offen.Where(s => s.Gruppe.Length > 0).Select(s => s.Name).Order());
+        // Kurve und Liste nennen dieselben Strafpunkte.
+        Assert.EndsWith(": " + n.Laufvergleich!.Zeilen[0].Punkte, kurve.Plantext, StringComparison.Ordinal);
+        Assert.EndsWith(": " + n.Laufvergleich.Grenzpunkte, kurve.Grenztext, StringComparison.Ordinal);
 
-        // Vergrößert oder ganz; die Lupe verdoppelt bis zum Achtfachen.
-        Assert.True(n.KurveVergroessert);
-        n.KurveGanz = true;
-        Assert.False(n.KurveVergroessert);
-        Assert.False(n.KleinerCommand.CanExecute(null));
-        n.GroesserCommand.Execute(null);
-        n.GroesserCommand.Execute(null);
-        n.GroesserCommand.Execute(null);
-        Assert.Equal("8×", n.Lupentext);
-        Assert.False(n.GroesserCommand.CanExecute(null));
+        // Den Feinschliff zeigt die Liste auf Wunsch.
+        Assert.Equal("Feinschliff zeigen", n.Feinschlifftext);
+        n.FeinschliffCommand.Execute(null);
+        Assert.Equal("Feinschliff ausblenden", n.Feinschlifftext);
 
         // Ein Klick auf ein Ziel: nur noch dieses; von der Kurve, die immer alle zeigt, geht es zu den Mannschaften.
         n.ZielWaehlenCommand.Execute(ziel);
         Assert.Equal((Planansicht.Mannschaften, true, ziel.Name), (n.Ansicht, n.HatZielwahl, n.Zielwahlname));
         Assert.All(n.Zielzeilen, z => Assert.Equal(z.Name != ziel.Name, z.Blass));
-        Assert.Equal(ziel.Kriterien, n.Laufvergleich!.Spalten.Single(s => s.Gewaehlt).Kriterien);
+        Assert.Equal(ziel.Kriterien, n.Laufvergleich.Spalten.Single(s => s.Gewaehlt).Kriterien);
         n.AnsichtCommand.Execute(nameof(Planansicht.Diagramme));
         Assert.Equal((true, false), (n.ZeigtZielbild, n.ZeigtAlleDiagramme));
         Assert.StartsWith(ziel.Name + ": ", n.DiagrammTitel, StringComparison.Ordinal);
@@ -407,8 +399,8 @@ public sealed class NormalmodusTests : IDisposable
         n.ZielWaehlenCommand.Execute(ziel); // noch einmal: wieder alle
         Assert.Equal((false, false, true), (n.HatZielwahl, n.HatPlanbild, n.ZeigtAlleDiagramme));
         Assert.NotNull(n.Diagramme!.Daten);
-        n.AnsichtCommand.Execute(nameof(Planansicht.Saison));
-        Assert.Equal(n.Mannschaftskoepfe.Count, n.Planmatrix!.Zeilen.Count);
+        n.AnsichtCommand.Execute(nameof(Planansicht.Nachoptimieren));
+        Assert.Equal((true, true, false), (n.ZeigtZieltabelle, n.ZeigtWunschspalte, n.ZeigtMannschaften));
         n.AnsichtCommand.Execute(nameof(Planansicht.Terminplan));
         Assert.NotEmpty(n.Terminplan!.Wochen);
 
@@ -541,10 +533,9 @@ public sealed class NormalmodusTests : IDisposable
 
         s.LaufplanSpeichern("Ausgang", TimeSpan.FromSeconds(60), wieMeinl: false, plan);
         n.FruehereZeigenCommand.Execute(null);
-        Assert.True(n.NachoptimierenCommand.CanExecute(null));
-        Assert.All(n.Zielzeilen, z => Assert.False(z.MitWunsch));
-        n.NachoptimierenCommand.Execute(null);
-        Assert.Equal((true, false, false, Planansicht.Mannschaften), (n.ImNachoptimieren, n.Laeuft, n.NachoptimierenCommand.CanExecute(null), n.Ansicht));
+        Assert.Equal((true, false), (n.KannNachoptimieren, n.ZeigtWunschspalte));
+        n.AnsichtCommand.Execute(nameof(Planansicht.Nachoptimieren));
+        Assert.Equal((true, false), (n.ZeigtWunschspalte, n.Laeuft));
         Assert.Contains("„Ausgang“", n.Nachsatz, StringComparison.Ordinal);
         Assert.All(n.Zielzeilen, z => Assert.Equal(z.Kriterien.Count == 1 && hf.Einteilung.StufeVon(z.Kriterien[0]) != Stufe.A, z.MitWunsch));
 
@@ -561,26 +552,51 @@ public sealed class NormalmodusTests : IDisposable
         int hoechstens = n.Nachwuensche.Single(w => w.Kriterium == Kostenkriterium.Spielverteilung).Hoechstens;
         Assert.True(hoechstens < pausen.Wert);
         Assert.True(n.Laeuft);
-        Assert.Equal(["Lange Pausen max. " + hoechstens, "Ausgang"], n.Laufvergleich!.Zeilen.Select(z => z.Name));
-        Assert.Equal((true, true), (n.Laufvergleich.Zeilen[0].Gezeigt, n.Laufvergleich.Zeilen[0].Rechnet));
+        Assert.Equal(["Ausgang", "Lange Pausen max. " + hoechstens], n.Laufvergleich!.Zeilen.Select(z => z.Name).Order());
+        Laufvergleichszeile neuer = n.Laufvergleich.Zeilen.Single(z => z.Rechnet);
+        Assert.Equal((true, "Lange Pausen max. " + hoechstens), (neuer.Gezeigt, neuer.Name));
+
+        // Woanders nachsehen und zurück: Die Wünsche stehen noch da (Peter, 01.01.2027: „Da muss man immer hinkommen können“).
+        n.AnsichtCommand.Execute(nameof(Planansicht.Terminplan));
+        Assert.False(n.ZeigtWunschspalte);
+        n.PlanZeigenCommand.Execute(n.Laufvergleich.Zeilen.Single(z => !z.Rechnet));
+        n.AnsichtCommand.Execute(nameof(Planansicht.Nachoptimieren));
+        Assert.Equal((true, 2), (n.ZeigtWunschspalte, n.Nachwuensche.Count));
+        n.PlanZeigenCommand.Execute(n.Laufvergleich.Zeilen.Single(z => z.Rechnet));
+        Assert.Equal(Planansicht.Nachoptimieren, n.Ansicht);
         await WartenAsync(() => n.Nachsatz.StartsWith("Gegenüber „Ausgang“: ", StringComparison.Ordinal), 300);
         Assert.Contains($"Lange Pausen {pausen.Wert} → ", n.Nachsatz, StringComparison.Ordinal);
-        Assert.False(n.HatVerlauf);
 
         // Beenden: Der Plan ist aufgehoben, der Ausgangspunkt auch.
         n.JetztWaehlenCommand.Execute(null);
-        Assert.Equal((false, true), (n.Laeuft, n.ImNachoptimieren));
+        Assert.Equal((false, true), (n.Laeuft, n.HatNachwuensche));
         Assert.Equal(["Ausgang", string.Empty], s.Laufplaene().Select(l => l.Name).OrderDescending());
         Assert.StartsWith("Lange Pausen max. ", s.Laufplaene().Single(l => l.Name.Length == 0).Wunsch, StringComparison.Ordinal);
         Assert.InRange(n.Zielzeilen.SingleOrDefault(z => z.Kriterien.Contains(andere.Kriterien[0]))?.Wert ?? 0, 0, andere.Wert);
 
-        // Jeden Wunsch kann man streichen; am Ende sieht die Seite wieder aus wie vorher.
+        // Jeden Wunsch kann man streichen; danach ist der gezeigte Plan der Ausgangspunkt.
         n.WunschWegCommand.Execute(n.Nachwuensche.Single(w => w.Kriterium == Kostenkriterium.Spielverteilung));
         Assert.Equal((false, 1), (n.Laeuft, n.Nachwuensche.Count));
-        n.NachSchliessenCommand.Execute(null);
-        Assert.Equal((false, 0, true), (n.ImNachoptimieren, n.Nachwuensche.Count, n.NachoptimierenCommand.CanExecute(null)));
-        Assert.All(n.Zielzeilen, z => Assert.False(z.MitWunsch));
+        n.WuenscheLoeschenCommand.Execute(null);
+        Assert.Equal((0, true), (n.Nachwuensche.Count, n.ZeigtWunschspalte));
+        Assert.StartsWith("Ausgangspunkt ist „" + n.Laufvergleich.Zeilen.Single(z => z.Gezeigt).Name + "“", n.Nachsatz, StringComparison.Ordinal);
         Assert.Equal(2, n.Laufvergleich.Zeilen.Count);
+
+        // Auch während einer Rechnung: Der erste Wunsch beendet sie, ihr bester Plan bleibt und ist der Ausgangspunkt.
+        n.VonHierWeiterCommand.Execute(null);
+        n.AnsichtCommand.Execute(nameof(Planansicht.Nachoptimieren));
+        await WartenAsync(() => n.ZeigtWunschspalte && n.Laufvergleich is { Zeilen.Count: 3 } && Pausen() is { WenigerGeht: true }, 60);
+        Assert.True(n.Laeuft);
+        Assert.Contains("Die laufende Rechnung endet dann", n.Nachsatz, StringComparison.Ordinal);
+        n.WenigerCommand.Execute(Pausen());
+        Assert.Equal((true, 1), (n.Laeuft, n.Nachwuensche.Count));
+        int aufgehoben = s.Laufplaene().Count;
+        Assert.InRange(aufgehoben, 2, 3); // fand sie nichts Besseres, ist es der Plan, von dem sie ausging
+        Assert.Equal(aufgehoben + 1, n.Laufvergleich.Zeilen.Count);
+        n.WuenscheLoeschenCommand.Execute(null);
+        Assert.Equal((false, true), (n.Laeuft, n.KannNachoptimieren));
+
+        Zielzeile? Pausen() => n.Zielzeilen.SingleOrDefault(z => z.Kriterien.Contains(Kostenkriterium.Spielverteilung));
     }
 
     private async Task WartenAsync(Func<bool> bedingung, int sekunden)

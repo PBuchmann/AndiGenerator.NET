@@ -18,6 +18,12 @@ namespace AndiGenerator.Engine.Kern;
 /// </summary>
 public sealed class Abkuehlsuche : IDisposable
 {
+    /// <summary>So viele Strafpunkte zählt ein Spiel ohne gültigen Termin: mehr als alles, was ein Plan mit allen Spielen verletzt.</summary>
+    public const int PunkteOhneTermin = 100_000_000;
+
+    /// <summary>So viele Strafpunkte zählt ein Verstoß gegen die Pflicht (<see cref="Strafpunkte"/>).</summary>
+    public const int PunktePflicht = 10_000_000;
+
     /// <summary>Temperatur am Ende einer Kette, in Tagen zu langer Pause; darunter wird kaum noch etwas besser.</summary>
     internal const double Kalt = 2.5;
 
@@ -29,6 +35,12 @@ public sealed class Abkuehlsuche : IDisposable
 
     /// <summary>Was <see cref="Meinlwertung.Pflichtpreis"/> in Tagen zu langer Pause misst: rund 18.500 Punkte je Sperrtermin.</summary>
     private const int Pflichtpreiseinheit = 300;
+
+    /// <summary>
+    /// So viele Strafpunkte zählt die leichteste Vorgabe, ein paralleles Spiel: so viel wie hundert Tage zu lange Pause. Der Feinschliff soll
+    /// in der Zahl zu sehen sein; in vielen Klassen unterscheiden sich die Pläne nur dort.
+    /// </summary>
+    private const int PunkteJeVorgabe = 100;
 
     /// <summary>So oft sieht ein wartender Faden nach, ob er wieder rechnen soll.</summary>
     private static readonly TimeSpan Ruhetakt = TimeSpan.FromMilliseconds(100);
@@ -161,45 +173,43 @@ public sealed class Abkuehlsuche : IDisposable
         ArgumentNullException.ThrowIfNull(bewertung);
         var g = new Abkuehlgewichte(einteilung.Vervollstaendigt(), vorgaben, optionen);
         double hoechstes = g.Vorgabengewichte.Max();
-        double[] gewichte = [.. g.Kriterien.Select((_, i) => g.Raenge[i] switch
+        return Gewogen(g, bewertung, (rang, gewicht, vorgabe) => rang switch
         {
             1 => je.Wunsch,
-            2 => Math.Max(je.VorgabeMindestens, je.Vorgabe * g.Vorgabengewichte[i] / hoechstes),
-            3 => g.Gewichte[i],
-            _ => (double)je.Pflicht,
-        })];
-        double vereinsintern = g.GewichtVereinsintern == 0 ? 0 : g.RangVereinsintern switch
-        {
-            1 => je.Wunsch,
-            2 => je.Vorgabe,
-            3 => g.GewichtVereinsintern,
+            2 => Math.Max(je.VorgabeMindestens, je.Vorgabe * vorgabe / hoechstes),
+            3 => gewicht,
             _ => je.Pflicht,
-        };
-        double[] anzahl = Stufeneinteilung.Anzahlen(bewertung).Anzahl;
-        var punkte = new Dictionary<Kostenkriterium, double> { [Kostenkriterium.VereinsinterneSpieleAmAnfang] = anzahl[(int)Kostenkriterium.VereinsinterneSpieleAmAnfang] * vereinsintern };
-        var mannschaften = new Dictionary<Kostenkriterium, double>[bewertung.Mannschaften.Count];
-        for (int t = 0; t < mannschaften.Length; t++)
+        });
+    }
+
+    /// <summary>
+    /// Die Strafpunkte eines Plans, damit man Pläne mit einer Zahl vergleichen kann (Peter, 01.01.2027: „eine Punktzahl pro Plan“); weniger ist
+    /// besser. Sie folgen dem Rang der Suche: Im Feinschliff zählt ein Tag zu lange Pause 1, eine Vorgabe ihr Gewicht mal
+    /// <see cref="PunkteJeVorgabe"/> (parallele Spiele 100, lange Serien 5.000), ein offener Wunsch 500.000 und ein Verstoß gegen die Pflicht
+    /// <see cref="PunktePflicht"/>. Auch der Löser rechnet in diesen Verhältnissen; was er beweist, ist eine Grenze für diese Punkte.
+    /// </summary>
+    /// <param name="optionen">Die Optionen.</param>
+    /// <param name="einteilung">Die Einteilung der Suche.</param>
+    /// <param name="vorgaben">Kriterien, die nach den Wünschen und vor dem übrigen C kommen.</param>
+    /// <param name="bewertung">Die Bewertung des Plans.</param>
+    /// <returns>Die Punkte; was sich keinem Kriterium einfach zurechnen lässt (ungleiche Verteilung, jeder weitere Ausweichtermin), steht unter „Verteilung“.</returns>
+    public static Planpunkte Strafpunkte(Berechnungsoptionen optionen, Stufeneinteilung einteilung, IReadOnlyCollection<Kostenkriterium> vorgaben, Planbewertung bewertung)
+    {
+        ArgumentNullException.ThrowIfNull(optionen);
+        ArgumentNullException.ThrowIfNull(einteilung);
+        ArgumentNullException.ThrowIfNull(bewertung);
+        var g = new Abkuehlgewichte(einteilung.Vervollstaendigt(), vorgaben, optionen);
+        Planpunkte punkte = Gewogen(g, bewertung, (rang, gewicht, vorgabe) => rang switch
         {
-            mannschaften[t] = [];
-        }
-
-        for (int i = 0; i < g.Kriterien.Length; i++)
-        {
-            Kostenkriterium k = g.Kriterien[i];
-            if (i == g.ZeileWiederholt)
-            {
-                continue;
-            }
-
-            punkte[k] = anzahl[(int)k] * gewichte[i];
-            int[] eigene = Gerechtigkeit.JeMannschaft(bewertung, k);
-            for (int t = 0; t < eigene.Length; t++)
-            {
-                mannschaften[t][k] = eigene[t] * gewichte[i];
-            }
-        }
-
-        return new Planpunkte(punkte, 0, mannschaften);
+            1 => Stufeneinteilung.Vorangewicht * PunkteJeVorgabe,
+            2 => vorgabe * PunkteJeVorgabe,
+            3 => gewicht,
+            _ => PunktePflicht,
+        });
+        double weitere = g.ZeileWiederholt < 0
+            ? 0
+            : PunkteJeVorgabe * g.Vorgabengewichte[g.ZeileWiederholt] * Gerechtigkeit.JeMannschaft(bewertung, g.Kriterien[g.ZeileWiederholt]).Sum(n => Math.Max(0, n - 1));
+        return punkte with { Verteilung = weitere + (g.Gerecht ? Gerechtigkeit.Zuschlag(Gerechtigkeit.Lasten(bewertung), g.WieMeinl) : 0) };
     }
 
     /// <summary>Was der Feinschliff eines Plans in dieser Suche kostet, mit gleichmäßiger Verteilung; kleiner ist besser.</summary>
@@ -278,6 +288,36 @@ public sealed class Abkuehlsuche : IDisposable
         }
 
         weiter.Dispose();
+    }
+
+    /// <summary>Was die Verstöße eines Plans wiegen, je Kriterium und je Mannschaft.</summary>
+    /// <param name="g">Die Gewichte der Suche.</param>
+    /// <param name="bewertung">Die Bewertung des Plans.</param>
+    /// <param name="wert">Was ein Verstoß wiegt, aus Rang, Gewicht unterwegs und Gewicht als Vorgabe.</param>
+    private static Planpunkte Gewogen(Abkuehlgewichte g, Planbewertung bewertung, Func<int, int, int, double> wert)
+    {
+        double[] anzahl = Stufeneinteilung.Anzahlen(bewertung).Anzahl;
+        double vereinsintern = g.GewichtVereinsintern == 0 ? 0 : wert(g.RangVereinsintern, g.GewichtVereinsintern, 1);
+        var punkte = new Dictionary<Kostenkriterium, double> { [Kostenkriterium.VereinsinterneSpieleAmAnfang] = anzahl[(int)Kostenkriterium.VereinsinterneSpieleAmAnfang] * vereinsintern };
+        Dictionary<Kostenkriterium, double>[] mannschaften = [.. bewertung.Mannschaften.Select(_ => new Dictionary<Kostenkriterium, double>())];
+        for (int i = 0; i < g.Kriterien.Length; i++)
+        {
+            if (i == g.ZeileWiederholt)
+            {
+                continue;
+            }
+
+            Kostenkriterium k = g.Kriterien[i];
+            double gewicht = wert(g.Raenge[i], g.Gewichte[i], g.Vorgabengewichte[i]);
+            punkte[k] = anzahl[(int)k] * gewicht;
+            int[] eigene = Gerechtigkeit.JeMannschaft(bewertung, k);
+            for (int t = 0; t < eigene.Length; t++)
+            {
+                mannschaften[t][k] = eigene[t] * gewicht;
+            }
+        }
+
+        return new Planpunkte(punkte, 0, mannschaften);
     }
 
     private void Rechnen(Abkuehlkette kette, int nummer)

@@ -709,7 +709,6 @@ public sealed partial class NormalmodusViewModel : ObservableObject, IDisposable
     private void LaufGeaendert()
     {
         OnPropertyChanged(nameof(Laeuft));
-        OnPropertyChanged(nameof(KannNachoptimieren));
         OnPropertyChanged(nameof(Rechnet));
         OnPropertyChanged(nameof(Pausiert));
         OnPropertyChanged(nameof(PauseText));
@@ -802,7 +801,8 @@ public sealed partial class NormalmodusViewModel : ObservableObject, IDisposable
         DruckenCommand.NotifyCanExecuteChanged();
         UmbenennenCommand.NotifyCanExecuteChanged();
         VonHierWeiterCommand.NotifyCanExecuteChanged();
-        NachoptimierenCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(KannNachoptimieren));
+        OnPropertyChanged(nameof(ZeigtWunschspalte));
         PlanLoeschenCommand.NotifyCanExecuteChanged();
     }
 

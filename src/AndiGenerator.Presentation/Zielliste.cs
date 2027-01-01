@@ -14,8 +14,7 @@ namespace AndiGenerator.Presentation;
 
 /// <summary>
 /// Die Ziele der Seite „Ihr Plan“ (Peter, 29.12.2026: „Optimierungsziele konkreter anzeigen“): in der Reihenfolge, in der die Suche sie
-/// verfolgt – Pflicht, Wünsche der Vereine, Güte, Feinschliff –, jedes mit seiner Zahl, den Mannschaften, die es trifft, und seiner Schicht
-/// in der Kurve.
+/// verfolgt – Pflicht, Wünsche der Vereine, Güte, Feinschliff –, jedes mit seiner Zahl und den Mannschaften, die es trifft.
 /// </summary>
 public static class Zielliste
 {
@@ -200,16 +199,7 @@ public static class Zielliste
             }
         }
 
-        static string Gruppe(Zielfarbe farbe) => Arten.FirstOrDefault(a => a.Art == farbe.Art).Name ?? string.Empty;
-
-        // Die Verteilung ist der Zuschlag für Ungleiches und was der Meinl-Generator sonst noch zählt (letzter Spieltag).
-        Kurvenbild kurve = Kurvenbau.Bilden(
-            verlauf,
-            [.. alle.Select(k => (k, Gruppe(farben[k]), farben[k]))],
-            (GueltigeTermine, Pflicht, new Zielfarbe(Zielart.Pflicht, 0)),
-            ("Ungleiche Verteilung und letzter Spieltag", new Zielfarbe(Zielart.Verteilung, 0)),
-            zeit);
-        return new Zielbild(gruppen, Koepfe(namen, gewichtet, farben), kurve, farben, alle);
+        return new Zielbild(gruppen, Koepfe(namen, gewichtet, farben), Kurvenbau.Bilden(verlauf, alle, zeit), farben, alle);
     }
 
     private static IReadOnlyList<Zielzelle> Zellen(int[] anzahl, string[] namen, Zielfarbe farbe, string ziel)

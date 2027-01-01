@@ -16,4 +16,13 @@ public sealed record Laufvergleichszeile(string Name, string Zusatz, bool Gezeig
 {
     /// <summary>Holt einen Wert, der angibt, ob er gerade entsteht.</summary>
     public bool Rechnet { get; init; }
+
+    /// <summary>Holt die Strafpunkte; weniger ist besser.</summary>
+    public string Punkte { get; init; } = string.Empty;
+
+    /// <summary>Holt, woraus sie sich zusammensetzen.</summary>
+    public string Punktehinweis { get; init; } = string.Empty;
+
+    /// <summary>Holt einen Wert, der angibt, ob kein Plan der Liste weniger Strafpunkte hat (bei mehreren Plänen).</summary>
+    public bool Bester { get; init; }
 }
