@@ -232,6 +232,8 @@ Oben rechts schalten Sie um: **Ganzer Verlauf** zeigt alles seit dem Anfang, als
 
 Unter der Kurve sieht man beim Rechnen, dass **die Suche arbeitet**, auch wenn lange kein besserer Plan kommt: Jeder Balken ist ein Rechenkern, der gerade einen besseren Plan sucht; ist er voll, beginnt der nächste Versuch. Darunter steht je beendetem Versuch ein Punkt, grün, wenn er einen besseren Plan fand. Daneben rechnet zeitweise der **Löser**; auch von ihm kommen bessere Pläne, und solange er rechnet, laufen die Balken langsamer.
 
+**Pläne im Vergleich.** Jeder Lauf hebt am Ende seinen besten Plan auf (die letzten 20 bleiben). Gibt es schon welche, stehen sie unter der Kurve neben dem jetzigen: je Plan eine Zeile, je Ziel eine Spalte. Ein **Klick auf einen Plan** zeigt ihn rechts mit seinem Urteil und darunter mit Zielen und Mannschaften; **Diesen Plan nehmen** gilt dann für ihn. Die kleinen Zahlen sagen, wie viel mehr (braun) oder weniger (grün) es bei den anderen ist, der beste Wert jeder Spalte ist fett. Was bei allen gleich ist, steht in einer Zeile darunter. Ohne neu zu rechnen kommen Sie mit **Frühere Pläne ansehen** dorthin, unten in der Einrichtung und auf der ersten Seite. **Neu rechnen** beginnt einen weiteren Lauf ganz von vorn. Haben Sie inzwischen Daten oder Einstellungen geändert, gelten für alle Pläne die neuen.
+
 Darunter stehen die **Ziele**, in der Reihenfolge, in der das Programm sie verfolgt:
 
 - **Pflicht** – muss eingehalten werden und geht vor allem anderen.

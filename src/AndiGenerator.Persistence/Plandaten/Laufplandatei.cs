@@ -1,0 +1,82 @@
+// SPDX-FileCopyrightText: 2017 Andreas Hofmann
+// SPDX-FileCopyrightText: 2026 Peter Buchmann
+// SPDX-License-Identifier: GPL-3.0-only
+
+using System.Globalization;
+using System.Xml;
+
+namespace AndiGenerator.Persistence.Plandaten;
+
+/// <summary>
+/// Die Pläne früherer Läufe einer Staffel: im Staffelordner unter <c>Laeufe</c> eine Datei je Lauf, im Format eines gemerkten Plans
+/// (<see cref="GespeicherterPlanDatei"/>) mit Name, Zeitpunkt, Rechenzeit und Wertung am Wurzelknoten. Im Unterordner stehen sie nicht
+/// zwischen den gemerkten Plänen.
+/// </summary>
+public static class Laufplandatei
+{
+    /// <summary>So viele Läufe ohne eigenen Namen bleiben; kommt einer dazu, fällt der älteste weg.</summary>
+    public const int Hoechstens = 20;
+
+    private const string Ordnername = "Laeufe";
+
+    private const string Zeitformat = "yyyy-MM-dd HH.mm.ss";
+
+    /// <summary>Speichert den Plan eines Laufs.</summary>
+    /// <param name="staffelordner">Der Ordner der Staffel.</param>
+    /// <param name="name">Ein eigener Name, oder leer.</param>
+    /// <param name="zeitpunkt">Wann der Lauf zu Ende war.</param>
+    /// <param name="rechenzeit">Wie lange er gerechnet hat.</param>
+    /// <param name="wieMeinl">Ob nach der Wertung des Meinl-Generators gerechnet wurde.</param>
+    /// <param name="spiele">Die Spiele.</param>
+    /// <returns>Der gespeicherte Lauf.</returns>
+    public static Laufplan Speichern(string staffelordner, string name, DateTime zeitpunkt, TimeSpan rechenzeit, bool wieMeinl, IEnumerable<GespeichertesSpiel> spiele)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        string ordner = Path.Combine(staffelordner, Ordnername);
+        Directory.CreateDirectory(ordner);
+        DatenKnoten plan = GespeicherterPlanDatei.Erzeugen(spiele);
+        plan.Setzen("name", name);
+        plan.Setzen("zeitpunkt", zeitpunkt.ToString(Zeitformat, CultureInfo.InvariantCulture));
+        plan.Setzen("rechenzeit", (int)Math.Round(rechenzeit.TotalSeconds));
+        plan.Setzen("wiemeinl", wieMeinl);
+
+        // Zwei Läufe in derselben Sekunde gibt es nur im Test.
+        string stamm = Path.Combine(ordner, zeitpunkt.ToString(Zeitformat, CultureInfo.InvariantCulture));
+        string pfad = Enumerable.Range(1, int.MaxValue).Select(i => stamm + (i == 1 ? string.Empty : " " + i.ToString(CultureInfo.InvariantCulture)) + ".xml").First(p => !File.Exists(p));
+
+        PlanDatenDatei.Speichern(pfad + ".tmp", plan);
+        File.Move(pfad + ".tmp", pfad);
+        foreach (Laufplan alt in Alle(staffelordner).Where(l => l.Name.Length == 0).Skip(Hoechstens))
+        {
+            File.Delete(alt.Pfad);
+        }
+
+        return Lesen(pfad) ?? throw new IOException("Der Plan des Laufs ließ sich nicht wieder lesen.");
+    }
+
+    /// <summary>Die Läufe einer Staffel, der neueste zuerst; unlesbare Dateien fehlen.</summary>
+    /// <param name="staffelordner">Der Ordner der Staffel.</param>
+    /// <returns>Die Läufe.</returns>
+    public static IReadOnlyList<Laufplan> Alle(string staffelordner)
+    {
+        string ordner = Path.Combine(staffelordner, Ordnername);
+        return Directory.Exists(ordner)
+            ? [.. Directory.EnumerateFiles(ordner, "*.xml").Select(Lesen).OfType<Laufplan>().OrderByDescending(l => l.Zeitpunkt).ThenByDescending(l => l.Pfad, StringComparer.Ordinal)]
+            : [];
+    }
+
+    private static Laufplan? Lesen(string pfad)
+    {
+        try
+        {
+            DatenKnoten plan = PlanDatenDatei.Laden(pfad);
+            return DateTime.TryParseExact(plan.Lesen("zeitpunkt"), Zeitformat, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime zeitpunkt)
+                ? new Laufplan(pfad, plan.Lesen("name"), zeitpunkt, TimeSpan.FromSeconds(plan.LesenZahl("rechenzeit")), plan.LesenBool("wiemeinl"), GespeicherterPlanDatei.AusKnoten(plan))
+                : null;
+        }
+        catch (Exception fehler) when (fehler is IOException or UnauthorizedAccessException or PlanDatenFormatException or XmlException)
+        {
+            return null;
+        }
+    }
+}

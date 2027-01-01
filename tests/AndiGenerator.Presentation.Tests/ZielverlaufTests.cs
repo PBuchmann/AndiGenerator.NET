@@ -28,6 +28,7 @@ public sealed class ZielverlaufTests
         // Besser im Rang, aber mehr Punkte: Was darunter lag, fällt weg, sonst zeigte die Kurve einen anderen Plan als die Tabelle.
         verlauf.Aufnehmen(new List<Spiel>(), Merkmale(7), 0, Punkte(50), TimeSpan.FromSeconds(6));
         Assert.Equal([104, 60, 50], verlauf.Punkte.Select(p => p.Summe));
+        Assert.Equal([0, 3, 4], verlauf.Punkte.Select(p => p.Zeit.TotalSeconds)); // er steht dort, wo der bessere stand
         Assert.Equal((9, 2), (verlauf.Erster!.Anzahl[Kostenkriterium.ZweiSpieleProWoche], verlauf.ErsterOhneTermin));
     }
 
@@ -35,12 +36,13 @@ public sealed class ZielverlaufTests
     public void Nur_ein_Fortschritt_im_Beweis_zaehlt()
     {
         var verlauf = new Zielverlauf();
-        verlauf.GrenzenAufnehmen([], [], TimeSpan.Zero);
+        Dictionary<Kostenkriterium, int> nichts = [];
+        verlauf.GrenzenAufnehmen([], nichts, TimeSpan.Zero);
         Assert.Empty(verlauf.Grenzen);
-        verlauf.GrenzenAufnehmen([Grenze(7)], [], TimeSpan.FromSeconds(1));
-        verlauf.GrenzenAufnehmen([Grenze(7)], [], TimeSpan.FromSeconds(2));
-        verlauf.GrenzenAufnehmen([Grenze(8)], [], TimeSpan.FromSeconds(3));
-        verlauf.GrenzenAufnehmen([Grenze(8)], [Kostenkriterium.ZweiSpieleProWoche], TimeSpan.FromSeconds(4));
+        verlauf.GrenzenAufnehmen([Grenze(7)], nichts, TimeSpan.FromSeconds(1));
+        verlauf.GrenzenAufnehmen([Grenze(7)], nichts, TimeSpan.FromSeconds(2));
+        verlauf.GrenzenAufnehmen([Grenze(8)], nichts, TimeSpan.FromSeconds(3));
+        verlauf.GrenzenAufnehmen([Grenze(8)], new Dictionary<Kostenkriterium, int> { [Kostenkriterium.ZweiSpieleProWoche] = 8 }, TimeSpan.FromSeconds(4));
         Assert.Equal([1, 3, 4], verlauf.Grenzen.Select(g => g.Zeit.TotalSeconds));
 
         static Gruppengrenze Grenze(int wert) => new(Gewichte, wert);

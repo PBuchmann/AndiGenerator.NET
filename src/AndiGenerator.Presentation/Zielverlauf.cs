@@ -58,21 +58,24 @@ public sealed class Zielverlauf
 
         double ganz = punkte.Count > 0 ? punkte[0].Punkte.Summe : gewichtet.Summe;
         double offen = ohneTermin * AnteilOhneTermin * Math.Max(1, ganz);
-        var stand = new Summenpunkt(zeit, gewichtet, offen, gewichtet.Summe + offen) { Anzahl = merkmale.Anzahl };
-        punkte.RemoveAll(p => p.Summe <= stand.Summe);
-        punkte.Add(stand);
+        double summe = gewichtet.Summe + offen;
+
+        // Er tritt an die Stelle derer, die wegfallen, sonst zeigte die Kurve für diese Zeit wieder einen viel schlechteren.
+        TimeSpan ab = punkte.Where(p => p.Summe <= summe).Select(p => p.Zeit).Append(zeit).Min();
+        punkte.RemoveAll(p => p.Summe <= summe);
+        punkte.Add(new Summenpunkt(ab, gewichtet, offen, summe) { Anzahl = merkmale.Anzahl });
     }
 
     /// <summary>Nimmt auf, was bis jetzt bewiesen ist; ohne Fortschritt ändert sich nichts.</summary>
     /// <param name="jeGruppe">Die Grenzen je Gruppe von Kriterien.</param>
-    /// <param name="bewiesen">Kriterien, bei denen es für den jetzigen Plan bewiesen nicht besser geht.</param>
+    /// <param name="bewiesen">Kriterien, bei denen es bewiesen nicht besser geht als beim jetzigen Plan, und wie oft sie dort vorkommen.</param>
     /// <param name="zeit">Die Rechenzeit.</param>
-    public void GrenzenAufnehmen(IReadOnlyList<Gruppengrenze> jeGruppe, IReadOnlyCollection<Kostenkriterium> bewiesen, TimeSpan zeit)
+    public void GrenzenAufnehmen(IReadOnlyList<Gruppengrenze> jeGruppe, IReadOnlyDictionary<Kostenkriterium, int> bewiesen, TimeSpan zeit)
     {
         ArgumentNullException.ThrowIfNull(jeGruppe);
         ArgumentNullException.ThrowIfNull(bewiesen);
         Grenzstand? letzte = grenzen.Count > 0 ? grenzen[^1] : null;
-        if (letzte is not null && letzte.JeGruppe.SequenceEqual(jeGruppe) && letzte.Bewiesen.Count == bewiesen.Count && bewiesen.All(letzte.Bewiesen.Contains))
+        if (letzte is not null && letzte.JeGruppe.SequenceEqual(jeGruppe) && letzte.Bewiesen.Count == bewiesen.Count && bewiesen.All(b => letzte.Bewiesen.GetValueOrDefault(b.Key, -1) == b.Value))
         {
             return;
         }

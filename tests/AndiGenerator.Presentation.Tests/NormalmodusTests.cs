@@ -3,8 +3,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 using AndiGenerator.Application;
+using AndiGenerator.Domain.Stammdaten;
 using AndiGenerator.Engine.Inseln;
+using AndiGenerator.Engine.Kern;
 using AndiGenerator.Engine.Turniere;
+using AndiGenerator.Persistence.Gemeinsam;
 using AndiGenerator.Persistence.Tests;
 
 namespace AndiGenerator.Presentation.Tests;
@@ -414,6 +417,70 @@ public sealed class NormalmodusTests : IDisposable
         n.AuswahlCommand.Execute(null);
         Assert.Equal(Normalseite.Wahl, n.Seite);
         Assert.NotNull(n.Planstand);
+
+        // Der beste Plan des Laufs ist aufgehoben; zu vergleichen gibt es ohne früheren Lauf noch nichts.
+        Assert.Single(hf.Sitzung!.Laufplaene());
+        Assert.True(n.HatFruehere);
+        Assert.False(n.VergleichUnten);
+    }
+
+    /// <summary>Die Pläne früherer Läufe lassen sich ohne neue Rechnung vergleichen, zeigen, nehmen und löschen (Peter, 01.01.2027).</summary>
+    /// <returns>Erledigt.</returns>
+    [Fact]
+    public async Task Plaene_frueherer_Laeufe_vergleichen_nehmen_und_loeschen()
+    {
+        o.Sammeln = true;
+        using HauptfensterViewModel hf = Neu();
+        NormalmodusViewModel n = hf.Normal;
+        await n.OeffnenCommand.ExecuteAsync(null);
+        Assert.False(n.HatFruehere);
+        Plansitzung s = hf.Sitzung!;
+        IReadOnlyList<Spiel>[] plaene = [.. new[] { 1, 2 }.Select(i => Zufallsplan.Bilden(s.Staffel, s.Optionen, i))];
+        s.LaufplanSpeichern(string.Empty, TimeSpan.FromSeconds(310), wieMeinl: false, plaene[0]);
+        s.LaufplanSpeichern("Mein Plan", TimeSpan.FromSeconds(20), wieMeinl: false, plaene[1]);
+
+        n.FruehereZeigenCommand.Execute(null);
+        Assert.Equal("Frühere Pläne ansehen (2)", n.Fruehertext);
+        Assert.Equal((Normalseite.Wahl, true, false, false), (n.Seite, n.VergleichOben, n.VergleichUnten, n.HatKurve));
+        Laufvergleich liste = n.Laufvergleich!;
+        Assert.Equal(2, liste.Zeilen.Count);
+        Assert.All(liste.Zeilen, z => Assert.Equal(liste.Spalten.Count, z.Zellen.Count));
+
+        // Beim nächsten Öffnen führt auch die Einrichtung dorthin, ohne zu rechnen.
+        using (HauptfensterViewModel spaeter = Neu())
+        {
+            await spaeter.Normal.OeffnenCommand.ExecuteAsync(null);
+            Assert.Equal("Frühere Pläne ansehen (2)", spaeter.Einrichtung!.Fruehertext);
+            await spaeter.Einrichtung.FruehereCommand.ExecuteAsync(null);
+            Assert.Equal((Normalseite.Wahl, true, false), (spaeter.Normal.Seite, spaeter.Normal.VergleichOben, spaeter.Normal.Laeuft));
+        }
+
+        // Gezeigt werden Ziele und Urteil des angeklickten Plans; an ihm werden die anderen gemessen.
+        Laufvergleichszeile meiner = liste.Zeilen.Single(z => z.Name == "Mein Plan");
+        n.PlanZeigenCommand.Execute(meiner);
+        meiner = n.Laufvergleich!.Zeilen.Single(z => z.Name == "Mein Plan");
+        Assert.True(meiner.Gezeigt);
+        Assert.All(meiner.Zellen, z => Assert.Empty(z.Unterschied));
+        Assert.Contains(n.Laufvergleich.Zeilen.Single(z => !z.Gezeigt).Zellen, z => z.Unterschied.Length > 0);
+        Assert.Equal("Mein Plan", n.Planstand!.Fazit.Optimierung);
+        double[] anzahl = Stufeneinteilung.Anzahlen(s.Bewerten(plaene[1])).Anzahl;
+        Assert.All(n.Ziele.SelectMany(g => g.Offene).Where(z => z.Kriterien.Count > 0), z => Assert.Equal(anzahl[(int)z.Kriterien[0]], z.Wert));
+
+        await n.NehmenCommand.ExecuteAsync(n.Planstand);
+        Assert.Equal(Normalseite.Ergebnis, n.Seite);
+        GemerkterPlanEintrag genommen = s.GemerktePlaene().Single(e => e.Name == Normalplanung.BesterPlanName);
+        Assert.Equal(plaene[1].Select(p => (p.Zeitpunkt, p.Heim)).Order(), s.GemerktenPlanLaden(genommen).Select(p => (p.Zeitpunkt, p.Heim)).Order());
+
+        n.AuswahlCommand.Execute(null);
+        o.Antwort = false;
+        await n.PlanLoeschenCommand.ExecuteAsync(meiner);
+        Assert.Equal(2, s.Laufplaene().Count);
+        o.Antwort = true;
+        await n.PlanLoeschenCommand.ExecuteAsync(meiner);
+        Assert.Single(s.Laufplaene());
+        Assert.True(Assert.Single(n.Laufvergleich.Zeilen).Gezeigt);
+        await n.PlanLoeschenCommand.ExecuteAsync(n.Laufvergleich.Zeilen[0]);
+        Assert.Equal((Normalseite.Start, false), (n.Seite, n.HatFruehere));
     }
 
     private async Task WartenAsync(Func<bool> bedingung, int sekunden)

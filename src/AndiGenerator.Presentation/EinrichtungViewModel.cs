@@ -62,6 +62,7 @@ public sealed class EinrichtungViewModel : ObservableObject
         UeberspringenCommand = new RelayCommand(Ueberspringen, () => Aktiv.IstUeberspringbar);
         AbschliessenCommand = new AsyncRelayCommand(AbschliessenAsync);
         AbbrechenCommand = new AsyncRelayCommand(() => this.abbrechen());
+        FruehereCommand = new AsyncRelayCommand(FruehereAsync);
     }
 
     /// <summary>Holt die Überschrift.</summary>
@@ -139,6 +140,18 @@ public sealed class EinrichtungViewModel : ObservableObject
     /// <summary>Holt den Befehl „Abbrechen“: schließt die Staffel; schon übernommene Punkte bleiben gespeichert.</summary>
     public IAsyncRelayCommand AbbrechenCommand { get; }
 
+    /// <summary>Holt den Befehl „Frühere Pläne ansehen“: wie „Abschließen“, danach zeigt das Programm die Pläne früherer Läufe, statt zu rechnen.</summary>
+    public IAsyncRelayCommand FruehereCommand { get; }
+
+    /// <summary>Holt die Aufschrift dazu, z. B. „Frühere Pläne ansehen (3)“; leer, wenn es keine gibt.</summary>
+    public string Fruehertext { get; init; } = string.Empty;
+
+    /// <summary>Holt einen Wert, der angibt, ob es Pläne früherer Läufe gibt.</summary>
+    public bool HatFruehere => Fruehertext.Length > 0;
+
+    /// <summary>Holt einen Wert, der angibt, ob danach nicht gerechnet werden soll.</summary>
+    public bool NurFruehere { get; private set; }
+
     private int Noetige => Schritte.Count(s => !s.IstFreiwillig);
 
     private int Bearbeitet => Schritte.Count(s => !s.IstFreiwillig && s.Zustand != Schrittzustand.Offen);
@@ -182,6 +195,20 @@ public sealed class EinrichtungViewModel : ObservableObject
         // Ein Punkt mit mehreren Teilen (z. B. zwei Dateien) bleibt offen, bis alle erledigt sind.
         Abhaken(schritt, (schritt.IstVollstaendig?.Invoke() ?? true) ? Schrittzustand.Erledigt : Schrittzustand.Offen);
         UeberspringenCommand.NotifyCanExecuteChanged();
+    }
+
+    private async Task FruehereAsync()
+    {
+        NurFruehere = true;
+        try
+        {
+            await AbschliessenAsync();
+        }
+        finally
+        {
+            // Ließ sich ein Punkt nicht übernehmen, gilt danach wieder „Abschließen“.
+            NurFruehere = false;
+        }
     }
 
     private async Task AbschliessenAsync()

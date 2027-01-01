@@ -11,4 +11,10 @@ namespace AndiGenerator.Presentation;
 /// <param name="Mannschaften">Die Spalten.</param>
 /// <param name="Kurve">Die Kurve.</param>
 /// <param name="Farben">Die Farbe jedes Ziels, für das Fenster hinter einem Klick.</param>
-public sealed record Zielbild(IReadOnlyList<Zielgruppe> Gruppen, IReadOnlyList<Mannschaftskopf> Mannschaften, Kurvenbild Kurve, IReadOnlyDictionary<Kostenkriterium, Zielfarbe> Farben);
+/// <param name="Reihenfolge">Alle Ziele, das wichtigste zuerst.</param>
+public sealed record Zielbild(
+    IReadOnlyList<Zielgruppe> Gruppen,
+    IReadOnlyList<Mannschaftskopf> Mannschaften,
+    Kurvenbild Kurve,
+    IReadOnlyDictionary<Kostenkriterium, Zielfarbe> Farben,
+    IReadOnlyList<Kostenkriterium> Reihenfolge);

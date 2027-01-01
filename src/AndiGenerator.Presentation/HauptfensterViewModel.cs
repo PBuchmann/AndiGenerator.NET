@@ -1508,7 +1508,10 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
             schritt => schritt.IstHinweis ? Task.FromResult(true) : EinrichtungsschrittUebernehmenAsync(neu, schritt, profilschritt, kompaktschritt, rundenschritt, vorschlag),
             schritt => ReferenceEquals(schritt, zusatzschritt) ? ZusatzseiteErzeugen(neu) : SeiteErzeugen(neu, schritt),
             EinrichtungAbschliessen,
-            SchliessenAsync);
+            SchliessenAsync)
+        {
+            Fruehertext = IstNormal ? NormalmodusViewModel.Fruehertitel(neu) : string.Empty,
+        };
     }
 
     /// <summary>Übernimmt einen Punkt der Einrichtung: Verbandsprofil, Kompaktspieltage, Rundenplanung (mit Vorschlag) oder einen anderen Punkt.</summary>
@@ -1614,9 +1617,10 @@ public sealed partial class HauptfensterViewModel : ObservableObject, IDisposabl
 
     private Task EinrichtungAbschliessen()
     {
+        bool nurFruehere = Einrichtung?.NurFruehere == true;
         Einrichtung = null;
         ArbeitsbereichEinrichten();
-        normal?.EinrichtungBeendet();
+        normal?.EinrichtungBeendet(nurFruehere);
         return Task.CompletedTask;
     }
 

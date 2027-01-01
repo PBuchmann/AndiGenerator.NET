@@ -548,6 +548,37 @@ public sealed class Plansitzung
         File.Delete(eintrag.Pfad);
     }
 
+    /// <summary>Die besten Pläne früherer Läufe, der neueste zuerst; nur solche mit genau den Mannschaften dieser Staffel.</summary>
+    /// <returns>Die Läufe.</returns>
+    public IReadOnlyList<Laufplan> Laufplaene()
+    {
+        var namen = Staffel.Mannschaften.Select(m => m.Name).ToHashSet(StringComparer.Ordinal);
+        return [.. Laufplandatei.Alle(Staffelordner).Where(l => namen.SetEquals(l.Spiele.SelectMany(s => new[] { s.Heim, s.Gast })))];
+    }
+
+    /// <summary>Hebt den besten Plan eines Laufs auf.</summary>
+    /// <param name="name">Ein eigener Name, oder leer.</param>
+    /// <param name="rechenzeit">Wie lange gerechnet wurde.</param>
+    /// <param name="wieMeinl">Ob nach der Wertung des Meinl-Generators gerechnet wurde.</param>
+    /// <param name="spiele">Die Spiele.</param>
+    /// <returns>Der Lauf.</returns>
+    public Laufplan LaufplanSpeichern(string name, TimeSpan rechenzeit, bool wieMeinl, IEnumerable<Spiel> spiele)
+    {
+        ArgumentNullException.ThrowIfNull(spiele);
+        return Laufplandatei.Speichern(Staffelordner, name, DateTime.Now, rechenzeit, wieMeinl, spiele.Select(s => new GespeichertesSpiel(s.Zeitpunkt, s.Heim, s.Gast, s.Spiellokal)));
+    }
+
+    /// <summary>Löscht den Plan eines früheren Laufs.</summary>
+    /// <param name="lauf">Der Lauf aus <see cref="Laufplaene"/>.</param>
+    public void LaufplanLoeschen(Laufplan lauf)
+    {
+        ArgumentNullException.ThrowIfNull(lauf);
+        if (Laufplaene().Any(l => l.Pfad == lauf.Pfad))
+        {
+            File.Delete(lauf.Pfad);
+        }
+    }
+
     /// <summary>Bewertet einen Plan dieser Staffel wie der Kosten-Tab des Originals (mit Meldungen).</summary>
     /// <param name="spiele">Spiele des Plans.</param>
     /// <returns>Die Bewertung.</returns>

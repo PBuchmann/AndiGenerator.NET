@@ -111,12 +111,9 @@ public sealed partial class NormalmodusViewModel
     private void DiagrammBilden()
     {
         if (diagrammKriterien.Count == 0
-            || wahlstand is not { } st
             || wahlSitzung is not { } s
-            || st.Lauf is not { Merkmale: { } merkmale } lauf
-            || ReferenceEquals(diagrammStand, lauf.Plan)
-            || wahlbewertung is not { } bewertet
-            || !ReferenceEquals(bewertet.Plan, lauf.Plan))
+            || gezeigterLauf is not { Lauf: { Merkmale: { } merkmale } lauf } bewertet
+            || ReferenceEquals(diagrammStand, lauf.Plan))
         {
             return;
         }

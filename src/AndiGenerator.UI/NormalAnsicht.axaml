@@ -291,6 +291,26 @@
     <Style Selector="Button.zelle:pressed /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="{StaticResource Schwebe}" />
     </Style>
+    <Style Selector="Border.planzeile">
+      <Setter Property="BorderBrush" Value="{StaticResource Linie}" />
+      <Setter Property="BorderThickness" Value="0,1,0,0" />
+    </Style>
+    <Style Selector="Border.planzeile.gezeigt">
+      <Setter Property="Background" Value="{StaticResource AkzentHell}" />
+    </Style>
+    <Style Selector="TextBlock.wert">
+      <Setter Property="FontSize" Value="14" />
+    </Style>
+    <Style Selector="TextBlock.wert.bester">
+      <Setter Property="FontWeight" Value="Bold" />
+    </Style>
+    <Style Selector="TextBlock.mehr">
+      <Setter Property="FontSize" Value="11.5" />
+      <Setter Property="Foreground" Value="#A8560A" />
+    </Style>
+    <Style Selector="TextBlock.mehr.besser">
+      <Setter Property="Foreground" Value="{StaticResource Gut}" />
+    </Style>
     <!-- Der Kopf eines Plans (Peter, 26.12.2026): vier Felder für den Fortschritt, darunter die Empfehlung -->
     <Style Selector="Border.feld">
       <Setter Property="Height" Value="7" />
@@ -581,6 +601,73 @@
         </WrapPanel>
       </StackPanel>
     </DataTemplate>
+    <!-- Pläne im Vergleich (Peter, 01.01.2027): der jetzige Lauf und die besten früherer, je Ziel eine Spalte -->
+    <DataTemplate x:Key="Vergleichsliste" x:DataType="p:Laufvergleich">
+      <Border Classes="normalkarte" Padding="18,12,14,12">
+        <StackPanel>
+          <TextBlock Text="Pläne im Vergleich" FontSize="14.5" FontWeight="Bold" />
+          <TextBlock Text="Ein Klick auf einen Plan zeigt ihn auf dieser Seite; dort lässt er sich auch nehmen. Die kleinen Zahlen: so viel mehr oder weniger als bei ihm. Fett ist der beste Wert." FontSize="12"
+                     Foreground="{StaticResource Tinte2}" TextWrapping="Wrap" Margin="0,2,0,8" />
+          <Grid ColumnDefinitions="26,178,*,34">
+            <ItemsControl Grid.Column="2" ItemsSource="{Binding Spalten}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="p:Laufvergleichsspalte">
+                  <StackPanel Spacing="3" Margin="3,0,3,6" VerticalAlignment="Bottom">
+                    <TextBlock Text="{Binding Kopf}" FontSize="11.5" Foreground="{StaticResource Tinte2}" TextWrapping="Wrap" TextAlignment="Center" ToolTip.Tip="{Binding Name}" />
+                    <Border Height="4" CornerRadius="2" Background="{Binding Farbe, Converter={x:Static ui:Zielfarben.Farbe}}" />
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </Grid>
+          <ItemsControl ItemsSource="{Binding Zeilen}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="p:Laufvergleichszeile">
+                <Border Classes="planzeile" Classes.gezeigt="{Binding Gezeigt}">
+                  <Grid ColumnDefinitions="*,34">
+                    <Button Classes="zelle" CommandParameter="{Binding}" AutomationProperties.Name="{Binding Name}"
+                            Command="{Binding $parent[ui:NormalAnsicht].((p:HauptfensterViewModel)DataContext).Normal.PlanZeigenCommand}">
+                      <Grid ColumnDefinitions="26,178,*" MinHeight="42">
+                        <Ellipse Width="14" Height="14" Stroke="{StaticResource Grau}" StrokeThickness="1.5" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !Gezeigt}" />
+                        <Ellipse Width="14" Height="14" Stroke="{StaticResource Akzent}" StrokeThickness="4.5" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding Gezeigt}" />
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="4,0,6,0">
+                          <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                          <TextBlock Text="{Binding Zusatz}" FontSize="11.5" Foreground="{StaticResource Tinte2}" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                        <ItemsControl Grid.Column="2" ItemsSource="{Binding Zellen}" VerticalAlignment="Center">
+                          <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
+                          </ItemsControl.ItemsPanel>
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="p:Laufvergleichszelle">
+                              <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Center">
+                                <TextBlock Classes="wert" Classes.bester="{Binding Bester}" Text="{Binding Zahl}" VerticalAlignment="Center" />
+                                <TextBlock Classes="mehr" Classes.besser="{Binding Besser}" Text="{Binding Unterschied}" VerticalAlignment="Center" />
+                              </StackPanel>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </Grid>
+                    </Button>
+                    <Button Grid.Column="1" Classes="zelle" Width="30" Height="30" VerticalAlignment="Center" HorizontalAlignment="Center" HorizontalContentAlignment="Center" IsVisible="{Binding IstFrueher}"
+                            CommandParameter="{Binding}" ToolTip.Tip="Diesen Plan löschen" AutomationProperties.Name="Plan löschen"
+                            Command="{Binding $parent[ui:NormalAnsicht].((p:HauptfensterViewModel)DataContext).Normal.PlanLoeschenCommand}">
+                      <ui:Symbol Daten="{StaticResource SymbolLoeschen}" Groesse="15" Farbe="{StaticResource Grau}" HorizontalAlignment="Center" />
+                    </Button>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock FontSize="12" Foreground="{StaticResource Tinte2}" TextWrapping="Wrap" Margin="0,8,0,0" IsVisible="{Binding HatGleiche}">
+            <Run Text="Bei allen gleich:" FontWeight="SemiBold" /><Run Text=" " /><Run Text="{Binding Gleich, Mode=OneWay}" />
+          </TextBlock>
+        </StackPanel>
+      </Border>
+    </DataTemplate>
   </UserControl.Resources>
 
   <DockPanel Background="{StaticResource Grund}">
@@ -691,7 +778,11 @@
 
 
           <Grid ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding IstGeoeffnet}">
-            <Button Classes="link" Command="{Binding Normal.EinstellungenCommand}" Content="Einstellungen durchgehen …" VerticalAlignment="Center" />
+            <StackPanel Orientation="Horizontal" Spacing="18" VerticalAlignment="Center">
+              <Button Classes="link" Command="{Binding Normal.EinstellungenCommand}" Content="Einstellungen durchgehen …" VerticalAlignment="Center" />
+              <Button Classes="link" Command="{Binding Normal.FruehereZeigenCommand}" Content="{Binding Normal.Fruehertext}" IsVisible="{Binding Normal.HatFruehere}" VerticalAlignment="Center"
+                      ToolTip.Tip="Die besten Pläne der bisherigen Läufe dieser Staffel vergleichen und einen davon nehmen, ohne neu zu rechnen" />
+            </StackPanel>
             <Button Grid.Column="2" Classes="gross primaer" Command="{Binding Normal.PlanErstellenCommand}" Padding="22,0" Height="40">
               <StackPanel Orientation="Horizontal" Spacing="8">
                 <ui:Symbol Daten="{StaticResource SymbolStart}" Gefuellt="True" Farbe="White" Groesse="14" />
@@ -962,6 +1053,8 @@
             </StackPanel>
             <Button Grid.Column="1" Classes="gross" Height="40" VerticalAlignment="Top" Command="{Binding Normal.JetztWaehlenCommand}" IsVisible="{Binding Normal.Laeuft}"
                     Content="Rechnung beenden" ToolTip.Tip="Die Suche endet; der Plan bleibt, wie er jetzt ist." />
+            <Button Grid.Column="1" Classes="gross" Height="40" VerticalAlignment="Top" Command="{Binding Normal.PlanErstellenCommand}" IsVisible="{Binding !Normal.Laeuft}"
+                    Content="Neu rechnen" ToolTip.Tip="Ein neuer Lauf von vorn. Die Pläne dieses und der früheren Läufe bleiben zum Vergleich." />
           </Grid>
 
           <!-- Nach der Rechenzeit: eine ehrliche Einschätzung, dann wählen oder weiterrechnen -->
@@ -977,7 +1070,9 @@
 
           <!-- Oben die Kurve mit Plan und Grenze (Peter, 01.01.2027) und dem Kasten „wie weit, wie gut“, darunter die Ziele je Mannschaft (Peter, 29.12.2026) -->
           <Grid ColumnDefinitions="*,300" ColumnSpacing="16" HorizontalAlignment="Stretch">
-            <Border Classes="normalkarte" Padding="18,14,10,8" IsVisible="{Binding Normal.HatZiele}">
+            <ContentControl Content="{Binding Normal.Laufvergleich}" ContentTemplate="{StaticResource Vergleichsliste}" IsVisible="{Binding Normal.VergleichOben}" VerticalAlignment="Stretch"
+                            HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+            <Border Classes="normalkarte" Padding="18,14,10,8" IsVisible="{Binding Normal.HatKurve}">
               <DockPanel>
                 <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,8,0">
                   <TextBlock Text="Ihr Plan und die bewiesene Grenze" FontSize="14.5" FontWeight="Bold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
@@ -1111,8 +1206,11 @@
             </ContentControl>
           </Grid>
 
+          <ContentControl Content="{Binding Normal.Laufvergleich}" ContentTemplate="{StaticResource Vergleichsliste}" IsVisible="{Binding Normal.VergleichUnten}" HorizontalContentAlignment="Stretch" />
+
           <Border Classes="normalkarte" Padding="18,10,18,14" HorizontalAlignment="Stretch" IsVisible="{Binding Normal.HatZiele}">
             <StackPanel>
+              <TextBlock Text="{Binding Normal.GezeigterName}" FontSize="14.5" FontWeight="Bold" Margin="0,2,0,8" IsVisible="{Binding Normal.HatGezeigterName}" />
               <Grid ColumnDefinitions="22,224,100,62,*,6">
                 <TextBlock Grid.Column="1" Text="Ziel" Classes="klein" VerticalAlignment="Bottom" />
                 <TextBlock Grid.Column="2" Text="anfangs → jetzt" Classes="klein" HorizontalAlignment="Right" VerticalAlignment="Bottom" />

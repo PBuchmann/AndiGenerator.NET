@@ -441,13 +441,18 @@ public sealed partial class NormalmodusViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>Die Einrichtung ist abgeschlossen: wieder die Seiten des normalen Modus; nach „Einstellungen durchgehen“ weiter planen.</summary>
-    internal void EinrichtungBeendet()
+    /// <param name="nurFruehere">Ob statt zu planen die Pläne früherer Läufe zu zeigen sind.</param>
+    internal void EinrichtungBeendet(bool nurFruehere)
     {
         bool weiter = einstellungenOffen;
         einstellungenOffen = false;
         EinrichtungAnzeigen = false;
         StartAufbauen();
-        if (weiter && hauptfenster.IstNormal && !HatHinderung)
+        if (nurFruehere)
+        {
+            FruehereZeigen();
+        }
+        else if (weiter && hauptfenster.IstNormal && !HatHinderung)
         {
             _ = PlanungStartenAsync();
         }
@@ -520,6 +525,7 @@ public sealed partial class NormalmodusViewModel : ObservableObject, IDisposable
         DatenCommand.NotifyCanExecuteChanged();
         EinstellungenCommand.NotifyCanExecuteChanged();
         OptionenCommand.NotifyCanExecuteChanged();
+        FruehereZaehlen();
         if (hauptfenster.Sitzung is not Plansitzung s)
         {
             Dateien = [];

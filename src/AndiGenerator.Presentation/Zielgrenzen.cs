@@ -33,10 +33,10 @@ public static class Zielgrenzen
 
     /// <summary>Verteilt die Grenzen.</summary>
     /// <param name="grenzen">Die Grenzen je Gruppe von Kriterien.</param>
-    /// <param name="bewiesen">Kriterien, bei denen es zusammen bewiesen nicht besser geht.</param>
+    /// <param name="bewiesen">Kriterien, bei denen es zusammen bewiesen nicht besser geht, und wie oft sie dann vorkommen.</param>
     /// <param name="anzahl">Die Verstöße des Plans je Kriterium.</param>
     /// <returns>Je Kriterium die Grenze, höchstens so hoch wie der Plan; nicht gerundet, damit die Summe einer Gruppe stimmt.</returns>
-    public static IReadOnlyDictionary<Kostenkriterium, double> Verteilen(IEnumerable<Gruppengrenze> grenzen, IReadOnlyCollection<Kostenkriterium> bewiesen, IReadOnlyDictionary<Kostenkriterium, int> anzahl)
+    public static IReadOnlyDictionary<Kostenkriterium, double> Verteilen(IEnumerable<Gruppengrenze> grenzen, IReadOnlyDictionary<Kostenkriterium, int> bewiesen, IReadOnlyDictionary<Kostenkriterium, int> anzahl)
     {
         ArgumentNullException.ThrowIfNull(grenzen);
         ArgumentNullException.ThrowIfNull(bewiesen);
@@ -61,9 +61,9 @@ public static class Zielgrenzen
             }
         }
 
-        foreach (Kostenkriterium k in bewiesen)
+        foreach ((Kostenkriterium k, int mindestens) in bewiesen)
         {
-            ergebnis[k] = anzahl.GetValueOrDefault(k);
+            ergebnis[k] = Math.Max(ergebnis.GetValueOrDefault(k), Math.Min(mindestens, anzahl.GetValueOrDefault(k)));
         }
 
         return ergebnis;

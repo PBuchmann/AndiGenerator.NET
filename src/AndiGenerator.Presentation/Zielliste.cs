@@ -8,6 +8,7 @@ using AndiGenerator.Domain.Optionen;
 using AndiGenerator.Domain.Stammdaten;
 using AndiGenerator.Engine.Inseln;
 using AndiGenerator.Engine.Referenz;
+using AndiGenerator.Engine.Schranke;
 
 namespace AndiGenerator.Presentation;
 
@@ -48,25 +49,24 @@ public static class Zielliste
     /// <param name="einteilung">Die Einteilung der Staffel nach dem Verband.</param>
     /// <param name="vorn">Was die Suche gleich nach der Pflicht senkt; dafür gilt ihre zweite Untergrenze.</param>
     /// <param name="ausweichgrenze">So viele Ausweichtermine sind mindestens nötig.</param>
-    /// <returns>Die Kriterien.</returns>
-    public static IReadOnlyCollection<Kostenkriterium> Bewiesen(Schwerpunktlauf lauf, Planbewertung bewertung, Stufeneinteilung einteilung, IReadOnlyCollection<Kostenkriterium> vorn, int ausweichgrenze)
+    /// <returns>Die Kriterien und wie oft sie in diesem Plan vorkommen.</returns>
+    public static IReadOnlyDictionary<Kostenkriterium, int> Bewiesen(Schwerpunktlauf lauf, Planbewertung bewertung, Stufeneinteilung einteilung, IReadOnlyCollection<Kostenkriterium> vorn, int ausweichgrenze)
     {
         ArgumentNullException.ThrowIfNull(lauf);
         ArgumentNullException.ThrowIfNull(einteilung);
         ArgumentNullException.ThrowIfNull(vorn);
         if (lauf.Merkmale is not { } merkmale)
         {
-            return [];
+            return new Dictionary<Kostenkriterium, int>();
         }
 
         bool pflichtBest = einteilung.Zaehlen(bewertung).Harte == 0 && lauf.SchrankeA is int muss && einteilung.A.Sum(k => merkmale.Anzahl.GetValueOrDefault(k)) <= muss;
         bool vornBest = pflichtBest && lauf.SchrankeB is int unten && lauf.WuenscheVorn <= unten;
-        return
-        [
-            .. Enum.GetValues<Kostenkriterium>().Where(k => (pflichtBest && (einteilung.A.Contains(k) || lauf.Bewiesen.Contains(k)))
+        return Enum.GetValues<Kostenkriterium>()
+            .Where(k => (pflichtBest && (einteilung.A.Contains(k) || lauf.Bewiesen.Contains(k)))
                 || (vornBest && vorn.Contains(k))
-                || (k == Kostenkriterium.Ausweichtermine && merkmale.Anzahl.GetValueOrDefault(k) > 0 && merkmale.Anzahl[k] <= ausweichgrenze)),
-        ];
+                || (k == Kostenkriterium.Ausweichtermine && merkmale.Anzahl.GetValueOrDefault(k) > 0 && merkmale.Anzahl[k] <= ausweichgrenze))
+            .ToDictionary(k => k, k => merkmale.Anzahl.GetValueOrDefault(k));
     }
 
     /// <summary>Bildet Gruppen, Spalten und Kurve.</summary>
@@ -77,7 +77,8 @@ public static class Zielliste
     /// <param name="einteilung">Die Einteilung der Staffel nach dem Verband (Pflicht und Wünsche).</param>
     /// <param name="guete">Was die Suche nach den Wünschen und vor dem Feinschliff senkt.</param>
     /// <param name="gewichtet">Was die Verstöße dieses Plans je Mannschaft wiegen.</param>
-    /// <param name="verlauf">Der Verlauf seit dem ersten Plan.</param>
+    /// <param name="bewiesen">Bei welchen Kriterien bewiesen ist, dass es nicht besser geht (<see cref="Bewiesen"/>).</param>
+    /// <param name="verlauf">Der Verlauf des Laufs seit dem ersten Plan; der gezeigte Plan kann aus einem früheren sein.</param>
     /// <param name="zeit">Die Rechenzeit jetzt.</param>
     /// <returns>Das Bild, oder <c>null</c> ohne Plan.</returns>
     public static Zielbild? Bilden(
@@ -88,6 +89,7 @@ public static class Zielliste
         Stufeneinteilung einteilung,
         IReadOnlyCollection<Kostenkriterium> guete,
         Planpunkte gewichtet,
+        IReadOnlyDictionary<Kostenkriterium, int> bewiesen,
         Zielverlauf verlauf,
         TimeSpan zeit)
     {
@@ -96,6 +98,7 @@ public static class Zielliste
         ArgumentNullException.ThrowIfNull(staffel);
         ArgumentNullException.ThrowIfNull(einteilung);
         ArgumentNullException.ThrowIfNull(gewichtet);
+        ArgumentNullException.ThrowIfNull(bewiesen);
         ArgumentNullException.ThrowIfNull(verlauf);
         if (lauf.Merkmale is not { } merkmale || verlauf.Erster is not { } erster || verlauf.Punkte.Count == 0)
         {
@@ -103,9 +106,8 @@ public static class Zielliste
         }
 
         Stufenwert zaehlung = einteilung.Zaehlen(bewertung);
-        IReadOnlyDictionary<Kostenkriterium, double> grenzen = verlauf.Grenzen.Count == 0
-            ? new Dictionary<Kostenkriterium, double>()
-            : Zielgrenzen.Verteilen(verlauf.Grenzen[^1].JeGruppe, verlauf.Grenzen[^1].Bewiesen, merkmale.Anzahl);
+        IReadOnlyList<Gruppengrenze> jeGruppe = verlauf.Grenzen.Count == 0 ? [] : verlauf.Grenzen[^1].JeGruppe;
+        IReadOnlyDictionary<Kostenkriterium, double> grenzen = Zielgrenzen.Verteilen(jeGruppe, bewiesen, merkmale.Anzahl);
         int? Grenze(Kostenkriterium k) => Kurvenbau.Ganz(grenzen.GetValueOrDefault(k)) is > 0 and int g ? g : null;
 
         Stufeneinteilung voll = einteilung.Vervollstaendigt();
@@ -137,16 +139,10 @@ public static class Zielliste
         // Pflicht und Wünsche sind je zusammen bewiesen, das Übrige je Gruppe von Kriterien.
         string Zusammen(Kostenkriterium k)
         {
-            if (verlauf.Grenzen.Count == 0)
+            IReadOnlyList<Kostenkriterium> partner = Zielgrenzen.Partner(jeGruppe, k, merkmale.Anzahl);
+            if (partner.Count == 0 && farben[k].Art is Zielart.Pflicht or Zielart.Wunsch && bewiesen.ContainsKey(k))
             {
-                return string.Empty;
-            }
-
-            Grenzstand stand = verlauf.Grenzen[^1];
-            IReadOnlyList<Kostenkriterium> partner = Zielgrenzen.Partner(stand.JeGruppe, k, merkmale.Anzahl);
-            if (partner.Count == 0 && farben[k].Art is Zielart.Pflicht or Zielart.Wunsch && stand.Bewiesen.Contains(k))
-            {
-                partner = [.. alle.Where(a => a != k && farben[a].Art == farben[k].Art && stand.Bewiesen.Contains(a) && merkmale.Anzahl.GetValueOrDefault(a) > 0)];
+                partner = [.. alle.Where(a => a != k && farben[a].Art == farben[k].Art && bewiesen.ContainsKey(a) && merkmale.Anzahl.GetValueOrDefault(a) > 0)];
             }
 
             return string.Join(", ", partner.Select(Planqualitaet.Name));
@@ -193,7 +189,7 @@ public static class Zielliste
             (GueltigeTermine, Pflicht, new Zielfarbe(Zielart.Pflicht, 0)),
             ("Ungleiche Verteilung und letzter Spieltag", new Zielfarbe(Zielart.Verteilung, 0)),
             zeit);
-        return new Zielbild(gruppen, Koepfe(namen, gewichtet, farben), kurve, farben);
+        return new Zielbild(gruppen, Koepfe(namen, gewichtet, farben), kurve, farben, alle);
     }
 
     private static IReadOnlyList<Zielzelle> Zellen(int[] anzahl, string[] namen, Zielart art, string ziel)

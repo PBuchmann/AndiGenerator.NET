@@ -19,17 +19,19 @@ public sealed class KurvenbildTests
 
     private static readonly Dictionary<Kostenkriterium, int> Gewichte = new() { [Koppel] = Voran, [Serie] = 50, [Eng] = 30 };
 
+    private static readonly Dictionary<Kostenkriterium, int> Nichts = [];
+
     [Fact]
     public void Erst_die_Koppeln_dann_teilen_sich_die_uebrigen_die_Grenze()
     {
         // Der Plan: 8 Koppeln, 20 Serien, 6 enge Spiele = 1180 nach den Koppeln.
         Dictionary<Kostenkriterium, int> plan = Anzahl(8, 20, 6);
-        IReadOnlyDictionary<Kostenkriterium, double> g = Zielgrenzen.Verteilen([new Gruppengrenze(Gewichte, (6 * Voran) + 900)], [], plan);
+        IReadOnlyDictionary<Kostenkriterium, double> g = Zielgrenzen.Verteilen([new Gruppengrenze(Gewichte, (6 * Voran) + 900)], Nichts, plan);
         Assert.Equal((6.0, 0.0, 0.0), (g[Koppel], g[Serie], g[Eng])); // 900 Punkte sind noch keine siebte Koppel
-        g = Zielgrenzen.Verteilen([new Gruppengrenze(Gewichte, (8 * Voran) + 590)], [], plan);
+        g = Zielgrenzen.Verteilen([new Gruppengrenze(Gewichte, (8 * Voran) + 590)], Nichts, plan);
         Assert.Equal((8.0, 10.0, 3.0), (g[Koppel], g[Serie], g[Eng])); // die Hälfte von 1180
-        g = Zielgrenzen.Verteilen([], [Serie, Kostenkriterium.ParalleleSpiele], plan);
-        Assert.Equal((20.0, 0.0), (g[Serie], g[Kostenkriterium.ParalleleSpiele]));
+        g = Zielgrenzen.Verteilen([], new Dictionary<Kostenkriterium, int> { [Serie] = 20, [Eng] = 4, [Kostenkriterium.ParalleleSpiele] = 3 }, plan);
+        Assert.Equal((20.0, 4.0, 0.0), (g[Serie], g[Eng], g[Kostenkriterium.ParalleleSpiele])); // bewiesen mit einem besseren Plan
 
         // Die Grenze der Koppeln gilt für sie allein, die der Serien nur zusammen mit den engen Spielen.
         Gruppengrenze[] grenzen = [new Gruppengrenze(Gewichte, 9 * Voran)];
@@ -91,10 +93,10 @@ public sealed class KurvenbildTests
     {
         var verlauf = new Zielverlauf();
         Aufnehmen(Anzahl(10, 50, 4), 0);
-        verlauf.GrenzenAufnehmen([new Gruppengrenze(Gewichte, 6 * Voran)], [], TimeSpan.FromSeconds(10));
+        verlauf.GrenzenAufnehmen([new Gruppengrenze(Gewichte, 6 * Voran)], Nichts, TimeSpan.FromSeconds(10));
         Aufnehmen(Anzahl(8, 20, 2), 20);
-        verlauf.GrenzenAufnehmen([new Gruppengrenze(Gewichte, (8 * Voran) + 530)], [], TimeSpan.FromSeconds(30));
-        verlauf.GrenzenAufnehmen([new Gruppengrenze(Gewichte, (8 * Voran) + 1060)], [Koppel, Serie, Eng], TimeSpan.FromSeconds(40));
+        verlauf.GrenzenAufnehmen([new Gruppengrenze(Gewichte, (8 * Voran) + 530)], Nichts, TimeSpan.FromSeconds(30));
+        verlauf.GrenzenAufnehmen([new Gruppengrenze(Gewichte, (8 * Voran) + 1060)], Anzahl(8, 20, 2), TimeSpan.FromSeconds(40));
         return Kurvenbau.Bilden(
             verlauf,
             [(Koppel, "Wünsche", new Zielfarbe(Zielart.Wunsch, 0)), (Serie, "Güte", new Zielfarbe(Zielart.Guete, 0)), (Eng, "Güte", new Zielfarbe(Zielart.Guete, 1))],

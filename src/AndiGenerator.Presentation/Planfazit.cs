@@ -76,6 +76,14 @@ public sealed record Planfazit(int Stufe, string Optimierung, string Empfehlung,
         return new Planfazit(stufe, optimierung, empfehlung, rat);
     }
 
+    /// <summary>Der Kopf für den Plan eines früheren Laufs.</summary>
+    /// <param name="bezeichnung">Wie der Lauf heißt.</param>
+    /// <param name="spielbar">Ob alle Spiele gültige Termine haben, nach den heutigen Daten.</param>
+    /// <returns>Der Kopf.</returns>
+    public static Planfazit Frueher(string bezeichnung, bool spielbar) => spielbar
+        ? new Planfazit(Fertig, bezeichnung, "Kann genommen werden", Planrat.Nehmen)
+        : new Planfazit(Fertig, bezeichnung, "Nicht nehmen – nach den jetzigen Daten nicht spielbar", Planrat.Warten);
+
     /// <summary>Eine Dauer in Worten.</summary>
     /// <param name="zeit">Die Dauer.</param>
     /// <returns>z. B. „45 s“ oder „1:21 min“.</returns>
