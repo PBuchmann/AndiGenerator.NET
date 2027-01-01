@@ -561,11 +561,12 @@ public sealed class Plansitzung
     /// <param name="rechenzeit">Wie lange gerechnet wurde.</param>
     /// <param name="wieMeinl">Ob nach der Wertung des Meinl-Generators gerechnet wurde.</param>
     /// <param name="spiele">Die Spiele.</param>
+    /// <param name="wunsch">Was beim Nachoptimieren gewünscht war, oder leer.</param>
     /// <returns>Der Lauf.</returns>
-    public Laufplan LaufplanSpeichern(string name, TimeSpan rechenzeit, bool wieMeinl, IEnumerable<Spiel> spiele)
+    public Laufplan LaufplanSpeichern(string name, TimeSpan rechenzeit, bool wieMeinl, IEnumerable<Spiel> spiele, string wunsch = "")
     {
         ArgumentNullException.ThrowIfNull(spiele);
-        return Laufplandatei.Speichern(Staffelordner, name, DateTime.Now, rechenzeit, wieMeinl, spiele.Select(s => new GespeichertesSpiel(s.Zeitpunkt, s.Heim, s.Gast, s.Spiellokal)));
+        return Laufplandatei.Speichern(Staffelordner, name, DateTime.Now, rechenzeit, wieMeinl, spiele.Select(s => new GespeichertesSpiel(s.Zeitpunkt, s.Heim, s.Gast, s.Spiellokal)), wunsch);
     }
 
     /// <summary>Gibt dem Plan eines früheren Laufs einen anderen Namen.</summary>

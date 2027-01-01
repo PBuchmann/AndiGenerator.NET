@@ -365,11 +365,16 @@ public sealed partial class NormalmodusViewModel
         Staffel staffel = s.Staffel with { Kriterienstufen = basisEinteilung.Text(), Kriteriengrenzen = Kriteriengrenzen.Text(eigeneGrenzen) };
         wahlsuche = Schwerpunktsuche.Starten(staffel, s.Optionen, Wahlzeiten, wechselVorKoppeln: wahlWechselVorKoppeln, gedaechtnis: gedaechtnis, start: start);
         hauptfenster.Oberflaeche.WachHalten(true);
-        wahltakt?.Dispose();
-        wahltakt = new Timer(_ => hauptfenster.Oberflaeche.AufOberflaeche(WahlTakt), null, TimeSpan.FromSeconds(1), TimeSpan.FromMilliseconds(250));
+        TaktStarten();
         Seite = Normalseite.Wahl;
         Ansicht = Planansicht.Verlauf;
         LaufGeaendert();
+    }
+
+    private void TaktStarten()
+    {
+        wahltakt?.Dispose();
+        wahltakt = new Timer(_ => hauptfenster.Oberflaeche.AufOberflaeche(WahlTakt), null, TimeSpan.FromSeconds(1), TimeSpan.FromMilliseconds(250));
     }
 
     /// <summary>Räumt die Seite „Ihr Plan“ auf und holt die Pläne früherer Läufe.</summary>
@@ -394,6 +399,11 @@ public sealed partial class NormalmodusViewModel
     {
         wahltakt?.Dispose();
         wahltakt = null;
+        if (wahlSitzung is { } n)
+        {
+            NachEnden(n, auchKurz: true);
+        }
+
         if (wahlsuche is { } alt)
         {
             wahlstand = MitWissen(alt.Stand());
@@ -416,6 +426,7 @@ public sealed partial class NormalmodusViewModel
     private void WahlAbbrechen()
     {
         WahlBeenden();
+        NachLeeren();
         wahlstand = null;
         gewaehlt = null;
         dieserLauf = null;
@@ -436,14 +447,20 @@ public sealed partial class NormalmodusViewModel
 
         try
         {
-            if (wahlsuche is not { } laufend)
+            if (Laeuft && !ReferenceEquals(hauptfenster.Sitzung, wahlSitzung))
             {
+                WahlAbbrechen();
                 return;
             }
 
-            if (!ReferenceEquals(hauptfenster.Sitzung, wahlSitzung))
+            if (nachsuche is { } nach)
             {
-                WahlAbbrechen();
+                NachTakt(wahlSitzung!, nach);
+                return;
+            }
+
+            if (wahlsuche is not { } laufend)
+            {
                 return;
             }
 
@@ -482,7 +499,7 @@ public sealed partial class NormalmodusViewModel
             return;
         }
 
-        bool laeuft = wahlsuche is not null;
+        bool laeuft = wahlsuche is not null || nachsuche is not null;
         Berechnungsoptionen optionen = s.Optionen;
         Schwerpunktlauf? jetzt = wahlstand?.Lauf;
         Planbewertung? bewertung = jetzt is null ? null : LaufBewerten(s, jetzt);
@@ -502,7 +519,12 @@ public sealed partial class NormalmodusViewModel
         Meinltext = Meinlpunkte(l) is { } m ? $"Strafpunkte im Meinl-Generator: etwa {m.Summe.ToString("N0", CultureInfo.GetCultureInfo("de-DE"))}{vergleich}" : string.Empty;
         Suchspurbild = laeuft && wahlstand is { Bewegung: { } bewegung } ? Suchspur.Bilden(bewegung, wahlstand.Lauf.LoeserRechnet) : null;
         DiagrammBilden();
-        WahlStatus = wahlstand is { } st ? Statuszeile(st, laeuft, Wahlzeiten.Ruhe) : "Pläne früherer Läufe, bewertet nach den jetzigen Daten und Einstellungen.";
+        WahlStatus = wahlstand switch
+        {
+            null => "Pläne früherer Läufe, bewertet nach den jetzigen Daten und Einstellungen.",
+            { } st when nachlauf => Nachstatus(st, laeuft),
+            { } st => Statuszeile(st, laeuft, Wahlzeiten.Ruhe),
+        };
         AnsichtBilden();
         OnPropertyChanged(nameof(HatVerlauf));
         OnPropertyChanged(nameof(ZeigtVerlauf));
@@ -584,15 +606,17 @@ public sealed partial class NormalmodusViewModel
             return;
         }
 
-        Kurve = wahlstand is null ? null : bild.Kurve;
+        Kurve = wahlstand is null || nachlauf ? null : bild.Kurve;
         Zielfarbtafel = bild.Farben;
         (IReadOnlyList<Spiel>, IReadOnlyList<Spiel>, int, int, int, bool) stand = (l.Plan, zeigt.Lauf.Plan, zielverlauf.Grenzen.Count, l.Grenzen.Where(g => g.Art == Grenzart.Allein).Sum(g => g.Wert + 1) + (l.SchrankeB ?? 0), listenstand, laeuft);
         if (zielstand != stand)
         {
             zielstand = stand;
+            NachsatzBilden(laeuft, bild.Reihenfolge);
+            Dictionary<Kostenkriterium, int> mindestens = FuerAllePlaene(l.Grenzen);
             Mannschaftskoepfe = bild.Mannschaften;
             Ziele = bild.Gruppen;
-            Zielzeilen = [.. bild.Gruppen.SelectMany(g => g.Offene).OrderBy(z => z.Kriterien.Count == 0 ? -1 : bild.Reihenfolge.ToList().IndexOf(z.Kriterien[0])).Select(z => z with { Blass = zielwahl.Count > 0 && !z.Kriterien.Any(zielwahl.Contains) })];
+            Zielzeilen = [.. bild.Gruppen.SelectMany(g => g.Offene).OrderBy(z => z.Kriterien.Count == 0 ? -1 : bild.Reihenfolge.ToList().IndexOf(z.Kriterien[0])).Select(z => MitWunsch(z, mindestens) with { Blass = zielwahl.Count > 0 && !z.Kriterien.Any(zielwahl.Contains) })];
             Erfuellt = string.Join(" · ", bild.Gruppen.SelectMany(g => g.Erreichte));
             VergleichBilden(s, bild, laeuft);
         }

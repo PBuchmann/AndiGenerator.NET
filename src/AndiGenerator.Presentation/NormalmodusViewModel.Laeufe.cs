@@ -157,9 +157,12 @@ public sealed partial class NormalmodusViewModel
     }
 
     /// <summary>Hebt den besten Plan eines beendeten Laufs auf; gibt es genau diesen schon, bleibt es dabei.</summary>
-    private void LaufAufheben(Schwerpunktstand stand)
+    /// <param name="stand">Der letzte Stand.</param>
+    /// <param name="wunsch">Was beim Nachoptimieren gewünscht war, oder leer.</param>
+    /// <param name="auchKurz">Ob auch ein sehr kurzer Lauf bleibt.</param>
+    private void LaufAufheben(Schwerpunktstand stand, string wunsch = "", bool auchKurz = false)
     {
-        if (wahlSitzung is not { } s || stand.Lauf is not { Merkmale: not null, Plan: { Count: > 0 } plan } || (stand.Zeit < Mindestlauf && !stand.Fertig))
+        if (wahlSitzung is not { } s || stand.Lauf is not { Merkmale: not null, Plan: { Count: > 0 } plan } || (stand.Zeit < Mindestlauf && !stand.Fertig && !auchKurz))
         {
             return;
         }
@@ -167,7 +170,7 @@ public sealed partial class NormalmodusViewModel
         try
         {
             HashSet<GespeichertesSpiel> spiele = [.. plan.Select(p => new GespeichertesSpiel(p.Zeitpunkt, p.Heim, p.Gast, p.Spiellokal))];
-            dieserLauf = s.Laufplaene().FirstOrDefault(l => spiele.SetEquals(l.Spiele)) ?? s.LaufplanSpeichern(string.Empty, stand.Zeit, basisEinteilung.WieMeinl, plan);
+            dieserLauf = s.Laufplaene().FirstOrDefault(l => spiele.SetEquals(l.Spiele)) ?? s.LaufplanSpeichern(string.Empty, stand.Zeit, basisEinteilung.WieMeinl, plan, wunsch);
 
             // Derselbe Plan stünde sonst zweimal in der Liste (er ist schon exportiert oder in einem früheren Lauf gefunden).
             fruehere = [.. fruehere.Where(f => f.Datei.Pfad != dieserLauf.Pfad)];
@@ -217,7 +220,12 @@ public sealed partial class NormalmodusViewModel
         var plaene = new List<Vergleichsplan>();
         if (jetzt is { Merkmale: { } merkmale } && LaufBewerten(s, jetzt) is { } meine)
         {
-            string name = !laeuft && dieserLauf is { } d ? FruehererPlan.Bezeichnung(d, Heute) : "Dieser Lauf";
+            string name = (laeuft, dieserLauf, nachlauf) switch
+            {
+                (false, { } d, _) => FruehererPlan.Bezeichnung(d, Heute),
+                (_, _, true) => Nachname(null),
+                _ => "Dieser Lauf",
+            };
             Schwerpunktlauf l = jetzt with { Bewiesen = [.. jetzt.Bewiesen.Union(AnDerGrenze(jetzt, merkmale, jetzt.WuenscheVorn))] };
             plaene.Add(Plan(name, laeuft ? "rechnet noch" : Zusatz(wahlstand!.Zeit, basisEinteilung.WieMeinl), l, meine, null) with { Rechnet = laeuft });
         }
@@ -255,9 +263,17 @@ public sealed partial class NormalmodusViewModel
         {
             Ansicht = Planansicht.Mannschaften;
         }
-        else if (gewaehlt is null && Laeuft)
+        else if (gewaehlt is null && Laeuft && !nachlauf)
         {
             Ansicht = Planansicht.Verlauf;
+        }
+
+        if (ImNachoptimieren && !HatNachwuensche)
+        {
+            // Der Ausgangspunkt folgt dem gezeigten Plan, bis es einen Wunsch gibt.
+            KachelnBilden();
+            AusgangNehmen();
+            return;
         }
 
         KachelnBilden();

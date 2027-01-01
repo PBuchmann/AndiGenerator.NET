@@ -45,6 +45,12 @@ public static class Zielliste
         Kostenkriterium.ZweiSpieleProWoche,
         Kostenkriterium.Spielverteilung,
         Kostenkriterium.AbstandHeimAuswaerts,
+
+        // Pflicht
+        Kostenkriterium.Hallenbelegung,
+        Kostenkriterium.Pflichtspieltage,
+        Kostenkriterium.Sperrtermine,
+        Kostenkriterium.Heimkoppel,
     ];
 
     private static readonly CultureInfo Deutsch = CultureInfo.GetCultureInfo("de-DE");

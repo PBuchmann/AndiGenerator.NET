@@ -19,7 +19,7 @@ internal sealed record FruehererPlan(Laufplan Datei, IReadOnlyList<Spiel> Plan, 
 {
     private static readonly CultureInfo Deutsch = CultureInfo.GetCultureInfo("de-DE");
 
-    /// <summary>Wie ein Lauf heißt: sein eigener Name oder sein Zeitpunkt.</summary>
+    /// <summary>Wie ein Lauf heißt: sein eigener Name, der Wunsch beim Nachoptimieren oder sein Zeitpunkt.</summary>
     /// <param name="lauf">Der Lauf.</param>
     /// <param name="heute">Der heutige Tag.</param>
     /// <returns>Zum Beispiel „Lauf von heute, 14:20“.</returns>
@@ -29,6 +29,11 @@ internal sealed record FruehererPlan(Laufplan Datei, IReadOnlyList<Spiel> Plan, 
         if (lauf.Name.Length > 0)
         {
             return lauf.Name;
+        }
+
+        if (lauf.Wunsch.Length > 0)
+        {
+            return lauf.Wunsch;
         }
 
         string tag = (heute.DayNumber - DateOnly.FromDateTime(lauf.Zeitpunkt).DayNumber) switch

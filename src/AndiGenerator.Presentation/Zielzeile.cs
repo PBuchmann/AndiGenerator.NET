@@ -33,6 +33,24 @@ public sealed record Zielzeile(
     /// <summary>Holt einen Wert, der angibt, ob ein anderes Ziel gewählt ist.</summary>
     public bool Blass { get; init; }
 
+    /// <summary>Holt einen Wert, der angibt, ob beim Nachoptimieren ein Wunsch dazu möglich ist; die Pflicht ist immer geschützt.</summary>
+    public bool MitWunsch { get; init; }
+
+    /// <summary>Holt einen Wert, der angibt, ob es dazu schon einen Wunsch gibt.</summary>
+    public bool Gewuenscht { get; init; }
+
+    /// <summary>Holt, wie oft es bewiesen in jedem Plan mindestens verfehlt wird.</summary>
+    public int Mindestens { get; init; }
+
+    /// <summary>Holt einen Wert, der angibt, ob noch weniger davon möglich sein könnte.</summary>
+    public bool WenigerGeht => Wert > Mindestens;
+
+    /// <summary>Holt die Aufschrift des Knopfs beim Nachoptimieren.</summary>
+    public string Wenigertext => WenigerGeht ? "Weniger davon" : "Geht nicht besser";
+
+    /// <summary>Holt die Aufschrift des Knopfs, mit dem es nicht schlechter werden darf.</summary>
+    public string Haltentext => Gewuenscht ? "Loslassen" : "Halten";
+
     /// <summary>Holt die Zahl als Text.</summary>
     public string Zahl => Wert.ToString("N0", Deutsch);
 

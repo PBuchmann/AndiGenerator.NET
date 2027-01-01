@@ -117,6 +117,7 @@ public sealed partial class Ligaschranke
     /// <summary>Gruppen von Kriterien der Stufe C, die ein Löser mit mehreren Fäden nach A und B der Reihe nach senkt, oder <c>null</c>.</summary>
     private IReadOnlyList<IReadOnlyList<Kostenkriterium>>? gruppenDanach;
     private IReadOnlyCollection<Kostenkriterium>? zuerst;
+    private IReadOnlyDictionary<Kostenkriterium, int>? hoechstzahlen;
 
     /// <summary>Ab wann die Gruppen nach der ersten beginnen, oder <c>null</c> für sofort.</summary>
     private Func<bool>? feinschliffBeginnt;
@@ -196,8 +197,12 @@ public sealed partial class Ligaschranke
     /// Ob der Plan der Generierung bei der ersten Gruppe die zuletzt gemeldete Grenze (<see cref="Grenzart.Vorn"/>) erreicht; dann muss der
     /// Löser ihn nicht selbst noch finden. Oder <c>null</c>.
     /// </param>
+    /// <param name="hoechstens">
+    /// Je Kriterium höchstens so viele Verstöße (beim Nachoptimieren), nach der Pflicht und vor allem anderen; nur mit <paramref name="danach"/>.
+    /// Oder <c>null</c>.
+    /// </param>
     /// <returns>Der Bericht.</returns>
-    public static Schrankenbericht Berechnen(Staffel staffel, Berechnungsoptionen optionen, ISchrankenloeser loeser, TimeSpan zeitJeStufe, Stufeneinteilung? einteilung = null, Action<Schrankenfortschritt>? fortschritt = null, TimeSpan? zeitStufeC = null, Func<bool>? aufhoeren = null, Func<IReadOnlyList<Spiel>?>? startplan = null, Laufzeitregel? laufzeit = null, bool mitVarianten = true, Schrankenvorrat? vorrat = null, bool mitStufeC = true, IReadOnlyList<IReadOnlyList<Kostenkriterium>>? danach = null, IReadOnlyCollection<Kostenkriterium>? zuerst = null, Func<bool>? feinschliffBeginnt = null, Grenzgedaechtnis? gedaechtnis = null, Func<bool>? amZiel = null)
+    public static Schrankenbericht Berechnen(Staffel staffel, Berechnungsoptionen optionen, ISchrankenloeser loeser, TimeSpan zeitJeStufe, Stufeneinteilung? einteilung = null, Action<Schrankenfortschritt>? fortschritt = null, TimeSpan? zeitStufeC = null, Func<bool>? aufhoeren = null, Func<IReadOnlyList<Spiel>?>? startplan = null, Laufzeitregel? laufzeit = null, bool mitVarianten = true, Schrankenvorrat? vorrat = null, bool mitStufeC = true, IReadOnlyList<IReadOnlyList<Kostenkriterium>>? danach = null, IReadOnlyCollection<Kostenkriterium>? zuerst = null, Func<bool>? feinschliffBeginnt = null, Grenzgedaechtnis? gedaechtnis = null, Func<bool>? amZiel = null, IReadOnlyDictionary<Kostenkriterium, int>? hoechstens = null)
     {
         ArgumentNullException.ThrowIfNull(staffel);
         ArgumentNullException.ThrowIfNull(optionen);
@@ -211,7 +216,7 @@ public sealed partial class Ligaschranke
             return new Schrankenbericht(0, 0, [], [grund], []);
         }
 
-        return new Ligaschranke(d) { aufhoeren = aufhoeren, startplan = startplan, laufzeit = laufzeit, mitVarianten = mitVarianten, vorrat = vorrat, mitStufeC = mitStufeC, gruppenDanach = danach, zuerst = zuerst, feinschliffBeginnt = feinschliffBeginnt, gedaechtnis = gedaechtnis, amZiel = amZiel, straff = loeser.Faeden > 1 }.Rechnen(loeser, zeitJeStufe, zeitStufeC ?? zeitJeStufe, (einteilung ?? Stufeneinteilung.Standard).Vervollstaendigt(), fortschritt ?? (_ => { }));
+        return new Ligaschranke(d) { aufhoeren = aufhoeren, startplan = startplan, laufzeit = laufzeit, mitVarianten = mitVarianten, vorrat = vorrat, mitStufeC = mitStufeC, gruppenDanach = danach, zuerst = zuerst, feinschliffBeginnt = feinschliffBeginnt, gedaechtnis = gedaechtnis, amZiel = amZiel, hoechstzahlen = hoechstens, straff = loeser.Faeden > 1 }.Rechnen(loeser, zeitJeStufe, zeitStufeC ?? zeitJeStufe, (einteilung ?? Stufeneinteilung.Standard).Vervollstaendigt(), fortschritt ?? (_ => { }));
     }
 
     /// <summary>
@@ -1187,7 +1192,10 @@ public sealed partial class Ligaschranke
             {
                 bool mehrere = Mehrere(gruppe);
                 fortschritt(new Schrankenfortschritt("Feinschliff", Stufen, Stufen + 1, null) { Beweis = new Gruppenbeweis(ks.ToDictionary(k => k, k => mehrere ? einteilung.Feinpunkte(k) : einteilung.Vorgabengewicht(k)), wert) });
-                GrenzlaufBeginnen(wert);
+                if (hoechstzahlen is null)
+                {
+                    GrenzlaufBeginnen(wert);
+                }
             }
         }
 
@@ -1316,7 +1324,20 @@ public sealed partial class Ligaschranke
         if (nurSummen && gruppenDanach is not null && kette.Count == Stufen && beste is not null && !schnell)
         {
             beste = PflichtNachPreis(einteilung, beste, loeser, fortschritt);
-            GrenzlaufBeginnen(null);
+            if (hoechstzahlen is null)
+            {
+                GrenzlaufBeginnen(null);
+            }
+            else if (Einhalten(hoechstzahlen, [beste, VomPlan()], loeser, out bool unmoeglich) is { } passend)
+            {
+                beste = passend;
+            }
+            else
+            {
+                fortschritt(new Schrankenfortschritt("Höchstzahlen", 0, 0, null, NurPlan: true) { Unmoeglich = unmoeglich });
+                return Fertig(Bericht(beste, []));
+            }
+
             fortschritt(new Schrankenfortschritt("Feinschliff bei festen Wünschen", Stufen, Stufen + 1, Plan(beste), Bericht(beste, [])));
             if (kette[2].Gefunden == 0 && einteilung.StufeVon(Kostenkriterium.DreiTageAbstand) == Stufe.B)
             {
@@ -1341,7 +1362,7 @@ public sealed partial class Ligaschranke
                         beste = Senken(beste, i);
                     }
 
-                    if (dauerlauf is not { Rechnet: true } && feinziele.TryGetValue(0, out List<(int Spalte, double Faktor)>? vorn))
+                    if (hoechstzahlen is null && dauerlauf is not { Rechnet: true } && feinziele.TryGetValue(0, out List<(int Spalte, double Faktor)>? vorn))
                     {
                         // Ohne Beweis gilt, was der beste Plan dort erreicht.
                         GrenzlaufBeginnen((int)Math.Round(Wert(vorn, beste)));

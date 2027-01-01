@@ -240,6 +240,7 @@ Jeder Lauf hebt am Ende seinen besten Plan auf; die letzten 20 bleiben, und jede
 
 **Der gewählte Plan.** Unter der Liste steht, wie gut er ist, was bewiesen nicht besser geht und was auffällig oft vorkommt. Daneben:
 
+- **Nachoptimieren** – weniger von einem Ziel verlangen und sehen, was das woanders kostet, siehe unten.
 - **Weiterrechnen** beginnt einen neuen Lauf bei diesem Plan statt von vorn. So geben Sie einem guten Plan noch einmal Zeit; er selbst bleibt in der Liste. Ganz andere Pläne findet eher **Neu rechnen**.
 - **Für click-TT exportieren** schreibt die CSV-Datei für den Import in click-TT (siehe Abschnitt 8.1). Exportieren Sie den Plan, während das Programm noch rechnet, bleibt er genau so unter „Exportiert am …“ in der Liste.
 - **⋯** enthält: **Als click-TT-Datei sichern** (die XML-Datei der Staffel mit diesem Plan als vorhandenem Spielplan, z. B. zur Bewertung im Meinl-Generator), **Für die Vereine drucken (PDF)**, **Umbenennen** und **Löschen**.
@@ -255,6 +256,17 @@ Darunter wählen Sie die Ansicht:
 ![Normaler Modus: wen es trifft](Anleitung/Bilder/63-normal-mannschaften.png)
 
 ![Normaler Modus: die Saison](Anleitung/Bilder/64-normal-saison.png)
+
+**Nachoptimieren.** Stört Sie an einem Plan etwas, z. B. viele lange Serien, klicken Sie auf **Nachoptimieren**. In der Ansicht **Mannschaften** stehen dann bei jedem Ziel zwei Knöpfe:
+
+- **Weniger davon** verlangt etwa ein Fünftel weniger. Das Programm sucht sofort einen Plan dazu; er steht als eigene Zeile oben in der Liste, der Ausgangspunkt bleibt darunter. Noch ein Klick verlangt noch weniger.
+- **Halten** heißt: Hier darf es dabei nicht schlechter werden. **Loslassen** hebt das wieder auf.
+
+Ihre Wünsche stehen in der blauen Leiste; mit **−** und **+** ändern Sie die Zahl, mit **×** streichen Sie einen. Darüber steht der Preis: was besser und was dafür schlechter wird. Am Anfang ist er oft zu hoch; das Programm rechnet weiter und senkt ihn, bis es nichts Besseres mehr findet oder Sie die Rechnung beenden. Steht bei einigen Zielen fest, dass es mit Ihrem Wunsch nicht besser geht, nennt es sie. Geht ein Wunsch in keinem Plan, sagt es das auch. Die Pflicht ist immer geschützt.
+
+Jeder gefundene Plan bleibt in der Liste und heißt nach seinem Wunsch, z. B. „Lange Serien max. 16“; mit **⋯ → Umbenennen** geben Sie ihm einen eigenen Namen. **Nachoptimieren beenden** führt zurück zur gewöhnlichen Ansicht.
+
+![Normaler Modus: Nachoptimieren](Anleitung/Bilder/62-normal-nachoptimieren.png)
 
 **Der Verlauf.** Die Kurve hat zwei Linien. Die obere ist **Ihr Plan**: der beste bis jetzt; sie sinkt mit jedem besseren. Die untere ist die **bewiesene Grenze**: So gut kann ein Plan höchstens sein; sie steigt, solange das Programm rechnet. Wo es zwischen beiden noch besser geht, weiß man nicht. Treffen sie sich, ist der Plan der beste, den es gibt. Meist bleibt eine Lücke.
 

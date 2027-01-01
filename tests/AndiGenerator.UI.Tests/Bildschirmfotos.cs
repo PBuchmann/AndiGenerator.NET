@@ -128,6 +128,15 @@ public sealed class Bildschirmfotos : IDisposable
                 await WartenAsync(o, TimeSpan.FromSeconds(1), () => false);
                 Foto(ziel, name, fenster, o);
             }
+
+            // Nachoptimieren: weniger lange Pausen, den Abstand von Hin- und Rückspiel halten.
+            n.NachoptimierenCommand.Execute(null);
+            n.HaltenCommand.Execute(n.Zielzeilen.First(z => z.Kriterien.Contains(Kostenkriterium.AbstandHeimAuswaerts)));
+            n.WenigerCommand.Execute(n.Zielzeilen.First(z => z.Kriterien.Contains(Kostenkriterium.Spielverteilung)));
+            await WartenAsync(o, TimeSpan.FromSeconds(60), () => n.Nachsatz.StartsWith("Gegenüber", StringComparison.Ordinal));
+            await WartenAsync(o, TimeSpan.FromSeconds(10), () => false);
+            Foto(ziel, "62-normal-nachoptimieren", fenster, o);
+            n.NachSchliessenCommand.Execute(null);
         }
         finally
         {

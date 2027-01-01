@@ -519,6 +519,70 @@ public sealed class NormalmodusTests : IDisposable
         Assert.Equal((Normalseite.Start, false), (n.Seite, n.HatFruehere));
     }
 
+    /// <summary>
+    /// Nachoptimieren (Peter, 01.01.2027): Von einem Plan der Liste aus weniger von einem Ziel; der Ausgangspunkt bleibt, der neue Plan steht
+    /// darüber, und der Satz nennt den Preis.
+    /// </summary>
+    /// <returns>Erledigt.</returns>
+    [HighsFact]
+    [Trait("Kategorie", "Lang")]
+    public async Task Nachoptimieren_mit_Weniger_und_Halten()
+    {
+        o.Sammeln = true;
+        using HauptfensterViewModel hf = Neu();
+        NormalmodusViewModel n = hf.Normal;
+        await n.OeffnenCommand.ExecuteAsync(null);
+        Plansitzung s = hf.Sitzung!;
+        IReadOnlyList<Spiel> plan = [];
+        using (var suche = new AndiGenerator.Engine.Kern.Abkuehlsuche(s.Staffel, s.Optionen, hf.Einteilung, [], 2, p => plan = p))
+        {
+            await WartenAsync(() => suche.Bewegung().Versuche.Count >= 2, 300);
+        }
+
+        s.LaufplanSpeichern("Ausgang", TimeSpan.FromSeconds(60), wieMeinl: false, plan);
+        n.FruehereZeigenCommand.Execute(null);
+        Assert.True(n.NachoptimierenCommand.CanExecute(null));
+        Assert.All(n.Zielzeilen, z => Assert.False(z.MitWunsch));
+        n.NachoptimierenCommand.Execute(null);
+        Assert.Equal((true, false, false, Planansicht.Mannschaften), (n.ImNachoptimieren, n.Laeuft, n.NachoptimierenCommand.CanExecute(null), n.Ansicht));
+        Assert.Contains("„Ausgang“", n.Nachsatz, StringComparison.Ordinal);
+        Assert.All(n.Zielzeilen, z => Assert.Equal(z.Kriterien.Count == 1 && hf.Einteilung.StufeVon(z.Kriterien[0]) != Stufe.A, z.MitWunsch));
+
+        // Halten allein rechnet noch nicht.
+        Zielzeile Zeile(Kostenkriterium k) => n.Zielzeilen.Single(z => z.Kriterien.Contains(k));
+        Zielzeile pausen = Zeile(Kostenkriterium.Spielverteilung);
+        Zielzeile andere = n.Zielzeilen.First(z => z.MitWunsch && z != pausen);
+        n.HaltenCommand.Execute(andere);
+        Assert.Equal((false, andere.Wert), (n.Laeuft, Assert.Single(n.Nachwuensche).Hoechstens));
+        Assert.True(Zeile(andere.Kriterien[0]).Gewuenscht);
+
+        // Weniger davon sucht sofort; der neue Plan steht oben, der alte darunter.
+        n.WenigerCommand.Execute(Zeile(Kostenkriterium.Spielverteilung));
+        int hoechstens = n.Nachwuensche.Single(w => w.Kriterium == Kostenkriterium.Spielverteilung).Hoechstens;
+        Assert.True(hoechstens < pausen.Wert);
+        Assert.True(n.Laeuft);
+        Assert.Equal(["Lange Pausen max. " + hoechstens, "Ausgang"], n.Laufvergleich!.Zeilen.Select(z => z.Name));
+        Assert.Equal((true, true), (n.Laufvergleich.Zeilen[0].Gezeigt, n.Laufvergleich.Zeilen[0].Rechnet));
+        await WartenAsync(() => n.Nachsatz.StartsWith("Gegenüber „Ausgang“: ", StringComparison.Ordinal), 300);
+        Assert.Contains($"Lange Pausen {pausen.Wert} → ", n.Nachsatz, StringComparison.Ordinal);
+        Assert.False(n.HatVerlauf);
+
+        // Beenden: Der Plan ist aufgehoben, der Ausgangspunkt auch.
+        n.JetztWaehlenCommand.Execute(null);
+        Assert.Equal((false, true), (n.Laeuft, n.ImNachoptimieren));
+        Assert.Equal(["Ausgang", string.Empty], s.Laufplaene().Select(l => l.Name).OrderDescending());
+        Assert.StartsWith("Lange Pausen max. ", s.Laufplaene().Single(l => l.Name.Length == 0).Wunsch, StringComparison.Ordinal);
+        Assert.InRange(n.Zielzeilen.SingleOrDefault(z => z.Kriterien.Contains(andere.Kriterien[0]))?.Wert ?? 0, 0, andere.Wert);
+
+        // Jeden Wunsch kann man streichen; am Ende sieht die Seite wieder aus wie vorher.
+        n.WunschWegCommand.Execute(n.Nachwuensche.Single(w => w.Kriterium == Kostenkriterium.Spielverteilung));
+        Assert.Equal((false, 1), (n.Laeuft, n.Nachwuensche.Count));
+        n.NachSchliessenCommand.Execute(null);
+        Assert.Equal((false, 0, true), (n.ImNachoptimieren, n.Nachwuensche.Count, n.NachoptimierenCommand.CanExecute(null)));
+        Assert.All(n.Zielzeilen, z => Assert.False(z.MitWunsch));
+        Assert.Equal(2, n.Laufvergleich.Zeilen.Count);
+    }
+
     private async Task WartenAsync(Func<bool> bedingung, int sekunden)
     {
         o.Abarbeiten();

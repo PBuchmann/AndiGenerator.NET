@@ -100,6 +100,12 @@
       <Setter Property="FontSize" Value="12" />
       <Setter Property="CornerRadius" Value="6" />
       <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.klein.an">
+      <Setter Property="Background" Value="{StaticResource Tinte}" />
+      <Setter Property="BorderBrush" Value="{StaticResource Tinte}" />
+      <Setter Property="Foreground" Value="White" />
     </Style>
     <Style Selector="Border.ablage">
       <Setter Property="BorderBrush" Value="#9DB5D3" />
@@ -124,7 +130,7 @@
     <!-- Die Liste der Pläne (Peter, 01.01.2027): der jetzige Lauf und die früheren, je Ziel eine Spalte, darunter die Grenze für alle -->
     <DataTemplate x:Key="Planliste" x:DataType="p:Laufvergleich">
       <StackPanel>
-        <Grid ColumnDefinitions="26,232,*">
+        <Grid ColumnDefinitions="26,254,*">
           <ItemsControl Grid.Column="2" ItemsSource="{Binding Spalten}">
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
@@ -148,7 +154,7 @@
               <Border Classes="planzeile" Classes.gezeigt="{Binding Gezeigt}">
                 <Button Classes="zelle" CommandParameter="{Binding}" AutomationProperties.Name="{Binding Name}"
                         Command="{Binding $parent[ui:NormalAnsicht].((p:HauptfensterViewModel)DataContext).Normal.PlanZeigenCommand}">
-                  <Grid ColumnDefinitions="26,232,*" MinHeight="34">
+                  <Grid ColumnDefinitions="26,254,*" MinHeight="34">
                     <Ellipse Width="14" Height="14" Stroke="{StaticResource Grau}" StrokeThickness="1.5" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !Gezeigt}" />
                     <Ellipse Width="14" Height="14" Stroke="{StaticResource Akzent}" StrokeThickness="4.5" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding Gezeigt}" />
                     <DockPanel Grid.Column="1" VerticalAlignment="Center" Margin="4,0,8,0" ToolTip.Tip="{Binding Name}">
@@ -178,7 +184,7 @@
           </ItemsControl.ItemTemplate>
         </ItemsControl>
         <Border BorderBrush="{StaticResource Rand}" BorderThickness="0,1,0,0" IsVisible="{Binding HatGrenzen}">
-          <Grid ColumnDefinitions="26,232,*" MinHeight="28" Background="Transparent" ToolTip.Tip="So oft muss es bewiesen mindestens vorkommen, in jedem Plan mit bestmöglicher Pflicht. Ein Strich: Dafür ist noch nichts bewiesen.">
+          <Grid ColumnDefinitions="26,254,*" MinHeight="28" Background="Transparent" ToolTip.Tip="So oft muss es bewiesen mindestens vorkommen, in jedem Plan mit bestmöglicher Pflicht. Ein Strich: Dafür ist noch nichts bewiesen.">
             <TextBlock Grid.Column="1" Text="Weniger geht in keinem Plan" FontSize="12.5" Foreground="{StaticResource Tinte2}" VerticalAlignment="Center" Margin="4,0" />
             <ItemsControl Grid.Column="2" ItemsSource="{Binding Grenzen}" VerticalAlignment="Center">
               <ItemsControl.ItemsPanel>
@@ -384,7 +390,9 @@
               <!-- Was über den Plan zu sagen ist und was man mit ihm tun kann -->
               <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" Margin="16,0,0,0" VerticalAlignment="Center">
-                  <Button Classes="gross" Height="38" Command="{Binding Normal.VonHierWeiterCommand}" Content="Weiterrechnen" IsVisible="{Binding !Normal.Laeuft}"
+                  <Button Classes="gross" Height="38" Command="{Binding Normal.NachoptimierenCommand}" Content="Nachoptimieren" IsVisible="{Binding Normal.KannNachoptimieren}"
+                          ToolTip.Tip="Bei einem Ziel weniger Verstöße verlangen und sehen, was das woanders kostet. Dieser Plan bleibt in der Liste." />
+                  <Button Classes="gross" Height="38" Command="{Binding Normal.VonHierWeiterCommand}" Content="Weiterrechnen" IsVisible="{Binding Normal.KannNachoptimieren}"
                           ToolTip.Tip="Rechnet von diesem Plan aus weiter: Was bewiesen nicht besser geht, bleibt, und die ganze Zeit geht in das Übrige. Der Plan selbst bleibt in der Liste." />
                   <Button Classes="gross primaer" Height="38" Command="{Binding Normal.ExportierenCommand}" Content="Für click-TT exportieren" ToolTip.Tip="Den gewählten Plan als CSV-Datei für den Import in click-TT speichern" />
                   <Button Classes="gross" Height="38" Width="42" Padding="0" HorizontalContentAlignment="Center" Content="⋯" FontSize="17" FontWeight="Bold" ToolTip.Tip="Mehr zu diesem Plan" AutomationProperties.Name="Mehr zu diesem Plan">
@@ -403,6 +411,39 @@
                   <TextBlock Text="{Binding Normal.Plansatz}" FontSize="13" Foreground="{StaticResource Tinte2}" TextWrapping="Wrap" />
                 </StackPanel>
               </DockPanel>
+
+              <!-- Nachoptimieren: die Wünsche und was sie kosten -->
+              <Border DockPanel.Dock="Top" Classes="blauhinweis" Margin="0,0,0,10" IsVisible="{Binding Normal.ImNachoptimieren}">
+                <DockPanel>
+                  <Button DockPanel.Dock="Right" Classes="klein" VerticalAlignment="Top" Margin="14,0,0,0" Command="{Binding Normal.NachSchliessenCommand}" Content="Nachoptimieren beenden" ToolTip.Tip="Die gefundenen Pläne bleiben in der Liste." />
+                  <StackPanel Spacing="7">
+                    <TextBlock FontSize="13.5"><Run Text="Nachoptimieren" FontWeight="Bold" /><Run Text="  " /><Run Text="{Binding Normal.Nachsatz, Mode=OneWay}" /></TextBlock>
+                    <ItemsControl ItemsSource="{Binding Normal.Nachwuensche}" IsVisible="{Binding Normal.HatNachwuensche}">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><WrapPanel ItemSpacing="8" LineSpacing="6" /></ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="p:Wunschgrenze">
+                          <Border Background="{StaticResource Flaeche}" BorderBrush="{StaticResource Rand}" BorderThickness="1" CornerRadius="8" Padding="10,4,5,4">
+                            <StackPanel Orientation="Horizontal" Spacing="5">
+                              <Border Width="12" Height="12" CornerRadius="4" VerticalAlignment="Center" Margin="0,0,3,0" Background="{Binding Farbe, Converter={x:Static ui:Zielfarben.Farbe}}" />
+                              <TextBlock Text="{Binding Text}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,6,0" />
+                              <Button Classes="klein" Content="−" MinWidth="28" HorizontalContentAlignment="Center" CommandParameter="{Binding}" IsEnabled="{Binding KannWeniger}" ToolTip.Tip="Noch weniger verlangen" AutomationProperties.Name="Weniger"
+                                      Command="{Binding $parent[ui:NormalAnsicht].((p:HauptfensterViewModel)DataContext).Normal.WunschWenigerCommand}" />
+                              <Button Classes="klein" Content="+" MinWidth="28" HorizontalContentAlignment="Center" CommandParameter="{Binding}" ToolTip.Tip="Mehr erlauben" AutomationProperties.Name="Mehr"
+                                      Command="{Binding $parent[ui:NormalAnsicht].((p:HauptfensterViewModel)DataContext).Normal.WunschMehrCommand}" />
+                              <Button Classes="klein" MinWidth="28" HorizontalContentAlignment="Center" CommandParameter="{Binding}" ToolTip.Tip="Diesen Wunsch streichen" AutomationProperties.Name="Streichen"
+                                      Command="{Binding $parent[ui:NormalAnsicht].((p:HauptfensterViewModel)DataContext).Normal.WunschWegCommand}">
+                                <ui:Symbol Daten="{StaticResource SymbolSchliessen}" Groesse="12" />
+                              </Button>
+                            </StackPanel>
+                          </Border>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </DockPanel>
+              </Border>
 
               <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10" LastChildFill="False">
                 <Border Background="#ECEAE4" CornerRadius="10" Padding="3">
@@ -482,7 +523,8 @@
 
                 <!-- Mannschaften: wen es trifft -->
                 <StackPanel IsVisible="{Binding Normal.ZeigtMannschaften}">
-                  <Grid ColumnDefinitions="22,236,*">
+                  <Grid ColumnDefinitions="22,236,*,Auto">
+                    <TextBlock Grid.Column="3" Width="206" Margin="14,0,0,0" Text="Ihr Wunsch" Classes="klein" VerticalAlignment="Bottom" IsVisible="{Binding Normal.ImNachoptimieren}" />
                     <TextBlock Grid.ColumnSpan="2" Text="Wen es trifft" Classes="klein" VerticalAlignment="Bottom" />
                     <ItemsControl Grid.Column="2" ItemsSource="{Binding Normal.Mannschaftskoepfe}" VerticalAlignment="Bottom">
                       <ItemsControl.ItemsPanel>
@@ -500,32 +542,46 @@
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="p:Zielzeile">
                         <Border Classes="zielzeile" Classes.blass="{Binding Blass}" BorderBrush="{StaticResource Linie}" BorderThickness="0,1,0,0">
-                          <Button Classes="zelle" IsHitTestVisible="{Binding IstWaehlbar}" CommandParameter="{Binding}" ToolTip.Tip="{Binding Erklaerung}"
-                                  Command="{Binding $parent[ui:NormalAnsicht].((p:HauptfensterViewModel)DataContext).Normal.ZielWaehlenCommand}">
-                            <Grid ColumnDefinitions="22,236,*" MinHeight="34">
-                              <Border Width="13" Height="13" CornerRadius="4" HorizontalAlignment="Left" VerticalAlignment="Center" Background="{Binding Farbe, Converter={x:Static ui:Zielfarben.Farbe}}" />
-                              <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                              <ItemsControl Grid.Column="2" ItemsSource="{Binding Zellen}" VerticalAlignment="Center">
-                                <ItemsControl.ItemsPanel>
-                                  <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                                <ItemsControl.ItemTemplate>
-                                  <DataTemplate x:DataType="p:Zielzelle">
-                                    <Border Height="27" CornerRadius="6" Margin="1.5,0" Background="{Binding Converter={x:Static ui:Zielfarben.Grund}}" ToolTip.Tip="{Binding Hinweis}">
-                                      <TextBlock Text="{Binding Text}" FontSize="12.5" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                 Foreground="{Binding Converter={x:Static ui:Zielfarben.Schriftfarbe}}" />
-                                    </Border>
-                                  </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                              </ItemsControl>
-                            </Grid>
-                          </Button>
+                          <DockPanel>
+                            <Panel DockPanel.Dock="Right" Width="206" Margin="14,0,0,0" IsVisible="{Binding $parent[ui:NormalAnsicht].((p:HauptfensterViewModel)DataContext).Normal.ImNachoptimieren}">
+                              <TextBlock Text="Pflicht, immer geschützt" FontSize="12" Foreground="{StaticResource Tinte2}" VerticalAlignment="Center" IsVisible="{Binding !MitWunsch}" />
+                              <Grid ColumnDefinitions="*,6,78" VerticalAlignment="Center" IsVisible="{Binding MitWunsch}">
+                                <Button Classes="klein" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Height="27" Content="{Binding Wenigertext}" IsEnabled="{Binding WenigerGeht}" CommandParameter="{Binding}"
+                                        ToolTip.Tip="Sucht einen Plan, der dieses Ziel seltener verfehlt" ToolTip.ShowOnDisabled="True"
+                                        Command="{Binding $parent[ui:NormalAnsicht].((p:HauptfensterViewModel)DataContext).Normal.WenigerCommand}" />
+                                <Button Grid.Column="2" Classes="klein" Classes.an="{Binding Gewuenscht}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Height="27" Content="{Binding Haltentext}" CommandParameter="{Binding}"
+                                        ToolTip.Tip="Halten: Hier darf es beim Nachoptimieren nicht schlechter werden"
+                                        Command="{Binding $parent[ui:NormalAnsicht].((p:HauptfensterViewModel)DataContext).Normal.HaltenCommand}" />
+                              </Grid>
+                            </Panel>
+                            <Button Classes="zelle" IsHitTestVisible="{Binding IstWaehlbar}" CommandParameter="{Binding}" ToolTip.Tip="{Binding Erklaerung}"
+                                    Command="{Binding $parent[ui:NormalAnsicht].((p:HauptfensterViewModel)DataContext).Normal.ZielWaehlenCommand}">
+                              <Grid ColumnDefinitions="22,236,*" MinHeight="34">
+                                <Border Width="13" Height="13" CornerRadius="4" HorizontalAlignment="Left" VerticalAlignment="Center" Background="{Binding Farbe, Converter={x:Static ui:Zielfarben.Farbe}}" />
+                                <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                <ItemsControl Grid.Column="2" ItemsSource="{Binding Zellen}" VerticalAlignment="Center">
+                                  <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
+                                  </ItemsControl.ItemsPanel>
+                                  <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="p:Zielzelle">
+                                      <Border Height="27" CornerRadius="6" Margin="1.5,0" Background="{Binding Converter={x:Static ui:Zielfarben.Grund}}" ToolTip.Tip="{Binding Hinweis}">
+                                        <TextBlock Text="{Binding Text}" FontSize="12.5" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                   Foreground="{Binding Converter={x:Static ui:Zielfarben.Schriftfarbe}}" />
+                                      </Border>
+                                    </DataTemplate>
+                                  </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                              </Grid>
+                            </Button>
+                          </DockPanel>
                         </Border>
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
                   <Border BorderBrush="{StaticResource Rand}" BorderThickness="0,2,0,0" Margin="0,8,0,0" Padding="0,6,0,0">
-                    <Grid ColumnDefinitions="22,236,*">
+                    <Grid ColumnDefinitions="22,236,*,Auto">
+                      <Panel Grid.Column="3" Width="206" Margin="14,0,0,0" IsVisible="{Binding Normal.ImNachoptimieren}" />
                       <TextBlock Grid.ColumnSpan="2" Text="Belastung zusammen" FontSize="13" FontWeight="Bold" VerticalAlignment="Center"
                                  ToolTip.Tip="Alle Verstöße einer Mannschaft zusammen, Wichtiges wiegt mehr. So sieht man, ob der Plan gerecht ist." />
                       <ItemsControl Grid.Column="2" ItemsSource="{Binding Normal.Mannschaftskoepfe}">

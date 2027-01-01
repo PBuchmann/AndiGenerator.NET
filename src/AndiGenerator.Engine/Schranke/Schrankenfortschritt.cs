@@ -37,4 +37,7 @@ public sealed record Schrankenfortschritt(string Text, int Schritt, int Schritte
 
     /// <summary>Holt einen Wert, der angibt, ob der Löser keinen besseren Plan mehr sucht, sondern nur noch Grenzen anhebt.</summary>
     public bool NurGrenzen { get; init; }
+
+    /// <summary>Holt einen Wert, der angibt, ob bewiesen ist, dass kein Plan die verlangten Höchstzahlen einhält.</summary>
+    public bool Unmoeglich { get; init; }
 }

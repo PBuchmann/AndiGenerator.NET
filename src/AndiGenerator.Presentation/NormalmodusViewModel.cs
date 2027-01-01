@@ -173,7 +173,7 @@ public sealed partial class NormalmodusViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>Holt einen Wert, der angibt, ob der normale Modus eine Planung führt (auch angehalten).</summary>
-    public bool Laeuft => angemeldet || wahlsuche is not null;
+    public bool Laeuft => angemeldet || wahlsuche is not null || nachsuche is not null;
 
     /// <summary>Holt einen Wert, der angibt, ob gerade gerechnet wird.</summary>
     public bool Rechnet => suche is { Pausiert: false };
@@ -397,6 +397,8 @@ public sealed partial class NormalmodusViewModel : ObservableObject, IDisposable
         wahltakt = null;
         wahlsuche?.Dispose();
         wahlsuche = null;
+        nachsuche?.Dispose();
+        nachsuche = null;
         suche?.Dispose();
         suche = null;
     }
@@ -465,7 +467,7 @@ public sealed partial class NormalmodusViewModel : ObservableObject, IDisposable
     internal Task<bool> LaufSichernAsync()
     {
         // Keine Vorgeschichte (Peter, 17.11.2026): Ohne „Fertig“ bleibt nichts gespeichert.
-        bool lief = angemeldet || wahlsuche is not null;
+        bool lief = Laeuft;
         Abmelden();
         WahlBeenden();
         return Task.FromResult(lief);
@@ -707,6 +709,7 @@ public sealed partial class NormalmodusViewModel : ObservableObject, IDisposable
     private void LaufGeaendert()
     {
         OnPropertyChanged(nameof(Laeuft));
+        OnPropertyChanged(nameof(KannNachoptimieren));
         OnPropertyChanged(nameof(Rechnet));
         OnPropertyChanged(nameof(Pausiert));
         OnPropertyChanged(nameof(PauseText));
@@ -799,6 +802,7 @@ public sealed partial class NormalmodusViewModel : ObservableObject, IDisposable
         DruckenCommand.NotifyCanExecuteChanged();
         UmbenennenCommand.NotifyCanExecuteChanged();
         VonHierWeiterCommand.NotifyCanExecuteChanged();
+        NachoptimierenCommand.NotifyCanExecuteChanged();
         PlanLoeschenCommand.NotifyCanExecuteChanged();
     }
 

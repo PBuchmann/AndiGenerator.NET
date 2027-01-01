@@ -2,118 +2,62 @@
 // SPDX-FileCopyrightText: 2026 Peter Buchmann
 // SPDX-License-Identifier: GPL-3.0-only
 
-using AndiGenerator.Domain.Optionen;
 using AndiGenerator.Domain.Stammdaten;
 using AndiGenerator.Engine.Inseln;
-using AndiGenerator.Engine.Kern;
-using AndiGenerator.Engine.Referenz;
 using AndiGenerator.Engine.Turniere;
 
 namespace AndiGenerator.Engine.Schranke;
 
 /// <summary>
-/// Nachoptimieren mit dem Löser (Peter, 29.12.2026): von einem Plan aus höchstens so viele Verstöße je Kriterium, wie der Klassenleiter
-/// vorgibt. Die Abkühlsuche allein kommt in schweren Klassen kaum weiter, wenn die Pflicht schon so gut wie möglich ist.
+/// Nachoptimieren mit dem Löser (Peter, 29.12.2026 und 01.01.2027): höchstens so viele Verstöße je Kriterium, wie der Klassenleiter verlangt.
+/// Danach rechnet er wie sonst, also auch bis zum Beweis, was das mindestens kostet.
 /// </summary>
 public sealed partial class Ligaschranke
 {
-    /// <summary>Was ein Verstoß über einer Grenze, bei den Wünschen und bei den Vorgaben wiegt; der Feinschliff zählt mit seinen Punkten (1 bis 6).</summary>
-    private const double UeberGrenze = 3000;
-
-    /// <summary>Was ein Verstoß bei den Wünschen wiegt.</summary>
-    private const double JeWunsch = 300;
-
-    /// <summary>Was ein Verstoß bei der wichtigsten Vorgabe wiegt.</summary>
-    private const double JeVorgabe = 40;
-
-    /// <summary>Senkt von einem Plan aus zuerst, was über den Grenzen liegt, dann die übrigen Ziele nach ihrem Rang; keine Pflicht wird schlechter.</summary>
-    /// <param name="staffel">Die Staffel.</param>
-    /// <param name="optionen">Die Optionen.</param>
+    /// <summary>Sucht einen Plan, der die Höchstzahlen einhält, und hält sie fest; die Pflicht steht schon.</summary>
+    /// <param name="grenzen">Die Höchstzahlen.</param>
+    /// <param name="plaene">Pläne als Startpunkt.</param>
     /// <param name="loeser">Der Löser.</param>
-    /// <param name="einteilung">Die Einteilung.</param>
-    /// <param name="vorgaben">Was nach den Wünschen und vor dem Feinschliff kommt.</param>
-    /// <param name="plan">Der Plan.</param>
-    /// <param name="grenzen">Je Kriterium höchstens so viele Verstöße.</param>
-    /// <param name="regel">Wie lange gerechnet wird.</param>
-    /// <param name="aufhoeren">Bricht ab.</param>
-    /// <param name="melden">Bekommt jeden besseren Plan.</param>
-    /// <returns><c>false</c>, wenn es kein Modell gibt oder der Plan nicht hineinpasst.</returns>
-    public static bool Nachbessern(
-        Staffel staffel,
-        Berechnungsoptionen optionen,
-        ISchrankenloeser loeser,
-        Stufeneinteilung einteilung,
-        IReadOnlyCollection<Kostenkriterium> vorgaben,
-        IReadOnlyList<Spiel> plan,
-        IReadOnlyDictionary<Kostenkriterium, int> grenzen,
-        Laufzeitregel regel,
-        Func<bool> aufhoeren,
-        Action<IReadOnlyList<Spiel>> melden)
+    /// <param name="unmoeglich">Ob bewiesen ist, dass es keinen gibt.</param>
+    /// <returns>Der Plan mit allen Hilfsspalten, oder <c>null</c>.</returns>
+    private double[]? Einhalten(IReadOnlyDictionary<Kostenkriterium, int> grenzen, IEnumerable<double[]?> plaene, ISchrankenloeser loeser, out bool unmoeglich)
     {
-        ArgumentNullException.ThrowIfNull(staffel);
-        ArgumentNullException.ThrowIfNull(einteilung);
-        ArgumentNullException.ThrowIfNull(vorgaben);
-        ArgumentNullException.ThrowIfNull(grenzen);
-        ArgumentNullException.ThrowIfNull(melden);
-        var d = new KernDefinition(RefPlan.Laden(staffel with { BestehenderSpielplan = [] }, optionen));
-        if (Grund(d) is not null)
+        // Was über einer Höchstzahl liegt, ist zunächst erlaubt und wird gesenkt: So kann jeder Plan der Startpunkt sein.
+        var ziel = new List<(int Spalte, double Faktor)>();
+        foreach ((Kostenkriterium k, int hoechstzahl) in grenzen.OrderBy(g => g.Key))
         {
-            return false;
-        }
-
-        Stufeneinteilung voll = einteilung.Vervollstaendigt();
-        var s = new Ligaschranke(d) { aufhoeren = aufhoeren };
-        double[] x = s.Abbilden(plan, out int fremd);
-        if (fremd > 0)
-        {
-            return false;
-        }
-
-        int ohne = (int)Math.Round(s.ohneTermin.Sum(u => x[u.Spalte]));
-        s.modell.Zeile(Zusammenfassen(s.ohneTermin.Select(u => (u.Spalte, 1.0))), double.NegativeInfinity, ohne);
-        s.genauMoeglich = ohne == 0 && d.Vorgegeben.Length == 0;
-        int hoechstes = vorgaben.Select(voll.Vorgabengewicht).DefaultIfEmpty(1).Max();
-        var ziele = new Dictionary<Kostenkriterium, List<(int Spalte, double Faktor)>>();
-        var gesamt = new List<(int Spalte, double Faktor)>();
-        foreach (Kostenkriterium k in voll.A.Concat(voll.B).Concat(voll.C).Distinct())
-        {
-            // Was das Modell nur schwer rechnet, bleibt der Abkühlsuche – außer es hat selbst eine Grenze.
-            if (!Stufeneinteilung.HatAnzahl(k) || !Stufeneinteilung.Beruecksichtigt(k, optionen) || (voll.StufeVon(k) == Stufe.C && Schwer(k) && !grenzen.ContainsKey(k)) || s.Ziel(k) is not { Count: > 0 } z)
+            if (Ziel(k) is { Count: > 0 } verstoesse)
             {
-                continue;
-            }
-
-            ziele[k] = Zusammenfassen(z);
-            double gewicht = voll.StufeVon(k) switch
-            {
-                Stufe.A => 0,
-                Stufe.B => JeWunsch,
-                _ when vorgaben.Contains(k) => Math.Max(8, JeVorgabe * voll.Vorgabengewicht(k) / hoechstes),
-                _ => voll.Feinpunkte(k),
-            };
-            gesamt.AddRange(ziele[k].Select(e => (e.Spalte, e.Faktor * gewicht)));
-            if (grenzen.TryGetValue(k, out int g) && voll.StufeVon(k) != Stufe.A)
-            {
-                // Weich mit hohem Preis: Der Plan, von dem es ausgeht, liegt meist noch darüber.
-                int ueber = s.modell.Zahl(0, 10_000);
-                s.modell.Zeile([.. ziele[k], (ueber, -1.0)], double.NegativeInfinity, g);
-                gesamt.Add((ueber, UeberGrenze));
+                int ueber = modell.Zahl(0, 10_000);
+                modell.Zeile([.. Zusammenfassen(verstoesse), (ueber, -1.0)], double.NegativeInfinity, hoechstzahl);
+                ziel.Add((ueber, 1.0));
             }
         }
 
-        List<(int Spalte, double Faktor)> ziel = Zusammenfassen(gesamt.Where(e => e.Faktor != 0));
-        List<(int Spalte, double Faktor)> pflicht = Zusammenfassen(voll.A.Where(ziele.ContainsKey).SelectMany(k => ziele[k]));
-        if (ziel.Count == 0 || s.Einbetten(s.modell, plan, Zusammenfassen([.. ziel, .. pflicht]), loeser) is not { } start)
+        double[]? start = plaene.OfType<double[]>().Select(p => MitHilfsspalten(p, ziel, loeser, Stockt, ohneWarten: true)).OfType<double[]>().MinBy(w => Wert(ziel, w));
+        if (start is null || Wert(ziel, start) > 0.5)
         {
-            return false;
+            // Daneben sucht ein Faden den Beweis, dass es keinen gibt; wer zuerst fertig ist, entscheidet.
+            int grenze = 0;
+            using Dauerlauf? daneben = loeser.Beweiser is { } beweiser
+                ? new Dauerlauf(modell.Kopie(), ziel, beweiser, start, aufhoeren, _ => { }, _ => { }, g => Volatile.Write(ref grenze, g), gedaechtnis)
+                : null;
+            bool Genug() => aufhoeren?.Invoke() == true || Volatile.Read(ref grenze) > 0 || daneben?.Besser(1) is not null;
+            (int schranke, _, double[]? werte, bool unloesbar) = Minimieren(modell, ziel, loeser, TimeSpan.FromHours(1), start, Genug, ohneWarten: true);
+            unmoeglich = unloesbar || schranke > 0 || Volatile.Read(ref grenze) > 0;
+            start = daneben?.Besser(1) ?? werte;
+        }
+        else
+        {
+            unmoeglich = false;
         }
 
-        foreach (Kostenkriterium k in voll.A.Where(ziele.ContainsKey))
+        if (start is null || Wert(ziel, start) > 0.5)
         {
-            s.modell.Zeile(ziele[k], double.NegativeInfinity, (int)Math.Round(Wert(ziele[k], start)));
+            return null;
         }
 
-        s.Verbessern(ziel, loeser, start, regel, () => null, w => melden(s.Plan(w)), null, null);
-        return true;
+        modell.Zeile(ziel, double.NegativeInfinity, 0);
+        return start;
     }
 }

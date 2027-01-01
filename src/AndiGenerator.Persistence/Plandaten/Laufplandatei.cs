@@ -28,10 +28,12 @@ public static class Laufplandatei
     /// <param name="rechenzeit">Wie lange er gerechnet hat.</param>
     /// <param name="wieMeinl">Ob nach der Wertung des Meinl-Generators gerechnet wurde.</param>
     /// <param name="spiele">Die Spiele.</param>
+    /// <param name="wunsch">Was beim Nachoptimieren gewünscht war, oder leer.</param>
     /// <returns>Der gespeicherte Lauf.</returns>
-    public static Laufplan Speichern(string staffelordner, string name, DateTime zeitpunkt, TimeSpan rechenzeit, bool wieMeinl, IEnumerable<GespeichertesSpiel> spiele)
+    public static Laufplan Speichern(string staffelordner, string name, DateTime zeitpunkt, TimeSpan rechenzeit, bool wieMeinl, IEnumerable<GespeichertesSpiel> spiele, string wunsch = "")
     {
         ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(wunsch);
         string ordner = Path.Combine(staffelordner, Ordnername);
         Directory.CreateDirectory(ordner);
         DatenKnoten plan = GespeicherterPlanDatei.Erzeugen(spiele);
@@ -39,6 +41,10 @@ public static class Laufplandatei
         plan.Setzen("zeitpunkt", zeitpunkt.ToString(Zeitformat, CultureInfo.InvariantCulture));
         plan.Setzen("rechenzeit", (int)Math.Round(rechenzeit.TotalSeconds));
         plan.Setzen("wiemeinl", wieMeinl);
+        if (wunsch.Length > 0)
+        {
+            plan.Setzen("wunsch", wunsch);
+        }
 
         // Zwei Läufe in derselben Sekunde gibt es nur im Test.
         string stamm = Path.Combine(ordner, zeitpunkt.ToString(Zeitformat, CultureInfo.InvariantCulture));
@@ -86,7 +92,7 @@ public static class Laufplandatei
         {
             DatenKnoten plan = PlanDatenDatei.Laden(pfad);
             return DateTime.TryParseExact(plan.Lesen("zeitpunkt"), Zeitformat, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime zeitpunkt)
-                ? new Laufplan(pfad, plan.Lesen("name"), zeitpunkt, TimeSpan.FromSeconds(plan.LesenZahl("rechenzeit")), plan.LesenBool("wiemeinl"), GespeicherterPlanDatei.AusKnoten(plan))
+                ? new Laufplan(pfad, plan.Lesen("name"), zeitpunkt, TimeSpan.FromSeconds(plan.LesenZahl("rechenzeit")), plan.LesenBool("wiemeinl"), GespeicherterPlanDatei.AusKnoten(plan)) { Wunsch = plan.Lesen("wunsch") }
                 : null;
         }
         catch (Exception fehler) when (fehler is IOException or UnauthorizedAccessException or PlanDatenFormatException or XmlException)

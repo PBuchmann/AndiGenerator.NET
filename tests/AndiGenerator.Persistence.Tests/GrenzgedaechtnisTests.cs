@@ -134,13 +134,22 @@ public sealed class GrenzgedaechtnisTests
                         }
                     }
                 },
-                aufhoeren: () => uhr.Elapsed > TimeSpan.FromSeconds(75),
+                aufhoeren: () => uhr.Elapsed > TimeSpan.FromMinutes(5) || (uhr.Elapsed > TimeSpan.FromSeconds(10) && Fertig()),
                 laufzeit: Stufenschranke.Laufzeit,
                 mitVarianten: false,
                 danach: [teuer, [.. teuer, Kostenkriterium.Spielverteilung]],
                 gedaechtnis: gedaechtnis);
             Assert.NotNull(beweis);
             return (beweis, grenzen, bericht.Plan);
+
+            // Der Beweis ist da und danach wenigstens eine Grenze für ein Ziel allein.
+            bool Fertig()
+            {
+                lock (sperre)
+                {
+                    return beweis is not null && grenzen.Exists(g => g.Art == Grenzart.Allein);
+                }
+            }
         }
 
         (Gruppenbeweis erster, List<Gruppengrenze> grenzen1, IReadOnlyList<Spiel> plan) = Lauf();

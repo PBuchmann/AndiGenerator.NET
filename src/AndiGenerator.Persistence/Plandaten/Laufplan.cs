@@ -11,4 +11,8 @@ namespace AndiGenerator.Persistence.Plandaten;
 /// <param name="Rechenzeit">Wie lange er gerechnet hat.</param>
 /// <param name="WieMeinl">Ob nach der Wertung des Meinl-Generators gerechnet wurde.</param>
 /// <param name="Spiele">Die Spiele.</param>
-public sealed record Laufplan(string Pfad, string Name, DateTime Zeitpunkt, TimeSpan Rechenzeit, bool WieMeinl, IReadOnlyList<GespeichertesSpiel> Spiele);
+public sealed record Laufplan(string Pfad, string Name, DateTime Zeitpunkt, TimeSpan Rechenzeit, bool WieMeinl, IReadOnlyList<GespeichertesSpiel> Spiele)
+{
+    /// <summary>Holt, was beim Nachoptimieren gewünscht war, z. B. „Lange Serien höchstens 16“; leer bei einem gewöhnlichen Lauf.</summary>
+    public string Wunsch { get; init; } = string.Empty;
+}

@@ -20,14 +20,14 @@ public sealed class LaufplandateiTests : IDisposable
     {
         DateTime zeit = new(2027, 1, 1, 14, 20, 5, DateTimeKind.Local);
         Laufplandatei.Speichern(ordner, string.Empty, zeit, TimeSpan.FromSeconds(310), wieMeinl: false, [Spiel]);
-        Laufplandatei.Speichern(ordner, "Weniger Serien", zeit, TimeSpan.FromSeconds(20), wieMeinl: true, [Spiel with { Zeitpunkt = null }]);
+        Laufplandatei.Speichern(ordner, "Weniger Serien", zeit, TimeSpan.FromSeconds(20), wieMeinl: true, [Spiel with { Zeitpunkt = null }], "Lange Serien max. 16");
 
         IReadOnlyList<Laufplan> alle = Laufplandatei.Alle(ordner);
         Assert.Equal([string.Empty, "Weniger Serien"], alle.Select(l => l.Name).Order());
         Laufplan lauf = alle.Single(l => l.Name.Length == 0);
         Assert.Equal((zeit, TimeSpan.FromSeconds(310), false), (lauf.Zeitpunkt, lauf.Rechenzeit, lauf.WieMeinl));
         Assert.Equal([Spiel], lauf.Spiele);
-        Assert.True(alle.Single(l => l.Name.Length > 0).WieMeinl);
+        Assert.Equal((true, "Lange Serien max. 16", string.Empty), (alle.Single(l => l.Name.Length > 0).WieMeinl, alle.Single(l => l.Name.Length > 0).Wunsch, lauf.Wunsch));
 
         // Unter den gemerkten Plänen stehen sie nicht, und eine kaputte Datei stört nicht.
         Assert.Empty(Gemeinsam.Staffelordner.GemerktePlaene(ordner));
