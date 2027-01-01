@@ -20,6 +20,9 @@ public sealed partial class Ligaschranke
     /// <summary>So lange rechnet eine Kreuzung höchstens.</summary>
     private static readonly TimeSpan JeKreuzung = TimeSpan.FromSeconds(12);
 
+    /// <summary>So lange sucht der Löser höchstens die billigste Mischung der Pflicht (Süd-West: unter einer Sekunde).</summary>
+    private static readonly TimeSpan Pflichtpreiszeit = TimeSpan.FromSeconds(20);
+
     /// <summary>Ohne besseren Plan so lange, und ein Lauf am ganzen Modell endet.</summary>
     private static readonly TimeSpan Stockt = TimeSpan.FromSeconds(25);
 

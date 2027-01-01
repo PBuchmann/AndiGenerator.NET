@@ -42,6 +42,9 @@ public sealed class Abkuehlsuche : IDisposable
     /// </summary>
     private const double PunkteVorgabeMindestens = 8;
 
+    /// <summary>Was <see cref="Meinlwertung.Pflichtpreis"/> in Tagen zu langer Pause misst: rund 18.500 Punkte je Sperrtermin.</summary>
+    private const int Pflichtpreiseinheit = 300;
+
     /// <summary>So oft sieht ein wartender Faden nach, ob er wieder rechnen soll.</summary>
     private static readonly TimeSpan Ruhetakt = TimeSpan.FromMilliseconds(100);
 
@@ -355,7 +358,7 @@ public sealed class Abkuehlsuche : IDisposable
             bool fein = gewichte.Raenge[i] == 3;
             if (!fein || gewichte.Gewichte[i] >= Meinlwertung.Teuer)
             {
-                summe += anzahl[(int)gewichte.Kriterien[i]] * (fein ? gewichte.Gewichte[i] : 1e6);
+                summe += anzahl[(int)gewichte.Kriterien[i]] * (fein ? gewichte.Gewichte[i] : 1e6 + (Pflichtpreiseinheit * Meinlwertung.Pflichtpreis(gewichte.Kriterien[i])));
             }
         }
 

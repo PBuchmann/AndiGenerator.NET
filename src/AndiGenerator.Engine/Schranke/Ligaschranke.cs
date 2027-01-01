@@ -1199,6 +1199,7 @@ public sealed partial class Ligaschranke
 
         if (nurSummen && gruppenDanach is not null && kette.Count == Stufen && beste is not null && !schnell)
         {
+            beste = PflichtNachPreis(einteilung, beste, loeser, fortschritt);
             fortschritt(new Schrankenfortschritt("Feinschliff bei festen Wünschen", Stufen, Stufen + 1, Plan(beste), Bericht(beste, [])));
             if (kette[2].Gefunden == 0 && einteilung.StufeVon(Kostenkriterium.DreiTageAbstand) == Stufe.B)
             {
@@ -1290,6 +1291,36 @@ public sealed partial class Ligaschranke
         System.Threading.Tasks.Parallel.For(0, kandidaten.Count, optionen, j =>
             ergebnis[j] = Minimieren(kandidaten[j].Modell, summe, loeser, zeit, kandidaten[j].Start, aufhoeren, laufzeit));
         return kandidaten.Select((k, j) => (k.Index, ergebnis[j].Werte ?? k.Start)).ToList();
+    }
+
+    /// <summary>
+    /// Bei der Wertung wie Meinl kosten die Verstöße gegen die Pflicht nicht gleich viel (<see cref="Meinlwertung.Pflichtpreis"/>). Unter den
+    /// Plänen mit gleich vielen gilt hier die billigste Mischung, und dabei bleibt es (01.01.2027, Verbandsliga Süd-West: Mit einer
+    /// Heimkoppel und drei Pflichtspielen statt zwei und zwei kam kein Lauf unter 1.067.687 Punkte, mit der billigeren sind es 936.695).
+    /// </summary>
+    private double[] PflichtNachPreis(Stufeneinteilung einteilung, double[] beste, ISchrankenloeser loeser, Action<Schrankenfortschritt> fortschritt)
+    {
+        if (!d.WieMeinl || aufhoeren?.Invoke() == true)
+        {
+            return beste;
+        }
+
+        List<(int Spalte, double Faktor)> ziel = Zusammenfassen(einteilung.A
+            .Where(Stufeneinteilung.HatAnzahl)
+            .SelectMany(k => (Ziel(k) ?? []).Select(e => (e.Spalte, e.Faktor * Meinlwertung.Pflichtpreis(k)))));
+        if (ziel.Count == 0 || MitHilfsspalten(beste, ziel, loeser, Stockt) is not { } start || Wert(ziel, start) < 0.5)
+        {
+            return beste;
+        }
+
+        double[] billigste = Minimieren(modell, ziel, loeser, Pflichtpreiszeit, start, aufhoeren).Werte ?? start;
+        modell.Zeile(ziel, double.NegativeInfinity, Math.Round(Wert(ziel, billigste)));
+        if (Wert(ziel, billigste) < Wert(ziel, start) - 0.5)
+        {
+            fortschritt(new Schrankenfortschritt("Pflicht nach Preis", 0, 0, Plan(billigste), NurPlan: true));
+        }
+
+        return billigste;
     }
 
     /// <summary>

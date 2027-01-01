@@ -7,7 +7,8 @@ using AndiGenerator.Engine.Inseln;
 namespace AndiGenerator.Engine.Schranke;
 
 /// <summary>
-/// Der bewiesen beste Wert einiger Kriterien zusammen, bei bestmöglicher Pflicht (Peter, 31.12.2026): Kein Plan hat gewichtet weniger. Ein
+/// Der bewiesen beste Wert einiger Kriterien zusammen, bei bestmöglicher Pflicht (Peter, 31.12.2026), nach der Wertung wie
+/// Meinl bei ihrer billigsten Mischung (<see cref="Meinlwertung.Pflichtpreis"/>): Kein Plan hat gewichtet weniger. Ein
 /// einzelnes Kriterium kann weniger haben, dann hat ein anderes mehr.
 /// </summary>
 /// <param name="Gewichte">Die Kriterien und was ein Verstoß wiegt.</param>

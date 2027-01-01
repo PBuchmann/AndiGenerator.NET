@@ -27,23 +27,49 @@ public sealed class GruppenbeweisTests
         Assert.False(beweis.Erreicht(Plan(13, 3)));
     }
 
+    /// <summary>
+    /// Vier Verstöße gegen die Pflicht bleiben in dieser Klasse immer. Nach der Wertung wie Meinl nimmt der Löser die billigste Mischung: zwei
+    /// Heimkoppeln und zwei Pflichtspiele statt einer und drei (01.01.2027).
+    /// </summary>
+    [HighsFact]
+    public void Gleich_viel_Pflicht_gilt_nach_ihrem_Preis()
+    {
+        (Staffel staffel, Berechnungsoptionen optionen, Stufeneinteilung einteilung) = WieMeinl(Testdaten.Datei("Verbandsliga_Rheinland_Süd-West (1).xml"));
+        bool fertig = false;
+        IReadOnlyList<Spiel> plan = [];
+        Ligaschranke.Berechnen(
+            staffel,
+            optionen,
+            new Cpsatbruecke(2),
+            TimeSpan.FromSeconds(20),
+            einteilung,
+            f =>
+            {
+                plan = f.Plan is { Count: > 0 } neu ? neu : plan;
+                Volatile.Write(ref fertig, f.Text.StartsWith("Feinschliff: ", StringComparison.Ordinal));
+            },
+            aufhoeren: () => Volatile.Read(ref fertig),
+            laufzeit: Stufenschranke.Laufzeit,
+            mitVarianten: false,
+            danach: [[Kostenkriterium.WechselSerie]],
+            zuerst: [Kostenkriterium.Sperrtermine, Kostenkriterium.SperrtermineViele]);
+
+        double[] anzahl = Stufeneinteilung.Anzahlen(Referenzbewertung.Bewerten(staffel with { BestehenderSpielplan = plan }, optionen)).Anzahl;
+        Assert.Equal(2, anzahl[(int)Kostenkriterium.Heimkoppel]);
+        Assert.Equal(2, anzahl[(int)Kostenkriterium.Pflichtspieltage]);
+    }
+
     /// <summary>Der Löser meldet den Beweis, und sein Plan erreicht ihn auch nach unserer Bewertung.</summary>
     [HighsFact]
     public void Der_Loeser_meldet_den_Beweis_und_erreicht_ihn()
     {
-        Plansitzung sitzung = Plansitzung.OeffnenNurImport(Path.Combine(Testdaten.Referenz, "eingabe", "R26_Liga mit Koppelterminen.xml"), Path.GetTempPath());
-        Verband dttb = Verband.Finden("dttb");
-        (int tage, bool wochenende, int pause) = Verbandsprofil.Abstaende(dttb);
-        sitzung.AbstaendeFuerDieseSitzung(tage, wochenende, pause);
-        sitzung.KostenartenWeglassenFuerDieseSitzung(Verbandsprofil.Unberuecksichtigt(dttb));
-        Stufeneinteilung einteilung = Schwerpunkte.Einteilung(Schwerpunkt.Wuensche, Verbandsprofil.EinteilungWieMeinl(dttb)!.Vervollstaendigt(), koppeln: true);
-        Staffel staffel = sitzung.Staffel with { BestehenderSpielplan = [], Kriterienstufen = einteilung.Text() };
+        (Staffel staffel, Berechnungsoptionen optionen, Stufeneinteilung einteilung) = WieMeinl(Path.Combine(Testdaten.Referenz, "eingabe", "R26_Liga mit Koppelterminen.xml"));
         Kostenkriterium[] teuer = [Kostenkriterium.Auswaertskoppel, Kostenkriterium.WechselSerie, Kostenkriterium.UngleichHeimAuswaerts];
         Gruppenbeweis? beweis = null;
         IReadOnlyList<Spiel> plan = [];
         Schrankenbericht bericht = Ligaschranke.Berechnen(
             staffel,
-            sitzung.Optionen,
+            optionen,
             new Cpsatbruecke(2),
             TimeSpan.FromSeconds(20),
             einteilung,
@@ -62,10 +88,31 @@ public sealed class GruppenbeweisTests
         Assert.Contains(Kostenkriterium.WechselSerie, beweis.Gewichte.Keys);
         int Summe(IReadOnlyList<Spiel> p)
         {
-            double[] anzahl = Stufeneinteilung.Anzahlen(Referenzbewertung.Bewerten(staffel with { BestehenderSpielplan = p }, sitzung.Optionen)).Anzahl;
+            double[] anzahl = Stufeneinteilung.Anzahlen(Referenzbewertung.Bewerten(staffel with { BestehenderSpielplan = p }, optionen)).Anzahl;
             return beweis.Gewichte.Sum(g => g.Value * (int)Math.Round(anzahl[(int)g.Key]));
         }
 
         Assert.Equal(beweis.Wert, Math.Min(Summe(bericht.Plan), Summe(plan)));
+    }
+
+    /// <summary>Eine Staffel des DTTB ohne Plan, wie sie das Programm mit der Wertung wie Meinl rechnet.</summary>
+    private static (Staffel Staffel, Berechnungsoptionen Optionen, Stufeneinteilung Einteilung) WieMeinl(string datei)
+    {
+        Plansitzung sitzung = Plansitzung.OeffnenNurImport(datei, Path.GetTempPath());
+        Verband dttb = Verband.Finden("dttb");
+        if (sitzung.Staffel is { Beginn: DateOnly beginn, Ende: DateOnly ende })
+        {
+            Datenbearbeitung daten = sitzung.DatenBearbeiten();
+            if (daten.MindestspieleAnwenden(dttb, beginn, ende))
+            {
+                sitzung.DatenUebernehmen(daten);
+            }
+        }
+
+        (int tage, bool wochenende, int pause) = Verbandsprofil.Abstaende(dttb);
+        sitzung.AbstaendeFuerDieseSitzung(tage, wochenende, pause);
+        sitzung.KostenartenWeglassenFuerDieseSitzung(Verbandsprofil.Unberuecksichtigt(dttb));
+        Stufeneinteilung einteilung = Schwerpunkte.Einteilung(Schwerpunkt.Wuensche, Verbandsprofil.EinteilungWieMeinl(dttb)!.Vervollstaendigt(), koppeln: true);
+        return (sitzung.Staffel with { BestehenderSpielplan = [], Kriterienstufen = einteilung.Text() }, sitzung.Optionen, einteilung);
     }
 }

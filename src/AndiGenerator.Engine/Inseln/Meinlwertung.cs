@@ -82,6 +82,20 @@ public static class Meinlwertung
     };
 
     /// <summary>
+    /// Was ein Verstoß gegen die Pflicht im Verhältnis zu den übrigen kostet: ein fehlendes Pflichtspiel 80.000 Punkte, ein Spiel einer
+    /// unbedingten Heimkoppel 60.000, ein Sperrtermin in Klassen mit Koppeln 18.500 (DTTB und TTVWH, im BTTV im selben Verhältnis). Was
+    /// Meinl gar nicht erst zulässt, zählt wie das Teuerste.
+    /// </summary>
+    /// <param name="k">Das Kriterium.</param>
+    /// <returns>Der Preis, gemessen an einem Sperrtermin.</returns>
+    public static int Pflichtpreis(Kostenkriterium k) => k switch
+    {
+        Kostenkriterium.Heimkoppel => 3,
+        Kostenkriterium.Sperrtermine or Kostenkriterium.SperrtermineViele => 1,
+        _ => 4,
+    };
+
+    /// <summary>
     /// Die Strafpunkte eines Plans wie beim eigenen Rechnen des Meinl-Generators (mit Ausweichterminen, die er beim Bewerten eines
     /// vorhandenen Plans nicht zählt).
     /// </summary>
