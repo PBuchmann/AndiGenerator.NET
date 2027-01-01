@@ -25,6 +25,9 @@ public interface ISchrankenloeser
     /// </summary>
     ISchrankenloeser? Beweiser => null;
 
+    /// <summary>Holt den Löser, der wie der <see cref="Beweiser"/> Grenzen anhebt, aber hinter der Suche zurücksteht, oder <c>null</c>.</summary>
+    ISchrankenloeser? Grenzrechner => Beweiser;
+
     /// <summary>Löst das Modell bis zur Zeitgrenze.</summary>
     /// <param name="modell">Das Modell.</param>
     /// <param name="zeitgrenze">Zeitgrenze.</param>
@@ -36,6 +39,7 @@ public interface ISchrankenloeser
     /// Zeitgrenze nach Fortschritt statt der festen <paramref name="zeitgrenze"/>, oder <c>null</c>.
     /// </param>
     /// <param name="zwischenloesung">Bekommt jede bessere Lösung schon während der Suche (Werte der Spalten), oder <c>null</c>.</param>
+    /// <param name="grenze">Bekommt jede höhere untere Schranke schon während der Suche, wenn der Löser das kann, oder <c>null</c>.</param>
     /// <returns>Das Ergebnis.</returns>
-    Schrankenloesung Loesen(Ganzzahlmodell modell, TimeSpan zeitgrenze, double[]? start = null, Func<bool>? aufhoeren = null, Laufzeitregel? regel = null, Action<double[]>? zwischenloesung = null);
+    Schrankenloesung Loesen(Ganzzahlmodell modell, TimeSpan zeitgrenze, double[]? start = null, Func<bool>? aufhoeren = null, Laufzeitregel? regel = null, Action<double[]>? zwischenloesung = null, Action<double>? grenze = null);
 }

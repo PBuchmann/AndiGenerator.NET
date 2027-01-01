@@ -264,8 +264,9 @@ public sealed partial class Ligaschranke
     }
 
     /// <summary>Minimiert die Zielfunktion im Modell (mit den dort festgehaltenen Stufen).</summary>
-    private static (int Schranke, int? Gefunden, double[]? Werte, bool Unloesbar) Minimieren(Ganzzahlmodell m, List<(int Spalte, double Faktor)> ziel, ISchrankenloeser loeser, TimeSpan zeit, double[]? start = null, Func<bool>? aufhoeren = null, Laufzeitregel? regel = null, Action<double[]>? zwischen = null, bool ohneWarten = false)
+    private static (int Schranke, int? Gefunden, double[]? Werte, bool Unloesbar) Minimieren(Ganzzahlmodell m, List<(int Spalte, double Faktor)> ziel, ISchrankenloeser loeser, TimeSpan zeit, double[]? start = null, Func<bool>? aufhoeren = null, Laufzeitregel? regel = null, Action<double[]>? zwischen = null, bool ohneWarten = false, Action<int>? grenze = null)
     {
+        static int Ganz(double schranke) => double.IsFinite(schranke) ? Math.Max(0, (int)Math.Ceiling(schranke - 1e-6)) : 0;
         if (ziel.Count == 0)
         {
             return (0, 0, null, false);
@@ -293,7 +294,7 @@ public sealed partial class Ligaschranke
         Schrankenloesung l;
         try
         {
-            l = loeser.Loesen(m, zeit, start, aufhoeren, regel, zwischen);
+            l = loeser.Loesen(m, zeit, start, aufhoeren, regel, zwischen, grenze is null ? null : schranke => grenze(Ganz(schranke)));
         }
         finally
         {
@@ -304,9 +305,8 @@ public sealed partial class Ligaschranke
             }
         }
 
-        int schranke = double.IsFinite(l.Schranke) ? Math.Max(0, (int)Math.Ceiling(l.Schranke - 1e-6)) : 0;
         int? gefunden = l.Werte is null ? null : (int)Math.Round(l.Wert);
-        return (schranke, gefunden, l.Werte, l.Unloesbar);
+        return (Ganz(l.Schranke), gefunden, l.Werte, l.Unloesbar);
     }
 
     /// <summary>Die Laufzeitregel für Stufe A: mindestens 60 s, Ende erst nach 30 s ohne Fortschritt (höchstens wie die Regel).</summary>
@@ -559,6 +559,9 @@ public sealed partial class Ligaschranke
             }
         };
 
+        // Wie viele Verstöße gegen die Pflicht es mindestens sind, schon während der Löser daran rechnet.
+        void PflichtgrenzeMelden(int wert) => GrenzeMelden(fortschritt, [.. einteilung.A.Where(Stufeneinteilung.HatAnzahl)], _ => 1, wert);
+
         // Die Summe B früh: gleich nach Stufe A neben den B-Kriterien einzeln und den Varianten (die vor allem Grenzen und Pläne zum
         // Wählen liefern). Ihre Pläne gehen sofort hinaus; die eigentliche Summe B beginnt dann bei ihrem besten.
         var hauptBeginnt = new System.Runtime.CompilerServices.StrongBox<bool>();
@@ -767,7 +770,7 @@ public sealed partial class Ligaschranke
 
             string kettensinn = Sinn(festSinn.ToString(), Kettennamen(n));
             (int schranke, int? gefunden, double[]? werte, bool unloesbar) = AusVorrat(kettensinn, ziel)
-                ?? Minimieren(modell, ziel, loeser, zeit, start, aufhoeren, regel, Zwischen(n == 0 ? $"{stufe} {name}" : name));
+                ?? Minimieren(modell, ziel, loeser, zeit, start, aufhoeren, regel, Zwischen(n == 0 ? $"{stufe} {name}" : name), grenze: n == 1 && nurSummen ? PflichtgrenzeMelden : null);
             schranke = Schrankengedaechtnis.Merken(Schluessel(ziel), schranke);
             vorrat?.Merken(kettensinn, schranke, gefunden, werte is null ? null : Plan(werte));
             if (stufe == "B")
@@ -1056,6 +1059,9 @@ public sealed partial class Ligaschranke
         var feinzeilen = new List<(int Gruppe, int Zeile)>();
         var feinziele = new Dictionary<int, List<(int Spalte, double Faktor)>>();
 
+        // Dieselben Ziele je Kriterium, für den Beweis und für ihre Grenzen.
+        var einzelziele = new Dictionary<Kostenkriterium, List<(int Spalte, double Faktor)>>();
+
         // Mit einer Bedingung für den Feinschliff kommen vorher noch einmal die Wünsche dran, solange ihr Bestwert nicht bewiesen ist.
         bool wuenscheVersucht = feinschliffBeginnt is null;
         bool feinschliffOffen = false;
@@ -1065,6 +1071,29 @@ public sealed partial class Ligaschranke
 
         // Der Plan des Dauerlaufs, wenn er bei der ersten Gruppe besser ist als der angegebene.
         double[]? VomDauerlauf(double[] plan) => dauerlauf is not null && feinziele.TryGetValue(0, out List<(int Spalte, double Faktor)>? erste) ? dauerlauf.Besser(Wert(erste, plan)) : null;
+
+        // Hebt danach auf einem eigenen Faden die Grenzen der übrigen Kriterien an, eines nach dem anderen.
+        Grenzlauf? grenzlauf = null;
+
+        // Beginnt, sobald der Dauerlauf seinen Faden nicht mehr braucht; die erste Gruppe bleibt dabei mindestens so gut wie jetzt.
+        void GrenzlaufBeginnen()
+        {
+            if (grenzlauf is not null || dauerlauf is { Rechnet: true } || loeser.Grenzrechner is not { } rechner || aufhoeren?.Invoke() == true)
+            {
+                return;
+            }
+
+            (Kostenkriterium Kriterium, List<(int Spalte, double Faktor)> Ziel)[] offen = [.. gruppenDanach.Skip(1).SelectMany(g => g).Distinct()
+                .Where(k => !gruppenDanach[0].Contains(k) && k != Kostenkriterium.AbstandHeimAuswaerts && !unbekannt.Contains(k) && Stufeneinteilung.HatAnzahl(k))
+                .Select(k => (k, Zusammenfassen(einzelziele.GetValueOrDefault(k) ?? []))).Where(e => e.Item2.Count > 0)];
+            Ganzzahlmodell kopie = modell.Kopie();
+            foreach ((_, int z) in feinzeilen.Where(e => e.Gruppe > 0))
+            {
+                kopie.ZeileGrenzen(z, double.NegativeInfinity, double.PositiveInfinity);
+            }
+
+            grenzlauf = new Grenzlauf(kopie, offen, rechner, aufhoeren, (k, wert) => GrenzeMelden(fortschritt, [k], _ => 1, wert));
+        }
 
         // Gibt die Gruppen ab der angegebenen wieder frei.
         void Freigeben(int abGruppe)
@@ -1085,12 +1114,19 @@ public sealed partial class Ligaschranke
         void BeweisMelden(IReadOnlyList<Kostenkriterium> gruppe, int wert)
         {
             Kostenkriterium[] ks = [.. gruppe.Where(k => einteilung.StufeVon(k) == Stufe.C && Stufeneinteilung.HatAnzahl(k))];
-            bool genau = !ks.Any(k => unbekannt.Contains(k) || k == Kostenkriterium.AbstandHeimAuswaerts || einteilung.Wiederholungsgewicht(k) > 0);
+            bool genau = !ks.Any(k => unbekannt.Contains(k) || k == Kostenkriterium.AbstandHeimAuswaerts || (einteilung.Wiederholungsgewicht(k) > 0 && einzelziele.GetValueOrDefault(k) is not { Count: 0 }));
             if (genau && ks.Length > 0 && kette[1].Bewiesen && kette[2].Bewiesen)
             {
                 bool mehrere = Mehrere(gruppe);
                 fortschritt(new Schrankenfortschritt("Feinschliff", Stufen, Stufen + 1, null) { Beweis = new Gruppenbeweis(ks.ToDictionary(k => k, k => mehrere ? einteilung.Feinpunkte(k) : einteilung.Vorgabengewicht(k)), wert) });
             }
+        }
+
+        // Was die erste Gruppe mindestens wiegt, solange der Dauerlauf rechnet.
+        void GruppengrenzeMelden(IReadOnlyList<Kostenkriterium> gruppe, int wert)
+        {
+            bool mehrere = Mehrere(gruppe);
+            GrenzeMelden(fortschritt, [.. gruppe.Where(k => einteilung.StufeVon(k) == Stufe.C && Stufeneinteilung.HatAnzahl(k))], k => mehrere ? einteilung.Feinpunkte(k) : einteilung.Vorgabengewicht(k), wert);
         }
 
         // Nach A und B eine Gruppe der Stufe C senken (den Abstand von Hin- und Rückspiel genähert, genau ist er zu schwer); begonnen
@@ -1101,10 +1137,15 @@ public sealed partial class Ligaschranke
             bool mehrere = Mehrere(gruppe);
             if (!feinziele.TryGetValue(nummer, out List<(int Spalte, double Faktor)>? ziel))
             {
+                Kostenkriterium[] gezaehlt = [.. gruppe.Where(k => einteilung.StufeVon(k) == Stufe.C && (Stufeneinteilung.HatAnzahl(k) || d.WieMeinl))];
+                foreach (Kostenkriterium k in gezaehlt)
+                {
+                    einzelziele[k] = Ziel(k, naeherung: true) ?? [];
+                }
+
                 // Gewichtet wie in der Summe der Stufe; bei den Vorgaben zählt nur, was dort vorgeht, mehr.
-                ziel = Zusammenfassen(gruppe
-                    .Where(k => einteilung.StufeVon(k) == Stufe.C && (Stufeneinteilung.HatAnzahl(k) || d.WieMeinl))
-                    .SelectMany(k => (Ziel(k, naeherung: true) ?? []).Select(e => (e.Spalte, e.Faktor * (mehrere ? einteilung.Feinpunkte(k) : einteilung.Vorgabengewicht(k))))));
+                ziel = Zusammenfassen(gezaehlt
+                    .SelectMany(k => einzelziele[k].Select(e => (e.Spalte, e.Faktor * (mehrere ? einteilung.Feinpunkte(k) : einteilung.Vorgabengewicht(k))))));
                 if (gruppe.Contains(Kostenkriterium.Ausweichtermine) && einteilung.Wiederholungsgewicht(Kostenkriterium.Ausweichtermine) is > 0 and int weitere)
                 {
                     ziel = Zusammenfassen(ziel.Concat(WeitereAusweichtermine().Select(e => (e.Spalte, e.Faktor * weitere))));
@@ -1142,7 +1183,7 @@ public sealed partial class Ligaschranke
 
             if (nummer == 0 && dauerlauf is null && loeser.Beweiser is { } beweiser && regel is not null && start is not null && Wert(ziel, start) > 0.5 && !gruppe.Contains(Kostenkriterium.Spielverteilung))
             {
-                dauerlauf = new Dauerlauf(modell.Kopie(), ziel, beweiser, start, aufhoeren, zwischen, wert => BeweisMelden(gruppe, wert));
+                dauerlauf = new Dauerlauf(modell.Kopie(), ziel, beweiser, start, aufhoeren, zwischen, wert => BeweisMelden(gruppe, wert), wert => GruppengrenzeMelden(gruppe, wert));
             }
 
             (Dauerlauf? daneben, Func<bool>? unterbrechen) = nummer == 0 ? (dauerlauf, (Func<bool>?)null) : (null, () => VomDauerlauf(plan) is not null);
@@ -1223,12 +1264,15 @@ public sealed partial class Ligaschranke
                     {
                         beste = Senken(beste, i);
                     }
+
+                    GrenzlaufBeginnen();
                 }
                 while (aufhoeren?.Invoke() != true && (Besser(vorher, beste) || AufDauerlaufWarten(beste)));
 
                 // Mit neuen Wünschen gilt sein Modell nicht mehr.
                 dauerlauf?.Dispose();
                 dauerlauf = null;
+                GrenzlaufBeginnen();
                 naechster = kette[2].Bewiesen || aufhoeren?.Invoke() == true ? null : WuenscheWeiter(beste);
                 if (naechster is null && feinschliffOffen)
                 {
@@ -1241,6 +1285,13 @@ public sealed partial class Ligaschranke
                     naechster = aufhoeren?.Invoke() == true ? null : beste;
                 }
             }
+        }
+
+        if (grenzlauf is not null)
+        {
+            fortschritt(new Schrankenfortschritt("Grenzen", 0, 0, null, NurPlan: true) { NurGrenzen = true });
+            grenzlauf.Abwarten();
+            grenzlauf.Dispose();
         }
 
         if (kette.Count == Stufen && beste is not null && mitStufeC)
@@ -1877,6 +1928,7 @@ public sealed partial class Ligaschranke
                 {
                     paare.Add(Paar(heim[a].Select(i => termine[i].Spalte), heim[b].Select(i => termine[i].Spalte), d.WunschTag[w1], d.WunschTag[w2]));
                     heimPaare.Add(paare[^1].Spalte);
+                    NurNebeneinander(t, paare[^1], heim[a].First(), heim[b].First());
                 }
             }
         }
@@ -1889,6 +1941,7 @@ public sealed partial class Ligaschranke
                 foreach (int j in auswaerts[b].Where(j => KoppelDatumPasst(art, d.WunschDatum[termine[i].Wunsch], d.WunschDatum[termine[j].Wunsch])))
                 {
                     paare.Add(Paar([termine[i].Spalte], [termine[j].Spalte], d.WunschTag[termine[i].Wunsch], d.WunschTag[termine[j].Wunsch]));
+                    NurNebeneinander(t, paare[^1], i, j);
                 }
             }
         }
@@ -1903,6 +1956,64 @@ public sealed partial class Ligaschranke
         modell.Zeile([(paar, 1.0), .. erstes.Select(c => (c, -1.0))], double.NegativeInfinity, 0);
         modell.Zeile([(paar, 1.0), .. zweites.Select(c => (c, -1.0))], double.NegativeInfinity, 0);
         return (paar, Math.Min(tag1, tag2), Math.Max(tag1, tag2));
+    }
+
+    /// <summary>
+    /// Ein Paar über zwei Tage gilt wie bei <c>KernPlan.Gekoppelt</c> nur, wenn dazwischen kein anderes Spiel der Mannschaft liegt und das
+    /// zweite nicht schon mit einem späteren am selben Tag ein Paar ist. Wäre das erste auch mit einem früheren am selben Tag eins, zählt die
+    /// Bewertung diese beiden als zu eng; hier sind es dann die beiden Tage, zusammen ebenso viel. Ohne das zählte das Modell an Wochenenden
+    /// mit drei Spielen enge Spiele und fehlende Wechsel zu wenig (01.01.2027, Verbandsliga Süd-West: 4 enge Spiele statt 5). Wo mehr Spiele
+    /// zusammenkommen, als diese Zeilen kennen, zählt es weiter höchstens zu wenig; als Untergrenze bleibt es gültig.
+    /// </summary>
+    /// <param name="t">Die Mannschaft.</param>
+    /// <param name="paar">Das Paar.</param>
+    /// <param name="a">Eine Ansetzung des einen Spiels.</param>
+    /// <param name="b">Eine Ansetzung des anderen.</param>
+    private void NurNebeneinander(int t, (int Spalte, int Tag1, int Tag2) paar, int a, int b)
+    {
+        if (paar.Tag1 == paar.Tag2)
+        {
+            return;
+        }
+
+        double Datum(int i) => d.WunschDatum[termine[i].Wunsch];
+        int Tag(int i) => d.WunschTag[termine[i].Wunsch];
+        (int erstes, int zweites) = Datum(a) < Datum(b) ? (a, b) : (b, a);
+        foreach (IGrouping<double, int> uhrzeit in jeMannschaft[t].Where(i => Tag(i) == paar.Tag1 && Datum(i) < Datum(erstes) && Koppelbar(t, i, erstes)).GroupBy(Datum))
+        {
+            modell.Zeile([(paar.Spalte, 1.0), .. uhrzeit.Select(i => (termine[i].Spalte, 1.0))], double.NegativeInfinity, 1);
+        }
+
+        int[] danach = [.. jeMannschaft[t].Where(i => Datum(i) > Datum(erstes) && Tag(i) <= paar.Tag2 + 1)];
+        foreach (IGrouping<double, int> uhrzeit in danach.Where(i => Datum(i) < Datum(zweites)).GroupBy(Datum))
+        {
+            modell.Zeile([(paar.Spalte, 1.0), .. uhrzeit.Select(i => (termine[i].Spalte, 1.0))], double.NegativeInfinity, 1);
+        }
+
+        foreach (IGrouping<double, int> uhrzeit in danach.Where(i => Datum(i) > Datum(zweites) && Tag(i) <= paar.Tag2).GroupBy(Datum))
+        {
+            int[] folgen = [.. uhrzeit.Where(i => Koppelbar(t, zweites, i))];
+            if (folgen.Length > 0)
+            {
+                // Liegt noch eins dazwischen oder ist auch das spätere mit einem danach gekoppelt, sagt die Zeile nichts.
+                IEnumerable<int> offen = danach.Where(i => (Datum(i) > Datum(zweites) && Datum(i) < uhrzeit.Key) || (Datum(i) > uhrzeit.Key && Array.Exists(folgen, f => Koppelbar(t, f, i))));
+                modell.Zeile([(paar.Spalte, 1.0), .. folgen.Select(i => (termine[i].Spalte, 1.0)), .. offen.Select(i => (termine[i].Spalte, -1.0))], double.NegativeInfinity, 1);
+            }
+        }
+    }
+
+    /// <summary>Wie <c>KernPlan.IstGekoppelt</c>: ob zwei Ansetzungen einer Mannschaft nebeneinander ein Paar wären.</summary>
+    private bool Koppelbar(int t, int a, int b)
+    {
+        (int wa, int wb) = (termine[a].Wunsch, termine[b].Wunsch);
+        (int ha, int hb) = (d.SpielHeim[termine[a].Spiel], d.SpielHeim[termine[b].Spiel]);
+        if (ha == t && hb == t)
+        {
+            return Math.Abs(d.WunschTag[wa] - d.WunschTag[wb]) <= 1 && Terminoptionen.IstKoppel(d.WunschOptionen[wa]) && Terminoptionen.IstKoppel(d.WunschOptionen[wb]);
+        }
+
+        return ha != t && hb != t && d.Auswaertskoppeln[t].Any(k => k.A >= 0 && k.B >= 0
+            && ((k.A == ha && k.B == hb) || (k.A == hb && k.B == ha)) && KoppelDatumPasst(k.Art, d.WunschDatum[wa], d.WunschDatum[wb]));
     }
 
     /// <summary>

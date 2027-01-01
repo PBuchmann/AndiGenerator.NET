@@ -36,6 +36,9 @@ public sealed record Schwerpunktlauf(
     /// </summary>
     public IReadOnlyCollection<Kostenkriterium> Bewiesen { get; init; } = [];
 
+    /// <summary>Holt die Grenzen, die bis jetzt bewiesen sind, je Gruppe von Kriterien (<see cref="Engine.Schranke.Gruppengrenze"/>).</summary>
+    public IReadOnlyList<Engine.Schranke.Gruppengrenze> Grenzen { get; init; } = [];
+
     /// <summary>Holt, welche Mannschaft am schlechtesten wegkommt (<see cref="Mannschaftslast"/>), oder leer.</summary>
     public string Schlechteste { get; init; } = string.Empty;
 }

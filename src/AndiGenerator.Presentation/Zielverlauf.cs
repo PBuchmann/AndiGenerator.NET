@@ -5,6 +5,7 @@
 using AndiGenerator.Application;
 using AndiGenerator.Domain.Stammdaten;
 using AndiGenerator.Engine.Inseln;
+using AndiGenerator.Engine.Schranke;
 
 namespace AndiGenerator.Presentation;
 
@@ -18,6 +19,7 @@ public sealed class Zielverlauf
     private const double AnteilOhneTermin = 0.02;
 
     private readonly List<Summenpunkt> punkte = [];
+    private readonly List<Grenzstand> grenzen = [];
     private IReadOnlyList<Spiel>? letzter;
 
     /// <summary>Holt die Kennzahlen des ersten Plans, oder <c>null</c>.</summary>
@@ -26,21 +28,11 @@ public sealed class Zielverlauf
     /// <summary>Holt die Spiele ohne gültigen Termin im ersten Plan.</summary>
     public int ErsterOhneTermin { get; private set; }
 
-    /// <summary>Holt die Stände der Summenkurve; jeder liegt unter dem davor, der letzte ist der jetzige Plan.</summary>
+    /// <summary>Holt die Pläne der Kurve; jeder wiegt weniger als der davor, der letzte ist der jetzige.</summary>
     public IReadOnlyList<Summenpunkt> Punkte => punkte;
 
-    /// <summary>
-    /// Um welchen Anteil die Summe in der letzten Minute gesunken ist. Gemessen am Stand davor, nicht am Anfang: Im Bild sieht man spät im Lauf
-    /// kaum noch etwas, und man bräche zu früh ab (Peter, 29.12.2026).
-    /// </summary>
-    /// <param name="jetzt">Die Rechenzeit.</param>
-    /// <returns>Der Anteil (0 = unverändert), oder <c>null</c>, solange die Suche noch keine Minute einen Plan hat.</returns>
-    public double? LetzteMinute(TimeSpan jetzt)
-    {
-        // Der erste Punkt ist der zufällige Plan, von ihm aus wäre jeder Fortschritt riesig.
-        double davor = punkte.Skip(1).LastOrDefault(p => p.Zeit <= jetzt - TimeSpan.FromMinutes(1))?.Summe ?? 0;
-        return davor > 0 ? 1 - (punkte[^1].Summe / davor) : null;
-    }
+    /// <summary>Holt, was nach und nach bewiesen wurde.</summary>
+    public IReadOnlyList<Grenzstand> Grenzen => grenzen;
 
     /// <summary>Nimmt den zufälligen Plan und danach jeden besten auf; derselbe Plan zählt nur einmal.</summary>
     /// <param name="plan">Der Plan.</param>
@@ -69,5 +61,25 @@ public sealed class Zielverlauf
         var stand = new Summenpunkt(zeit, gewichtet, offen, gewichtet.Summe + offen) { Anzahl = merkmale.Anzahl };
         punkte.RemoveAll(p => p.Summe <= stand.Summe);
         punkte.Add(stand);
+    }
+
+    /// <summary>Nimmt auf, was bis jetzt bewiesen ist; ohne Fortschritt ändert sich nichts.</summary>
+    /// <param name="jeGruppe">Die Grenzen je Gruppe von Kriterien.</param>
+    /// <param name="bewiesen">Kriterien, bei denen es für den jetzigen Plan bewiesen nicht besser geht.</param>
+    /// <param name="zeit">Die Rechenzeit.</param>
+    public void GrenzenAufnehmen(IReadOnlyList<Gruppengrenze> jeGruppe, IReadOnlyCollection<Kostenkriterium> bewiesen, TimeSpan zeit)
+    {
+        ArgumentNullException.ThrowIfNull(jeGruppe);
+        ArgumentNullException.ThrowIfNull(bewiesen);
+        Grenzstand? letzte = grenzen.Count > 0 ? grenzen[^1] : null;
+        if (letzte is not null && letzte.JeGruppe.SequenceEqual(jeGruppe) && letzte.Bewiesen.Count == bewiesen.Count && bewiesen.All(letzte.Bewiesen.Contains))
+        {
+            return;
+        }
+
+        if (jeGruppe.Count + bewiesen.Count > 0)
+        {
+            grenzen.Add(new Grenzstand(zeit, jeGruppe, bewiesen));
+        }
     }
 }

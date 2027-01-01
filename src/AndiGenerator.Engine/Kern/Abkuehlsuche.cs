@@ -27,21 +27,6 @@ public sealed class Abkuehlsuche : IDisposable
     /// <summary>So viele Züge macht eine Kette, bevor sie auf Uhr und Temperatur sieht.</summary>
     private const int Block = 2000;
 
-    /// <summary>Was ein Verstoß gegen die Pflicht in den Rangpunkten wiegt; ein Verstoß im Feinschliff wiegt 1 bis 6.</summary>
-    private const int PunktePflicht = 600;
-
-    /// <summary>Dasselbe für einen Wunsch.</summary>
-    private const int PunkteWunsch = 120;
-
-    /// <summary>Dasselbe für die wichtigste Vorgabe (Güte).</summary>
-    private const int PunkteVorgabe = 60;
-
-    /// <summary>
-    /// So viel wiegt eine Vorgabe mindestens: etwas mehr als jeder Verstoß im Feinschliff. Sonst gilt das Verhältnis der Suche (parallele Spiele
-    /// 1 zu 50 gegen lange Serien): Viele parallele Spiele verdeckten in der Kurve sonst, dass Serien und enge Spiele weniger werden.
-    /// </summary>
-    private const double PunkteVorgabeMindestens = 8;
-
     /// <summary>Was <see cref="Meinlwertung.Pflichtpreis"/> in Tagen zu langer Pause misst: rund 18.500 Punkte je Sperrtermin.</summary>
     private const int Pflichtpreiseinheit = 300;
 
@@ -153,9 +138,11 @@ public sealed class Abkuehlsuche : IDisposable
     /// <param name="einteilung">Die Einteilung der Suche.</param>
     /// <param name="vorgaben">Kriterien, die nach den Wünschen und vor dem übrigen C kommen.</param>
     /// <param name="bewertung">Die Bewertung des Plans.</param>
+    /// <param name="je">Was ein Verstoß je nach Rang wiegt.</param>
     /// <returns>Die Punkte, ohne Zuschlag für eine ungleiche Verteilung.</returns>
-    public static Planpunkte Rangpunkte(Berechnungsoptionen optionen, Stufeneinteilung einteilung, IReadOnlyCollection<Kostenkriterium> vorgaben, Planbewertung bewertung)
+    public static Planpunkte Rangpunkte(Berechnungsoptionen optionen, Stufeneinteilung einteilung, IReadOnlyCollection<Kostenkriterium> vorgaben, Planbewertung bewertung, Ranggewichte je)
     {
+        ArgumentNullException.ThrowIfNull(je);
         ArgumentNullException.ThrowIfNull(optionen);
         ArgumentNullException.ThrowIfNull(einteilung);
         ArgumentNullException.ThrowIfNull(bewertung);
@@ -163,20 +150,20 @@ public sealed class Abkuehlsuche : IDisposable
         double hoechstes = g.Vorgabengewichte.Max();
         double[] gewichte = [.. g.Kriterien.Select((_, i) => g.Raenge[i] switch
         {
-            1 => PunkteWunsch,
-            2 => Math.Max(PunkteVorgabeMindestens, PunkteVorgabe * g.Vorgabengewichte[i] / hoechstes),
+            1 => je.Wunsch,
+            2 => Math.Max(je.VorgabeMindestens, je.Vorgabe * g.Vorgabengewichte[i] / hoechstes),
             3 => g.Gewichte[i],
-            _ => (double)PunktePflicht,
+            _ => (double)je.Pflicht,
         })];
         double vereinsintern = g.GewichtVereinsintern == 0 ? 0 : g.RangVereinsintern switch
         {
-            1 => PunkteWunsch,
-            2 => PunkteVorgabe,
+            1 => je.Wunsch,
+            2 => je.Vorgabe,
             3 => g.GewichtVereinsintern,
-            _ => PunktePflicht,
+            _ => je.Pflicht,
         };
         double[] anzahl = Stufeneinteilung.Anzahlen(bewertung).Anzahl;
-        var je = new Dictionary<Kostenkriterium, double> { [Kostenkriterium.VereinsinterneSpieleAmAnfang] = anzahl[(int)Kostenkriterium.VereinsinterneSpieleAmAnfang] * vereinsintern };
+        var punkte = new Dictionary<Kostenkriterium, double> { [Kostenkriterium.VereinsinterneSpieleAmAnfang] = anzahl[(int)Kostenkriterium.VereinsinterneSpieleAmAnfang] * vereinsintern };
         var mannschaften = new Dictionary<Kostenkriterium, double>[bewertung.Mannschaften.Count];
         for (int t = 0; t < mannschaften.Length; t++)
         {
@@ -191,7 +178,7 @@ public sealed class Abkuehlsuche : IDisposable
                 continue;
             }
 
-            je[k] = anzahl[(int)k] * gewichte[i];
+            punkte[k] = anzahl[(int)k] * gewichte[i];
             int[] eigene = Gerechtigkeit.JeMannschaft(bewertung, k);
             for (int t = 0; t < eigene.Length; t++)
             {
@@ -199,7 +186,7 @@ public sealed class Abkuehlsuche : IDisposable
             }
         }
 
-        return new Planpunkte(je, 0, mannschaften);
+        return new Planpunkte(punkte, 0, mannschaften);
     }
 
     /// <summary>Was der Feinschliff eines Plans in dieser Suche kostet, mit gleichmäßiger Verteilung; kleiner ist besser.</summary>

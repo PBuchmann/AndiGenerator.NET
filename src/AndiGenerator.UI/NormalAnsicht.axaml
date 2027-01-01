@@ -975,13 +975,30 @@
             </StackPanel>
           </Border>
 
-          <!-- Oben die Summenkurve mit dem Kasten „wie weit, wie gut“, darunter die Ziele je Mannschaft (Peter, 29.12.2026) -->
+          <!-- Oben die Kurve mit Plan und Grenze (Peter, 01.01.2027) und dem Kasten „wie weit, wie gut“, darunter die Ziele je Mannschaft (Peter, 29.12.2026) -->
           <Grid ColumnDefinitions="*,300" ColumnSpacing="16" HorizontalAlignment="Stretch">
             <Border Classes="normalkarte" Padding="18,14,10,8" IsVisible="{Binding Normal.HatZiele}">
               <DockPanel>
-                <TextBlock DockPanel.Dock="Top" HorizontalAlignment="Left" Text="{Binding Normal.Summenbild.Titel, FallbackValue=''}" FontSize="14.5" FontWeight="Bold"
-                           ToolTip.Tip="Je Ziel eine Schicht, die wichtigsten unten; mit der Maus darauf steht, welches es ist. Jede ist so groß wie die Zahl der Verstöße mal ihr Gewicht: Pflicht wiegt am meisten, Feinschliff am wenigsten. Die Skala links gilt für die schwarze Linie; sie ist unten gedehnt, sonst sähe man vom Rest nichts. Darunter teilen sich die Schichten die Höhe im richtigen Verhältnis." />
-                <TextBlock DockPanel.Dock="Top" Text="Am Anfang liegen die Spiele zufällig auf den gemeldeten Terminen. Ganz auf null kommt kaum ein Plan; ob noch etwas geht, steht rechts." FontSize="12" Foreground="{StaticResource Tinte2}" TextWrapping="Wrap" Margin="0,2,0,8" />
+                <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,8,0">
+                  <TextBlock Text="Ihr Plan und die bewiesene Grenze" FontSize="14.5" FontWeight="Bold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                             ToolTip.Tip="Die obere Linie ist der beste Plan bis jetzt, die untere, wie gut ein Plan höchstens sein kann. Dazwischen steht je Ziel eine Farbe, die wichtigsten unten; mit der Maus darauf steht, welches es ist. Je wichtiger ein Ziel, desto höher seine Farbe. Was bewiesen nicht besser geht, fällt weg." />
+                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10">
+                    <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding Normal.KurveVergroessert}" VerticalAlignment="Center">
+                      <TextBlock Text="Lupe" FontSize="12" Foreground="{StaticResource Tinte2}" VerticalAlignment="Center" Margin="0,0,2,0" />
+                      <Button Classes="klein" Content="−" MinWidth="30" HorizontalContentAlignment="Center" Command="{Binding Normal.KleinerCommand}" ToolTip.Tip="Weniger vergrößern" AutomationProperties.Name="Lupe kleiner" />
+                      <TextBlock Text="{Binding Normal.Lupentext}" FontSize="12.5" FontWeight="SemiBold" MinWidth="24" TextAlignment="Center" VerticalAlignment="Center" />
+                      <Button Classes="klein" Content="+" MinWidth="30" HorizontalContentAlignment="Center" Command="{Binding Normal.GroesserCommand}" ToolTip.Tip="Stärker vergrößern, damit auch kleine Verbesserungen zu sehen sind" AutomationProperties.Name="Lupe größer" />
+                    </StackPanel>
+                    <Border Background="#ECEAE4" CornerRadius="10" Padding="3">
+                      <StackPanel Orientation="Horizontal" Spacing="2">
+                        <RadioButton Classes="segment" GroupName="Kurvenansicht" Content="Ganzer Verlauf" IsChecked="{Binding Normal.KurveGanz}" ToolTip.Tip="Von den zufällig verteilten Spielen bis jetzt" />
+                        <RadioButton Classes="segment" GroupName="Kurvenansicht" Content="Vergrößert" IsChecked="{Binding Normal.KurveVergroessert}" ToolTip.Tip="Nur das Ende: wo es jetzt noch um Kleinigkeiten geht" />
+                      </StackPanel>
+                    </Border>
+                  </StackPanel>
+                </Grid>
+                <TextBlock DockPanel.Dock="Top" Text="Der Plan kommt von oben, die bewiesene Grenze von unten. Die Farben dazwischen zeigen, wo vielleicht noch etwas geht." FontSize="12" Foreground="{StaticResource Tinte2}" TextWrapping="Wrap" Margin="0,4,8,2" />
+                <TextBlock DockPanel.Dock="Top" Text="{Binding Normal.Kurve.Zuletzt, FallbackValue=''}" FontSize="12.5" TextWrapping="Wrap" Margin="0,0,8,8" />
                 <StackPanel DockPanel.Dock="Bottom" Spacing="8" Margin="0,8,8,6" IsVisible="{Binding Normal.HatSuchspur}">
                   <Grid ColumnDefinitions="Auto,*">
                     <TextBlock Text="Die Suche arbeitet" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
@@ -1017,28 +1034,31 @@
                     </ItemsControl>
                   </StackPanel>
                 </StackPanel>
-                <Grid ColumnDefinitions="2*,3*" RowDefinitions="Auto,*,Auto" MinHeight="230">
-                  <TextBlock Text="Der ganze Weg" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,2" IsVisible="{Binding Normal.Summenbild.HatFein, FallbackValue=False}" />
-                  <ui:Summenkurve Grid.Row="1" Grid.RowSpan="2" Grid.ColumnSpan="{Binding Normal.Summenbild.Spalten, FallbackValue=2}" Bild="{Binding Normal.Summenbild}" />
-                  <TextBlock Grid.Column="1" Text="{Binding Normal.Summenbild.Fein.Titel, FallbackValue=''}" FontSize="12" FontWeight="SemiBold" Margin="16,0,0,2" HorizontalAlignment="Left"
-                             IsVisible="{Binding Normal.Summenbild.HatFein, FallbackValue=False}" ToolTip.Tip="Der Ausschnitt nach dem steilen Anfang; die Skala beginnt hier nicht bei null. Jeder Punkt ist ein besserer Plan, mit der Maus darauf steht, was er geändert hat." />
-                  <ui:Feinkurve Grid.Row="1" Grid.Column="1" Bild="{Binding Normal.Summenbild}" IsVisible="{Binding Normal.Summenbild.HatFein, FallbackValue=False}" MinHeight="150" />
-                  <ItemsControl Grid.Row="2" Grid.Column="1" ItemsSource="{Binding Normal.Summenbild.Fein.Aenderungen}" IsVisible="{Binding Normal.Summenbild.HatFein, FallbackValue=False}" Margin="16,6,0,4">
+                <StackPanel DockPanel.Dock="Bottom" Spacing="4" Margin="0,8,8,6">
+                  <TextBlock Text="Woraus die Lücke besteht" FontSize="12" FontWeight="SemiBold" IsVisible="{Binding Normal.Kurve.HatOffene, FallbackValue=False}" />
+                  <ItemsControl ItemsSource="{Binding Normal.Kurve.Offen}">
                     <ItemsControl.ItemsPanel>
                       <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
-                      <DataTemplate x:DataType="p:Feinaenderung">
-                        <StackPanel Orientation="Horizontal" Spacing="5" Margin="0,2,16,2">
-                          <Border Width="10" Height="10" CornerRadius="3" VerticalAlignment="Center" Background="{Binding Farbe, Converter={x:Static ui:Zielfarben.Farbe}}" />
-                          <TextBlock Text="{Binding Name}" FontSize="12" Foreground="{StaticResource Tinte2}" VerticalAlignment="Center" />
-                          <TextBlock Text="{Binding Text}" FontSize="12" FontWeight="Bold" Foreground="{StaticResource Gut}" IsVisible="{Binding Besser}" VerticalAlignment="Center" />
-                          <TextBlock Text="{Binding Text}" FontSize="12" FontWeight="Bold" IsVisible="{Binding !Besser}" VerticalAlignment="Center" />
+                      <DataTemplate x:DataType="p:Kurvenschicht">
+                        <StackPanel Orientation="Horizontal" Spacing="5" Margin="0,2,18,2">
+                          <Border Width="11" Height="11" CornerRadius="3" VerticalAlignment="Center" Background="{Binding Farbe, Converter={x:Static ui:Zielfarben.Farbe}}" />
+                          <TextBlock Text="{Binding Name}" FontSize="12.5" VerticalAlignment="Center" />
+                          <TextBlock Text="{Binding Zahl}" FontSize="12.5" FontWeight="Bold" VerticalAlignment="Center" />
+                          <TextBlock Text="{Binding Spielraum}" FontSize="12" Foreground="{StaticResource Tinte2}" VerticalAlignment="Center" />
                         </StackPanel>
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
-                </Grid>
+                  <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding Normal.Kurve.HatAmZiel, FallbackValue=False}">
+                    <ui:Symbol Daten="{StaticResource SymbolQualitaet}" Farbe="{StaticResource Gut}" Groesse="13" VerticalAlignment="Top" Margin="0,2,6,0" />
+                    <TextBlock Grid.Column="1" FontSize="12.5" TextWrapping="Wrap" ToolTip.Tip="Hier geht es bewiesen nicht besser; deshalb ist die Farbe aus der Kurve verschwunden.">
+                      <Run Text="Am Ziel:" FontWeight="SemiBold" /><Run Text=" " /><Run Text="{Binding Normal.Kurve.AmZiel, FallbackValue=''}" />
+                    </TextBlock>
+                  </Grid>
+                </StackPanel>
+                <ui:Grenzkurve Bild="{Binding Normal.Kurve}" Ganz="{Binding Normal.KurveGanz}" Lupe="{Binding Normal.Lupe}" MinHeight="300" AutomationProperties.Name="Verlauf von Plan und bewiesener Grenze" />
               </DockPanel>
             </Border>
 
@@ -1093,10 +1113,11 @@
 
           <Border Classes="normalkarte" Padding="18,10,18,14" HorizontalAlignment="Stretch" IsVisible="{Binding Normal.HatZiele}">
             <StackPanel>
-              <Grid ColumnDefinitions="22,224,108,*,6">
+              <Grid ColumnDefinitions="22,224,100,62,*,6">
                 <TextBlock Grid.Column="1" Text="Ziel" Classes="klein" VerticalAlignment="Bottom" />
-                <TextBlock Grid.Column="2" Text="anfangs → jetzt" Classes="klein" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,12,0" />
-                <ItemsControl Grid.Column="3" ItemsSource="{Binding Normal.Mannschaftskoepfe}">
+                <TextBlock Grid.Column="2" Text="anfangs → jetzt" Classes="klein" HorizontalAlignment="Right" VerticalAlignment="Bottom" />
+                <TextBlock Grid.Column="3" Text="Grenze" Classes="klein" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,14,0" ToolTip.Tip="So oft muss es bewiesen mindestens vorkommen. Ein Strich: Dafür ist noch nichts bewiesen." />
+                <ItemsControl Grid.Column="4" ItemsSource="{Binding Normal.Mannschaftskoepfe}">
                   <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
                   </ItemsControl.ItemsPanel>
@@ -1127,15 +1148,18 @@
                             <Border BorderBrush="{StaticResource Linie}" BorderThickness="0,1,0,0">
                               <Button Classes="zelle" IsHitTestVisible="{Binding IstWaehlbar}" CommandParameter="{Binding}"
                                       Command="{Binding $parent[ui:NormalAnsicht].((p:HauptfensterViewModel)DataContext).Normal.DiagrammCommand}">
-                                <Grid ColumnDefinitions="22,224,108,*,6" MinHeight="38">
+                                <Grid ColumnDefinitions="22,224,100,62,*,6" MinHeight="38">
                                   <Border Width="14" Height="14" CornerRadius="4" HorizontalAlignment="Left" VerticalAlignment="Center" Background="{Binding Farbe, Converter={x:Static ui:Zielfarben.Farbe}}" />
                                   <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="13.5" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" ToolTip.Tip="{Binding Erklaerung}" />
-                                  <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,12,0">
-                                    <ui:Symbol Daten="{StaticResource SymbolQualitaet}" Groesse="13" Farbe="{StaticResource Gut}" IsVisible="{Binding Bewiesen}" VerticalAlignment="Center" ToolTip.Tip="Weniger geht nicht, das ist bewiesen." />
+                                  <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right" VerticalAlignment="Center">
                                     <TextBlock Text="{Binding Vorher}" FontSize="12.5" Foreground="{StaticResource Tinte2}" VerticalAlignment="Center" />
                                     <TextBlock Text="{Binding Zahl}" FontSize="18" FontWeight="Bold" VerticalAlignment="Center" />
                                   </StackPanel>
-                                  <ItemsControl Grid.Column="3" ItemsSource="{Binding Zellen}" VerticalAlignment="Center">
+                                  <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="4" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,14,0" ToolTip.Tip="{Binding Grenzhinweis}" Background="Transparent">
+                                    <ui:Symbol Daten="{StaticResource SymbolQualitaet}" Groesse="13" Farbe="{StaticResource Gut}" IsVisible="{Binding Bewiesen}" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding Grenztext}" FontSize="14" Foreground="{StaticResource Tinte2}" VerticalAlignment="Center" />
+                                  </StackPanel>
+                                  <ItemsControl Grid.Column="4" ItemsSource="{Binding Zellen}" VerticalAlignment="Center">
                                     <ItemsControl.ItemsPanel>
                                       <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
                                     </ItemsControl.ItemsPanel>
@@ -1159,11 +1183,11 @@
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
               <Border BorderBrush="{StaticResource Rand}" BorderThickness="0,2,0,0" Margin="0,12,0,0" Padding="0,8,0,0">
-                <Grid ColumnDefinitions="22,224,108,*,6">
+                <Grid ColumnDefinitions="22,224,100,62,*,6">
                   <TextBlock Grid.Column="1" Text="Belastung zusammen" FontSize="13.5" FontWeight="Bold" VerticalAlignment="Center"
-                             ToolTip.Tip="Alle Verstöße einer Mannschaft mit denselben Gewichten wie in der Kurve. So sieht man, ob der Plan gerecht ist." />
-                  <TextBlock Grid.Column="2" Text="gewichtet" Classes="klein" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,12,0" />
-                  <ItemsControl Grid.Column="3" ItemsSource="{Binding Normal.Mannschaftskoepfe}">
+                             ToolTip.Tip="Alle Verstöße einer Mannschaft zusammen, Wichtiges wiegt mehr. So sieht man, ob der Plan gerecht ist." />
+                  <TextBlock Grid.Column="2" Text="gewichtet" Classes="klein" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                  <ItemsControl Grid.Column="4" ItemsSource="{Binding Normal.Mannschaftskoepfe}">
                     <ItemsControl.ItemsPanel>
                       <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>

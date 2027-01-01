@@ -368,15 +368,27 @@ public sealed class NormalmodusTests : IDisposable
         Assert.Equal(n.Mannschaftskoepfe.Count, ziel.Zellen.Count);
         Assert.All(n.Mannschaftskoepfe, k => Assert.InRange(k.Anteile.Sum(), 0, 1.0001));
 
-        // Die Summe sinkt nur; ihre Schichten beginnen zusammen bei 1.
-        double[] summen = [.. Enumerable.Range(0, n.Summenbild!.Zeiten.Count).Select(i => n.Summenbild.Schichten.Sum(s => s.Werte[i]))];
-        Assert.Equal(1, summen[0], 6);
-        Assert.True(summen.Zip(summen.Skip(1)).All(p => p.Second < p.First));
+        // Der Plan sinkt nur, die bewiesene Grenze steigt nur, und der Abstand besteht ganz aus Zielen.
+        Kurvenbild kurve = n.Kurve!;
+        Assert.All(kurve.Staende.Zip(kurve.Staende.Skip(1)), p => Assert.True(p.Second.Plan <= p.First.Plan && p.Second.Grenze >= p.First.Grenze - 1e-6));
+        Assert.All(kurve.Staende, s => Assert.Equal(s.Plan - s.Grenze, s.Luecke.Sum(), s.Plan * 1e-9));
 
-        // Kurve und Tabelle zeigen denselben Plan: offene Ziele haben eine Schicht, erreichte keine mehr.
+        // Kurve und Tabelle zeigen denselben Plan: Ein offenes Ziel hat eine Farbe oder ist bewiesen am Ziel.
+        Assert.Equal(n.Ziele.SelectMany(g => g.Offene).Select(z => z.Name).Order(), kurve.Schichten.Where(s => s.Plan > 0).Select(s => s.Name).Order());
         Assert.Equal(
-            n.Ziele.SelectMany(g => g.Offene).Select(z => z.Name).Order(),
-            n.Summenbild.Schichten.Where(s => s.Gruppe.Length > 0 && s.Werte[^1] > 0).Select(s => s.Name).Order());
+            n.Ziele.SelectMany(g => g.Offene).Where(z => !z.Bewiesen).Select(z => z.Name).Order(),
+            kurve.Offen.Where(s => s.Gruppe.Length > 0).Select(s => s.Name).Order());
+
+        // Vergrößert oder ganz; die Lupe verdoppelt bis zum Achtfachen.
+        Assert.True(n.KurveVergroessert);
+        n.KurveGanz = true;
+        Assert.False(n.KurveVergroessert);
+        Assert.False(n.KleinerCommand.CanExecute(null));
+        n.GroesserCommand.Execute(null);
+        n.GroesserCommand.Execute(null);
+        n.GroesserCommand.Execute(null);
+        Assert.Equal("8×", n.Lupentext);
+        Assert.False(n.GroesserCommand.CanExecute(null));
         n.DiagrammCommand.Execute(ziel);
         Assert.True(n.HatPlanbild);
         Assert.StartsWith(ziel.Name + ": ", n.DiagrammTitel, StringComparison.Ordinal);

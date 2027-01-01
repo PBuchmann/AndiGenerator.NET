@@ -14,7 +14,7 @@ namespace AndiGenerator.Presentation;
 /// <summary>
 /// Die Ziele der Seite „Ihr Plan“ (Peter, 29.12.2026: „Optimierungsziele konkreter anzeigen“): in der Reihenfolge, in der die Suche sie
 /// verfolgt – Pflicht, Wünsche der Vereine, Güte, Feinschliff –, jedes mit seiner Zahl, den Mannschaften, die es trifft, und seiner Schicht
-/// in der Summenkurve.
+/// in der Kurve.
 /// </summary>
 public static class Zielliste
 {
@@ -42,6 +42,33 @@ public static class Zielliste
         (Zielart.Feinschliff, Feinschliff, "Wird nur verbessert, wenn darüber nichts schlechter wird."),
     ];
 
+    /// <summary>Bei welchen Kriterien bewiesen ist, dass es nicht besser geht.</summary>
+    /// <param name="lauf">Der Lauf mit Kennzahlen und Untergrenzen.</param>
+    /// <param name="bewertung">Die Bewertung des Plans.</param>
+    /// <param name="einteilung">Die Einteilung der Staffel nach dem Verband.</param>
+    /// <param name="vorn">Was die Suche gleich nach der Pflicht senkt; dafür gilt ihre zweite Untergrenze.</param>
+    /// <param name="ausweichgrenze">So viele Ausweichtermine sind mindestens nötig.</param>
+    /// <returns>Die Kriterien.</returns>
+    public static IReadOnlyCollection<Kostenkriterium> Bewiesen(Schwerpunktlauf lauf, Planbewertung bewertung, Stufeneinteilung einteilung, IReadOnlyCollection<Kostenkriterium> vorn, int ausweichgrenze)
+    {
+        ArgumentNullException.ThrowIfNull(lauf);
+        ArgumentNullException.ThrowIfNull(einteilung);
+        ArgumentNullException.ThrowIfNull(vorn);
+        if (lauf.Merkmale is not { } merkmale)
+        {
+            return [];
+        }
+
+        bool pflichtBest = einteilung.Zaehlen(bewertung).Harte == 0 && lauf.SchrankeA is int muss && einteilung.A.Sum(k => merkmale.Anzahl.GetValueOrDefault(k)) <= muss;
+        bool vornBest = pflichtBest && lauf.SchrankeB is int unten && lauf.WuenscheVorn <= unten;
+        return
+        [
+            .. Enum.GetValues<Kostenkriterium>().Where(k => (pflichtBest && (einteilung.A.Contains(k) || lauf.Bewiesen.Contains(k)))
+                || (vornBest && vorn.Contains(k))
+                || (k == Kostenkriterium.Ausweichtermine && merkmale.Anzahl.GetValueOrDefault(k) > 0 && merkmale.Anzahl[k] <= ausweichgrenze)),
+        ];
+    }
+
     /// <summary>Bildet Gruppen, Spalten und Kurve.</summary>
     /// <param name="lauf">Der Lauf mit Plan, Kennzahlen und Untergrenzen.</param>
     /// <param name="bewertung">Die Bewertung des Plans.</param>
@@ -49,10 +76,7 @@ public static class Zielliste
     /// <param name="optionen">Die Optionen.</param>
     /// <param name="einteilung">Die Einteilung der Staffel nach dem Verband (Pflicht und Wünsche).</param>
     /// <param name="guete">Was die Suche nach den Wünschen und vor dem Feinschliff senkt.</param>
-    /// <param name="vorn">Was die Suche gleich nach der Pflicht senkt; dafür gilt ihre zweite Untergrenze.</param>
-    /// <param name="ausweichgrenze">So viele Ausweichtermine sind mindestens nötig.</param>
-    /// <param name="gewichtet">Was die Verstöße dieses Plans wiegen.</param>
-    /// <param name="wieMeinl">Ob das die geschätzten Strafpunkte des Meinl-Generators sind.</param>
+    /// <param name="gewichtet">Was die Verstöße dieses Plans je Mannschaft wiegen.</param>
     /// <param name="verlauf">Der Verlauf seit dem ersten Plan.</param>
     /// <param name="zeit">Die Rechenzeit jetzt.</param>
     /// <returns>Das Bild, oder <c>null</c> ohne Plan.</returns>
@@ -63,10 +87,7 @@ public static class Zielliste
         Berechnungsoptionen optionen,
         Stufeneinteilung einteilung,
         IReadOnlyCollection<Kostenkriterium> guete,
-        IReadOnlyCollection<Kostenkriterium> vorn,
-        int ausweichgrenze,
         Planpunkte gewichtet,
-        bool wieMeinl,
         Zielverlauf verlauf,
         TimeSpan zeit)
     {
@@ -82,16 +103,23 @@ public static class Zielliste
         }
 
         Stufenwert zaehlung = einteilung.Zaehlen(bewertung);
-        bool pflichtBest = zaehlung.Harte == 0 && einteilung.A.Sum(k => merkmale.Anzahl.GetValueOrDefault(k)) <= (lauf.SchrankeA ?? 0);
-        bool vornBest = pflichtBest && lauf.SchrankeB is int unten && lauf.WuenscheVorn <= unten;
-        bool Bewiesen(Kostenkriterium k) =>
-            (pflichtBest && einteilung.A.Contains(k))
-            || (vornBest && vorn.Contains(k))
-            || (k == Kostenkriterium.Ausweichtermine && merkmale.Anzahl.GetValueOrDefault(k) <= ausweichgrenze);
+        IReadOnlyDictionary<Kostenkriterium, double> grenzen = verlauf.Grenzen.Count == 0
+            ? new Dictionary<Kostenkriterium, double>()
+            : Zielgrenzen.Verteilen(verlauf.Grenzen[^1].JeGruppe, verlauf.Grenzen[^1].Bewiesen, merkmale.Anzahl);
+        int? Grenze(Kostenkriterium k) => Kurvenbau.Ganz(grenzen.GetValueOrDefault(k)) is > 0 and int g ? g : null;
 
         Stufeneinteilung voll = einteilung.Vervollstaendigt();
-        Kostenkriterium[] alle = [.. voll.A.Concat(voll.B).Concat(voll.C).Where(k => Stufeneinteilung.HatAnzahl(k)
-            && (ZaehltHier(k, bewertung, staffel, optionen, lauf.Plan.Count, merkmale) || verlauf.Punkte.Any(p => p.Punkte.JeKriterium.GetValueOrDefault(k) > 0)))];
+
+        // In der Reihenfolge ihrer Wichtigkeit: Koppeln vor parallelen Spielen, auch wenn das Profil beide als Wunsch führt.
+        Kostenkriterium[] alle =
+        [
+            .. voll.A.Concat(voll.B).Concat(voll.C)
+                .Where(k => Stufeneinteilung.HatAnzahl(k)
+                    && (ZaehltHier(k, bewertung, staffel, optionen, lauf.Plan.Count, merkmale) || verlauf.Punkte.Any(p => p.Punkte.JeKriterium.GetValueOrDefault(k) > 0)))
+                .OrderByDescending(Gewicht),
+        ];
+        double Gewicht(Kostenkriterium k) => verlauf.Punkte.Where(p => p.Anzahl.GetValueOrDefault(k) > 0)
+            .Select(p => p.Punkte.JeKriterium.GetValueOrDefault(k) / p.Anzahl[k]).FirstOrDefault();
         Zielart ArtVon(Kostenkriterium k) => voll.StufeVon(k) switch
         {
             Stufe.A => Zielart.Pflicht,
@@ -105,13 +133,32 @@ public static class Zielliste
             .ToDictionary(x => x.Kriterium, x => x.Farbe);
         string[] namen = [.. bewertung.Mannschaften.Select(m => m.Name)];
         var gruppen = new List<Zielgruppe>();
+
+        // Pflicht und Wünsche sind je zusammen bewiesen, das Übrige je Gruppe von Kriterien.
+        string Zusammen(Kostenkriterium k)
+        {
+            if (verlauf.Grenzen.Count == 0)
+            {
+                return string.Empty;
+            }
+
+            Grenzstand stand = verlauf.Grenzen[^1];
+            IReadOnlyList<Kostenkriterium> partner = Zielgrenzen.Partner(stand.JeGruppe, k, merkmale.Anzahl);
+            if (partner.Count == 0 && farben[k].Art is Zielart.Pflicht or Zielart.Wunsch && stand.Bewiesen.Contains(k))
+            {
+                partner = [.. alle.Where(a => a != k && farben[a].Art == farben[k].Art && stand.Bewiesen.Contains(a) && merkmale.Anzahl.GetValueOrDefault(a) > 0)];
+            }
+
+            return string.Join(", ", partner.Select(Planqualitaet.Name));
+        }
+
         foreach ((Zielart art, string name, string erklaerung) in Arten)
         {
             Kostenkriterium[] ks = [.. alle.Where(k => farben[k].Art == art)];
             var offene = new List<Zielzeile>();
             if (art == Zielart.Pflicht && zaehlung.OhneTermin > 0)
             {
-                offene.Add(new Zielzeile(GueltigeTermine, Kriteriumserklaerung.OhneTermin, new Zielfarbe(art, 0), verlauf.ErsterOhneTermin, zaehlung.OhneTermin, false, [], []));
+                offene.Add(new Zielzeile(GueltigeTermine, Kriteriumserklaerung.OhneTermin, new Zielfarbe(art, 0), verlauf.ErsterOhneTermin, zaehlung.OhneTermin, null, string.Empty, [], []));
             }
 
             offene.AddRange(ks.Where(k => merkmale.Anzahl.GetValueOrDefault(k) > 0).Select(k => new Zielzeile(
@@ -120,7 +167,8 @@ public static class Zielliste
                 farben[k],
                 erster.Anzahl.GetValueOrDefault(k),
                 merkmale.Anzahl[k],
-                Bewiesen(k),
+                Grenze(k),
+                Zusammen(k),
                 Zellen(Gerechtigkeit.JeMannschaft(bewertung, k), namen, art, Planqualitaet.Name(k)),
                 [k])));
             List<string> erreicht = [.. ks.Where(k => merkmale.Anzahl.GetValueOrDefault(k) == 0).Select(Planqualitaet.Name)];
@@ -136,7 +184,16 @@ public static class Zielliste
             }
         }
 
-        return new Zielbild(gruppen, Koepfe(namen, gewichtet, farben), Summe(verlauf, alle, farben, [.. alle.Where(k => Bewiesen(k) || (pflichtBest && lauf.Bewiesen.Contains(k)))], wieMeinl, zeit), farben);
+        static string Gruppe(Zielfarbe farbe) => Arten.FirstOrDefault(a => a.Art == farbe.Art).Name ?? string.Empty;
+
+        // Die Verteilung ist der Zuschlag für Ungleiches und was der Meinl-Generator sonst noch zählt (letzter Spieltag).
+        Kurvenbild kurve = Kurvenbau.Bilden(
+            verlauf,
+            [.. alle.Select(k => (k, Gruppe(farben[k]), farben[k]))],
+            (GueltigeTermine, Pflicht, new Zielfarbe(Zielart.Pflicht, 0)),
+            ("Ungleiche Verteilung und letzter Spieltag", new Zielfarbe(Zielart.Verteilung, 0)),
+            zeit);
+        return new Zielbild(gruppen, Koepfe(namen, gewichtet, farben), kurve, farben);
     }
 
     private static IReadOnlyList<Zielzelle> Zellen(int[] anzahl, string[] namen, Zielart art, string ziel)
@@ -152,37 +209,6 @@ public static class Zielliste
         double[][] lasten = [.. gewichtet.JeMannschaft.Select(je => Arten.Select(a => je.Where(p => farben.TryGetValue(p.Key, out Zielfarbe f) && f.Art == a.Art).Sum(p => p.Value)).ToArray())];
         double hoechste = Math.Max(1, lasten.Select(l => l.Sum()).DefaultIfEmpty(1).Max());
         return [.. namen.Select((n, t) => new Mannschaftskopf(kurz[n], n, t < lasten.Length ? [.. lasten[t].Select(l => l / hoechste)] : []))];
-    }
-
-    private static Summenbild Summe(Zielverlauf verlauf, Kostenkriterium[] alle, Dictionary<Kostenkriterium, Zielfarbe> farben, Kostenkriterium[] bewiesen, bool wieMeinl, TimeSpan zeit)
-    {
-        IReadOnlyList<Summenpunkt> punkte = verlauf.Punkte;
-        double ganz = Math.Max(1e-9, punkte[0].Summe);
-        Summenschicht Schicht(string name, Zielfarbe farbe, Func<Summenpunkt, double> wert) => new(name, Arten.FirstOrDefault(a => a.Art == farbe.Art).Name ?? string.Empty, farbe, [.. punkte.Select(p => wert(p) / ganz)]);
-        Summenschicht[] schichten =
-        [
-            Schicht(GueltigeTermine, new Zielfarbe(Zielart.Pflicht, 0), p => p.OhneTermin),
-            .. alle.OrderBy(k => farben[k].Art).Select(k => Schicht(Planqualitaet.Name(k), farben[k], p => p.Punkte.JeKriterium.GetValueOrDefault(k))),
-
-            // Der Zuschlag für eine ungleiche Verteilung und was der Meinl-Generator sonst noch zählt (letzter Spieltag).
-            Schicht("Ungleiche Verteilung und letzter Spieltag", new Zielfarbe(Zielart.Verteilung, 0), p => Math.Max(0, p.Punkte.Summe - alle.Sum(k => p.Punkte.JeKriterium.GetValueOrDefault(k)))),
-        ];
-        double jetzt = punkte[^1].Summe;
-        double unvermeidbar = 100 * bewiesen.Sum(k => punkte[^1].Punkte.JeKriterium.GetValueOrDefault(k)) / ganz;
-        double rest = 100 * jetzt / ganz;
-        string weniger = string.Create(Deutsch, $"{(rest < 5 ? Math.Floor(10 * (100 - rest)) / 10 : Math.Round(100 - rest)):0.#} % weniger");
-        return new Summenbild(
-            [.. punkte.Select(p => p.Zeit)],
-            zeit,
-            [.. schichten.Where(s => s.Werte.Any(w => w > 0))],
-            wieMeinl ? "Strafpunkte wie im Meinl-Generator (geschätzt)" : "Was noch offen ist, nach Wichtigkeit gewichtet",
-            wieMeinl ? string.Create(Deutsch, $"etwa {jetzt:N0}") : weniger,
-            wieMeinl ? weniger : "als am Anfang")
-        {
-            Punkte = wieMeinl ? ganz : null,
-            Fein = Feinbild.Bilden(punkte, farben, wieMeinl, zeit),
-            Unvermeidbar = unvermeidbar >= 0.5 ? string.Create(Deutsch, $"{unvermeidbar:0} % unvermeidbar") : string.Empty,
-        };
     }
 
     /// <summary>Ob ein Kriterium in dieser Staffel eine Rolle spielt; sonst stünde es als erreicht da, obwohl es nichts zu erreichen gab.</summary>

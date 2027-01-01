@@ -42,11 +42,13 @@ public static class CpSatLoeser
     /// Auf einem Faden die untere Schranke Kern für Kern anheben, ohne lineare Relaxation: So ist der beste Wert bei Koppeln und Serien nach
     /// ein bis zwei Minuten bewiesen, mit acht verschiedenen Verfahren nebeneinander nach drei bis vier (31.12.2026).
     /// </param>
+    /// <param name="nachrangig">Ob der Faden, der die Schranke anhebt, hinter den anderen zurücksteht.</param>
+    /// <param name="grenze">Bekommt jede höhere untere Schranke schon während der Suche, oder <c>null</c>.</param>
     /// <returns>Wie <see cref="HighsLoeser.LoesenMitSchranke"/>.</returns>
-    public static (double[]? Werte, double Wert, double Schranke, bool Optimal, bool Unloesbar) Loesen(Ganzzahlproblem problem, int faeden, TimeSpan zeitgrenze, double[]? start = null, Func<bool>? aufhoeren = null, Fortschrittsgrenze? fortschritt = null, Action<double[]>? loesung = null, bool beweisen = false)
+    public static (double[]? Werte, double Wert, double Schranke, bool Optimal, bool Unloesbar) Loesen(Ganzzahlproblem problem, int faeden, TimeSpan zeitgrenze, double[]? start = null, Func<bool>? aufhoeren = null, Fortschrittsgrenze? fortschritt = null, Action<double[]>? loesung = null, bool beweisen = false, bool nachrangig = false, Action<double>? grenze = null)
     {
         ArgumentNullException.ThrowIfNull(problem);
-        using IDisposable ruecksicht = Ruecksicht.Nehmen(bevorzugt: beweisen);
+        using IDisposable ruecksicht = Ruecksicht.Nehmen(bevorzugt: beweisen && !nachrangig);
         CpModel modell = Modell(problem, start);
         using var loeser = new CpSolver();
         string verfahren = beweisen ? "num_workers:1 optimize_with_core:true linearization_level:0" : string.Create(CultureInfo.InvariantCulture, $"num_workers:{Math.Max(1, faeden)}");
@@ -57,7 +59,12 @@ public static class CpSatLoeser
         long zuletzt = 0;
         void Weiter() => Interlocked.Exchange(ref zuletzt, uhr.ElapsedMilliseconds);
         using var rueckruf = new Loesungsrueckruf(problem.Kosten.Length, Weiter, loesung);
-        loeser.SetBestBoundCallback(_ => Weiter());
+        double faktor = Kostenfaktor(problem);
+        loeser.SetBestBoundCallback(schranke =>
+        {
+            Weiter();
+            grenze?.Invoke(schranke / faktor);
+        });
         CpSolverStatus status;
         using (new Timer(_ => Pruefen(), null, Abfrage, Abfrage))
         {
@@ -80,7 +87,6 @@ public static class CpSatLoeser
             return (null, double.PositiveInfinity, double.NegativeInfinity, false, status == CpSolverStatus.Infeasible);
         }
 
-        double faktor = Kostenfaktor(problem);
         return ([.. loeser.Response!.Solution.Select(x => (double)x)], loeser.ObjectiveValue / faktor, loeser.BestObjectiveBound / faktor, status == CpSolverStatus.Optimal, false);
     }
 

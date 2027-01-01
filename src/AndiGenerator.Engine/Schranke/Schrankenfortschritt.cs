@@ -31,4 +31,10 @@ public sealed record Schrankenfortschritt(string Text, int Schritt, int Schritte
 {
     /// <summary>Holt den Beweis für die Kriterien, die nach der Pflicht am meisten zählen, oder <c>null</c>.</summary>
     public Gruppenbeweis? Beweis { get; init; }
+
+    /// <summary>Holt eine höhere Grenze für einige Kriterien, oder <c>null</c>.</summary>
+    public Gruppengrenze? Grenze { get; init; }
+
+    /// <summary>Holt einen Wert, der angibt, ob der Löser keinen besseren Plan mehr sucht, sondern nur noch Grenzen anhebt.</summary>
+    public bool NurGrenzen { get; init; }
 }

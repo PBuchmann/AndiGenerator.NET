@@ -23,6 +23,12 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
     /// <summary>So viele Tage zu langer Pausen zählen im Feinschliff wie ein gewöhnlicher Verstoß (siehe <see cref="Feingewicht"/>).</summary>
     public const int Verstossgewicht = 4;
 
+    /// <summary>
+    /// Was ein Kriterium aus <see cref="Voran"/> wiegt: so viel wie hundert lange Serien. So viele hat kein brauchbarer Plan, also gibt der
+    /// Löser dafür nie eine Koppel auf.
+    /// </summary>
+    public const int Vorangewicht = 5000;
+
     /// <summary>Anzahl der Kriterien.</summary>
     public static readonly int AnzahlKriterien = Enum.GetValues<Kostenkriterium>().Length;
 
@@ -63,6 +69,13 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
     /// Wechselregeln (<see cref="Wechsel"/>).
     /// </summary>
     public static Stufeneinteilung Normalmodus => Standard;
+
+    /// <summary>
+    /// Holt die Wünsche, die der Löser zusammen mit den wichtigsten Vorgaben senkt, aber immer vor ihnen (01.01.2027, nur für seine Rechnung,
+    /// nicht gespeichert): Nacheinander bewies er in der Verbandsliga Süd-West auf zwei CPUs auch nach sechs Minuten nicht, wie viele Koppeln
+    /// gehen, zusammen ist der beste Plan für Koppeln, Serien und enge Spiele nach zwei bis drei Minuten bewiesen.
+    /// </summary>
+    public IReadOnlyCollection<Kostenkriterium> Voran { get; init; } = [];
 
     /// <summary>
     /// Gets die gewählte Wechselregel (Peter, 14.12.2026): <see cref="Wechselregel.Automatisch"/> wählt nach der Klasse
@@ -464,6 +477,7 @@ public sealed record Stufeneinteilung(IReadOnlyList<Kostenkriterium> A, IReadOnl
     /// <returns>Das Gewicht.</returns>
     public int Vorgabengewicht(Kostenkriterium k) => (Vorrang, k) switch
     {
+        _ when Voran.Contains(k) => Vorangewicht,
         _ when Guete is { } q => q.Punkte(k) ?? 1,
         (Vorgabenvorrang.Gleich, Kostenkriterium.WechselSerie or Kostenkriterium.UngleichHeimAuswaerts) when StufeVon(Kostenkriterium.ParalleleSpiele) == Stufe.C => 5,
         (Vorgabenvorrang.Gleich, Kostenkriterium.DreiTageAbstand) when StufeVon(Kostenkriterium.ParalleleSpiele) == Stufe.C => 3,

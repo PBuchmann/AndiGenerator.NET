@@ -44,6 +44,7 @@ public sealed class Variantensuche : IDisposable
     private readonly bool mitAusgleich;
     private readonly int kerne = Environment.ProcessorCount;
     private readonly int? kerneNachBeweis;
+    private readonly List<Gruppengrenze> bewieseneGrenzen = [];
     private readonly bool nurBasis;
     private readonly IReadOnlyList<Spiel>? start;
     private readonly IReadOnlyDictionary<Kostenkriterium, int>? weiche;
@@ -174,6 +175,7 @@ public sealed class Variantensuche : IDisposable
             {
                 LoeserRechnet = loeserRechnet,
                 Beweis = beweis,
+                Grenzen = [.. bewieseneGrenzen],
                 Highs = [.. highs.Select(h => h.Stand())],
             };
         }
@@ -335,6 +337,18 @@ public sealed class Variantensuche : IDisposable
             schrankeA = f.Zwischenbericht?.SchrankeA ?? f.SchrankeA ?? schrankeA;
             schrankeB = f.Zwischenbericht?.SchrankeB ?? schrankeB;
             beweis = f.Beweis ?? beweis;
+            if (f.Grenze is { } grenze && !bewieseneGrenzen.Exists(g => g.GleicheGruppe(grenze) && g.Wert >= grenze.Wert))
+            {
+                bewieseneGrenzen.RemoveAll(grenze.GleicheGruppe);
+                bewieseneGrenzen.Add(grenze);
+            }
+
+            // Mit den Vorgaben zusammen gerechnet: So viele Wünsche bleiben mindestens offen.
+            (IReadOnlyDictionary<Kostenkriterium, int>? gewichte, int wert) = f.Beweis is { } b ? (b.Gewichte, b.Wert) : (f.Grenze?.Gewichte, f.Grenze?.Wert ?? 0);
+            if (gewichte?.Values.Contains(Stufeneinteilung.Vorangewicht) == true)
+            {
+                schrankeB = Math.Max(schrankeB ?? 0, wert / Stufeneinteilung.Vorangewicht);
+            }
 
             // Pflicht und Wünsche stehen, auch wenn der Löser noch feilt.
             if (f.Zwischenbericht is not null && nurBasis)
@@ -440,14 +454,32 @@ public sealed class Variantensuche : IDisposable
                     // Bei „zusammen/im Wechsel mit“ senkt der Löser alles nach der Pflicht zusammen (Meinlwertung): Allein kam sie dort kaum voran.
                     Kostenkriterium[] vorgaben = [.. weiche?.Keys ?? []];
                     IReadOnlyList<IReadOnlyList<Kostenkriterium>> danach = Loesergruppen.Nach(szenarien[0].E, vorgaben);
+                    Stufeneinteilung fuerLoeser = szenarien[0].E;
+                    if (abkuehlen)
+                    {
+                        (fuerLoeser, danach) = Loesergruppen.MitWuenschen(fuerLoeser, danach);
+                    }
+
+                    bool zusammen = fuerLoeser.Voran.Count > 0;
                     Schrankenbericht b0 = Ligaschranke.Berechnen(
                         staffel,
                         optionen,
                         loeser(),
                         Stufenschranke.ZeitJeStufe,
-                        szenarien[0].E,
+                        fuerLoeser,
                         f =>
                         {
+                            if (zusammen && f.Zwischenbericht is { } bericht)
+                            {
+                                // Die Wünsche sind dort noch nicht gerechnet, ihre Grenze kommt mit dem Beweis.
+                                f = f with { Zwischenbericht = bericht with { SummeB = null } };
+                            }
+
+                            if (f.NurGrenzen)
+                            {
+                                Volatile.Write(ref loeserRechnet, false);
+                            }
+
                             rechnungen[0].Melden(f);
                             SchrankenMelden(f);
                             haupt.HighsMelden(f);
@@ -460,6 +492,7 @@ public sealed class Variantensuche : IDisposable
                         zuerst: Loesergruppen.Zuerst(grenzen),
                         feinschliffBeginnt: abkuehlen && !szenarien[0].E.WieMeinl ? haupt.AbkuehlenStehtGeblieben : null);
                     Volatile.Write(ref loeserRechnet, false);
+                    b0 = zusammen ? b0 with { SummeB = null } : b0;
                     berichte[0] = b0;
                     rechnungen[0].Fertig(b0);
                     haupt.BerichtEinspielen(b0);

@@ -15,12 +15,15 @@ namespace AndiGenerator.Presentation;
 
 /// <summary>
 /// Die Seite „Ihr Plan“ (Peter, 28.12.2026, statt der „Pläne zur Wahl“): Die <see cref="Schwerpunktsuche"/> rechnet einen Plan mit allen
-/// Kernen, die Seite zeigt oben die Summenkurve mit Fortschritt und Urteil, darunter die Ziele je Mannschaft (<see cref="Zielliste"/>,
+/// Kernen, die Seite zeigt oben die Kurve mit Fortschritt und Urteil, darunter die Ziele je Mannschaft (<see cref="Zielliste"/>,
 /// 29.12.2026); ein Klick auf ein Ziel zeigt, wen es trifft und wann. Nach zehn Minuten hält die Suche an und fragt – mit einer ehrlichen Einschätzung, ob
 /// Weiterrechnen lohnt. „Diesen Plan nehmen“ zeigt das Ergebnis mit Terminplan, Diagrammen und Export.
 /// </summary>
 public sealed partial class NormalmodusViewModel
 {
+    /// <summary>So stark vergrößert die Lupe höchstens.</summary>
+    private const int HoechsteLupe = 8;
+
     /// <summary>So viel länger rechnet „weiterrechnen“ bis zur nächsten Rückfrage.</summary>
     private static readonly TimeSpan WeiterDauer = TimeSpan.FromMinutes(5);
 
@@ -29,7 +32,7 @@ public sealed partial class NormalmodusViewModel
 
     private (IReadOnlyList<Spiel> Plan, Planbewertung Bewertung)? wahlbewertung;
     private (IReadOnlyList<Spiel> Plan, Planpunkte Punkte)? meinlpunkte;
-    private (IReadOnlyList<Spiel> Plan, int? SchrankeA, int? SchrankeB)? zielstand;
+    private (IReadOnlyList<Spiel> Plan, int Grenzen)? zielstand;
     private Schwerpunktsuche? wahlsuche;
     private Schwerpunktstand? wahlstand;
     private int? ausweichgrenze;
@@ -42,7 +45,11 @@ public sealed partial class NormalmodusViewModel
     private Plankachel? planstand;
     private IReadOnlyList<Zielgruppe> ziele = [];
     private IReadOnlyList<Mannschaftskopf> mannschaftskoepfe = [];
-    private Summenbild? summenbild;
+    private Kurvenbild? kurve;
+    private bool kurveGanz;
+    private int lupe = 1;
+    private IRelayCommand? groesserCommand;
+    private IRelayCommand? kleinerCommand;
     private Suchspurbild? suchspurbild;
     private IReadOnlyDictionary<Kostenkriterium, Zielfarbe> zielfarben = new Dictionary<Kostenkriterium, Zielfarbe>();
     private string meinltext = string.Empty;
@@ -92,12 +99,56 @@ public sealed partial class NormalmodusViewModel
         private set => SetProperty(ref mannschaftskoepfe, value);
     }
 
-    /// <summary>Holt die Summenkurve, oder <c>null</c>, solange es keinen Plan gibt.</summary>
-    public Summenbild? Summenbild
+    /// <summary>Holt die Kurve mit Plan und Grenze, oder <c>null</c>, solange es keinen Plan gibt.</summary>
+    public Kurvenbild? Kurve
     {
-        get => summenbild;
-        private set => SetProperty(ref summenbild, value);
+        get => kurve;
+        private set => SetProperty(ref kurve, value);
     }
+
+    /// <summary>Holt oder setzt einen Wert, der angibt, ob die Kurve den ganzen Verlauf zeigt statt des vergrößerten Endes.</summary>
+    public bool KurveGanz
+    {
+        get => kurveGanz;
+        set
+        {
+            if (SetProperty(ref kurveGanz, value))
+            {
+                OnPropertyChanged(nameof(KurveVergroessert));
+            }
+        }
+    }
+
+    /// <summary>Holt oder setzt das Gegenteil von <see cref="KurveGanz"/>.</summary>
+    public bool KurveVergroessert
+    {
+        get => !KurveGanz;
+        set => KurveGanz = !value;
+    }
+
+    /// <summary>Holt, wievielmal stärker die Lupe den Ausschnitt der Kurve vergrößert.</summary>
+    public int Lupe
+    {
+        get => lupe;
+        private set
+        {
+            if (SetProperty(ref lupe, Math.Clamp(value, 1, HoechsteLupe)))
+            {
+                OnPropertyChanged(nameof(Lupentext));
+                GroesserCommand.NotifyCanExecuteChanged();
+                KleinerCommand.NotifyCanExecuteChanged();
+            }
+        }
+    }
+
+    /// <summary>Holt die Lupe als Text, z. B. „4×“.</summary>
+    public string Lupentext => $"{Lupe}×";
+
+    /// <summary>Holt den Befehl, der die Kurve stärker vergrößert.</summary>
+    public IRelayCommand GroesserCommand => groesserCommand ??= new RelayCommand(() => Lupe *= 2, () => Lupe < HoechsteLupe);
+
+    /// <summary>Holt den Befehl, der die Vergrößerung zurücknimmt.</summary>
+    public IRelayCommand KleinerCommand => kleinerCommand ??= new RelayCommand(() => Lupe /= 2, () => Lupe > 1);
 
     /// <summary>Holt, was die Rechenkerne gerade tun, oder <c>null</c>, wenn nicht gerechnet wird.</summary>
     public Suchspurbild? Suchspurbild
@@ -186,13 +237,6 @@ public sealed partial class NormalmodusViewModel
         }
     });
 
-    private static string Minutentext(double? anteil) => anteil switch
-    {
-        null => string.Empty,
-        < 0.0005 => "letzte Minute: gleich",
-        { } a => string.Create(CultureInfo.GetCultureInfo("de-DE"), $"letzte Minute: −{100 * a:0.#} %"),
-    };
-
     private static string Statuszeile(Schwerpunktstand st, bool laeuft, TimeSpan ruhe)
     {
         if (!laeuft)
@@ -264,7 +308,7 @@ public sealed partial class NormalmodusViewModel
         Planstand = null;
         Ziele = [];
         Mannschaftskoepfe = [];
-        Summenbild = null;
+        Kurve = null;
         Suchspurbild = null;
         Meinltext = string.Empty;
         zielverlauf = new Zielverlauf();
@@ -421,7 +465,7 @@ public sealed partial class NormalmodusViewModel
     }
 
     /// <summary>
-    /// Ziele, Mannschaften und Summenkurve zum Plan; der Verlauf wächst mit jedem neuen Plan (nach <see cref="UrteilBilden"/>, das ihn
+    /// Ziele, Mannschaften und Kurve zum Plan; der Verlauf wächst mit jedem neuen Plan (nach <see cref="UrteilBilden"/>, das ihn
     /// bewertet). Die Tabelle wird nur neu gebildet, wenn sich der Plan oder ein Beweis geändert hat, sonst flackerte der Hinweis der Maus.
     /// </summary>
     private void ZieleBilden(Schwerpunktlauf l, Berechnungsoptionen optionen, TimeSpan zeit, bool laeuft)
@@ -435,26 +479,27 @@ public sealed partial class NormalmodusViewModel
         Stufeneinteilung einteilung = hauptfenster.Einteilung;
         (Stufeneinteilung ordnung, IReadOnlyCollection<Kostenkriterium> vorgaben) = Sucheinteilung(s, l, optionen);
         Planpunkte? meinl = basisEinteilung.WieMeinl ? Meinlpunkte(l) : null;
-        Planpunkte gewichtet = meinl ?? Abkuehlsuche.Rangpunkte(optionen, ordnung, vorgaben, bewertet.Bewertung);
+        Planpunkte gewichtet = meinl ?? Abkuehlsuche.Rangpunkte(optionen, ordnung, vorgaben, bewertet.Bewertung, Ranggewichte.Belastung);
         if (zielverlauf.Erster is null)
         {
             AnfangAufnehmen(s, optionen, einteilung, ordnung, vorgaben);
         }
 
-        zielverlauf.Aufnehmen(l.Plan, merkmale, einteilung.Zaehlen(bewertet.Bewertung).OhneTermin, gewichtet, laeuft ? zeit - l.SeitVerbesserung : zeit);
+        zielverlauf.Aufnehmen(l.Plan, merkmale, einteilung.Zaehlen(bewertet.Bewertung).OhneTermin, meinl ?? Abkuehlsuche.Rangpunkte(optionen, ordnung, vorgaben, bewertet.Bewertung, Ranggewichte.Streng), laeuft ? zeit - l.SeitVerbesserung : zeit);
+        zielverlauf.GrenzenAufnehmen(l.Grenzen, Zielliste.Bewiesen(l, bewertet.Bewertung, einteilung, ordnung.B, ausweichgrenze ?? 0), zeit);
 
         // Nach der Wertung des Meinl-Generators zählt nach der Pflicht alles zusammen; einen Feinschliff gibt es dort nicht.
         IReadOnlyCollection<Kostenkriterium> guete = basisEinteilung.WieMeinl ? einteilung.C.ToHashSet() : vorgaben;
-        if (Zielliste.Bilden(l, bewertet.Bewertung, s.Staffel, optionen, einteilung, guete, ordnung.B, ausweichgrenze ?? 0, gewichtet, meinl is not null, zielverlauf, zeit) is not { } bild)
+        if (Zielliste.Bilden(l, bewertet.Bewertung, s.Staffel, optionen, einteilung, guete, gewichtet, zielverlauf, zeit) is not { } bild)
         {
             return;
         }
 
-        Summenbild = bild.Summe with { Zuletzt = Minutentext(laeuft ? zielverlauf.LetzteMinute(zeit) : null) };
+        Kurve = bild.Kurve;
         zielfarben = bild.Farben;
-        if (zielstand is not { } alt || !ReferenceEquals(alt.Plan, l.Plan) || (alt.SchrankeA, alt.SchrankeB) != (l.SchrankeA, l.SchrankeB))
+        if (zielstand is not { } alt || !ReferenceEquals(alt.Plan, l.Plan) || alt.Grenzen != zielverlauf.Grenzen.Count)
         {
-            zielstand = (l.Plan, l.SchrankeA, l.SchrankeB);
+            zielstand = (l.Plan, zielverlauf.Grenzen.Count);
             Mannschaftskoepfe = bild.Mannschaften;
             Ziele = bild.Gruppen;
         }
@@ -472,7 +517,7 @@ public sealed partial class NormalmodusViewModel
         {
             IReadOnlyList<Spiel> plan = Zufallsplan.Bilden(s.Staffel, optionen, i);
             Planbewertung bewertung = s.Bewerten(plan);
-            return (Plan: plan, Bewertung: bewertung, Punkte: meinl is null ? Abkuehlsuche.Rangpunkte(optionen, ordnung, vorgaben, bewertung) : Meinlaufteilung(s, meinl, plan));
+            return (Plan: plan, Bewertung: bewertung, Punkte: meinl is null ? Abkuehlsuche.Rangpunkte(optionen, ordnung, vorgaben, bewertung, Ranggewichte.Streng) : Meinlaufteilung(s, meinl, plan));
         });
         (IReadOnlyList<Spiel> mittlerer, Planbewertung b, Planpunkte punkte) = plaene.OrderBy(p => p.Punkte.Summe).ElementAt(Anzahl / 2);
         zielverlauf.Aufnehmen(mittlerer, Planmerkmale.Aus(b, einteilung), einteilung.Zaehlen(b).OhneTermin, punkte, TimeSpan.Zero);

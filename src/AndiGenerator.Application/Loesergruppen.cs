@@ -46,6 +46,23 @@ internal static class Loesergruppen
             : [vorgaben, feinschliff];
     }
 
+    /// <summary>
+    /// Sind Koppeln Wünsche und stehen die wichtigsten Vorgaben allein in der ersten Gruppe, senkt der Löser beides zusammen
+    /// (<see cref="Stufeneinteilung.Voran"/>). Die Suche daneben behält ihre Einteilung.
+    /// </summary>
+    /// <param name="einteilung">Die Einteilung.</param>
+    /// <param name="gruppen">Die Gruppen nach Pflicht und Wünschen (<see cref="Nach"/>).</param>
+    /// <returns>Die Einteilung und die Gruppen für den Löser; unverändert, wenn es nicht passt.</returns>
+    public static (Stufeneinteilung Einteilung, IReadOnlyList<IReadOnlyList<Kostenkriterium>> Gruppen) MitWuenschen(Stufeneinteilung einteilung, IReadOnlyList<IReadOnlyList<Kostenkriterium>> gruppen)
+    {
+        Kostenkriterium[] wuensche = [.. einteilung.B.Where(Stufeneinteilung.HatAnzahl)];
+        bool passt = !einteilung.WieMeinl && einteilung.Guete is null && einteilung.Vorrang == Vorgabenvorrang.VorParallelen
+            && gruppen.Count > 2 && wuensche.Length == einteilung.B.Count && wuensche.Contains(Kostenkriterium.Auswaertskoppel);
+        return passt
+            ? (einteilung with { B = [], C = [.. wuensche, .. einteilung.C], Voran = wuensche }, [[.. wuensche, .. gruppen[0]], .. gruppen.Skip(1)])
+            : (einteilung, gruppen);
+    }
+
     /// <summary>Kriterien, von denen der Klassenleiter oder der Verband keinen Verstoß will: Sie kommen vor der übrigen Pflicht.</summary>
     /// <param name="grenzen">Die Grenzen je Kriterium.</param>
     /// <returns>Die Kriterien mit der Grenze 0.</returns>

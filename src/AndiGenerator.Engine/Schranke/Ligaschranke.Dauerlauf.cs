@@ -34,7 +34,8 @@ public sealed partial class Ligaschranke
         /// <param name="aufhoeren">Bricht ab, oder <c>null</c>.</param>
         /// <param name="melden">Bekommt jeden besseren Plan.</param>
         /// <param name="bewiesenMelden">Bekommt den besten Wert, sobald er bewiesen ist.</param>
-        public Dauerlauf(Ganzzahlmodell modell, List<(int Spalte, double Faktor)> ziel, ISchrankenloeser loeser, double[]? start, Func<bool>? aufhoeren, Action<double[]> melden, Action<int> bewiesenMelden)
+        /// <param name="grenzeMelden">Bekommt jede höhere Grenze: Darunter kommt kein Plan.</param>
+        public Dauerlauf(Ganzzahlmodell modell, List<(int Spalte, double Faktor)> ziel, ISchrankenloeser loeser, double[]? start, Func<bool>? aufhoeren, Action<double[]> melden, Action<int> bewiesenMelden, Action<int> grenzeMelden)
         {
             void Neu(double[] werte)
             {
@@ -55,12 +56,13 @@ public sealed partial class Ligaschranke
 
             aufgabe = Task.Run(() =>
             {
-                (int schranke, int? gefunden, double[]? werte, _) = Minimieren(modell, ziel, loeser, Regel.Hoechstens, start, () => ende || aufhoeren?.Invoke() == true, Regel, Neu, ohneWarten: true);
+                (int schranke, int? gefunden, double[]? werte, _) = Minimieren(modell, ziel, loeser, Regel.Hoechstens, start, () => ende || aufhoeren?.Invoke() == true, Regel, Neu, ohneWarten: true, grenzeMelden);
                 if (werte is not null)
                 {
                     Neu(werte);
                 }
 
+                grenzeMelden(schranke);
                 if (gefunden is int g && schranke >= g)
                 {
                     bewiesen = true;

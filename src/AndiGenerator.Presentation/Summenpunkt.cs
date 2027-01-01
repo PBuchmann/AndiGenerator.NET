@@ -6,7 +6,7 @@ using AndiGenerator.Engine.Inseln;
 
 namespace AndiGenerator.Presentation;
 
-/// <summary>Ein Stand der Summenkurve: ab dieser Rechenzeit lag noch so viel offen.</summary>
+/// <summary>Ein Plan der Kurve: ab dieser Rechenzeit war er der beste.</summary>
 /// <param name="Zeit">Die Rechenzeit.</param>
 /// <param name="Punkte">Die Punkte je Kriterium.</param>
 /// <param name="OhneTermin">Die Punkte der Spiele ohne gültigen Termin.</param>

@@ -82,7 +82,7 @@ public class AbkuehlsucheTests
         Assert.Equal(plan, Zufallsplan.Bilden(staffel, Berechnungsoptionen.Standard, 1));
         Planbewertung bewertung = Referenzbewertung.Bewerten(staffel with { BestehenderSpielplan = plan }, Berechnungsoptionen.Standard);
         Assert.Equal(0, bewertung.UngueltigeSpiele);
-        Planpunkte punkte = Abkuehlsuche.Rangpunkte(Berechnungsoptionen.Standard, Stufeneinteilung.FuerStaffel(staffel), [], bewertung);
+        Planpunkte punkte = Abkuehlsuche.Rangpunkte(Berechnungsoptionen.Standard, Stufeneinteilung.FuerStaffel(staffel), [], bewertung, Ranggewichte.Belastung);
         Assert.True(punkte.Summe > 1000);
     }
 

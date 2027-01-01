@@ -47,6 +47,7 @@ public sealed class Schwerpunktsuche : IDisposable
     private int? schrankeB;
     private bool loeserRechnet;
     private Gruppenbeweis? beweis;
+    private IReadOnlyList<Gruppengrenze> grenzen = [];
     private TimeSpan verbessert;
     private TimeSpan rueckfrage;
     private TimeSpan pause;
@@ -122,7 +123,7 @@ public sealed class Schwerpunktsuche : IDisposable
                 angehalten && zustand == Schwerpunktzustand.Rechnet ? Schwerpunktzustand.Angehalten : zustand,
                 jetzt - verbessert,
                 schrankeA,
-                schrankeB) { WuenscheVorn = merkmale is { } m ? einteilung.B.Sum(k => m.Anzahl.GetValueOrDefault(k)) : 0, Schlechteste = schlechteste, LoeserRechnet = loeserRechnet, Bewiesen = merkmale is { } anzahlen && beweis?.Erreicht(anzahlen.Anzahl) == true ? [.. beweis.Gewichte.Keys] : [] };
+                schrankeB) { WuenscheVorn = merkmale is { } m ? einteilung.B.Sum(k => m.Anzahl.GetValueOrDefault(k)) : 0, Schlechteste = schlechteste, LoeserRechnet = loeserRechnet, Bewiesen = merkmale is { } anzahlen && beweis?.Erreicht(anzahlen.Anzahl) == true ? [.. beweis.Gewichte.Keys] : [], Grenzen = grenzen };
             return new Schwerpunktstand(jetzt, rueckfrage, angehalten, fertig, lauf) { Bewegung = bewegung };
         }
     }
@@ -227,6 +228,7 @@ public sealed class Schwerpunktsuche : IDisposable
             schrankeB = einteilung.WieMeinl ? null : st.SchrankeB ?? schrankeB;
             loeserRechnet = st.LoeserRechnet;
             beweis = st.Beweis ?? beweis;
+            grenzen = st.Grenzen;
             if (bewertung is not null)
             {
                 Uebernehmen(neu!, bewertung, jetzt);

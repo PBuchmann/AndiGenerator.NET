@@ -28,6 +28,9 @@ public sealed record Suchstand(int Phase, TimeSpan Zeit, TimeSpan Gesamt, int? S
     /// <summary>Holt den Beweis für die Kriterien, die nach der Pflicht am meisten zählen, oder <c>null</c>.</summary>
     public Gruppenbeweis? Beweis { get; init; }
 
+    /// <summary>Holt die Grenzen, die der Löser bis jetzt bewiesen hat, je Gruppe von Kriterien die höchste.</summary>
+    public IReadOnlyList<Gruppengrenze> Grenzen { get; init; } = [];
+
     /// <summary>Holt einen Wert, der angibt, ob die Suche zu Ende ist.</summary>
     public bool Fertig => Phase == 2;
 }

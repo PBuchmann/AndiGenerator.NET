@@ -212,7 +212,7 @@ internal static class SchrankeBefehl
     /// <summary>Reicht HiGHS als <see cref="ISchrankenloeser"/> herein.</summary>
     internal sealed class Highsschranke(Highsvorgabe? vorgabe = null) : ISchrankenloeser
     {
-        public Schrankenloesung Loesen(Ganzzahlmodell modell, TimeSpan zeitgrenze, double[]? start = null, Func<bool>? aufhoeren = null, Laufzeitregel? regel = null, Action<double[]>? zwischenloesung = null)
+        public Schrankenloesung Loesen(Ganzzahlmodell modell, TimeSpan zeitgrenze, double[]? start = null, Func<bool>? aufhoeren = null, Laufzeitregel? regel = null, Action<double[]>? zwischenloesung = null, Action<double>? grenze = null)
         {
             Highsvorgabe? v = zwischenloesung is null ? vorgabe : (vorgabe ?? new Highsvorgabe()) with { Loesung = zwischenloesung };
             var problem = new Ganzzahlproblem(
